@@ -238,6 +238,7 @@ aside — as `inputs_read`, as it reads it, for the handoff contract, which take
    to a row in a real `index.md`. **`index.md`'s own description always stands**: both files are found again on every later run, and
    somebody may have corrected `index.md` since. Report, and do not adopt, a row naming an image the listing does not hold: the frame it describes
    is not in this set. If the file cannot be parsed into rows at all, report that and adopt nothing from it — **never a partial guess**.
+   Write what is adopted into one file for the whole run, `command mktemp -t frames-adopted-XXXXXX`, as one JSON object that holds, under each set's folder as a call's `--set=` names it, an object of each frame and its description, which Phase 2's calls take. Remove it with Phase 2's directory.
 
    **The original is left byte-for-byte alone either way.** This command did not fix that file's shape and will not rewrite it; it
    writes `index.md` beside it and the report names both, so the operator can retire the older one deliberately. What changed is
@@ -254,137 +255,95 @@ aside — as `inputs_read`, as it reads it, for the handoff contract, which take
 
 ---
 
-## Phase 2 — Describe and index, one set at a time
+## Phase 2 — Describe and index
 
-**One authority, executed inline and restated nowhere.** Cite
-`${CLAUDE_PLUGIN_ROOT}/references/grounding-format.md` §6.2 and run its six reconciliation steps for
-each set. That section owns the filename, the frontmatter, the table shape, the `Linked from`
-semantics, and every step below that is not about *this* command's cap. **It is the same contract
-`/idea` Phase 4.5 follows** — deliberately, because two writers reconciling one directory by two sets
-of rules is how a set ends up holding an index neither of them would have written.
+**One authority, and one program that carries it out.** `${CLAUDE_PLUGIN_ROOT}/references/grounding-format.md`
+§6.2 owns the filename, the frontmatter, the table shape, the `Linked from` semantics, the notes below the
+table and the six reconciliation steps, and `${CLAUDE_PLUGIN_ROOT}/scripts/frame-pictures.py` makes them:
+`pending` says which frames nobody has described, and `index` writes one set's index whole. This run edits
+no `index.md` by hand and restates none of the steps. **It is the same contract `/idea` Phase 4.5
+follows** — deliberately, because two writers reconciling one directory by two sets of rules is how a set
+ends up holding an index neither of them would have written.
 
-For each frame set, in directory order:
+1. **Ask what is to be described.** One call, with one `--set=` for each set whose listing holds an image,
+   and `--adopted` only where Phase 1 step 4 wrote that file:
 
-1. **Reconcile the listing against the index in memory first.** Every frame in Phase 1's listing takes
-   the first of these that fits it:
-   - **is named in `replaced`** (Phase 1 step 2b), whatever its row holds → §6.2 step 2's second
-     exception: the picture has been exported again since that row was written, so the row describes the
-     one that stood there before, and the frame joins the describe set. **Hold the description its row
-     held, word for word**: a person may have written it, and Phase 3 and the Final report show it beside
-     the new one. An export above Phase 3's limit, or a file that opens as no image, is not in `replaced`: no
-     handoff carries it, so its row goes on describing the picture everybody else has.
-   - **has a row whose description is real** → §6.2 step 2 preserves it **verbatim** — the frame, its
-     `Linked from`, and its description exactly as they stand. This command never re-describes such a
-     frame, nor one whose row was **adopted** from an index under another name (Phase 1 step 4), since
-     an adopted description is preserved on exactly the same terms as one already in `index.md`.
-   - **has a row whose description is the literal `_no description on record_`** → §6.2 step 2's first
-     exception. That row holds no description to preserve and this command *can* obtain one, so the
-     frame joins the describe set. **This is what makes a capped run recoverable**, and it is why the
-     placeholder is a marker rather than an answer.
-   - **has a row whose description is `_could not be read: <reason>_`** → **preserved, and not
-     retried.** The describer already looked at this file and could not read it, so a re-run
-     reproduces the identical failure while spending budget a reachable frame would have used, and the
-     set never converges — three oversized exports once rejoined the describe set on every run,
-     forever. Clearing it is the operator's move and the report names it: fix the file, delete the
-     row, and the next run treats the frame as having no row at all. A file fixed under its own name is in
-     `replaced` until the fix is committed, and needs no row deleted then.
-   - **has no row at all** → the frame joins the describe set (§6.2 step 3), and the row this
-     command appends for it reads `—` in *Linked from*: it holds no link for any frame.
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/frame-pictures.py" pending --specs "$SPECS_PATH" --adopted '<Phase 1's file>' --set='<the set's folder>'
+   ```
 
-   A row whose image is **not** in the listing is dropped (§6.2 step 5) and reported. Nothing is
-   restored and nothing is re-copied: this command reconciles an index with a directory and never
-   manages the directory. **It deletes no image, ever.**
+   It reads, and prints `total` and, for each set, its frames in `batches` of at most 40. A frame is in one
+   where it has no row; where its row reads `_no description on record_`; and where it is in `replaced`
+   (Phase 1 step 2b): its picture has been exported again since the row was written, so the row describes
+   the one that stood there before. **Every other row stands verbatim**, an adopted one among them. So does
+   one reading `_could not be read: <reason>_`: the describer already looked at that file, and a re-run would
+   reproduce the identical failure. Clearing it is the operator's move and the report names it: fix the file
+   and delete the row — or fix it under its own name, and it is in `replaced` until the fix is committed.
 
-2. **Apply the cap — 40 frames described per run, counted across every set the run touches.**
-   Consume the budget set by set in directory order, and within a set in listing order.
+   A set with `not_read` has an `index.md` that is no table of frames, or is reached through a link. It is
+   described and indexed by nobody in this run: make no `index` call for it, and report it:
+   `design/<set>/index.md is not in the form this command writes (<why>), so it was left as it is, and none of its pictures was described. Rename it, captions.md say, and re-run: the rows it holds are then taken over.`
 
-   **Why a cap of 40, when `/idea` reads every image its operator allows.** `/idea` reads images
-   only incidentally, inside a command whose subject is a brief: it asks the operator before reading
-   past six, and reads what they allow in `figure-reader` dispatches of at most ten images each, so
-   no one context holds more than ten. This command is invoked precisely *to* index and asks nothing
-   before it reads, so stopping at six would stop it on the first real export it met; and it
-   describes each set in one `frame-describer` dispatch, so a cap is what bounds a context here.
-   Forty is the size of a feature's screen flow as humans actually export one, and it is a bound on
-   the most context-expensive read this plugin does: forty images in one `frame-describer` context,
-   and none of them in this orchestrator's.
+2. **Above 200, ask first.** Where `total` is over 200, one question before anything is described:
 
-   **What happens when it bites.** Every frame past the budget stays in the listing and still gets a
-   row — §6.2 step 4's `—` and the literal `_no description on record_` — with `cap` as its reason in
-   the report. A frame in `replaced` keeps its *Linked from* and takes that literal too: its old text is
-   of another picture. **The index is still valid and complete**: §6.2 writes the file once, after every row
-   is resolved, so a capped run leaves a full index rather than a half-written one, and every frame
-   in the set is named in it. The run reports the cap and names the re-run that finishes the job.
-   Because step 1 treats that placeholder as a row to be filled rather than preserved, each re-run
-   describes up to 40 more and the set converges — 100 frames is three runs, and no run ever leaves
-   the set unreadable in between.
+   ```
+   <total> pictures in <k> frame set(s) have no description yet: <set>: <count>[, …].
+   Describing them takes <the number of batches> agents, four at a time, each reading up to 40 pictures. However many are described now, this run opens one pull request.
+   choices: ["All <total> in this run (Recommended)", "The first <n> now, the rest on a later run", "Stop — nothing is described or indexed"]
+   ```
 
-3. **Describe the frames in this set's describe set — where there is one.** An **empty** describe set
-   dispatches nothing: every frame already carries a real description, or the cap was spent before this
-   set. That is the ordinary shape of a re-run over a complete index and of every set after the one the
-   cap fell in, and `frame-describer` refuses an empty `frames` list with `INPUT_MISSING` — so
-   dispatching would spend an agent to manufacture a failure status, and the report would name a set
-   that "stopped" while being complete and correct. Skip to step 4 and write the index from the rows
-   already resolved.
+   *The first <n> now* takes whole batches in their order while they hold no more than 200 together, `<n>` being what they come to; every frame
+   of the others gets its placeholder row, and a later run describes them. *Stop* writes nothing, removes
+   Phase 1's file and goes to Phase 4. A typed answer that is none of the three is asked again. At 200 or fewer nothing is asked.
 
-   Otherwise dispatch once per set, never per frame:
+3. **Describe, one agent to a batch, at most four to an Agent message**, set by set in directory order; the
+   batches of two sets may share a message. A batch is what bounds an agent's context: forty images are the
+   most one reads, and none of them is in this orchestrator's.
 
    → Agent (subagent_type: "workflows-core:frame-describer", model: `<detection_model — §2.1 Sonnet chain>`):
      > "Describe these frames and return the structured result:
      >
      > frame_set_dir: [absolute path of this design/<frame-set>/ directory]
-     > frames:        [the basenames in this set's describe set, in listing order]
+     > frames:        [the basenames of this batch, in its order]
    "
 
-   Wait for the result. On `status: INPUT_MISSING` or `FRAME_SET_MISSING`, describe nothing for this
-   set, give **every** frame in its describe set the `_no description on record_` row with that status
-   as the reason, and carry on to the next set — a set this command could not look at is still a set
-   whose index must state what it holds. On `OK`, pair `frames[]` with the listing **by basename** and
-   take each `description` **verbatim** into that frame's row, its `|` and its line breaks written as
-   §6.2 writes them in a cell. A row this run appends reads `—` in *Linked from*, since this command
-   holds no link for any frame, and a row it fills or describes afresh keeps what it had there. An entry with `read: false` gets the placeholder row and its `reason` (`missing`,
-   `not_an_image`, `unreadable`, `not_a_frame`) is reported. **Which placeholder
-   that row carries follows §6.2 step 4's test — whether a re-run would do anything different, and
-   nothing else.** `unreadable` and `not_an_image` are facts about the **bytes** — the agent opened the
-   file, or tried to — so the row reads `_could not be read: <reason>_` and is not retried.
-   Everything else takes `_no description on record_` and the next run tries again: `missing` is a
-   disagreement between this run's own listing and what the describer found; the two whole-set
-   statuses are facts about the dispatch; and **`not_a_frame` is a fact about the *entry*, not the
-   file** — `frame-describer` returns it for a name carrying a path separator where a basename was
-   expected, having never opened anything. This command passes basenames, so it should not occur at
-   all; if it does, the bug is in the dispatch and a corrected re-run is exactly what should retry
-   it.
+   An **empty** `frames` list is never sent: `frame-describer` refuses one with `INPUT_MISSING`, so it would
+   spend an agent to manufacture a failure status.
 
-   **Never write a description this command produced itself.** `grounding-format.md` §6.1's index rule
-   exists to forbid exactly the inference a filename invites, and this orchestrator never sees the
-   image — which is the point of dispatching an agent rather than reading here.
+4. **Write the index after each message**, so that a run cut short keeps what it has. For each agent of the
+   message, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run-folder.py" agent-return <its id> --to '<a new file>'`
+   copies its return, word for word, into a file in a directory `command mktemp -d -t frames-XXXXXX` made
+   (`${CLAUDE_PLUGIN_ROOT}/references/run-flags.md` §7), and prints as `opens` how it begins; where that exits other than 0, or
+   it does not begin as the reply you were given does, write the reply's JSON object there with the Write tool. Then, for each set a batch of the message belongs to:
 
-4. **Write the index** per §6.2 step 6 — once, whole, after every row is resolved, and with `—` in place
-   of an absolute path in any row's *Linked from*, whatever step 1 or 3 keeps of that row (§6.2, *A row written under the older rule*). `key` is the
-   resolved folder's own key as Phase 0 read it (never parsed from a directory name);
-   `frame_set` is this directory's own name; `written_by` is `/frames`, including on a set `/idea`
-   wrote first — that field records who last wrote the file and nothing keys off it.
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/frame-pictures.py" index --specs "$SPECS_PATH" --key '<KEY>' --by /frames --adopted '<Phase 1's file>' --described '<a file>' [--described '<a file>' …] --set='<the set's folder>'
+   ```
 
-5. **Nothing here is fatal.** A set that could not be described, an index that could not be written
-   (permissions, a full disk), a frame that would not open — each is recorded against that set and the
-   run moves to the next one. A failure in one set never abandons the sets after it, and never fails
-   the run.
+   `--adopted` stands only where step 1's call took it. `<KEY>` is the resolved folder's own key as Phase 0 read it, never parsed from a directory name. Each call
+   writes the whole index: the rows that stand, those the files describe, and `_no description on record_`
+   for what still waits, which a later call or a later run fills. `written_by` takes this command's name,
+   including on a set `/idea` wrote first: it records who last wrote the file and nothing keys off it. **Make
+   the call once without `--described` for every other set whose listing holds an image** — one with nothing
+   to describe, or whose batches were left for later — since rows of pictures that are gone are dropped there too.
 
-Hold, per set: the index path **as a repo-relative path** — that is the form `deliverable_paths`
-takes in Phase 3, and `handoff-to-main` §2.3 matches it against `git status --porcelain -z` output, which
-is repo-relative; an absolute path there matches nothing and stages nothing. §2.3 step 4 names it in
-§4.1's *declaration unaccounted for* clause, so that failure is reported rather than silent — but the
-index still does not reach the default branch, which is the reason to hold the repo-relative form. Hold also how
-many rows it now holds, how many this run added, how many it
-preserved, which it described afresh because their pictures were exported again, with the words each row
-held before, how many carry each placeholder and why — `_no description on record_` (`cap`, `missing`,
-`not_a_frame`, or an agent status) and `_could not be read: <reason>_` (`unreadable`,
-`not_an_image`), the second group named frame by frame with its remedy since no re-run clears it —
-and every row dropped because its image is gone.
-Hold also **each file in the set that is not a frame at all** (Phase 1 step 3), which carries no row
-and must still be named, and **any `notes` the describer returned** — a frame illegible at the
-resolution supplied, or a set that is plainly several unrelated exports. `frame-describer` documents
-`notes` as output and nothing read it, so the observation it exists to surface was discarded; it is
-reported, never acted on, exactly as `/prd-ground` consumes `design-grounder`'s. Carry the literal list of index paths written into Phase 3.
+   **Never write a description this command produced itself.** `grounding-format.md` §6.1's index rule exists
+   to forbid exactly the inference a filename invites, and this orchestrator never sees the image — which is
+   the point of dispatching an agent rather than reading here.
+
+5. **Nothing here is fatal.** An agent whose return is in `not_read` — a status other than `OK`, or no JSON
+   — an `index` call that exits 2, whose line on its standard error says why, a frame that would not open:
+   each is recorded against that set and the run moves on. A failure in one set never abandons the sets
+   after it, and never fails the run.
+
+Hold, per set, what its calls printed: `index`, the path **relative to `$SPECS_PATH`** — written into Phase 3 as a
+repo-relative path, the form `deliverable_paths` takes there: `handoff-to-main` §2.3 matches it against
+`git status --porcelain -z` output, and an absolute path there matches nothing and stages nothing — `rows`, as the last call
+gives it; `added`, `described`, `adopted`, `dropped`, `links_cleared`, `notes_added` and `notes_dropped`, over all its calls;
+`preserved`, from its first; `replaced`, each frame with the words its row held (`was`) from the first call that names it and
+the words it has now; `waiting` and `unreadable`, from its last; and `not_read`. Hold also **each file in the
+set that is not a frame at all** (Phase 1 step 3), which carries no row and must still be named. The directory of
+returned files is removed once the last index is written: `command rm -rf -- '<that directory>'`.
 
 **The bookkeeping steps do not stage any of this.**
 `${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md` §2.1 classifies `design/**` as OTHER, so
@@ -465,7 +424,7 @@ option, execute `handoff-to-main` (§2) with all six of its required §2.9 input
 wrote, one literal path each, repo-relative as Phase 2 held them**; `deliverable_paths_file` = the file
 the script wrote; `title: <KEY> Index design frame sets`;
 `body_facts` = each set with its row count, how many rows this run added, how many carry no
-description on record and why, every row dropped, how many pictures the pull request carries and how
+description on record and why, every row dropped, with where its picture is now, every note on the export, how many pictures the pull request carries and how
 large they are together, and each picture left out, with its reason; and `inputs_read` = the record of
 reads Phase 0 began, every frame `frame-describer` read and every index Phase 1 read among them. Every
 call of the handoff that takes its paths takes the file with them, the one that records a decline
@@ -512,7 +471,7 @@ No resume pointer is written for `/frames` (`${CLAUDE_PLUGIN_ROOT}/references/se
 list — indexing is not a pipeline phase, so there is nothing to resume; the durable state is the index
 on disk and the pull request).
 
-A `/frames` run over a large set carries forty descriptions and nothing else it needs to keep. Going
+A `/frames` run over a large set carries what its calls printed and nothing else it needs to keep. Going
 on to other work in this session? → run **`/compact`**; every index is already on disk. Guidance only —
 see `${CLAUDE_PLUGIN_ROOT}/references/session-hygiene.md` §5.
 
@@ -537,7 +496,7 @@ gap** (a capability the run needed but the plugin lacked), `emit-block` (per
    > Session handoff:
    > - Command run: /frames
    > - What was done: [the folder resolved, how many frame sets, how many frames described, how many indexes written]
-   > - Key events: [frames that could not be read, sets skipped, the cap biting, an index found under another name, rows dropped — or 'none']
+   > - Key events: [frames that could not be read, sets skipped, frames left for a later run, an index found under another name, rows dropped — or 'none']
    > - Workarounds used: [manual steps not automated by the workflow — or 'none']
    > - Review verdict: N/A (no reviewer in /frames)
    > - Test result: N/A (no tests in /frames)
@@ -580,15 +539,15 @@ directory this run did not actually create. Then, per set: the index path and wh
 written, created, or rewritten; how many rows it now holds; how many rows this run **added**, how
 many it **preserved verbatim**, in how many it wrote `—` over a path of somebody's machine in
 *Linked from*, where it did, and how many carry each of the two placeholders — `_no description
-on record_` with its reason (`cap`, `missing`, `not_a_frame`, or the agent status that stopped the
-set), which the next run retries; and `_could not be read: <reason>_` (`unreadable`,
+on record_` with its reason (left for a later run, `missing`, `not_a_frame`, or what stopped its
+agent), which the next run retries; and `_could not be read: <reason>_` (`unreadable`,
 `not_an_image`), which it will not. **Name every frame in that second group individually, with the remedy**, because
 this is the one group no re-run clears on its own: fix the file — an oversized export re-exported
 smaller, a mislabelled one taken out of the set, an `.svg` whose text is drawn as paths exported as
 `.png` in its place — then delete that row from `index.md`, after which
 the frame has no row and the next run describes it. Reporting it as a count would leave the operator
 knowing something is stuck without knowing which file or what to do; every row **dropped** because
-its image is no longer in the directory; every frame **described afresh** because it was exported again,
+its image is no longer in the directory, with `now at <path>` where a file of that name stands elsewhere in the folder (`now_at`), so that a frame somebody moved is told from one that is lost, and with the words its row held (`was`); every **note on the export** the describers left, which stands below the table of its index, and every one dropped because a frame it names is gone or was exported again; every frame **described afresh** because it was exported again,
 each by Phase 3's line, its old words beside the new, or by name alone where its row held no description —
 one that could not be read again is in the group above, and is tried on each run until the new file is
 committed; every frame `committed` named, by Phase 1 step 2b's
@@ -606,13 +565,10 @@ large they are together, set by set, or that the default branch held every one a
 with its remedy, every picture left out of it and every one removed from its folder and still in git, in
 Phase 3's words. On a decline, say that the pictures are on this disk alone, as the indexes are.
 
-**Report the cap explicitly whenever it bit** — how many frames were described, how many were left,
-and that `/workflows-core:frames <the same address>` describes the next 40 and converges. **Convergence
-here is over the frames a re-run can reach**: a `_could not be read_` row is excluded from that count
-and from the promise, since it is reported separately with its own remedy and no number of re-runs
-clears it. State the
-count even when it did not bite ("all N frames described; the 40-frame cap did not apply"), because
-the absence of a truncation notice is only informative once the run is known to print one.
+**Say how many frames were described and how many still wait.** Where any do, name why — left for a later run
+at Phase 2's question, or an agent that failed — and that `/workflows-core:frames <the same address>`
+describes them. A `_could not be read_` row is not among them: it is reported above with its own remedy, and
+no number of re-runs clears it. Where none waits, say so: "all N frames described".
 
 Also report: the resolved model routing (with any degradation), including `Model routing: bypassed — enforced <id> (flag|env)` in place of the degradation line wherever `run_flags.enforced_model` is set; the `Run flags: …` line, repeated, whenever Phase 0 printed one during this run (`workflows-core:run-flags` §6); the feedback path (or, under `--skip-feedback`, the `Session feedback: …` line); the cost path (or
 the report-only notice, or, under `--skip-costs`, the `Session cost: …` line); the `Specs repo:` outcome line from `commit-artifacts`

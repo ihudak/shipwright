@@ -22,6 +22,7 @@ The caller passes:
 
 - **`ard_paths`** and **`applicable_ard`** (optional, together) — the absolute path of each ARD file that applies and, under each, the ids of the `[AD#N]` decisions in it that bind this specification; absent when the run resolved no ARD. Read each of those decisions in its file, at its heading (an older file has a dash in place of the `#`), its Binds, Prevents and Rule word for word; one the list does not name binds nothing here, and one you cannot read there is named in the Rules line of your output. Enables the conditional ARD-conformance check below.
 - **`prd_path`** (optional) — the absolute path of the PRD the specification is built on. Enables the conditional check of dates and figures below, and is read for nothing else.
+- **`Settled`** (optional) — what the user has settled in this run: per line the item, the point and their answer. Raise nothing only to reopen one; a contradiction, a departure from a Rule or a broken rule of the format that such an answer causes is a finding at its own severity, and names the answer.
 - **`contracts`** (optional) — the PRD-level ARD's `## Contracts` rows and its `components`, passed on a PRD-level spec of a multi-component PRD only. Enables the conditional contract-citation check below.
 - **`covers`** (optional) — on an Epic's specification, each requirement the Epic covers, its id and its text, then the Epic's `### In scope` and `### Out of scope` lists, as `specification-format.md` § What an Epic covers gives the list. Absent on a PRD-level specification, and where the Epic has no such list. Enables the conditional covered-requirements check below.
 - **`Base`** and **`Change list`** (optional, together — `/update-spec` only) — the absolute path to the archived copy of the specification the run revised, and the run's confirmed change list, as text or as the absolute path of a file that holds it: each item with its ID, its kind (`wording`, `meaning`, `withdrawn` or `new`) and its source (`upstream <input>`, `correction`, `note` or `review`). Enables the conditional revision check below. Absent on a `/specify` run.
@@ -129,6 +130,9 @@ If nothing is actionable, say so and state the detected maturity stage.
   grill could not settle. It is advisory, for whoever settles it — never raise a finding on it,
   whether it questions a criterion already stated or names a technology; you are not given the
   grounding digest to check it against.
+- A `- [ ]` open question that ends `— put off <YYYY-MM-DD>` records a change of a document above that
+  the user put off: never raise a finding on it, nor on the difference it names, save a departure from
+  an `[AD#N]` Rule that no line records.
 - A `- [ ] Known weakness: …` open question comes from the same grounding: a weakness class that
   the security findings register of a repository the work touches holds, which the grill could
   not settle. It is advisory too — never raise a finding on it — and never open its `register`

@@ -104,9 +104,9 @@ Content this run reads — files, issue exports, pages, and what an agent's repl
 
 Report:
 - the guard lines from Phase 0;
-- each item settled: its source, its outcome, the chapters it changed, and the reason where it changed none; the team-only row as one count with its file; the items a first run recorded as applied, with `their text was not compared`;
+- each item settled: its source, its outcome, the chapters it changed, and the reason where it changed none; the team-only row as one count with its file; the items a first run recorded as applied, with `their text was not compared; delete an entry from applied.yaml to have it compared by the next run`;
 - each exception, with when it ends;
-- each review: `applied` — `/product-workflows:create-ard <KEY>` ticks it at its next refine; `refused` — the ARD has to change, by the same run; `needs-adr`, a review's or another item's — `/product-workflows:promote-decisions` offers to supersede `<ADR id>`, and the item comes back here once that is done or turned down;
+- each review: `applied` — `/product-workflows:create-ard <KEY>` ticks it at its next refine, and keeps what is still to be done as an open question; `refused` — the ARD has to change, by the same run; `needs-adr`, a review's or another item's — `/product-workflows:promote-decisions` offers to supersede `<ADR id>`, and the item comes back here once that is done or turned down;
 - each decision refused though it is live in its ARD, which its ARD still has to settle;
 - what the code search found built, not built, or left unknown;
 - each entry dropped as `over`, with its `why`; each `unbacked` exception, with what was answered; and `<n> entries of another specs repository, or of decisions this one does not know, left as they are` where `unknown` is not empty;

@@ -18,6 +18,7 @@ runs a fix cycle and re-reviews once.
 
 - **PRD path** — absolute path to the PRD's `prd.md`. Required; if absent, stop and report.
 - **Base** — optional: absolute path to the archived copy of the PRD this one was updated or overwritten from. Where given, check the ids against it (Identifier integrity, below).
+- **`Settled`** (optional) — what the user has settled in this run: per line the item, the point and their answer. Raise nothing only to reopen one; a contradiction, a departure from a Rule or a broken rule of the format that such an answer causes is a finding at its own severity, and names the answer.
 - **Profile** — `lean | hybrid | full`. Review the spine + any adapt-in sections the profile requires or that are actually present; never flag a cluster the profile legitimately omits.
 - **Rows** — optional: absolute path to a file of the requirement rows a BRD slice builds, each with its `[BR#n]`, its text and, where one was read, what of the passage in the customer's document is that row's own. A sentence it leaves to another row is that row's: ask nothing for it here, unless it plainly goes on with this one. Read the file with the Read tool, and check the PRD against it (*Every requirement row delivered or named*, below).
 - **Register** — optional, with `Rows`: absolute path to the slice's `decisions.md`, or to a copy of it as the default branch holds it, whose decisions amend those rows; then the ids of any records that count as absent, read as though the file did not hold them.

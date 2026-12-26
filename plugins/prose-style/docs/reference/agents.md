@@ -13,9 +13,9 @@ This plugin bundles two agents, dispatched with `subagent_type: "prose-style:<na
 
 It applies the `suggestion` each violation carries and never re-derives a rule, so an overlay's override reaches the fix unchanged.
 
-**Fixed:** canonical-term swaps, deprecated terms, product-name casing, excluded words, single-word patronising deletions, spelling variants, wrong compounds, awkward contractions, number formatting and UI interaction verbs.
+**Fixed:** canonical-term swaps, deprecated terms, product-name casing, excluded words, single-word patronising deletions, spelling variants, wrong compounds, awkward contractions, number formatting, a missing comma before the *and* that closes a list of three or more like items, and UI interaction verbs. A quotation, a page's title in a link's text, code and a UI label are left as they stand. Where your style has no such comma, British or AP style for instance, turn the rule off in the [overlay](overlay.md): the baseline asks for it in either dialect.
 
-**Left for you:** passive voice, hedge words, wordiness, heading text, serial commas, date formats, structural grammar, trademark symbols, alt text, link text, sensory instructions and heading structure.
+**Left for you:** passive voice, hedge words, wordiness, heading text, any other serial comma, date formats, structural grammar, trademark symbols, alt text, link text, sensory instructions and heading structure.
 
 ## The violation schema
 

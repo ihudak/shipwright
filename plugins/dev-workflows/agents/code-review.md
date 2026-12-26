@@ -52,7 +52,7 @@ The caller passes a structured brief:
   **Diff** is an *evidence* input (hard stop — return the `Diff: unreadable at <path>` shape in
   `## Output` below: a `BLOCK` verdict whose single BLOCKER finding names the unreadable path and
   whose Summary states the review could not be performed; never re-derive the diff yourself),
-  **Plan**, `applicable_ard`, and
+  **Plan**, the files `ard_paths` names, and
   `applicable_spec` are *context* inputs (degrade to absent, and say so in the Summary).
 - **Scope** (optional, from `/implement`) — the part of the change this review covers, where `/implement` splits its review by the design's pieces. Absent — as from `/vuln` and `/upgrade`, and from every `/implement` review it does not split — the diff is the whole change. Its paths are the change's own files, read as any changed file is, and no input arrives through it as a path to read, so the read-failure contract does not reach it.
   - `piece <name> — files: <paths, comma-separated> — contract: <its Contract: items, comma-separated, or none>` — the diff holds one piece of the design: the files listed, the change's paths that the piece's `Files:` line matches, its tests among them where that line names them. Review those files in full on every dimension, reading beyond the diff as *Review method* step 2 says, and read any other file only to understand them. The `contract:` items are the piece's side of the contract the design fixes between the pieces: check that its files implement or call each item as the `## Interfaces / contracts` section of the `design.md` among **Spec-named tests**' files defines it, a departure being a Correctness finding graded by effect; where no such file can be read, the check stands down and the Summary says so. Where this piece's side and another's meet is still the overall review's. Locate each finding in a file the list names — an `AD#N` violation under dimension 9 among them — save a fix's second site, `also at path:line` (*Collect findings*); name a defect you meet outside them in `### Declined to judge` as the overall review's; judge only the plan steps (dimension 1) and the Plan's Review focus lines (dimension 4) whose work lies in those files, since the overall review judges every one of them; and under dimension 11 test only the claims about those files.
@@ -65,8 +65,8 @@ The caller passes a structured brief:
 
 Refuse to review without a diff - ask the caller to produce one.
 
-- **`applicable_ard`** (optional) — the resolved ARD `AD#N` invariants, passed only by `/implement` (keyed mode) and `/fix` (keyed runs) when an ARD exists. Absent for `/vuln`, `/upgrade`, `/implement` direct mode, a keyless `/fix`, and when no ARD exists — in which case the conditional ARD-conformance dimension (below) does not apply and is not mentioned.
-- **`ard_deviations`** (optional, from `/implement` and `/fix`) — each `- ARD deviation:` line the run has recorded, which only `/implement` does, and each one its Epic, specification or design records, marked `(recorded in <file name>)`, verbatim, one per line, one ticked `- [x]` and not ` — adopted in Version <N>` recording a departure that has ended, and so none: dimension 9 reads a departure from an `AD#N` Rule as recorded only where one of these lines records it — or, where the caller passes none, where the `applicable_ard` artifact itself records it.
+- **`ard_paths`** and **`applicable_ard`** (optional, together) — the absolute path of each ARD file that applies and, under each, the ids of the `AD#N` decisions in it that bind this change, passed only by `/implement` (keyed mode) and `/fix` (keyed runs) when an ARD exists. Read each of those decisions in its file, at its heading, its Binds, Prevents and Rule word for word; one the list does not name binds nothing here. Absent for `/vuln`, `/upgrade`, `/implement` direct mode, a keyless `/fix`, and when no ARD exists — in which case the conditional ARD-conformance dimension (below) does not apply and is not mentioned.
+- **`ard_deviations`** (optional, from `/implement` and `/fix`) — each `- ARD deviation:` line the run has recorded, which only `/implement` does, and each one its Epic, specification or design records, marked `(recorded in <file name>)`, verbatim, one per line, one ticked `- [x]` and not ` — adopted in Version <N>` recording a departure that has ended, and so none: dimension 9 reads a departure from an `AD#N` Rule as recorded only where one of these lines records it — or, where the caller passes none, where an ARD file itself records it.
 - **`applicable_spec`** (optional) — the in-scope specification/design context, passed only by `/implement` (keyed mode) and `/fix` (keyed runs, read from the default branch) when a `specification.md`/`design.md` is in scope: `spec_paths` (absolute paths) + `in_scope_ids` (the in-scope `[Uxx]`/`[ACxx]`/`[TCxx]` list). Absent for `/vuln`, `/upgrade`, `/implement` direct mode, a keyless `/fix`, an `/implement` companion run (whose Epic's requirements are implemented in another repository), a piece review (**Scope**, above: the overall review alone traces requirements), and when no spec/design exists — in which case the conditional Spec/design-conformance dimension (below) does not apply and is not mentioned.
 - **Spec-named tests** (optional, from `/implement` alone) — the in-scope specification and design files, as absolute paths, comma-separated — on a piece review, also where its `contract:` items are defined (**Scope**, above). For each test the change adds or changes that is named after a test case or acceptance criterion of those files — within the files a **Scope** reviews in full where the brief gives one, a piece's `files:`, or an overall review's `only here` paths and any it reviews as one (**Piece reviews**) — ask whether it would fail if the behaviour it names broke. A test whose assertions hold whatever the code does — a double standing in for the very behaviour under test, an assertion on a value the test itself set — is a finding under dimension 7, graded by its effect (*Grade by effect*, Review method step 4). Reading those files for this makes no requirement trace: dimension 10 runs only where `applicable_spec` is given. A *context* input under the read-failure contract: a file that cannot be read degrades to absent — the tests named after its items are judged as dimension 7 judges any other — and the Summary names it.
 - **`claims_file`** (optional) — an absolute path to the change's own narrative: an agent's account
@@ -92,7 +92,8 @@ Refuse to review without a diff - ask the caller to produce one.
 
 ## Review method
 
-1. Read the diff end to end before reading any file in isolation.
+1. Read the diff end to end before reading any file in isolation — down to its line
+   `# Deleted files from here on`, where it has one: from there take the names, and search the text.
 2. For each changed file, open and read enough context around each hunk to
    judge the change in its surroundings. Do not trust the hunk alone.
 3. Check each of the eight dimensions below (plus the conditional ninth, tenth,
@@ -105,7 +106,7 @@ Refuse to review without a diff - ask the caller to produce one.
 4. Collect findings. Each finding has:
    - **Severity** - `BLOCKER`, `MAJOR`, `MINOR`, `NIT`
    - **Dimension** - one of the eleven below
-   - **Location** - `path:line` (use `path:start-end` for ranges); a finding whose fix spans two files — a helper copy's fold (*Helper copies*, Inputs) — names the first here and the second in its observation as `also at path:line`
+   - **Location** - `path:line` (use `path:start-end` for ranges); a finding whose fix edits a second file — a fix and its test, a static-analysis baseline, a helper copy's fold (*Helper copies*, Inputs) — names the first here and each other in its observation as `also at path:line`, since a fixer edits no file that only the suggestion names
    - **Observation** - what is wrong or risky
    - **Suggestion** - concrete, minimal fix
 
@@ -231,7 +232,10 @@ full review.
    transitive size, maintenance status; version range correctness.
 7. **Test adequacy** - are there tests? Do they cover the risky path (not just
    the happy path)? Are they deterministic? Mocks that hide real behaviour?
-   Missing regression test for the original bug / CVE? Where the brief gives
+   Missing regression test for the original bug / CVE? Does the change delete,
+   rename or skip a test? One whose removal the **Plan** does not name, or whose
+   behaviour still exists and is now untested, is a finding: read the text of
+   each deleted test file for it, below the *Deleted files* line too. Where the brief gives
    **Spec-named tests**, make its check (*Inputs*) here.
 8. **Rollback considerations** - how do we revert this? Reversible or not?
    Any irreversible side effects (data deletion, external calls, cache
@@ -241,7 +245,7 @@ full review.
    honor every `AD#N` `rule`? A violation with no recorded ARD-deviation → `BLOCKER`;
    with one → `MAJOR` flagged note. **Read the deviation where you can actually see
    it**: the `ard_deviations` list the caller passes in this dispatch, or, when the
-   caller passes none, a deviation recorded in the `applicable_ard` artifact itself —
+   caller passes none, a deviation recorded in an ARD file itself —
    never "the caller's report", which is written *after* this review returns and which
    this agent is never given. A dispatch that omits the field is treated as no
    deviations recorded, which is the conservative reading.

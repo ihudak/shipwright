@@ -56,6 +56,7 @@ The following violation categories can be auto-fixed with high confidence:
 | `Prose.Accessibility.ExcludedTerm` | Direct replacement | "master" (tech) → "primary" |
 | `Prose.Grammar.AwkwardContraction` | Expansion | "it'll" → "it will" |
 | `Prose.Formatting.NumberSpelling` | Numeral/word swap | "3 options" → "three options" |
+| `Prose.Formatting.SerialComma` | One comma added before *and* | "ingest, transform and query" → "ingest, transform, and query" |
 | `Prose.UI.ClickInsteadOfSelect` | Direct replacement | "click" → "select" |
 | `Prose.UI.NavigateInsteadOfGoTo` | Direct replacement | "navigate to" → "go to" |
 | `Prose.UI.LogInInsteadOfSignIn` | Direct replacement | "log in" → "sign in" |
@@ -64,6 +65,12 @@ The following violation categories can be auto-fixed with high confidence:
 A `Prose.WordList.Patronizing` fix is fixable **only** when the suggestion is a plain
 deletion of one word and the remaining sentence still starts with a capital letter and
 a verb. Anything else goes to the unfixable list.
+
+A `Prose.Formatting.SerialComma` fix is fixable **only** when the suggestion adds one comma before
+the *and* that closes a list, changes nothing else, no item of that list holds an *and* of its
+own, and the list has three items or more of one kind: in "two formats, SARIF and JSON" the names
+say what the formats are, and a comma would make them three things. A suggestion that says it in
+words counts. Anything else, a comma to take out among them, goes to the unfixable list.
 
 ## Unfixable categories (skip these)
 
@@ -74,7 +81,7 @@ a verb. Anything else goes to the unfixable list.
 | `Prose.VoiceTone.Wordy` | Condensing a phrase is a rewrite, not a swap |
 | `Prose.Formatting.HeadingCase` | Heading rewrites change link anchors and cross-references |
 | `Prose.Formatting.GerundHeading` | Same — heading text changes affect navigation and linking |
-| `Prose.Formatting.SerialComma` | Inserting commas in complex lists can introduce ambiguity |
+| `Prose.Formatting.SerialComma`, save the one case above | Inserting commas in complex lists can introduce ambiguity |
 | `Prose.Formatting.DateFormat` | Reformatting a date can change which date it means |
 | `Prose.Grammar.*` (except `AwkwardContraction`) | Structural — agreement, modifiers, and clause type need judgment |
 | `Prose.Terminology.TrademarkSymbol` | Adding a symbol requires knowing which mention is the first in context |
@@ -119,6 +126,8 @@ Before applying any replacement, verify:
 - The text is NOT part of a third-party product name. Skip if it is.
 - The text is NOT inside a bolded UI label — a label is a quotation of the product, and
   correcting it makes the documentation wrong. Skip if it is.
+- The text is NOT inside quotation marks, a block quote, or a link text that is the title of
+  a page. Skip if it is.
 - The replacement doesn't create a grammatically broken sentence. If unsure, skip.
 
 ### 5. Report

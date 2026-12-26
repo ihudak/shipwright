@@ -308,7 +308,7 @@ takes no part in the test. That section also fixes which findings are a supersed
 successors. The test is mechanical and the same for a `[VD#n]` and a `[CD#n]`: every superseded
 finding in the record's `evidence` carries a `prior_verdict` — the verdict it carried, kept on it
 when it was superseded (`workflows-core:grounding-format` §2) — and has at least one successor, and
-every successor carries that verdict and the superseded finding's own `horizon`, which superseding
+every successor carries that verdict — `AMENDED` and `REWRITTEN` being one between two absence findings (`workflows-core:grounding-format` §3) — and the superseded finding's own `horizon`, which superseding
 leaves as it stood, and no `unprovable` outcome that finding did not carry — on a requirement reworded
 since, that verdict being `CONFIRMED` besides. A finding carrying no `prior_verdict`, superseded before the field existed,
 confirms nothing, and nor does one no successor answers: "every successor" is not read as true of

@@ -12,7 +12,9 @@ A long command such as `/specify` or `/design` asks many questions, and most of 
 - **`off`**: every question reaches you again.
 - **`status`**: whether it is on, how many answers it has taken, and the file that lists them.
 
-It is off until you type this. It holds for one session: another session is not touched, and after `/clear` it is off again. So type it first in each session that should run on its own, and then the command:
+It is off until you type this. It holds for one session, and **it is still on when you come back to that session**, after a restart and with `claude --resume` or `--continue`, days later too: `status` tells you, `off` ends it. No other session is touched. After `/clear` you are in a new one, and so you are in a copy made with `/branch` or `--fork-session`: there it is off.
+
+So type it first in each session that should run on its own, and then the command:
 
 ```
 /workflows-core:answer-recommended
@@ -31,6 +33,7 @@ It answers only where each question of the dialog has **exactly one** recommende
 - where the recommendation is to stop, or to cancel — as where a newer version of a document waits on a branch that is not merged, or where [a document holds what looks like a secret](../reference/environment.md#a-question-about-what-a-commit-adds);
 - before something is deleted, replaced, archived, stashed, reverted or merged, and before a finding is overridden;
 - where the answer says that you did or found something, or records that you accepted something;
+- to confirm a summary of what the run did or is about to write;
 - to confirm what your customer answered, before `/brd-reconcile` records it as their decision;
 - for each decision of your team in `/brd-interview`, its table and its closing list among them, since the register goes to your customer; and where `/brd-intake` takes two of their requirements for one;
 - before a review that ended in BLOCK is passed after all;
@@ -59,7 +62,7 @@ Automatic answers: 48 taken for you in session a7a0c745, listed in specification
 
 - **A session that was killed**, with its container for instance: the next run on the same PRD lists its answers too, where it runs on the same machine, or in a container with the same home folder, and within a week. Later than that they stay in the file under `~/.claude` that the next point names.
 - **A run with no folder in the specs repository**, as `/vuln` without a key: its answers stay on the machine, in `~/.claude/dev-workflows/answer-recommended/<session>.md`, and the end of the run says so. The next run of that session that has a folder lists them.
-- **Where the run keeps a record of its decisions**, as `/specify` and `/design` do in their session files, Claude is told to write `(auto)` behind each decision that rests on such an answer.
+- **Where the run keeps a record of its decisions**, as `/specify` and `/design` do in their session files, Claude is told to write `(auto)` behind each decision that rests on such an answer. Where a question or a report names one later, it says *taken automatically*, never that you confirmed it.
 
 That file under `~/.claude` holds each answer from the moment it is taken; `status` names it. It goes after 30 days, when a session next switches this on, and only if each answer in it is in the specs repository.
 

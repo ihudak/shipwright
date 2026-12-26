@@ -1,13 +1,13 @@
 ---
 name: waiting-versions
-description: Runs workflows-core's waiting-versions.py for a command — names the branches with a newer version of a document it builds on (look), a folder's first PRD, ARD or specification (first), or a change to a document it writes (pending), and says what it prints and asks. Called by commands only, not by any agent.
+description: Runs workflows-core's waiting-versions.py for a command — names the branches with a newer version of a document it builds on (look), a folder's first PRD, ARD or specification (first), or a change to a document it writes (pending), says what it prints and asks, and lists what other runs left for this one (asked). Called by commands only, not by any agent.
 user-invocable: false
 allowed-tools: Bash, Skill, AskUserQuestion, Read
 ---
 
 # waiting-versions — a newer version of a document waits on a branch, and the run says so
 
-A run reads a document as the default branch holds it, so it builds on the version before the last while the last one's pull request is open. `look` finds such a version and words what you print, ask and stop on. `first` finds a first document that another branch holds already, `pending` any change to a document that no merge has carried. The sentence that calls this skill names one of the three, right after the call, whose argument stays empty: with another argument this whole text comes again. `${CLAUDE_PLUGIN_ROOT}/scripts/waiting-versions.py` computes each. **Where the call brings no more than a line or a note, this text stands in this conversation already: do again what it says, the asking of `origin` included.**
+A run reads a document as the default branch holds it, so it builds on the version before the last while the last one's pull request is open. `look` finds such a version and words what you print, ask and stop on. `first` finds a first document that another branch holds already, `pending` any change to a document that no merge has carried, and `asked` what other runs left for yours. The sentence that calls this skill names one of the four, right after the call, whose argument stays empty: with another argument this whole text comes again. `${CLAUDE_PLUGIN_ROOT}/scripts/waiting-versions.py` computes each. **Where the call brings no more than a line or a note, this text stands in this conversation already: do again what it says, the asking of `origin` included.**
 
 ## Ask `origin` first
 
@@ -39,6 +39,16 @@ Then, for the rest of a run that goes on, whether it asked or not:
 - **`docs`** — each `path` that waits, and its `branch`: `workflows-core:document-lineage` §6 step 3 ends a line by it.
 
 **Where no such file is there**, that stops nothing: print each line of `print`, put `ask.text` with `ask.choices` to the user in one `AskUserQuestion` call, each word for word, and on *Stop*, or where `ask` is null, print the entries of `stop.lines` and `stop.needs` and end the run as your command's *Ending early* ends a stop; on *Go on without it* the run goes on.
+
+## `asked`
+
+What other runs left for this one, where none of the documents it writes from says it: in the folder's open resume pointers, the notes of an Epic, the open questions of an ARD. It reads the checkout alone.
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/waiting-versions.py" asked --specs "${SPECS_PATH-}" --command /<name> --key <KEY> <flags>
+```
+
+`<KEY>` and `<flags>` are as your command's text gives them, a path as in *The call*. `items` holds each find: `in`, the file, `line`, null for a pointer's, and `text`; `more`, how many it leaves out; `unread`, each file it could not read: say both where there are any. **Hold each item against the document your run writes**, as it reads now. What that document states, delivers, declines or puts out of scope is met already, and is named in one line, `Asked for and met already: <in>: <text>`, never put to the user; an item that names your run and no work for it is dropped, and so is one whose work is another key's. The rest your command's text puts to the user once. On an exit other than 0 print the line on stderr and go on.
 
 ## `pending` and `first`
 

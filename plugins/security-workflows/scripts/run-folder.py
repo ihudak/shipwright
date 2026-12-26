@@ -10,14 +10,15 @@ Usage:
   run-folder.py log <folder> <text>
   run-folder.py fact <folder> <name> [--set <value>]
   run-folder.py dispatch <folder> <id> --area main|blind --agent <name> --agent-file <path> --model <id>
-                --input <file|-> [--attach <path relative to the folder>]... [--redo]
-  run-folder.py done <folder> <id> [--from <file|->] [--pin <name>=<value>]...
+                --input <file|-> [--attach <path in the folder>]... [--redo]
+  run-folder.py done <folder> <id> [--from <file|-> | --from-agent <agent id>] [--pin <name>=<value>]...
+  run-folder.py agent-return <agent id>... --to <file>
   run-folder.py gate <folder> <gate-id> --shown <file|->
-  run-folder.py gate-record <folder> <gate-id> --shown <file|-> --answer <text> [--keep-shown]
+  run-folder.py gate-record <folder> <gate-id> --shown <file|-> [--keep-shown] | --asked <shown> --answer <text>
   run-folder.py answers <folder> [--match <substring>]
-  run-folder.py put <folder> scratch/<path> --from <file|->
+  run-folder.py put <folder> scratch/<path> --from <file|-> | --from-agent <agent id>
   run-folder.py writer <folder> <id> --tree <dir> [--scope <rel>]... --agent <name> --agent-file <path>
-                --model <id> --input <file|-> [--attach <path relative to the folder>]... [--redo]
+                --model <id> --input <file|-> [--attach <path in the folder>]... [--redo]
   run-folder.py tree-note <folder> --tree <dir> [--scope <rel>]...
   run-folder.py effect <folder> <effect-id> start|done|state
   run-folder.py stale <folder> [--agent <name>=<file>]... [--model <name>=<id>]...
@@ -82,6 +83,18 @@ up to date after an edit or commit the command made itself. `writer` takes the l
 where it dispatches. --command and --key are limited to
 [A-Za-z0-9._-]. A value of --args, --set or --answer, and a log text, may be one flag-shaped token.
 
+Nothing that stands in a file is typed out again. `dispatch` and `writer` save the input and print, as `prompt`, the one
+line to hand an agent that holds Read (agent_reads): it names that file. It is null for an agent that holds none and for a
+dispatch in `blind`, whose agent may open no file of the folder but those its command names; the input is then the prompt.
+`done --from-agent` takes an agent's return, word for word, out of that agent's own transcript (last_return), and prints
+its length and how it opens, so that a wrong text shows. It exits 3 with nothing written where this session has no
+transcript of that agent, where the transcript shows no return, or where no message the agent was sent names the input this
+dispatch was handed by. So does every `done` handed the agent's own definition file for its return.
+`put --from-agent` keeps the return of an agent no dispatch records in the same way, and `agent-return` is the same look for a run with no folder, or for a file a run hands on: it writes the returns of the agents
+named, in that order, an empty line between two, into a new or an empty file, or, where one of them is not there, none.
+
+`gate` prints `shown`, the SHA-256 of the text it was handed, by which `gate-record --asked` names that text.
+
 The snapshot is read through git-read.py's inert read (workflows-core:read-only-repos section 9; the copy beside this
 script), which runs no program the tree's configuration names and leaves its index as it is; where that read cannot be
 made, the call exits 2 and records nothing. The other git calls, `rev-parse` for a repository's root and
@@ -95,6 +108,7 @@ import argparse
 import contextlib
 import datetime
 import fcntl
+import glob
 import hashlib
 import importlib.util
 import io
@@ -129,6 +143,13 @@ GIT_TIMEOUT = 5
 # past this many attempts it stops with exit 2 rather than spin.
 LOCK_ATTEMPTS = 5
 DELIMITER_STEM = "RUN_FOLDER_EOF_"
+PROMPT = ("Your prompt is the text of the file %s, which holds whole what your caller asks. Read that file to its end "
+          "before anything else, in parts where one read does not hold it, and act on it; no limit your instructions set on "
+          "the files you read covers it. Where you cannot read it, say so and do nothing else.")
+HANDBACK = "SubagentHandback"  # the tool by which a subagent delivers its report, where Claude Code gives it one
+# What may reach an agent after its report without asking it for another: a background task's end, another agent's message.
+NOT_ASKED = ("task-notification", "peer")
+RETURN_WAIT = (0, 0.5, 1, 1.5)  # seconds before each look: a transcript can land a moment after the agent's reply
 
 
 class CannotRun(Exception):
@@ -733,12 +754,15 @@ def check_name(value, what):
 
 
 def attach_files(folder, attach):
-    """[(relative path, sha256)] sorted by path, for run-folder files named relative to the folder."""
+    """[(relative path, sha256)] sorted by path, for run-folder files named relative to the folder or, as `put` prints
+    them, by an absolute path in it."""
     base = os.path.realpath(folder)
     found = {}
     for rel in attach:
         norm = os.path.normpath(rel)
-        if os.path.isabs(rel) or norm == ".." or norm.startswith(".." + os.sep):
+        if os.path.isabs(rel):
+            norm = os.path.relpath(os.path.join(os.path.realpath(os.path.dirname(norm)), os.path.basename(norm)), base)
+        if norm == ".." or norm.startswith(".." + os.sep):
             raise CannotRun("--attach must be a path inside the run folder: " + rel)
         full = os.path.realpath(os.path.join(base, norm))
         if not full.startswith(base + os.sep) or not os.path.isfile(full):
@@ -759,6 +783,195 @@ def make_fingerprint(content, agent_sha, model):
 
 def area_path(folder, area, kind, did):
     return os.path.join(folder_path(folder), area, kind, did + ".md")
+
+
+def frontmatter(definition):
+    """The lines between an agent definition's two `---`, or none where it has no such head."""
+    lines = definition.decode("utf-8", "replace").splitlines()
+    if lines[:1] != ["---"] or "---" not in lines[1:]:
+        return []
+    return lines[1:lines.index("---", 1)]
+
+
+def agent_reads(definition):
+    """Whether the agent this definition file makes holds the Read tool: its `tools:` name it, or it has none, which
+    grants every tool. A file with no frontmatter is no definition, and answers no."""
+    head = frontmatter(definition)
+    for i, line in enumerate(head):
+        if line.startswith("tools:"):
+            listed = [line[len("tools:"):]]
+            for more in head[i + 1:]:
+                if not more.startswith((" ", "-")):
+                    break
+                listed.append(more)
+            return re.search(r"(?<![\w-])Read(?![\w-])", " ".join(listed)) is not None
+    return bool(head)
+
+
+def prompt_for(area, definition, input_path):
+    return PROMPT % input_path if area == "main" and agent_reads(definition) else None
+
+
+def handed_input(folder, did):
+    """What a message to the agent of <did> has to hold, one of them: the path of the input it was handed by, or that input
+    itself, typed as the prompt where the agent could not read the file. None where the prompt was the input from the start.
+    It is read before the lock is taken, and a folder or a record that cannot be read is left for `done` to report."""
+    try:
+        run = load_run(folder)
+    except CannotRun:
+        return None
+    rec = (run.get("dispatches") or {}).get(did) or (run.get("writers") or {}).get(did)
+    if not isinstance(rec, dict) or not rec.get("by_path"):
+        return None
+    path = area_path(folder, "main", "inputs", did)
+    try:
+        return path, read_input(path).decode("utf-8", "replace").strip() or path
+    except CannotRun:
+        return path, path
+
+
+def last_return(path, handed=None):
+    """What the subagent whose transcript is <path> last returned, or None where it shows no return -- or, <handed> given,
+    where no message the agent was sent holds one of its texts.
+
+    The transcript is JSON lines: one record for each block of a message, each carrying the message's id and its
+    stop_reason, and one for each tool result and each message the agent is sent. A report handed back through HANDBACK
+    is the return once its result stands there and is no error, and stays it whatever the agent says after it, since text
+    written then is delivered to nobody; a message that asks for more takes it back, and the next report is the return.
+    Where nothing in the transcript offers the agent that tool, the return is the text of its last message, all its
+    blocks, that message having ended by itself and nothing following it. An error Claude Code wrote as a message is none,
+    nor is a message cut at its length; and a transcript with a line that does not parse shows none, since that line can
+    hold a part of the return. Read off the transcripts of Claude Code 2.1.310 to 2.1.356: some
+    agents write text after the report they handed back, most on a background task's end, which a reader of the last text
+    would take. Where no such tool was offered, a text that follows such a waking cannot be told from the report, and the
+    transcript shows none."""
+    back, text, calls, offered, mid, said, met = None, None, {}, False, None, [], handed is None
+    woken = over = False
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            if not line.strip():
+                continue
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                return None
+            if not isinstance(rec, dict):
+                continue
+            message = rec.get("message") if isinstance(rec.get("message"), dict) else {}
+            blocks = message.get("content")
+            blocks = [{"type": "text", "text": blocks}] if isinstance(blocks, str) else blocks
+            blocks = [b for b in blocks if isinstance(b, dict)] if isinstance(blocks, list) else []
+            if rec.get("type") == "assistant":
+                if mid is None or message.get("id") != mid:
+                    mid, said = message.get("id"), []
+                for b in blocks:
+                    if b.get("type") == "text" and isinstance(b.get("text"), str):
+                        said.append(b["text"])
+                    elif b.get("type") == "tool_use" and b.get("name") == HANDBACK and isinstance(b.get("input"), dict):
+                        calls[b.get("id")] = b["input"].get("message")
+                over = message.get("stop_reason") not in (None, "tool_use")  # the turn ended, whole or not
+                whole = message.get("stop_reason") in ("end_turn", "stop_sequence")
+                made_up = rec.get("isApiErrorMessage") or message.get("model") == "<synthetic>"
+                text = "\n".join(said) if whole and not made_up else None
+                continue
+            answered = [b for b in blocks if b.get("type") == "tool_result"]
+            if not answered and HANDBACK in line:
+                offered = True
+            if rec.get("type") != "user":
+                continue
+            origin = rec.get("origin") if isinstance(rec.get("origin"), dict) else {}
+            woken = woken or over and not answered and origin.get("kind") in NOT_ASKED
+            text = None
+            for b in answered:
+                if b.get("tool_use_id") in calls and not b.get("is_error"):
+                    back = calls[b["tool_use_id"]]
+            if not answered and origin.get("kind") not in NOT_ASKED:
+                back, woken, over = None, False, False
+                met = met or any(h in str(b.get("text")) for b in blocks for h in handed)
+    found = (back if calls or offered else None if woken else text) if met else None
+    return found if isinstance(found, str) and found.strip() else None
+
+
+def agent_return(agent, session, handed=None):
+    """The return of this session's subagent <agent>, read from
+    <config>/projects/<any>/<session>/subagents/agent-<agent>.jsonl, <config> being CLAUDE_CONFIG_DIR, else ~/.claude."""
+    def none(why):
+        return MissingResult("no return of agent %s to take: %s" % (agent, why))
+    if not re.match(r"^[A-Za-z0-9_-]+\Z", agent):
+        raise none("that is no agent's id")
+    if not session:
+        raise none("CLAUDE_CODE_SESSION_ID is not set")
+    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    where = os.path.join(glob.escape(config), "projects", "*", glob.escape(session), "subagents", "agent-%s.jsonl" % agent)
+    why = "this session has no transcript of it"
+    for seconds in RETURN_WAIT:
+        time.sleep(seconds)
+        found = glob.glob(where)
+        if len(found) > 1:
+            raise none("it has %d transcripts" % len(found))
+        if found:
+            try:
+                text = last_return(found[0], handed)
+            except OSError as e:
+                raise none("its transcript cannot be read: %s" % e)
+            if text is not None:
+                return text
+            why = "its transcript shows none" + (" to a prompt that names %s" % handed[0] if handed else "")
+    raise none(why)
+
+
+def return_bytes(text):
+    return (text + ("" if text.endswith("\n") else "\n")).encode("utf-8", "replace")
+
+
+def opening(text):
+    return " ".join(text[:2000].split())[:160]
+
+
+def cmd_agent_return(a):
+    if os.path.islink(a.to) or os.path.lexists(a.to) and not (os.path.isfile(a.to) and os.path.getsize(a.to) == 0):
+        raise CannotRun("--to must name a new or an empty file: " + a.to)
+    if len(set(a.agents)) < len(a.agents):
+        raise CannotRun("agent-return names one agent twice")
+    texts = [agent_return(agent, session_id()) for agent in a.agents]
+    try:
+        with open(a.to, "wb") as fh:
+            fh.write(("\n\n".join(t.rstrip("\n") for t in texts) + "\n").encode("utf-8", "replace"))
+    except OSError as e:
+        raise CannotRun("cannot write %s: %s" % (a.to, e))
+    emit({"written": a.to, "returns": [{"agent": agent, "bytes": len(t.encode("utf-8", "replace")), "opens": opening(t)}
+                                       for agent, t in zip(a.agents, texts)]})
+    return 0
+
+
+def checked_return(data, rec, did):
+    """<data>, handed as the return of <did>, unless it is the agent's own definition file."""
+    named = any(re.match(r"name:\s*[\"']?%s[\"']?\s*\Z" % re.escape(str(rec.get("agent"))), x) for x in frontmatter(data))
+    if named or sha256_bytes(data) == rec.get("agent_sha"):
+        raise MissingResult("what was handed as the return of %s is the definition file of its agent, %s"
+                            % (did, rec.get("agent")))
+    return data
+
+
+def take_result(a, rec, path):
+    """Put the return `done` was handed at <path>, and give what `done` prints; exit 3 where no return stands there."""
+    said = {"recorded": True}
+    if a.returned is not None:
+        data = return_bytes(a.returned)
+        said.update(bytes=len(data), opens=opening(a.returned))
+    elif a.from_ is not None:
+        data = read_input(a.from_)
+    else:
+        data = None
+    if data is not None:
+        checked_return(data, rec, a.id)
+        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+        write_bytes_atomic(path, data)
+    if not os.path.isfile(path) or os.path.getsize(path) == 0:
+        raise MissingResult("no result file (or an empty one) for %s: %s" % (a.id, path))
+    if data is None:
+        checked_return(read_input(path), rec, a.id)
+    return said
 
 
 NONCE_HEX = 12
@@ -783,7 +996,8 @@ def cmd_dispatch(a):
     folder = folder_path(a.folder)
     input_bytes = read_input(a.input)
     attached = attach_files(folder, a.attach or [])
-    agent_sha = sha256_bytes(read_input(a.agent_file))
+    definition = read_input(a.agent_file)
+    agent_sha = sha256_bytes(definition)
     content = content_digest(input_bytes, attached)
     fp = make_fingerprint(content, agent_sha, a.model)
     input_path = area_path(folder, a.area, "inputs", a.id)
@@ -817,12 +1031,13 @@ def cmd_dispatch(a):
                 os.unlink(old)
             except FileNotFoundError:
                 pass
+    prompt = prompt_for(a.area, definition, input_path)
     run.setdefault("dispatches", {})[a.id] = {
         "fingerprint": fp, "content": content, "agent": a.agent, "agent_sha": agent_sha,
-        "model": a.model, "area": a.area, "result": rel}
+        "model": a.model, "area": a.area, "result": rel, "by_path": prompt is not None}
     save_run(folder, run)
     append_progress(folder, "dispatch %s made" % a.id)
-    emit({"action": "dispatch", "input": input_path, "result": result_path, "fingerprint": fp})
+    emit({"action": "dispatch", "input": input_path, "prompt": prompt, "result": result_path, "fingerprint": fp})
     return 0
 
 
@@ -844,16 +1059,11 @@ def cmd_done(a):
     result_path = recorded_result(folder, rec, a.id)
     if result_path is None:
         raise CannotRun("the dispatch of %s names no result file; dispatch it again" % a.id)
-    if a.from_ is not None:
-        data = read_input(a.from_)
-        os.makedirs(os.path.dirname(result_path), mode=0o700, exist_ok=True)
-        write_bytes_atomic(result_path, data)
-    if not os.path.isfile(result_path) or os.path.getsize(result_path) == 0:
-        raise MissingResult("no result file (or an empty one) for %s: %s" % (a.id, result_path))
+    said = take_result(a, rec, result_path)
     run.setdefault("results", {})[a.id] = dict(rec, done=now_iso(), pins=pins)
     save_run(folder, run)
     append_progress(folder, "done %s" % a.id)
-    emit({"recorded": True})
+    emit(said)
     return 0
 
 
@@ -968,7 +1178,8 @@ def cmd_writer(a):
     folder = folder_path(a.folder)
     input_bytes = read_input(a.input)
     attached = attach_files(folder, a.attach or [])
-    agent_sha = sha256_bytes(read_input(a.agent_file))
+    definition = read_input(a.agent_file)
+    agent_sha = sha256_bytes(definition)
     content = content_digest(input_bytes, attached)
     fp = make_fingerprint(content, agent_sha, a.model)
     rec = (run.get("writers") or {}).get(a.id)
@@ -1008,7 +1219,10 @@ def cmd_writer(a):
     before, notes = snapshot_scope(top, scope)
     rel = "main/results/%s.%s.md" % (a.id, uuid.uuid4().hex[:NONCE_HEX])
     path = os.path.join(folder, *rel.split("/"))
-    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    input_path = area_path(folder, "main", "inputs", a.id)
+    for d in (os.path.dirname(input_path), os.path.dirname(path)):
+        os.makedirs(d, mode=0o700, exist_ok=True)
+    write_bytes_atomic(input_path, input_bytes)
     if receipt is not None:
         try:
             os.unlink(receipt)
@@ -1016,13 +1230,14 @@ def cmd_writer(a):
             pass
     if a.id in run.get("kept", []):
         run["kept"] = [k for k in run["kept"] if k != a.id]
+    prompt = prompt_for("main", definition, input_path)
     run.setdefault("writers", {})[a.id] = {
         "fingerprint": fp, "content": content, "agent": a.agent, "agent_sha": agent_sha, "model": a.model,
         "area": "main", "result": rel, "tree": real, "scope": scope, "before": before, "notes": notes, "state": "started",
-        "at": now_iso()}
+        "at": now_iso(), "by_path": prompt is not None}
     save_run(folder, run)
     append_progress(folder, "writer %s made" % a.id)
-    emit({"action": "dispatch", "receipt": path})
+    emit({"action": "dispatch", "input": input_path, "prompt": prompt, "receipt": path})
     return 0
 
 
@@ -1034,12 +1249,7 @@ def finish_writer(a, run, rec):
     real, top = tree_root(rec.get("tree"))
     if a.pin:
         raise CannotRun("--pin is for a dispatch's result, not a writer's")
-    if a.from_ is not None:
-        data = read_input(a.from_)
-        os.makedirs(os.path.dirname(receipt), mode=0o700, exist_ok=True)
-        write_bytes_atomic(receipt, data)
-    if not os.path.isfile(receipt) or os.path.getsize(receipt) == 0:
-        raise MissingResult("no receipt file (or an empty one) for %s: %s" % (a.id, receipt))
+    said = take_result(a, rec, receipt)
     before = rec.get("before") or {}
     after, _ = snapshot_scope(top, rec.get("scope") or [])
     wrote = {}
@@ -1050,7 +1260,7 @@ def finish_writer(a, run, rec):
     rec.update(state="done", wrote=wrote, done=now_iso())
     save_run(folder, run)
     append_progress(folder, "done %s (writer)" % a.id)
-    emit({"recorded": True})
+    emit(said)
     return 0
 
 
@@ -1077,14 +1287,20 @@ def cmd_gate(a):
     rec = run.get("gates", {}).get(a.id)
     shown = sha256_bytes(read_input(a.shown))
     answer = rec.get("answer") if isinstance(rec, dict) and rec.get("shown") == shown else None
-    emit({"answer": answer})
+    emit({"answer": answer, "shown": shown})
     return 0
 
 
 def cmd_gate_record(a):
     check_name(a.id, "gate id")
     run = load_for_write(a.folder)
-    shown_bytes = read_input(a.shown)
+    if a.asked is None:
+        shown_bytes = read_input(a.shown)
+        shown = sha256_bytes(shown_bytes)
+    elif a.keep_shown or not re.match(r"^[0-9a-f]{64}\Z", a.asked):
+        raise CannotRun("--asked takes what gate printed as shown, and --keep-shown the text itself, with --shown")
+    else:
+        shown = a.asked
     gates = run.setdefault("gates", {})
     prior = gates.get(a.id)
     seq = prior.get("seq") if isinstance(prior, dict) and isinstance(prior.get("seq"), int) else None
@@ -1095,7 +1311,7 @@ def cmd_gate_record(a):
         folder = folder_path(a.folder)
         os.makedirs(os.path.join(folder, "gates"), mode=0o700, exist_ok=True)
         write_bytes_atomic(os.path.join(folder, "gates", a.id + ".md"), shown_bytes)
-    gates[a.id] = {"shown": sha256_bytes(shown_bytes), "answer": a.answer, "at": now_iso(), "seq": seq,
+    gates[a.id] = {"shown": shown, "answer": a.answer, "at": now_iso(), "seq": seq,
                    "kept": bool(a.keep_shown)}
     save_run(a.folder, run)
     append_progress(a.folder, "gate %s answered" % a.id)
@@ -1127,7 +1343,7 @@ def cmd_put(a):
         raise CannotRun("put needs a file path under scratch/ with no '..': %r" % rel)
     load_for_write(a.folder)
     folder = folder_path(a.folder)
-    data = read_input(a.from_)
+    data = read_input(a.from_) if a.returned is None else return_bytes(a.returned)
     cur = folder
     for part in parts[:-1]:
         cur = os.path.join(cur, part)
@@ -1140,7 +1356,7 @@ def cmd_put(a):
         raise CannotRun("put cannot replace " + rel)
     write_bytes_atomic(target, data)
     append_progress(folder, "put %s" % rel)
-    emit({"path": target, "sha256": sha256_bytes(data)})
+    emit({"path": target, "sha256": sha256_bytes(data), **({} if a.returned is None else {"opens": opening(a.returned)})})
     return 0
 
 
@@ -1227,7 +1443,7 @@ def cmd_results(a):
 COMMANDS = {"open": cmd_open, "resume": cmd_resume, "discard": cmd_discard, "close": cmd_close,
             "phase": cmd_phase, "log": cmd_log, "fact": cmd_fact, "dispatch": cmd_dispatch,
             "done": cmd_done, "gate": cmd_gate, "gate-record": cmd_gate_record, "answers": cmd_answers, "put": cmd_put, "writer": cmd_writer, "tree-note": cmd_tree_note, "effect": cmd_effect,
-            "stale": cmd_stale, "keep": cmd_keep, "kept": cmd_kept, "results": cmd_results}
+            "stale": cmd_stale, "keep": cmd_keep, "kept": cmd_kept, "results": cmd_results, "agent-return": cmd_agent_return}
 
 
 # ---------------------------------------------------------------- selftest
@@ -1248,7 +1464,7 @@ def selftest():
 
         def env_for(home, session=None, xdg=None):
             env = {k: v for k, v in os.environ.items()
-                   if k not in ("XDG_STATE_HOME", "CLAUDE_CODE_SESSION_ID")}
+                   if k not in ("XDG_STATE_HOME", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR")}
             env["HOME"] = home
             env["GIT_CONFIG_GLOBAL"] = os.devnull
             env["GIT_CONFIG_NOSYSTEM"] = "1"
@@ -1284,7 +1500,7 @@ def selftest():
 
         CMD = "product-workflows.prd-ground"
 
-        def op(home, specs, session=None, key="MWC-001-01", args="a", extra=(), xdg=None, cwd=None):
+        def op(home, specs, session=None, key="ACME-001-01", args="a", extra=(), xdg=None, cwd=None):
             a = ["open", "--command", CMD, "--specs", specs, "--args", args, *extra]
             if key is not None:
                 a[3:3] = ["--key", key]
@@ -1333,14 +1549,14 @@ def selftest():
             run = json.loads(read(os.path.join(o["folder"], "run.json")))
             for k in ("command", "key", "identity", "args", "run_id", "started", "owner"):
                 expect(k in run, (k, sorted(run)))
-            expect(run["command"] == CMD and run["key"] == "MWC-001-01" and run["owner"] == "A" and run["args"] == "x y", run)
+            expect(run["command"] == CMD and run["key"] == "ACME-001-01" and run["owner"] == "A" and run["args"] == "x y", run)
             expect(run["run_id"], run)
 
         @case("run-key-shape")
         def _():
             home, specs = newdir("home"), repo()
             rc, o, _e = op(home, specs)
-            expect(re.match(r"^product-workflows\.prd-ground-MWC-001-01-[0-9a-f]{8}$", o["run_key"]), o["run_key"])
+            expect(re.match(r"^product-workflows\.prd-ground-ACME-001-01-[0-9a-f]{8}$", o["run_key"]), o["run_key"])
             rc, o, _e = op(home, specs, key=None)
             expect(re.match(r"^product-workflows\.prd-ground-[0-9a-f]{8}$", o["run_key"]), o["run_key"])
 
@@ -1370,14 +1586,14 @@ def selftest():
             home = newdir("home")
             root = os.path.join(home, ".local/state/ai-workflows/runs")
             ident = {"specs": raw}
-            key = make_run_key(CMD, "MWC-001-01", ident)
+            key = make_run_key(CMD, "ACME-001-01", ident)
             old = os.path.join(root, key)
             os.makedirs(old, mode=0o700)
             # a day old, well inside STALE_DAYS whenever the self-test runs: a fixed date ages past it and is pruned
             day_ago = (datetime.datetime.now(datetime.timezone.utc)
                        - datetime.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
             with open(os.path.join(old, "run.json"), "w", encoding="utf-8") as fh:
-                json.dump({"command": CMD, "key": "MWC-001-01", "run_key": key, "identity": ident, "args": "a",
+                json.dump({"command": CMD, "key": "ACME-001-01", "run_key": key, "identity": ident, "args": "a",
                            "run_id": "r1", "started": day_ago, "updated": day_ago,
                            "owner": "A", "last_phase": None, "facts": {}}, fh)
             # while its run.json holds the URL with its user part or its query, open says so in credential_line, naming that file
@@ -1407,7 +1623,7 @@ def selftest():
                 folders = []
                 for token in ("FAKE0000", "ROTATED1"):
                     ident = {"specs": "https://x-access-token:%s@git.example.com/org/specs.git" % token}
-                    key = make_run_key(CMD, "MWC-001-01", ident)
+                    key = make_run_key(CMD, "ACME-001-01", ident)
                     os.makedirs(os.path.join(root, key), mode=0o700)
                     folders.append((key, ident))
                 folders.sort()
@@ -1419,7 +1635,7 @@ def selftest():
                     stamps.reverse()
                 for (key, ident), stamp in zip(folders, stamps):
                     with open(os.path.join(root, key, "run.json"), "w", encoding="utf-8") as fh:
-                        json.dump({"command": CMD, "key": "MWC-001-01", "run_key": key, "identity": ident, "args": "a",
+                        json.dump({"command": CMD, "key": "ACME-001-01", "run_key": key, "identity": ident, "args": "a",
                                    "run_id": key, "started": started, "updated": stamp, "owner": "A",
                                    "last_phase": None, "facts": {}}, fh)
                 want = folders[0][0] if newest_first else folders[1][0]
@@ -1706,9 +1922,182 @@ def selftest():
                 fh.write("two")
             _rc, o3, _e = disp(home, f, "d1", inp, afile=af, attach=["scratch/diff.txt"])
             expect(o3["action"] == "dispatch", o3)
-            for bad in ("../x", "/etc/passwd", "scratch/missing.txt"):
+            # The absolute path `put` prints names the same file, through a link to the folder too.
+            link = os.path.join(newdir("link"), "runs")
+            os.symlink(os.path.dirname(f), link)
+            for same in (diff, os.path.join(link, os.path.basename(f), "scratch", "diff.txt")):
+                rc, o4, err = disp(home, f, "d1", inp, afile=af, attach=[same])
+                expect(rc == 0 and o4["fingerprint"] == o3["fingerprint"], (same, rc, err))
+            for bad in ("../x", "/etc/passwd", "scratch/missing.txt", f + "-other/x", os.path.join(f, "..", "x")):
                 rc, out, _e = disp(home, f, "d2", inp, afile=af, attach=[bad])
                 expect(rc == 2 and out is None, (bad, rc))
+
+        def definition(tools, name="v"):
+            return mkfile("---\nname: %s\nmodel: opus\n%s---\n\nRead it.\n" % (name, tools))
+
+        @case("prompt-names-the-input")
+        def _():
+            home = newdir("home")
+            f, inp = nr(home), mkfile("hello")
+            for i, (tools, area, by_path) in enumerate((
+                    ('tools: ["Glob", "Read"]\n', "main", True), ("tools: Read, Grep\n", "main", True),
+                    ("tools:\n  - Grep\n  - Read\n", "main", True), ("", "main", True),
+                    ('tools: ["Glob"]\ncolor: Read\n', "main", False), ('tools: ["mcp__x__Read", "Reader"]\n', "main", False),
+                    ('tools: ["Read"]\n', "blind", False))):
+                rc, o, err = disp(home, f, "d%d" % i, inp, area=area, afile=definition(tools))
+                expect(rc == 0 and o["prompt"] == (PROMPT % o["input"] if by_path else None), (tools, area, o, err))
+            rc, o, err = disp(home, f, "no-definition", inp, afile=mkfile("Read"))
+            expect(rc == 0 and o["prompt"] is None, (o, err))
+
+        def says(mid, *blocks, stop="tool_use", **more):
+            return dict({"type": "assistant", "message": {"id": mid, "stop_reason": stop, "content": list(blocks)}}, **more)
+
+        def words(text):
+            return {"type": "text", "text": text}
+
+        def calls(i, name=HANDBACK, **given):
+            return {"type": "tool_use", "id": i, "name": name, "input": given}
+
+        def answers(i, **more):
+            return {"type": "user", "message": {"content": [dict({"type": "tool_result", "tool_use_id": i}, **more)]}}
+
+        def sent(text, kind=None):
+            return dict({"type": "user", "message": {"content": text}}, **({"origin": {"kind": kind}} if kind else {}))
+
+        def transcript(path, *records):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("".join(json.dumps(r) + "\n" if isinstance(r, dict) else r for r in records))
+            return path
+
+        def subagents(home, session, project="-w"):
+            return os.path.join(home, ".claude", "projects", project, session, "subagents")
+
+        back = (says("m1", words("Done.")), says("m1", calls("t1", message="## Report\nline \u2014 two  ")), answers("t1"))
+
+        @case("return-from-a-transcript")
+        def _():
+            at = os.path.join(newdir("t"), "agent-a.jsonl")
+            offer = sent("Deliver it through %s." % HANDBACK)
+            late = (sent("a task ended", "task-notification"), says("m2", words("Noted."), stop="end_turn"))
+            report = "## Report\nline \u2014 two  "
+            for name, records, want in (
+                    ("handed back", (offer,) + back, report),
+                    ("what is said after it is no return", (offer,) + back + late, report),
+                    ("nor what is said at once", (offer,) + back + (says("m2", words("Bye."), stop="end_turn"),), report),
+                    ("asked for more, not yet answered", (offer,) + back + (sent("And this?", "coordinator"),), None),
+                    ("nor answered by text alone", (offer,) + back + (sent("And this?", "coordinator"),) + late[1:], None),
+                    ("the second report", (offer,) + back + (sent("And this?", "coordinator"), says("m3", calls("t3", message="2")),
+                                                             answers("t3")), "2"),
+                    ("a report refused", (offer,) + back[:2] + (answers("t1", is_error=True),), None),
+                    ("a report not yet taken", (offer,) + back[:2], None),
+                    ("waiting, with the tool on offer", (offer, says("m1", words("I wait."), stop="end_turn")), None),
+                    ("on offer in the list of tools", (sent("x"), {"type": "api-request-shape", "shape": {"tools": [{"name": HANDBACK}]}},
+                                                       says("m1", words("I wait."), stop="end_turn")), None),
+                    ("text, where no such tool is", (sent("x"), says("m1", words("I look.")), says("m1", calls("t1", "Read")), answers("t1"),
+                                                     says("m2", words("## Plan"), stop="end_turn"),
+                                                     says("m2", words("1. a"), stop="end_turn")), "## Plan\n1. a"),
+                    ("a text after a waking, where no such tool is", (sent("x"), says("m1", words("## Plan"), stop="end_turn")) + late, None),
+                    ("nor after two wakings", (sent("x"), says("m1", words("## Plan"), stop="end_turn")) + late + (
+                        late[0], says("m3", words("Nothing to do."), stop="end_turn")), None),
+                    ("nor after a peer's message", (sent("x"), says("m1", words("## Plan"), stop="end_turn"), sent("done", "peer")) + late[1:], None),
+                    ("a waking in the middle of the work", (sent("x"), says("m1", calls("t1", "Read")), answers("t1"), late[0],
+                                                            says("m2", words("## Plan"), stop="end_turn")), "## Plan"),
+                    ("nor after a message cut at its length", (sent("x"), says("m1", words("## Pl"), stop="max_tokens")) + late, None),
+                    ("nor after an error", (sent("x"), says("m1", words("API Error"), stop="stop_sequence", isApiErrorMessage=True)) + late, None),
+                    ("asked again, woken, then answered", (sent("x"), says("m1", words("## Plan"), stop="end_turn"), sent("And this?"),
+                                                           late[0], says("m2", words("2"), stop="end_turn")), "2"),
+                    ("asked again after a waking", (sent("x"), says("m1", words("## Plan"), stop="end_turn")) + late + (
+                        sent("And this?"), says("m4", words("2"), stop="end_turn")), "2"),
+                    ("a line cut short", (offer,) + back + ("{\"type\": \n",), None),
+                    ("still working", (sent("x"), says("m1", words("I look.")), says("m1", calls("t1", "Read"))), None),
+                    ("cut at its length", (sent("x"), says("m1", words("## Pl"), stop="max_tokens")), None),
+                    ("no stop yet", (sent("x"), says("m1", words("## Pl"), stop=None)), None),
+                    ("an error", (sent("x"), says("m1", words("API Error"), stop="stop_sequence", isApiErrorMessage=True)), None),
+                    ("asked again", (sent("x"), says("m1", words("a"), stop="end_turn"), sent("y")), None),
+                    ("nothing", (), None), ("no records", ("[]\n", "7\n", "\n"), None)):
+                got = last_return(transcript(at, *records))
+                expect(got == want, (name, got))
+            by_path = (sent([words("Your prompt is the text of the file /r/main/inputs/d1.md, which")]),) + back
+            expect(last_return(transcript(at, *by_path), ("/r/main/inputs/d1.md", "a brief")) == report, "its own input")
+            expect(last_return(at, ("/r/main/inputs/d2.md", "a brief")) is None, "another dispatch's agent")
+            expect(last_return(transcript(at, sent("a brief\nresult_path: x"), *back), ("/r/d1.md", "a brief")) == report, "typed")
+
+        @case("done-from-agent")
+        def _():
+            home = newdir("home")
+            f, inp, af = nr(home, "S"), mkfile("hello"), definition('tools: ["Read"]\n')
+            _rc, o, _e = disp(home, f, "d1", inp, afile=af, session="S")
+            at = subagents(home, "S")
+            transcript(os.path.join(at, "agent-a1.jsonl"), sent(o["prompt"]), *back)
+            rc, d, err = cli(["done", f, "d1", "--from-agent", "a1", "--pin", "c=1"], home, "S")
+            expect(rc == 0 and d == {"recorded": True, "bytes": 25, "opens": "## Report line \u2014 two"}, (rc, d, err))
+            expect(read(o["result"]) == "## Report\nline \u2014 two  \n", read(o["result"]))
+            expect(run_json(f)["results"]["d1"]["pins"] == {"c": "1"}, run_json(f)["results"])
+            # Nothing is recorded or written where there is no return to take: exit 3, which keeps the folder.
+            _rc, o, _e = disp(home, f, "d2", inp, afile=af, session="S")
+            transcript(os.path.join(at, "agent-a3.jsonl"), sent(o["prompt"]), *back)
+            transcript(os.path.join(subagents(home, "S", "-v"), "agent-a3.jsonl"), sent(o["prompt"]), *back)
+            transcript(os.path.join(subagents(home, "T"), "agent-a4.jsonl"), sent(o["prompt"]), *back)
+            before = snapshot(f)
+            for agent, session, why in (("a1", "S", "d2.md"), ("a3", "S", "2 transcripts"), ("a4", "S", "no transcript"),
+                                        ("../S/subagents/agent-a1", "S", "agent's id"), ("a1", None, "CLAUDE_CODE_SESSION_ID")):
+                rc, d, err = cli(["done", f, "d2", "--from-agent", agent], home, session)
+                expect(rc == 3 and d is None and why in err and len(err.strip().split("\n")) == 1, (agent, session, rc, d, err))
+            expect(snapshot(f) == before, "a refused return left a trace")
+            # An agent handed its input as its prompt is taken at its id; CLAUDE_CONFIG_DIR names the folder where it is set.
+            _rc, o, _e = disp(home, f, "d3", inp, afile=definition('tools: ["Glob"]\n'), session="S")
+            rc, d, err = cli(["done", f, "d3", "--from-agent", "a1"], home, "S")
+            expect(rc == 0 and d["bytes"] == 25, (rc, d, err))
+            rc, d, err = cli(["put", f, "scratch/tail/report.md", "--from-agent", "a1"], home, "S")
+            expect(rc == 0 and d["opens"].startswith("## Report line") and read(d["path"]) == "## Report\nline \u2014 two  \n", (rc, d, err))
+            rc, d, err = cli(["put", f, "scratch/tail/other.md", "--from-agent", "a9"], home, "S")
+            expect(rc == 3 and d is None and not os.path.exists(os.path.join(f, "scratch", "tail", "other.md")), (rc, d, err))
+            os.rename(os.path.join(home, ".claude"), os.path.join(home, "elsewhere"))
+            os.environ["CLAUDE_CONFIG_DIR"] = os.path.join(home, "elsewhere")
+            try:
+                expect(agent_return("a1", "S") == "## Report\nline \u2014 two  ", "CLAUDE_CONFIG_DIR")
+            finally:
+                del os.environ["CLAUDE_CONFIG_DIR"]
+
+        @case("agent-return")
+        def _():
+            home = newdir("home")
+            at = subagents(home, "S")
+            transcript(os.path.join(at, "agent-a1.jsonl"), sent("x"), *back)
+            transcript(os.path.join(at, "agent-a2.jsonl"), sent("x"), says("m1", words("## Plan\n"), stop="end_turn"))
+            to = mkfile("")
+            rc, d, err = cli(["agent-return", "a1", "a2", "--to", to], home, "S")
+            expect(rc == 0 and d == {"written": to, "returns": [{"agent": "a1", "bytes": 24, "opens": "## Report line \u2014 two"},
+                                                               {"agent": "a2", "bytes": 8, "opens": "## Plan"}]}, (rc, d, err))
+            expect(read(to) == "## Report\nline \u2014 two  \n\n## Plan\n", read(to))
+            twice = to + ".2"
+            rc, d, err = cli(["agent-return", "a1", "a1", "--to", twice], home, "S")
+            expect(rc == 2 and d is None and not os.path.exists(twice), (rc, d, err))
+            rc, d, err = cli(["agent-return", "a1", "--to", to], home, "S")
+            expect(rc == 2 and d is None and "empty" in err and read(to).endswith("## Plan\n"), (rc, d, err))
+            new = os.path.join(newdir("out"), "new.md")
+            rc, d, err = cli(["agent-return", "a1", "a9", "--to", new], home, "S")
+            expect(rc == 3 and d is None and "a9" in err and not os.path.exists(new), (rc, d, err))
+            os.symlink(mkfile(""), new)
+            rc, d, err = cli(["agent-return", "a1", "--to", new], home, "S")
+            expect(rc == 2 and read(new) == "", (rc, d, err))
+
+        @case("done-refuses-the-definition")
+        def _():
+            home = newdir("home")
+            f, inp, af = nr(home), mkfile("hello"), definition('tools: ["Read"]\n', "code-scanner")
+            _rc, o, _e = disp(home, f, "d1", inp, agent="code-scanner", afile=af)
+            newer = "---\nname: \"code-scanner\"\ndescription: x\n---\nanother release's\n"
+            for given in (read(af), newer):
+                rc, d, err = cli(["done", f, "d1", "--from", "-"], home, stdin=given.encode("utf-8"))
+                expect(rc == 3 and d is None and "definition" in err and not os.path.exists(o["result"]), (rc, d, err))
+            os.makedirs(os.path.dirname(o["result"]), exist_ok=True)
+            shutil.copy(af, o["result"])
+            rc, d, err = cli(["done", f, "d1"], home)
+            expect(rc == 3 and "results" in run_json(f) and "d1" not in run_json(f)["results"], (rc, d, err))
+            rc, d, err = cli(["done", f, "d1", "--from", "-"], home, stdin=b"---\nname: another\n---\nresult\n")
+            expect(rc == 0 and d == {"recorded": True}, (rc, d, err))
 
         @case("fingerprint-agent-and-model")
         def _():
@@ -1748,15 +2137,24 @@ def selftest():
             f = nr(home)
             shown, other = mkfile("question A"), mkfile("question B")
             rc, out, _e = cli(["gate", f, "g1", "--shown", shown], home)
-            expect(rc == 0 and out == {"answer": None}, (rc, out))
+            a, b = sha256_bytes(b"question A"), sha256_bytes(b"question B")
+            expect(rc == 0 and out == {"answer": None, "shown": a}, (rc, out))
             rc, out, _e = cli(["gate-record", f, "g1", "--shown", shown, "--answer", "Resume"], home)
             expect(rc == 0 and out == {}, (rc, out))
             rc, out, _e = cli(["gate", f, "g1", "--shown", shown], home)
-            expect(out == {"answer": "Resume"}, out)
+            expect(out == {"answer": "Resume", "shown": a}, out)
             rc, out, _e = cli(["gate", f, "g1", "--shown", other], home)
-            expect(out == {"answer": None}, out)
+            expect(out == {"answer": None, "shown": b}, out)
             rc, out, _e = cli(["gate", f, "g1", "--shown", "-"], home, stdin=b"question A")
-            expect(out == {"answer": "Resume"}, out)
+            expect(out == {"answer": "Resume", "shown": a}, out)
+            # The text is named by what `gate` printed, and an answer that opens with a dash is taken.
+            rc, out, _e = cli(["gate-record", f, "g2", "--asked", b, "--answer", "--none"], home)
+            expect(rc == 0 and out == {}, (rc, out))
+            rc, out, _e = cli(["gate", f, "g2", "--shown", other], home)
+            expect(out == {"answer": "--none", "shown": b}, out)
+            for bad in (["--asked", "question B"], ["--asked", b, "--keep-shown"], ["--asked", b, "--shown", other], []):
+                rc, out, _e = cli(["gate-record", f, "g3", *bad, "--answer", "x"], home)
+                expect(rc == 2 and out is None and "g3" not in run_json(f)["gates"], (bad, rc, out))
 
         @case("effect-states")
         def _():
@@ -2611,7 +3009,7 @@ def selftest():
             expect(rc == 0 and o["value"] == said == run_json(f)["facts"]["where"], (rc, o, err))
             shown = mkfile("which?")
             rc, o, err = cli(["gate-record", f, "g1", "--shown", shown, "--answer", said], home)
-            expect(rc == 0 and cli(["gate", f, "g1", "--shown", shown], home)[1] == {"answer": said}, (rc, o, err))
+            expect(rc == 0 and cli(["gate", f, "g1", "--shown", shown], home)[1]["answer"] == said, (rc, o, err))
             rc, o, err = cli(["log", f, said], home)
             expect(rc == 0 and "caf\u00e9 \\udce9\n" in read(os.path.join(f, "progress.md")), (rc, o, err))
             rc, o, err = cli(["open", "--command", CMD, "--specs", repo(), "--args", said], home)
@@ -2734,7 +3132,7 @@ def selftest():
         def _():
             # A call that takes a snapshot fails in one line that names the file, and records nothing; one that takes none runs.
             home, tree, alone = newdir("home"), gitrepo(), beside()
-            rc, o, err = cli(["open", "--command", CMD, "--key", "MWC-001-01", "--specs", repo(), "--args", "a"], home, script=alone)
+            rc, o, err = cli(["open", "--command", CMD, "--key", "ACME-001-01", "--specs", repo(), "--args", "a"], home, script=alone)
             expect(rc == 0 and o["state"] == "new", (rc, o, err))
             before = read(os.path.join(o["folder"], "run.json"))
             rc, w, err = wr(home, o["folder"], "w1", tree, mkfile("agent"), mkfile("brief"), script=alone)
@@ -2788,7 +3186,7 @@ def selftest():
 
 FREE_TEXT_OPTIONS = ("--args", "--set", "--answer")
 KNOWN_OPTIONS = FREE_TEXT_OPTIONS + (
-    "--command", "--key", "--specs", "--workdir", "--shown", "--from", "--area", "--agent", "--agent-file",
+    "--command", "--key", "--specs", "--workdir", "--shown", "--asked", "--from", "--from-agent", "--area", "--agent", "--agent-file",
     "--model", "--input", "--attach", "--ids", "--match", "--pin", "--tree", "--scope", "-h", "--help")
 
 
@@ -2851,14 +3249,21 @@ def main(argv):
     dn = sub.add_parser("done")
     dn.add_argument("folder")
     dn.add_argument("id")
-    dn.add_argument("--from", dest="from_")
+    given = dn.add_mutually_exclusive_group()
+    given.add_argument("--from", dest="from_")
+    given.add_argument("--from-agent")
     dn.add_argument("--pin", action="append")
+    ar = sub.add_parser("agent-return")
+    ar.add_argument("agents", nargs="+")
+    ar.add_argument("--to", required=True)
     for name in ("gate", "gate-record"):
         g = sub.add_parser(name)
         g.add_argument("folder")
         g.add_argument("id")
-        g.add_argument("--shown", required=True)
+        given = g.add_mutually_exclusive_group(required=True)
+        given.add_argument("--shown")
         if name == "gate-record":
+            given.add_argument("--asked")
             g.add_argument("--answer", required=True)
             g.add_argument("--keep-shown", action="store_true")
     an = sub.add_parser("answers")
@@ -2867,7 +3272,9 @@ def main(argv):
     pt = sub.add_parser("put")
     pt.add_argument("folder")
     pt.add_argument("rel")
-    pt.add_argument("--from", dest="from_", required=True)
+    given = pt.add_mutually_exclusive_group(required=True)
+    given.add_argument("--from", dest="from_")
+    given.add_argument("--from-agent")
     for name in ("writer", "tree-note"):
         w = sub.add_parser(name)
         w.add_argument("folder")
@@ -2899,6 +3306,9 @@ def main(argv):
     r.add_argument("--match")
     args = ap.parse_args(normalize_argv(argv))
     try:
+        if args.cmd in ("done", "put"):  # looked for before the lock is taken, since the look can wait
+            args.returned = None if args.from_agent is None else agent_return(
+                args.from_agent, session_id(), handed_input(args.folder, args.id) if args.cmd == "done" else None)
         if needs_lock(args):
             with write_lock(args.folder) as lock:
                 args.lock = lock

@@ -34,16 +34,18 @@ Every rule name in `escalation-rules`, with the part that holds it; `core` comes
 - `Findings a review leaves open — the offer to apply them` → `review`
 - `A decision a finding needs — one question per finding` → `review`
 - `Edits after a verdict that is not BLOCK — the unspent re-review` → `review`
+- `The read after a BLOCK's fix cycle` → `review`
 - `The read after the last review` → `review`
 - `An inline fix is read against what it overlaps` → `review`
-- `A finding left open that needs a decision is recorded in the artifact` → `review`
+- `A finding left open is recorded in the artifact` → `review`
 - `A BLOCK review's other findings — folded into its fix cycle` → `review`
-- `Review verdict BLOCK (unresolved after one fix cycle) — commands that fix inline` → `review`
-- `Manual fix notes — the run drafts them` → `review`
-- `Review verdict BLOCK (unresolved after one fix cycle) — /document` → `review`
-- `Review verdict BLOCK (unresolved after one fix cycle) — /epics` → `review`
 - `The offer to apply what a review leaves open` → `review`
 - ``A verdict that is not `BLOCK` spends neither`` → `review`
+- `A finding left open that needs a decision is recorded in the artifact` → `review`
+- `Review verdict BLOCK (unresolved after one fix cycle) — commands that fix inline` → `blocked`
+- `Manual fix notes — the run drafts them` → `blocked`
+- `Review verdict BLOCK (unresolved after one fix cycle) — /document` → `blocked`
+- `Review verdict BLOCK (unresolved after one fix cycle) — /epics` → `blocked`
 
 ## Parts of `escalation-rules`
 
@@ -54,3 +56,4 @@ Every rule name in `escalation-rules`, with the part that holds it; `core` comes
 - `branch-prefix`
 - `version-line`
 - `review` — needs `version-line`
+- `blocked`

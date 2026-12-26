@@ -319,8 +319,8 @@ def record(root, plan_path, check=False, specs=None):
     entries = [{k: v for k, v in e.items() if k != "specs"} for e in entries]  # the script says whose it is
     if not specs and any(isinstance(e.get("source"), str) and _of_specs(e["source"]) for e in entries + drop):
         raise Abort("--specs is needed: an entry of an ARD or a record says which specs repository it is of")
-    for n, e in enumerate(entries, 1):
-        why = _fault(e)
+    for n, e in enumerate(entries, 1):  # an older ledger can hold a refused statement: read, and never written again
+        why = _fault(e) or ("refused is a review's alone: this one is not-needed, its note the reason" if e["outcome"] == "refused" and not e["source"].endswith(" ARD review") else None)
         lost = [c for c in e.get("chapters", []) if c not in names] if not why else []
         if why or lost or (e["source"], e["digest"]) in seen:
             raise Abort("entry %d: %s" % (n, why or ("no file answers to %s" % lost[0] if lost else "given twice")))
@@ -1143,7 +1143,7 @@ def collect(specs, specs_ref, arch, arch_ref, heads=None):
         elif state == "unbacked" and e["outcome"] == "applied":
             if HOLDS not in e.get("note", ""):
                 out["unbacked"].append(dict(brief, chapters=e["chapters"]))
-        elif state == "reworded" or state in ("gone", "unbacked") and e["outcome"] != "applied" or state == "ticked" and e["outcome"] == "needs-adr":  # it says why nothing had to be written, and there is nothing left to say it of
+        elif state == "reworded" or state in ("gone", "unbacked") and e["outcome"] != "applied" and not (state == "gone" and e.get("chapters")) or state == "ticked" and e["outcome"] == "needs-adr":  # it says why nothing had to be written, and there is nothing left to say it of
             out["over"].append(dict(brief, why=why))
         elif state == "gone" and not (v.adr(e["source"]) in dead and v.adr(e["source"]) in cited):  # one a chapter cites is a stale citation
             out["orphans"].append({"source": e["source"], "digest": e["digest"], "text": e.get("text", ""), "chapters": e["chapters"], "why": why,
@@ -1848,17 +1848,18 @@ def selftest():
     @part
     def part_11(tmp):
         # what is left of a decision that is gone, and of a statement that moved
-        w = World(tmp, "left", dict({ARD_AT: doc(DEC, ("Contracts", "- One.\n- Two."), ("Open questions", "- [ ] radar: Redis not listed\n- [ ] radar: Kafka not listed"))}, **KB),
+        w = World(tmp, "left", dict({ARD_AT: doc(DEC, ("Contracts", "- One.\n- Two.\n- Four."), ("Open questions", "- [ ] radar: Redis not listed\n- [ ] radar: Kafka not listed"))}, **KB),
                   {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old."), "GLOSSARY.md": "# G\n\nTwo (ACME-17 ARD § Contracts).\n"})
         by = {i["text"]: i for i in w.out()["items"]}
-        w.record([ent(by["One."], "needs-adr", adr="ADR-0001"), ent(by["Two."], "applied", chapters=["GLOSSARY"]), ent(by["T1 — rule 1."], "not-needed", note="n"),
+        w.record([ent(by["One."], "needs-adr", adr="ADR-0001"), ent(by["Two."], "applied", chapters=["GLOSSARY"]), ent(by["T1 — rule 1."], "not-needed", note="n"), ent(by["Four."], "not-needed", note="the rest was refused", chapters=["GLOSSARY"]),
                   ent(by["radar: Redis not listed"], "applied", chapters=["GLOSSARY"]), ent(by["radar: Kafka not listed"], "applied", chapters=["GLOSSARY"])])
         check(w.out()["over"] == [] and w.out()["moved"] == [], "nothing is over yet: %r" % w.out()["over"])
         commit(w.sp, {ARD_AT: doc(DEC, ("Contracts", "- Three."), ("Edge cases & risks", "- Two."), ("Open questions", "- [x] radar: Redis not listed — settled by the architecture repository: GLOSSARY")),
                       "architecture/decisions/ACME-17-AD1.md": rid(1, "withdrawn")})
         out = w.out()
         check(sorted((o["source"], o["outcome"]) for o in out["over"]) == [("ACME-17 ARD § Contracts", "needs-adr"), ("ACME-17-AD1", "not-needed")], "entries that settle nothing any more: %r" % out["over"])
-        check(out["orphans"] == [] and [(o["source"], o["text"]) for o in out["unbacked"]] == [("ACME-17 ARD review", "radar: Kafka not listed")], "an exception whose review is gone is named, and nothing proposed: %r" % out["unbacked"])
+        check([(o["text"], o["chapters"]) for o in out["orphans"]] == [("Four.", ["GLOSSARY"])], "the rule of a decision refused in part stands in a chapter still: %r" % out["orphans"])
+        check([(o["source"], o["text"]) for o in out["unbacked"]] == [("ACME-17 ARD review", "radar: Kafka not listed")], "an exception whose review is gone is named, and nothing proposed: %r" % out["unbacked"])
         check([(m["was"], m["source"], m["chapters"]) for m in out["moved"]] == [("ACME-17 ARD § Contracts", "ACME-17 ARD § Edge cases & risks", ["GLOSSARY"])], "a statement whose citation names the section it left: %r" % out["moved"])
         m = out["moved"][0]
         w.record([ent(m, "applied", chapters=m["chapters"])], [{"source": m["was"], "digest": m["digest"]}] + [{"source": o["source"], "digest": o["digest"]} for o in out["over"]])
@@ -1901,11 +1902,12 @@ def selftest():
         for name, at, key in (("renamed", new, "ACME-17"), ("rekeyed", "specifications/PRD-NOVA-5-x/ard.md", "NOVA-5")):
             w = World(tmp, name, {ARD_AT: doc(DEC, ("Contracts", "- One.\n- Two."), ("Open questions", "- [ ] radar: Redis not listed"))}, {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old."), "GLOSSARY.md": "# G\n\nOne (ACME-17 ARD § Contracts).\n"})
             its = {i["text"]: i for i in w.out()["items"]}
-            w.record([ent(its["One."], "applied", chapters=["GLOSSARY"]), ent(its["Two."], "refused", note="n"), ent(its["radar: Redis not listed"], "refused", note="no")])
+            w.record([ent(its["One."], "applied", chapters=["GLOSSARY"]), ent(its["Two."], "not-needed", note="n"), ent(its["radar: Redis not listed"], "refused", note="no")])
+            check(w.record([ent(its["Two."], "refused", note="n")], land=False)[0] == 2, "refused is for a review alone")
             commit(w.sp, {ARD_AT: None, at: doc(DEC, ("Contracts", "- One.\n- Two."), ("Open questions", "- [ ] radar: Redis not listed"), key=key)})
             out = w.out()
             got = (cli("--arch", w.ar, "--arch-ref", "main", "--reviews", os.path.join(w.sp, at))[1] or {}).get("reviews", [{}])
-            check([(i["text"], (i["prior"] or {}).get("outcome")) for i in out["items"] if i["kind"] != "adr"] == [("One.", "applied"), ("Two.", "refused"), ("radar: Redis not listed", "refused")]
+            check([(i["text"], (i["prior"] or {}).get("outcome")) for i in out["items"] if i["kind"] != "adr"] == [("One.", "applied"), ("Two.", "not-needed"), ("radar: Redis not listed", "refused")]
                   and [r.get("outcome") for r in got] == [None] and [out[k] for k in ("orphans", "over", "unbacked", "moved")] == [[]] * 4, "%s: %r %r" % (name, out["items"], got))
     @part
     def part_15(tmp):

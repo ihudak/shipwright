@@ -22,7 +22,8 @@ The caller passes a structured brief:
 - **Classification** - `SIGNIFICANT` or `HIGH-RISK` (with the reason).
 - **Codebase summary** - file map, existing patterns, conventions (from an
   Explore agent or inventory step). For upgrade work, this includes the
-  component's inventory path(s) and any compat notes already gathered.
+  component's inventory path(s) and any compat notes already gathered. A claim
+  it marks `(unverified: …)` is read in the code before a step rests on it.
   Provided inline or as an absolute file path — `Read` the file first when
   given a path.
   On a read failure, follow the **read-failure contract** in
@@ -162,9 +163,11 @@ _or_ "none — checked"
   required vs nullable, an enum's values, a validation rule — never
   paraphrased or left to be looked up, because an implementer who does not
   find it invents its own; and, for a verification step, the command to run
-  and the output that means it passed, naming the tests that must fail or
-  pass — a total it states counts only this plan's own tests, since on
-  `/implement` `test-writer` adds tests to the same suites after the plan.
+  — any report file it writes, a coverage report say, named outside the
+  repository — and the output that means it passed, naming the tests that
+  must fail or pass: a total it states counts only this plan's own tests,
+  since on `/implement` `test-writer` adds tests to the same suites after the
+  plan's last code step and before the review.
   Before returning, re-read the plan for both failures: a line that decides nothing ("TBD", "add proper error
   handling", "handle edge cases", "similar to step N", a type or function that
   neither a step nor the codebase defines), and a step that writes out the

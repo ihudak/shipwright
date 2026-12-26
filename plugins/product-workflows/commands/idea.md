@@ -105,7 +105,7 @@ Usage: `/idea <KEY> [<prompt>|@<file>] [--deep] [--no-docs] [--docs <path>] [--g
    (§5.2, *The tests are read as the default branch holds the files*), never from the working tree,
    since that is the copy the stops of the runs the rows name read, and with no `Landed copy:` line.
    Where `<default-ref>` holds one of the two and the folder's copy differs from it, by
-   `workflows-core:phase-handoff` §3.2's *Worktree matches the ref* test — load `phase-handoff` whole for it (`Skill(skill: "workflows-core:reference", args: "phase-handoff")`) — a slice row holding no
+   `workflows-core:phase-handoff` §3.2's *Worktree matches the ref* test (`Skill(skill: "workflows-core:reference", args: "phase-handoff")`), a slice row holding no
    `prd.md` that names anything but `/create-prd` is followed by `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §5.2's *landing line*, read in that
    file and printed from that read; on a specs tree that is no git repository, or where
    `<default-ref>` does not exist, the files are read where they stand, the *not landed* row never
@@ -203,7 +203,8 @@ Classify what is left of `$ARGUMENTS` once **the Phase 0 key token — or the `@
    section's link test, whose answer `file` is an existing file. **Its answer `link` is a symbolic link the operator
    typed, and where the Read tool opens it, it is this run's source all the same**: the resolution
    line says that the path is a symbolic link, so this run reads the note and copies it nowhere, and
-   that giving the path of the file itself gets it copied too. A path it answers `none` for names nothing.
+   that giving the path of the file itself gets it copied too. A path it answers `none` for names nothing; one it
+   answers `pointer` for is a git-lfs pointer, whose text `git lfs pull` fetches. Case B, below, takes either.
 2. Otherwise → **prompt** (the argument text is the raw idea).
 
 **Words beside an `@<path>` that names a markdown file** do not make it another path: the file is the
@@ -221,7 +222,7 @@ types to disambiguate.
 
 **Confirm the classification — conditionally.** Per `workflows-core:escalation-rules` ("When a choice list fires"), a list is shown only where the answer genuinely varies. One case here does, Case B; the rest do not.
 
-**B — the argument is path-like but names no markdown file**: nothing is there, or what is there has no source suffix. An argument is path-like where it starts with `@`, `/`, `~/`, `./` or `../`; names a file that exists; ends in a source suffix; or holds no whitespace and either contains `/` or ends in any file extension. So *Support CI/CD pipelines for Node.js* is prose, and `My Vault/notes/dark mode.md` is a path. Without this gate it falls through precedence rule 2 to **prompt** and the path string itself becomes the raw idea text — a mistyped path, or a PDF's name, silently ingested as prose. Say which of the two it is, naming the path, then ask:
+**B — the argument is path-like but names no markdown file**: nothing is there, or what is there has no source suffix or is a git-lfs pointer. An argument is path-like where it starts with `@`, `/`, `~/`, `./` or `../`; names a file that exists; ends in a source suffix; or holds no whitespace and either contains `/` or ends in any file extension. So *Support CI/CD pipelines for Node.js* is prose, and `My Vault/notes/dark mode.md` is a path. Without this gate it falls through precedence rule 2 to **prompt** and the path string itself becomes the raw idea text — a mistyped path, or a PDF's name, silently ingested as prose. Say which it is, naming the path, then ask:
 ```
 choices: ["Re-enter the path (you'll be prompted) (Recommended)", "Read the argument as a prompt — the literal text is the idea", "Cancel"]
 ```
@@ -241,6 +242,14 @@ one.
 Run the walk `${CLAUDE_PLUGIN_ROOT}/references/linked-sources.md` §4 defines, from the source file. It
 is read-only — it copies nothing, reads no image and dispatches nothing — and its record is what
 Phase 2 hands the readers, so nothing after this phase finds a link on its own.
+
+**A page in another PRD's folder is taken, and its links are not followed**: that folder's grounding,
+pictures and copies are its own. The folder a file lies in is the nearest on its resolved path that is named as a PRD or a BRD folder
+(`PRD-<KEY>-<slug>`, `BRD-<KEY>-<slug>`), an Epic's file counting to the PRD above it; it is another's
+where it is neither the source's own nor the one this run writes into. Such a page is a file the walk
+reached, like any other; no entry is written for a link it holds. **Where there is one, print beneath the
+counts line**, below, each by name, ten at most, then `and <m> more`:
+`Taken without following their links, from another PRD's folder: <file name> (<that folder>), …. To have a page or a picture behind one of them read too, link it from your source and run this command again.`
 
 **Ask only where an older bound would have cut.** This command once read pages at most two levels of
 links deep, twelve markdown files counting the source, and six images, and reported the rest unread.
@@ -415,7 +424,8 @@ to them as a question, never a fact about what ships.
 the operator's Phase 1.5 answer left out; `wikilinks_broken` names each target the walk could not
 resolve in a page that was read (the source, or a page the walk took), an `ambiguous` wikilink with
 every candidate it matched; and `links_other` names each link that resolved to a file nothing reads
-— a PDF, an archive, any other binary — enumerated and never opened. Carry all of them to the Final
+— a PDF, an archive, any other binary — enumerated and never opened. A followed page whose
+`salient_summary` opens with `Read to line` was read that far alone. Carry all of them to the Final
 report: a read the operator is not told was partial is indistinguishable from a source that said
 less, and a link nothing copied and nothing reported is indistinguishable from a link that was
 never there.
@@ -462,9 +472,10 @@ Runs only when `--ground-code` was given; otherwise take the OFF branch at the e
   >
   > repo_path:        <resolved absolute path>
   > capability_themes: <the capability themes Phase 2 named>
-  > context:          <3–5 sentences: the idea's problem + desired outcome, and what a finding would change>
+  > context:          <3–5 sentences: the idea's problem + desired outcome, and what a finding would change; what another document only plans is named as planned, never as there>
   > search_hints:     <symbols/paths/keywords derived from the idea, if any>
-  > refresh:          { switch_to_default_branch: false, pull: false }"
+  > refresh:          { switch_to_default_branch: false, pull: false }
+  > do_not_read:      <what the user has said no agent may open, or omit>"
 
 Handle every returned status through the list `workflows-core:escalation-rules` already carries for it — `REPO_MISSING` → *Repo missing (after resolution)*. `prep.read_only: true` is **not** a failure: the scan ran at `prep.scanned_ref`; escalate per *Read-only mount — ref stale or diverged* **only** when `prep.ref_committed_at` is more than 14 days old or `prep.head_divergence.ahead > 0`, and cite evidence at `prep.scanned_ref` either way. With `switch_to_default_branch` and `pull` both false, every repo is scanned read-only as it stands, at `prep.scanned_ref`, without switching branches or pulling — `code-scanner`'s dirty-tree status is gated on `pull: true`, a condition never met here, so this scan never produces it.
 
@@ -485,7 +496,7 @@ and **proceed without waiting** — an inline confirmation per `workflows-core:e
 **Interview technique (grilling — embedded; no runtime dependency).** Follow the shared technique in `Skill(skill: "workflows-core:reference", args: "grilling-technique")` — one question at a time, recommend each answer where one exists, fact-vs-decision split (look up facts from the `idea-reader` digest, put only decisions to the user), ask from the frontier, and clear the confirmation gate before writing. **Depth: bounded by default (below); `--deep` = relentless.**
 
 Scan for gaps against an idea-stage **ambiguity taxonomy**: *problem clarity, target users, desired
-outcome/value, scope boundaries, evidence/demand sufficiency, success signal, terminology.* Rank gaps by **Impact × Uncertainty**, ranking every `docs_challenges` entry from Phase 2.5 into that same list. Challenges **compete** for the slots below; they never add slots. **Code findings are facts, not questions.** A Phase 2.6 finding answers a gap rather than raising one — look it up, cite it, and do not spend a question on it. The one exception is the finding that **contradicts the idea's premise** (the capability already exists, or the gap is far smaller than the idea assumes): that becomes a challenge ranked into the same Impact × Uncertainty list, competing for a slot exactly like a `docs_challenges` entry and never adding one. At most **2** such challenges.
+outcome/value, scope boundaries, evidence/demand sufficiency, success signal, terminology.* Rank gaps by **Impact × Uncertainty**, ranking every `docs_challenges` entry from Phase 2.5 into that same list. Challenges **compete** for the slots below; they never add slots. **Code findings are facts, not questions.** A Phase 2.6 finding answers a gap rather than raising one — look it up, cite it, and do not spend a question on it. A claim the scanner marked `(unverified: no line read shows it)` is none until you have read the code for it, at the scanned ref: read it, or carry it as an **Assumption**. The one exception is the finding that **contradicts the idea's premise** (the capability already exists, or the gap is far smaller than the idea assumes): that becomes a challenge ranked into the same Impact × Uncertainty list, competing for a slot exactly like a `docs_challenges` entry and never adding one. At most **2** such challenges.
 
 **Source-stated scope is settled before the first question.** Count every `firm` entry of the Phase 2 `stated_scope` among the settled decisions the frontier starts from (`workflows-core:grilling-technique`, "A decision the source already states is settled"). Those boundaries are not gaps and take no slot. A `tentative` entry is a gap: confirm it with its quote, recommending the source's position. Before putting any question, check its recommended answer **and its rationale** against `stated_scope`. A recommendation that argues from breadth, effort, or overlap the source has excluded (*"this spans web, mobile and the API"* when the source excludes mobile) must be rewritten before it is shown. To argue that a stated boundary is wrong, raise that as an explicit challenge quoting it; it competes for a slot like any other challenge. Where a grounding digest (docs, code) describes a wider surface than the source scopes, that is context for the boundary, not a reason to widen it.
 
@@ -634,7 +645,7 @@ repairs where `idea.md` points.
 
 1. **Build the copy set from the Phase 2 digest, and from nothing else.** The source file (unless
    `provenance: prompt`), every `wikilinks_followed[]` entry, and every `images[]` entry with
-   `read: true`. This phase opens no path of its own and reads no file Phase 2 did not already
+   `read: true` or `reason: unreadable`. This phase opens no path of its own and reads no file Phase 2 did not already
    read, so the set Phase 1.5's walk took bounds it without a second bound being written anywhere.
    Drop any entry that already sits inside the PRD folder Phase 4 wrote `idea.md` into: it is
    vendored already. Drop each file the operator left out at Phase 4's question.
@@ -663,16 +674,17 @@ repairs where `idea.md` points.
    shape, the `Linked from` semantics, and every one of its six reconciliation steps, including what
    each of them reports — run them from there, never from a copy of them here. **What this run
    accounts for** is §6.2's writer table: the images step 2 copied, described from their digest
-   `description`, transcribed verbatim and never invented. An image the collision rule *reused* (its
-   rule 1) is not a new frame and gets no second row; the row already describing it stands. **Every
-   placeholder this run writes is §6.2 step 4's first literal, `_no description on record_`, and that
-   is a consequence of the writer table rather than a
-   choice made here.** Step 4's second literal records a describer that looked at a file and could not
-   read it; this run copies only images `figure-reader` actually read, so a frame it accounts for
-   nowhere is one it either never looked at or already had a byte-identical copy of — the collision
+   `description`, transcribed verbatim and never invented. A placeholder in the row of an image the digest
+   describes is a slip in reading it: mend it before the index is written. An image the collision rule *reused* (its
+   rule 1) is not a new frame and gets no second row; the row already describing it stands. **An
+   image step 2 copied and `figure-reader` called `unreadable` takes §6.2 step 4's second literal**,
+   `_could not be read: most of its text is too small, or it does not open_`, with its own `Linked from`.
+   **Every other placeholder this run writes is the first, `_no description on record_`**: for a copied
+   image whose reading failed (Phase 2), and for a frame it accounts for nowhere, which it either never
+   looked at or already had a byte-identical copy of — the collision
    rule's rule 1 reuses such a file rather than copying it (`idea-format.md`), and the writer table
-   gives this run only what it *copied* — and a later `/workflows-core:frames` run can still
-   describe either. **The index is not optional**:
+   gives this run only what it *copied* — since a later `/workflows-core:frames` run can still
+   describe each. **The index is not optional**:
    `workflows-core:grounding-format` §6.1 makes its absence a refusal of design grounding, recovered
    only by writing one (`/workflows-core:frames` is the supported way; a hand-written index serves
    too), so images written without one would be a frame set `design-grounder` refuses on sight until
@@ -718,6 +730,10 @@ repairs where `idea.md` points.
    earlier run left in `idea.md` among them: a file outside the specs repository by its name and never
    by a folder of the operator's machine, a file in it by a path that resolves from the PRD folder, a
    web address without what lets a reader in.
+   **Then test what you wrote with the link test** (`linked-sources.md` §3): a list of `idea.md`'s own
+   absolute path and, after it, the absolute path each link into `attachments/` or `design/` names, its
+   anchor off and its percent signs decoded. A link whose answer is neither `file` nor `pointer` opens
+   nothing: mend it, save one to a folder that is there, and test again.
 5. **Record `vendored:`** beside the `ref:` of the `sources:` entry this run added, where step 2
    copied its source file or re-used a copy of it, naming that copy. Where the entry stands
    because its copy was replaced, write this run's `where` and `title` over its own once the copy program
@@ -748,7 +764,8 @@ repairs where `idea.md` points.
    was readable in Phase 2 — leaves that file unvendored, has its link written as one nothing copied, and is
    reported beside the four sets below. A failed copy never blocks the handoff and never fails the run.
 8. **Report what was not copied, in the Final report** — `wikilinks_not_followed[]` with its
-   `excluded` reason, `wikilinks_broken[]`, every `images[]` entry with `read: false` and its reason, and
+   `excluded` reason, `wikilinks_broken[]`, every `images[]` entry with `read: false` and its reason,
+   save an `unreadable` one, which was copied and is named as one nobody could read, and
    every `links_other[]` entry with its extension. None of the four is copied, none of them has its
    link repointed, and none of them is fatal. **Report five more things the steps above produce**: every
    ambiguous target step 4 declined to rewrite (with each source path and each copy), every link step 4 or 5
@@ -771,7 +788,7 @@ they are deliverables, and they reach the default branch only through Phase 5's 
 `idea.md` **and every path this phase wrote** — one copy in `attachments/` for the source and for
 every markdown file Phase 1.5 took, one in `design/idea-sources/` for every image `figure-reader`
 read, and that set's `index.md` — a number Phase 1.5 fixes and no cap bounds, so a source that links
-a hub note leaves dozens of dirty OTHER paths. Five routes reach that state, and only one of them
+a hub note leaves dozens of dirty OTHER paths. Six routes reach that state, and only one of them
 is a decline: Phase 5's `status: refined` branch offers the handoff and the operator may decline it;
 its `status: draft` branch **never offers one at all** — so a draft run leaves the whole set
 dirty by construction rather than by a choice; a `status: refined` run whose handoff was
@@ -779,7 +796,7 @@ dirty by construction rather than by a choice; a `status: refined` run whose han
 either, which is the handoff's *Gate failed* outcome line and which Phase 5 already names beside a decline;
 and one whose handoff was **taken** and whose handoff commit git then refused — a hook's rejection, a
 signature it cannot make — committed nothing too, and leaves the set staged on the branch the handoff cut,
-which is the handoff's *Commit failed* outcome line and which Phase 5 names beside the other two; and one whose handoff was **taken** and whose switch onto its own open `idea/` branch git refused, a path this run changed being one that branch changed too, which committed nothing and moved nothing — the handoff's *Switch refused* outcome line. The third one is reachable rather than theoretical:
+which is the handoff's *Commit failed* outcome line and which Phase 5 names beside the other two; and one whose handoff was **taken** and whose switch onto its own open `idea/` branch git refused, a path this run changed being one that branch changed too, which committed nothing and moved nothing — the handoff's *Switch refused* outcome line; and one whose handoff was **taken** and stopped by the operator at the question on what looks like a secret, before its commit — the handoff's *Stopped at the scan* outcome line. The third one is reachable rather than theoretical:
 the handoff gate fails on path, repo or permission grounds
 **or** on either run-wide flag it names — `specs_git: blocked`, which Phase 0 carries for the whole
 run whenever its own preflight returns `workflows-core:specs-repo-git` §3.3's G0, and
@@ -879,9 +896,9 @@ given one, since a key two folders assert would stop the next run too.
   opened is still open that command stops on rows D/E — an unqualified recommendation sends the
   operator into a stop this run itself caused.
 
-  **On a decline, or where §4.1's *Gate failed*, *Commit failed* or *Switch refused* line was emitted, offer the
+  **On a decline, or where §4.1's *Stopped at the scan*, *Gate failed*, *Commit failed* or *Switch refused* line was emitted, offer the
   `@<path>` route beside it** — the one the draft branch below names for the same on-disk state:
-  `<next> @<the absolute path of this idea.md>`. None of the four
+  `<next> @<the absolute path of this idea.md>`. None of the five
   outcomes committed anything. Where this run wrote a new brief, `idea.md` is written and on no ref, exactly as
   a draft is, and `/create-prd <KEY>` with no path then finds it on no branch this plugin hands off (row F), names it without
   reading it, and goes on down its idea ladder — which comes back to this brief only through its
@@ -1001,10 +1018,11 @@ Report: the `idea.md` path + `status` (refined / draft with N open clarification
 `sources` as written; the count of `[NEEDS CLARIFICATION]` items and Assumptions; the source-stated scope boundaries (`stated_scope`) and any the grill reversed, with the user's reason; any source-detection correction
 or broken links; every picture Phase 1.5 found in no file it could read, those past its line's ten included; **what the source read cost and what it left** — Phase 1.5's walk (how many files
 it reached, at which depths, and the operator's answer where one was asked), every
-`wikilinks_not_followed` entry with its `excluded` reason, how many linked images were transcribed,
+`wikilinks_not_followed` entry with its `excluded` reason, every page taken from another PRD's folder
+without following its links, with that folder, those past its line's ten included, how many linked images were transcribed,
 every image left with `read: false` and why, and beside them the `notes` Phase 2 collected from
 `figure-reader`. Report these even when nothing was excluded ("all N linked images transcribed; no
-link left unfollowed"), because the absence of a notice of what was left unread is only informative
+link left unfollowed", the latter only where there was none), because the absence of a notice of what was left unread is only informative
 once the run is known to print one; **what the
 run vendored and what it did not** — the count of files copied into `attachments/`, **saying whether
 the source is among them**, since one copy lands there for the source and for every markdown file

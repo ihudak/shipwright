@@ -9817,7 +9817,7 @@ def group_report_items(tmp):
         "and where origin did not say")
     adr = said(_worded_plan(i("closed", kind="architecture", command="/product-workflows:promote-decisions"), branch={}))[1]
     check(adr.endswith("delete feat/x here and on origin; then, once its kb/ pull request has merged, run "
-                       "/product-workflows:promote-decisions again, which unmarks its team records"),
+                       "/product-workflows:promote-decisions --outcomes, which unmarks its team records"),
           "a closed ADR pull request says how its records are unmarked")
     got = said(_worded_plan(i("open", key="PRD-12", above=True)))[1]
     check(got == "  #97  OPEN \u2014 %s \u2014 for PRD-12, above PRD-12-3" % (URL % ("api", 97)), "one of a folder above says so")

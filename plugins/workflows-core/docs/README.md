@@ -34,7 +34,7 @@
 
 ## Reference
 
-- [Agents](reference/agents.md) — the sixteen agents this plugin bundles, and which commands dispatch them.
+- [Agents](reference/agents.md) — the seventeen agents this plugin bundles, and which commands dispatch them.
 - [References](reference/references.md) — the reference corpus under `references/`, which the whole plugin family reads.
 - [Skills](reference/references.md#skills) — the 11 bundled skills, `address`, `agent-file`, `forge`, `model-routing`, `opened-pr`, `origin-url`, `reference`, `sibling-epics`, `specs-git`, `waiting-versions` and `weakness-classes`: what each is for, and whether it is user-invocable.
 - [Environment](reference/environment.md) — every environment variable this plugin reads, and what it configures, and the three run flags — `--skip-costs`, `--skip-feedback` and `--enforce-model` — whose defaults three of them set.
@@ -45,4 +45,4 @@
 
 ## Status
 
-This plugin ships 10 slash commands, 16 agents, and 49 reference files. Most of what it carries is not a command: it is the shared corpus and the agents the sibling plugins in this family — `dev-workflows`, `product-workflows`, `docs-workflows` and `security-workflows` — read and dispatch, kept here so more than one plugin can depend on one copy. All four declare it, which is what makes it shared rather than merely reused.
+This plugin ships 10 slash commands, 17 agents, and 49 reference files. Most of what it carries is not a command: it is the shared corpus and the agents the sibling plugins in this family — `dev-workflows`, `product-workflows`, `docs-workflows` and `security-workflows` — read and dispatch, kept here so more than one plugin can depend on one copy. All four declare it, which is what makes it shared rather than merely reused.

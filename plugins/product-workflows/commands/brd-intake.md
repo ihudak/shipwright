@@ -45,8 +45,8 @@ Usage: `/brd-intake <BRD-KEY> @<brd-file> [--budget <N>] [--sort-existing <dir>]
 
 2. **`@<brd-file>` (mandatory).** The customer's source file argument. If absent, **stop**:
    `BRD_INTAKE_NEEDS_SOURCE: /brd-intake needs the customer's source as an @-argument — re-run '/product-workflows:brd-intake <KEY> @<path-to-brd>'.`
-   **A quoted source is one token**, whether the quotes stand around the path or around the `@` too: read it with them dropped. Expand a leading `~/` in the source, quoted or not, make its path absolute as text, no link resolved, and hand it, alone in a list, to the link test of `${CLAUDE_PLUGIN_ROOT}/references/linked-sources.md` §3. Step 3 reads its answer `link`. On `none`, **stop**, the bracketed part printed only where a word is left over that is neither the key, a flag nor a flag's value:
-   `BRD_INTAKE_NEEDS_SOURCE: no file this run can read at <the resolved source>. [<the words left over> named nothing: a path that holds a space goes in quotes, @"<path>". ]Re-run '/product-workflows:brd-intake <KEY> @<path-to-brd>'.`
+   **A quoted source is one token**, whether the quotes stand around the path or around the `@` too: read it with them dropped. Expand a leading `~/` in the source, quoted or not, make its path absolute as text, no link resolved, and hand it, alone in a list, to the link test of `${CLAUDE_PLUGIN_ROOT}/references/linked-sources.md` §3. Step 3 reads its answer `link`. On `none` or `pointer`, **stop**, the first bracketed part printed only on `pointer` and the second only where a word is left over that is neither the key, a flag nor a flag's value:
+   `BRD_INTAKE_NEEDS_SOURCE: no file this run can read at <the resolved source>. [It is a git-lfs pointer here: run git lfs pull in its repository first. ][<the words left over> named nothing: a path that holds a space goes in quotes, @"<path>". ]Re-run '/product-workflows:brd-intake <KEY> @<path-to-brd>'.`
    **No command is built from the name of a file this run is handed** — the document, a file it links, a copy of either, the `--sort-existing` package and what it holds — in any phase, and none holds its text, save on stdin as `workflows-core:run-folder` §1 passes a text. Where the run opens one, it uses the Read tool. A program takes such a path from a list, as `linked-sources.md` §3 says; one that takes it as an argument, as `${CLAUDE_PLUGIN_ROOT}/references/idea-format.md`'s programs do, takes it single-quoted as `workflows-core:read-only-repos` §0 quotes a path.
 3. **Reject a PDF — do not convert it.** If the resolved source does not end in `.md`/`.markdown`
    (a PDF, a Word document, a slide deck, any non-markdown source), **stop**:
@@ -2397,7 +2397,7 @@ before `close-run`, never a stop's. Step 1 — `impl-maintenance`, or under `--s
 `defect-reporter` — is effect `tail-maintenance`
 (`Skill(skill: "workflows-core:reference", args: "run-folder run-effect")`), its dispatch unsaved
 (`run-dispatch`): the agent's whole return is written with
-`put <folder> 'scratch/tail-maintenance/report.md' --from -` as it returns, the file `emit-auto`
+`put <folder> 'scratch/tail-maintenance/report.md' --from-agent <its id>` as it returns, the file `emit-auto`
 and `emit-bugs` read (`workflows-core:feedback-emission`, `emit-auto`, *Guarded*), and its kind
 recorded — `fact <folder> tail-maintenance-kind --set lessons`, or `--set defects` for
 `defect-reporter`'s — before `done`. Found `started`, it is dispatched again where that file does

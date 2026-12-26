@@ -4,7 +4,7 @@ The rules are session-hygiene §1's (*Read the folder's open pointers first*). A
 dev-workflows/resume/<name>.md, and perhaps the legacy dev-workflows/resume.md. A pointer is readable where it holds
 each of NEEDED's lines exactly once. A run finds that out only for a pointer it opens, and it opens none that another
 lists; classify says what follows. This module takes file contents and gives back names: it reads no file and knows no
-git. after-merge.py calls it, and holds its selftest.
+git. after-merge.py calls it, and holds its selftest; waiting-versions.py asks it which items wait for a run (asks, waiting).
 """
 import datetime
 import re
@@ -86,6 +86,28 @@ def _asked(text, commands):
         if "/" + m.group(1) in commands:
             out.append(("/" + m.group(1), key and key.group(0), mode and mode.group(1)))
     return out
+
+
+_ANY = re.compile(r"(?<![\w/.-])/(?:[a-z0-9-]+:)?([a-z][a-z0-9-]*)(?![\w-])[ \t`']*")
+
+
+def asks(item, name, key, family, own=False):
+    """Whether an item waits for a run of the command <name> on <key>: it names that command, qualified or bare, with the key
+    behind it, or with none where it names the key elsewhere or <own> says that it is of that key's own; or it names the key and
+    no command of <family>, the bare names of them all."""
+    named = [(m.group(1), _WHOSE.match(item, m.end())) for m in _ANY.finditer(item) if m.group(1) in family]
+    here = key in _WHOSE.findall(item)
+    if not named:
+        return here
+    return any(command == name and (whose.group(0) == key if whose else here or own) for command, whose in named)
+
+
+def waiting(text):
+    """Every item of a pointer that can wait for a run: its Next step, and each it carries forward; and the last key its title names."""
+    title = re.match(r"# Resume \u2014 (.+)", text)
+    keys = _WHOSE.findall(title.group(1).partition("(")[0]) if title else []
+    ahead = " ".join(_block(text, "Next step"))
+    return [x for x in [ahead, *_notes(text)] if x], keys[-1] if keys else None
 
 
 def about(text, commands):

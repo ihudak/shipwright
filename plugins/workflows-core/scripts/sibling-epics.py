@@ -2,6 +2,8 @@
 """sibling-epics.py — what the other Epics of a PRD say about one of them, for /design and /specify.
 
   sibling-epics.py collect --specs <root> --ref <ref> --epic <KEY> --epic-folder <path> --out <dir> [--draft <file>] [--since <file>]
+  sibling-epics.py pair --index <index.json> --sorted <file> --interfaces <file> --model <KEY>=<threat-model.md> [--model ...]
+  sibling-epics.py judge --index <index.json> --reply <file>
   sibling-epics.py --selftest
 
 It implements workflows-core's sibling-epics reference; a change to its output is a change there, and to --selftest.
@@ -15,11 +17,13 @@ left <ref>, in a text <ref> never held. Those branches of origin are fetched fir
 origin then says it has no more is read by nothing. Everything is read as git objects, never from the working tree, the index or a
 checkout, by git-read.py's inert read, which runs no program the repository's configuration names; a symbolic link is no document.
 
-Writes into <dir> a copy of each document, names.json, shared.json, threats.json and index.json, and prints the last:
+Writes into <dir> a copy of each document, names.json, shared.json, threats.json, disowned.json, met.json and index.json, and prints the last:
 {epic, ref, fetched, known, documents, found, files, left_out, unread}.
 - fetched: whether that fetch ran and origin said which of those branches it has, null with no origin; where false, they are read as last fetched. known: what --since took as read.
-- documents: {key, name, state, branch, local, blob, repos, copy}, `local` where only this clone holds the branch so, `copy` being the text's file, `repos` the design's own `Repos` line.
-- found: how many entries each of the three files holds; files: where each stands; left_out: how many of each its limit
+- documents: {key, name, state, branch, local, blob, repos, copy, live}, `local` where only this clone holds the branch so, `copy` being the text's file, `repos` the design's own `Repos` line,
+  `live` a file with that text in which every line that cannot say the Epic builds something is empty, so its line numbers hold: an item superseded or withdrawn with all
+  beneath it, a section of NOT_BUILT, a `- [ ]` or `- [x]` line.
+- found: how many entries each of the five files holds; files: where each stands; left_out: how many of each its limit
   left out; unread: documents, or whole branches, it could not read.
 - names.json: each paragraph, list item or table row that names this Epic by its whole key or its folder, or stands under a
   heading that does: {key, name, state, branch, copy, heading, line, text}.
@@ -28,7 +32,26 @@ Writes into <dir> a copy of each document, names.json, shared.json, threats.json
   `mine` and `theirs` list the places, as above. A path one folder longer is the same file, that folder being a repository's
   name, save where one of the two designs names both.
 - threats.json: each live entry of a sibling's `## Threat review` that takes a threat model's threat, answers it or sends it
-  back: {key, state, branch, local, entry, answers, where, disposition}. One that says the threat is not that design's is left out: it answers nothing.
+  back: {key, state, branch, local, entry, answers, where, disposition, here}, `here` where it names this Epic, as a Rule does that leaves it the rest.
+- disowned.json: each such threat that a sibling's live entry calls not its own: {answers, by, says, more}. It answers nothing, and says
+  where to look: `by`, each Epic whose design says so; `says`, up to PLACES of their reasons, {text, by, merged, here, gone}, those that
+  name this Epic first (`here`) and those that name only Epics that are there no more last (`gone`); `more`, how many reasons are left out.
+- met.json: for each sibling's design, the threats a live entry of it names, answered, sent back or passed on: {key, state, branch, holds},
+  `holds` the numbers by model, {"[[ACME-1]]": [4, 6]}. A threat a design's list does not hold is one that design has not met; an entry that names two has met neither.
+- refs.json: what pair refuses by, no limit applied: `given`, the threats a sibling's entry gives to this Epic; `passed`, by threat, the Epics whose design passes it on; `odd`, the entries
+  whose Answers line is not threats alone, {key, entry, answers, numbers}.
+pair lays each threat a run takes for another design's beside the words it rests on, for threat-checker to hold against each other.
+Each line of --sorted is `[[<KEY>]] [TH#N] | <copy's file name> [DT#N]`, an entry whose Rule is said to answer it, with ` | here` behind it where the threat attacks something this design builds, or `... | <copy's file name>:<line>`,
+a line that is said to show who builds what it attacks; --interfaces is what this design builds, as text, and never empty. It writes pairs.md and pairs.json beside
+the index and prints {pairs, count, refused, unmet}: refused, {ref, why}, is what needs no reader, as a line that builds nothing, a design
+not merged, a threat a sibling gives to this Epic or that Epic's own design passes on; unmet, the threats by Epic that is designed, no design of it, merged or on a branch, having an entry for them.
+judge reads threat-checker's reply, one line per threat, `<ref> | holds | <words>`, `<ref> | does not hold | <answer> | <why>` or
+`<ref> | cannot tell | <why>`. A threat holds only where LEAST of its words in a row stand in the Rule or the passage the pair names, or, for a line, in one
+other passage of the document's living text, of LEAST words or more, which is then the one recorded, and where that passage names no other Epic of the PRD. That proves a quote, never a judgement. One with no line, two, or other words is in `again`. It writes threats-elsewhere.md, the threats that hold
+by Epic, each with its Disposition and its passage, and held.json, the same as data, both with what an earlier check of this index settled, left.json, what neither bears out, and prints {holds, by, unmet, waiting,
+here, rest, again, list, held}: here is {ref, title, key, words} of each that holds by a Rule and attacks something this design builds; waiting is {key, document, state, refs} of each document not merged that threats rest on, which are not among those that hold; rest is {verdict, answer, why, key, threats} of
+those the check does not bear out, threats being the {ref, title} of each it gave that reason for, word for word, about one Epic's document, and one alone where the answer is `this design`; again is {ref, title, why} of each
+whose line proves nothing, to be checked once more.
 --since names the index.json of an earlier run: what is found then is what stands in documents neither it nor the ones before
 it read.
 
@@ -69,6 +92,7 @@ NAMES = 160    # passages that name the Epic
 SHARED = 80    # files both name
 PLACES = 3     # places a file is shown at, in each document
 THREATS = 400
+WHOLE = 4000   # characters of a Disposition, whose last words can be the ones that limit it
 LARGEST = 4 * 1024 * 1024
 FETCH = 30      # seconds a fetch may take; what it leaves of them, and at least 5, is what the question after it may take
 
@@ -78,6 +102,7 @@ class Stop(Exception):
 
 
 KEY = r"[A-Z][A-Z0-9_]*(?:-\d+)+"
+REF = r"\[\[%s\]\] \[TH#[1-9]\d*\]" % KEY  # a model's threat, as a design names it
 FOLDER_RE = re.compile(r"^(?:[^/]+/)*EPIC-(%s)(?:-[^/]+)?$" % KEY)
 FOUND_IN = "+refs/heads/%s/*:refs/remotes/origin/%s/*"
 KINDS = ("epic", "prd", "brd")  # what a folder's carrier may say it is
@@ -94,6 +119,8 @@ LAST_RE = re.compile(r"(?:.*\.[A-Za-z]\w{0,11}|%s)$" % NAMED)
 BARE_RE = re.compile(r"^(?:%s|[\w.-]+\.(?:ya?ml|json|toml|xml|conf|ini|env|lock|sh|sql|tf|template|mjs|cjs|mod|gradle|kts|properties|config\.[jt]s))$" % NAMED)
 WORD = 300  # characters of the longest word read as a path
 OWN = ("design.md", "specification.md", "epic.md", "prd.md", "ard.md", "threat-model.md")  # the specs' own documents
+NOT_BUILT = ("out of scope", "open questions", "dependencies", "engineering review", "refinement notes", "threat review", "alternatives considered", "ard deviations", "references")  # sections, in lower case
+DEAD_RE = re.compile(r" — (?:Superseded by \[[^\]]{1,80}\](?:, \d{4}-\d\d-\d\d)?|Withdrawn(?: \d{4}-\d\d-\d\d)?(?::.*)?)\s*$")  # behind an item's own opening line
 CHANGES = ("Architecture & components", "Interfaces / contracts", "Migration / rollout / backward-compatibility", "Pieces", "Data flow")
 
 
@@ -304,6 +331,44 @@ def passages(text):
     return out
 
 
+def living(text):
+    """<text> with each line emptied that cannot say its Epic builds something, no line taken out."""
+    lines, out, fence, dead, case, note = text.split("\n"), [], None, None, None, None
+    start = 0
+    if lines and lines[0].rstrip() == "---":
+        start = next((n for n, ln in enumerate(lines[1:], 2) if ln.rstrip() == "---"), 0)
+    for ln in lines[start:]:
+        m, h = FENCE_RE.match(ln), None
+        if fence:
+            if m and m.group(1).startswith(fence) and not m.group(2).strip():
+                fence = None
+        elif m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
+            fence = m.group(1)
+        else:
+            h = re.match(r"^(#{1,6})\s+(.*)", ln)
+        if h:
+            level, case, note = len(h.group(1)), None, None
+            title = h.group(2).rstrip().rstrip("#").rstrip()
+            if dead and level <= dead:
+                dead = None
+            if not dead and (DEAD_RE.search(title) or title.lower().rstrip(":") in NOT_BUILT):
+                dead = level
+        elif not fence and not m:
+            label = re.match(r"^\s*(?:[-*+]\s+)?\*\*(.+?)\*\*", ln)
+            if label and re.match(r"\[TC\d+\]", label.group(1)):  # a test case, up to the next one
+                case = "dead" if DEAD_RE.search(ln) else None
+            elif label and label.group(1).lower().rstrip(":") in NOT_BUILT:  # `**Out of scope**`, up to the next label
+                case = case or "label"
+            elif label and case == "label" and not ITEM_RE.match(ln):
+                case = None
+            if ITEM_RE.match(ln) and (re.match(r"^\s*[-*+]\s+\[[ xX]\]\s", ln) or DEAD_RE.search(ln)):
+                note = len(ln) - len(ln.lstrip())
+            elif note is not None and (not ln.strip() or len(ln) - len(ln.lstrip()) <= note):
+                note = None
+        out.append("" if dead or case or note is not None else ln)
+    return "\n".join([""] * start + out)
+
+
 def cut(text, at, most=TEXT):
     """A passage's text, at most <most> characters of it, round the place it was found for."""
     text = " ".join(text.split())
@@ -363,14 +428,39 @@ def same(path, mine, theirs):
     return None
 
 
-def answered(text):
-    """[(entry, answers, where, disposition)] of the live entries of a design's `## Threat review` that take a model's threat."""
+def refs_of(answers):
+    """(the threats an `Answers` field names, whether it holds nothing but them)."""
+    return re.findall(REF, answers), bool(re.fullmatch(r"%s(?:[,; ]+%s)*" % (REF, REF), answers.strip()))
+
+
+def disposed(text):
+    """[(entry, answers, where, disposition)] of the live entries of a design's `## Threat review` whose Answers is no dash."""
     m = re.search(r"(?ms)^## Threat review[ \t]*$(.*?)(?=^## |\Z)", text)
     out = []
     for block in re.split(r"(?m)^(?=### \[DT#\d+\]:)", m.group(1))[1:] if m else ():
         field = lambda name: (re.search(r"(?m)^- \*\*%s:\*\*[ \t]*(.*)$" % name, block) or [None, ""])[1].strip()
-        if re.search(r"\[TH#\d+\]", field("Answers")) and not field("Disposition").startswith("Not this design") and not re.search(r"(?m)^- \*\*Withdrawn:\*\*", block):
-            out.append((re.match(r"### (\[DT#\d+\])", block).group(1), field("Answers"), cut(field("Where"), 0), cut(field("Disposition"), 0)))
+        if field("Answers") not in ("\u2014", "-") and not re.search(r"(?m)^- \*\*Withdrawn:\*\*", block):
+            out.append((re.match(r"### (\[DT#\d+\])", block).group(1), field("Answers"), cut(field("Where"), 0), field("Disposition")))
+    return out
+
+
+def passed_on(rows, whole, there, own):
+    """disowned.json, of [(key, merged, answers, disposition)]: a threat's reasons, the ones worth following first. <whole> finds this
+    Epic's name, <own> being its key; <there> holds the keys of the Epics there are."""
+    beside = re.compile(r"(?<![A-Za-z0-9_-])%s-\d+(?![A-Za-z0-9_]|-\d)" % re.escape(own.rpartition("-")[0]))  # an Epic of this PRD, by its key
+    threats = {}
+    for key, merged, answers, text in rows:
+        said = threats.setdefault(answers, {}).setdefault(text, {"by": set(), "merged": False})
+        said["by"].add(key)
+        said["merged"] |= merged
+    out = []
+    for answers in sorted(threats, key=natural):
+        says = []
+        for text, s in threats[answers].items():
+            named = set(re.findall(r"\[\[(%s)\]\]" % KEY, text)) | set(beside.findall(text))
+            says.append({"text": cut(text, 0, WHOLE), "by": sorted(s["by"], key=natural), "merged": s["merged"], "here": bool(whole.search(text)), "gone": bool(named) and not named & there})
+        says.sort(key=lambda s: (not s["here"], s["gone"], not s["merged"], -len(s["by"]), s["text"]))
+        out.append({"answers": answers, "by": sorted({k for s in says for k in s["by"]}, key=natural), "says": says[:PLACES], "more": max(0, len(says) - PLACES)})
     return out
 
 
@@ -461,7 +551,8 @@ def collect(specs, ref, key, folder, out, draft, since):
     whole = re.compile(r"(?:(?<![A-Za-z0-9_-])|(?<=EPIC-))%s(?![A-Za-z0-9_]|-\d)|(?<![A-Za-z0-9_-])(?:%s)(?![\w-])" % (
         re.escape(key), "|".join(re.escape(at.rpartition("/")[2]) for at in folders)))
     out = os.path.realpath(out)
-    res = {"names": [], "shared": [], "threats": []}
+    res, passed = {"names": [], "shared": [], "threats": [], "met": []}, []
+    given, odd = set(), []
     now, heads = fetched(specs)
     index = {"epic": key, "ref": sha, "fetched": now, "known": sorted(known), "documents": [], "found": {}, "files": {}, "left_out": {}, "unread": []}
     shared, merged = {}, {}
@@ -478,10 +569,12 @@ def collect(specs, ref, key, folder, out, draft, since):
         text = raw.decode("utf-8", "replace").replace("\r\n", "\n")
         n = sum(1 for d in index["documents"] if (d["key"], d["name"]) == (k, name))
         copy = os.path.join(out, "%s-%s%s" % (k, "%d-" % (n + 1) if n else "", name))
-        with open(copy, "w", encoding="utf-8") as fh:
-            fh.write(text)
+        live = copy[:-len(".md")] + ".live.md"
+        for path, held in ((copy, text), (live, living(text))):
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(held)
         repos = re.search(r"(?m)^- \*\*Repos\*\*:[ \t]*(.*)$", text)
-        index["documents"].append({"key": k, "name": name, "state": state, "branch": branch, "local": local, "blob": blob, "repos": cut(repos.group(1), 0) if repos else None, "copy": copy})
+        index["documents"].append({"key": k, "name": name, "state": state, "branch": branch, "local": local, "blob": blob, "repos": cut(repos.group(1), 0) if repos else None, "copy": copy, "live": live})
         where, rows = {"key": k, "name": name, "state": state, "branch": branch, "copy": copy}, passages(text)
         old = merged.setdefault((k, name), set())  # what the merged copy says already
         for n, heading, t, under, head, code in rows:
@@ -495,21 +588,255 @@ def collect(specs, ref, key, folder, out, draft, since):
                 if p:
                     at = shared.setdefault(p, {"mine": {s[0]: s for s in mine[p]}, "theirs": []})
                     at["theirs"] += [dict(where, heading=h, line=n, text=t) for n, h, t in spots[:PLACES] if state == "merged" or t not in old]
-            res["threats"] += [dict({x: where[x] for x in ("key", "state", "branch")}, local=local, entry=e, answers=a, where=w, disposition=d) for e, a, w, d in answered(text)]
+            holds = {}
+            for e, a, w, d in disposed(text):
+                refs, whole_field = refs_of(a)
+                if not whole_field:
+                    odd.append({"key": k, "entry": e, "answers": cut(a, 0, SHORT), "numbers": sorted({int(n) for n in re.findall(r"TH\W{0,2}([1-9]\d*)", a)})})
+                for ref in refs:
+                    if whole.search(d):
+                        given.add(ref)
+                    if d.startswith("Not this design"):
+                        passed.append((k, state == "merged", ref, d))
+                if whole_field and len(refs) == 1:  # one that names two answers neither, as every reader of a design has it
+                    model, number = re.match(r"(\S+) \[TH#(\d+)\]", refs[0]).groups()
+                    holds.setdefault(model, set()).add(int(number))
+                if refs and not d.startswith("Not this design"):
+                    res["threats"].append(dict({x: where[x] for x in ("key", "state", "branch")}, local=local, entry=e, answers=a, where=w, disposition=cut(d, 0, WHOLE), here=bool(whole.search(d))))
+            res["met"].append({"key": k, "state": state, "branch": branch, "holds": {model: sorted(n) for model, n in sorted(holds.items())}})
         if state == "merged":
             old |= {r[2] for r in rows} | {t for spots in files_named(rows).values() for _, _, t in spots}
     for path in sorted(shared):
         if shared[path]["theirs"]:
             res["shared"].append({"path": path, "mine": [{"heading": h, "line": n, "text": t} for n, h, t in list(shared[path]["mine"].values())[:PLACES]], "theirs": shared[path]["theirs"]})
-    for what, most in (("names", NAMES), ("shared", SHARED), ("threats", THREATS)):
+    res["disowned"] = passed_on(passed, whole, {key} | {d[0] for d in listed}, key)
+    for what, most in (("names", NAMES), ("shared", SHARED), ("threats", THREATS), ("disowned", THREATS), ("met", THREATS)):
         index["left_out"][what] = max(0, len(res[what]) - most)
         index["found"][what] = min(most, len(res[what]))
         index["files"][what] = os.path.join(out, what + ".json")
         with open(index["files"][what], "w", encoding="utf-8") as fh:
             fh.write("[" + ",\n".join(json.dumps(e, ensure_ascii=False) for e in res[what][:most]) + "]\n")
+    by = {}
+    for k, _, ref, _ in passed:
+        by.setdefault(ref, set()).add(k)
+    index["files"]["refs"] = os.path.join(out, "refs.json")  # whole, whatever a list's limit left out
+    with open(index["files"]["refs"], "w", encoding="utf-8") as fh:
+        json.dump({"given": sorted(given, key=natural), "passed": {ref: sorted(by[ref], key=natural) for ref in sorted(by, key=natural)}, "odd": odd}, fh, indent=1)
     with open(os.path.join(out, "index.json"), "w", encoding="utf-8") as fh:
         json.dump(index, fh, indent=1)
     return index
+
+
+SORTED_RE = re.compile(r"(%s) \| ([\w.-]+\.md)(?::([1-9]\d*)| (\[DT#[1-9]\d*\])( \| here)?)\s*$" % REF)
+ANSWERS_RE = re.compile(r"this design|the architect|another Epic %s" % KEY)
+NOT_OURS = "Not this design's \u2014 "
+LEAST = 6  # words in a row, or a whole shorter passage: fewer can be the thing's name alone, as a line that only waits for it has it too (tried on made-up lines: 27 of 167 runs of three, 3 of 143 of five, none of six)
+
+
+def _read(path, what):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            return fh.read().replace("\r\n", "\n")
+    except OSError:
+        raise Stop("%s cannot be read" % what)
+
+
+def _beside(index_path):
+    """(the index, what it says of a list, its folder)."""
+    try:
+        index = json.loads(_read(index_path, "--index"))
+        lists = {what: json.loads(_read(index["files"][what], "a list of --index")) for what in ("refs", "met")}
+        index["documents"], index["epic"], lists["refs"]["given"], lists["refs"]["passed"], lists["refs"]["odd"]
+    except (KeyError, TypeError, ValueError):
+        raise Stop("--index is not an output of this script")
+    return index, lists, os.path.dirname(os.path.realpath(index_path))
+
+
+def _blocks(text, section, tag):
+    """{id: (title, {field: value})} of the `### [<tag>#N]: title` blocks of a `## ` section, the first of each id."""
+    m = re.search(r"(?ms)^## %s[ \t]*$(.*?)(?=^## |\Z)" % section, text)
+    out = {}
+    for block in re.split(r"(?m)^(?=### \[%s#\d+\]:)" % tag, m.group(1))[1:] if m else ():
+        head = re.match(r"### (\[\w+#\d+\]):[ \t]*(.*)", block)
+        out.setdefault(head.group(1), (" ".join(head.group(2).split()), dict((k, v.strip()) for k, v in reversed(re.findall(r"(?m)^- \*\*([\w ]+):\*\*[ \t]*(.*)$", block)))))
+    return out
+
+
+def pair(index_path, sorted_path, interfaces, models):
+    index, lists, folder = _beside(index_path)
+    built = _read(interfaces, "--interfaces").strip()
+    if not built:
+        raise Stop("--interfaces says nothing of what this design builds")
+    threats = {}
+    for model in models:
+        key, _, path = model.partition("=")
+        if not re.fullmatch(KEY, key) or not path:
+            raise Stop("--model is not <KEY>=<path>")
+        threats.update({"[[%s]] %s" % (key, i): t for i, t in _blocks(_read(path, "--model"), "Threats", "TH").items()})
+    docs = {os.path.basename(d["copy"]): d for d in index["documents"]}
+    given, passed, odd = set(lists["refs"]["given"]), lists["refs"]["passed"], lists["refs"]["odd"]
+    designed, met = {m["key"] for m in lists["met"] if m["state"] == "merged"}, {}
+    for m in lists["met"]:
+        for model, numbers in m["holds"].items():
+            met.setdefault((m["key"], model), set()).update(numbers)
+    pairs, refused, unmet, seen = [], [], {}, set()
+    for row in _read(sorted_path, "--sorted").split("\n"):
+        if not row.strip():
+            continue
+        m = SORTED_RE.match(row.strip())
+        if not m:
+            raise Stop("a line of --sorted is not in its form")
+        ref, name, line, entry, here = m.groups()
+        doc = docs.get(name)
+        why, words, passage, ids, at = None, "", "", "", 0
+        if ref in seen:
+            why = "it stands in the list twice"
+        elif ref not in threats:
+            why = "no model given holds it"
+        elif not doc:
+            why = "no such document was read"
+        elif ref in given:
+            why = "a sibling's design gives it to this Epic"
+        elif doc["key"] in passed.get(ref, ()):
+            why = "that Epic's own design passes it on"
+        elif any(int(re.search(r"TH#(\d+)", ref).group(1)) in o["numbers"] or not o["numbers"] and o["key"] == doc["key"] for o in odd):
+            why = "a design names it, or may, in an Answers line that cannot be read"
+        elif entry:
+            text = _read(doc["copy"], "a document of --index")
+            title, fields = _blocks(text, "Threat review", "DT").get(entry, ("", {}))
+            if fields.get("Answers") != ref or "Withdrawn" in fields:
+                why = "that entry is not there, or answers another threat, or more than one"
+            elif doc["state"] != "merged":
+                why = "that design is not merged"
+            elif not fields.get("Disposition", "").startswith("Mitigated"):
+                why = "that entry answers nothing"
+            else:
+                passage = fields["Disposition"].partition("Rule: ")[2]
+                words, at = "at %s \u2014 %s" % (fields.get("Where", "\u2014"), fields["Disposition"]), text[:text.index("### " + entry + ":")].count("\n") + 1
+        else:
+            lines = _read(doc["live"], "a document of --index").split("\n")
+            at = int(line)
+            if at > len(lines) or not lines[at - 1].strip():
+                why = "that line says nothing the Epic builds"
+            else:
+                held = [r for r in passages("\n".join(lines)) if r[0] <= at]
+                text, under = (held[-1][2], held[-1][3]) if held else (lines[at - 1].strip(), ())
+                ids = " ".join(i for h in under for i in re.findall(r"^\[[A-Z]+#?\d+\]", h))
+                passage, words = text, " / ".join([h for h in under if h != text] + [text])
+        seen.add(ref)
+        if why:
+            refused.append({"ref": ref, "why": why})
+            continue
+        title, fields = threats[ref]
+        key, state = doc["key"], "merged" if doc["state"] == "merged" else "not merged: %s%s" % (doc["branch"], ", in this clone only" if doc["local"] else "")
+        model, number = ref.split(" ")[0], int(re.search(r"TH#(\d+)", ref).group(1))
+        late = not entry and key in designed and number not in met.get((key, model), ())
+        if late:
+            unmet.setdefault(key, []).append(ref)
+        pairs.append({"ref": ref, "title": title, "key": key, "document": doc["name"], "state": state, "copy": doc["copy"], "line": at, "words": words, "passage": passage, "ids": ids, "rule": bool(entry), "here": bool(here), "unmet": late,
+                      "claim": "its Rule answers it" if entry else "it builds what is attacked",
+                      "threat": {f: fields.get(f, "\u2014") for f in ("Where", "Threat", "Disposition")}})
+    names = json.loads(_read(index["files"]["names"], "a list of --index"))
+    out = ["# Threats said to be another design's", "", "Answers to choose from: `this design`, `another Epic <KEY>`, `the architect`.", "", "## What this design builds", "", built or "\u2014", "", "## The threats", ""]
+    for p in pairs:
+        out += ["### %s %s" % (p["ref"], p["title"]), "", "- Attacks: " + p["threat"]["Where"], "- Threat: " + p["threat"]["Threat"], "- Left to the design: " + p["threat"]["Disposition"],
+                "- Said of it: [[%s]] has it, since %s" % (p["key"], p["claim"]), "- Its words (%s, %s, line %d): %s" % (p["document"], p["state"], p["line"], cut(p["words"], 0, WHOLE)), "- The whole document: " + p["copy"]] + ["- It says of this design's Epic, line %d: %s" % (n["line"], n["text"]) for n in names if n["copy"] == p["copy"]][:PLACES] + [""]
+    for name, text in (("pairs.md", "\n".join(out)), ("pairs.json", json.dumps(pairs, ensure_ascii=False, indent=1))):
+        with open(os.path.join(folder, name), "w", encoding="utf-8") as fh:
+            fh.write(text)
+    return {"pairs": os.path.join(folder, "pairs.md"), "count": len(pairs), "refused": refused, "unmet": unmet}
+
+
+def _words(text):
+    return re.findall(r"\w+", text.lower())
+
+
+def _stands(words, text):
+    """Whether <words> stand in <text> as they are, whole words in one run: LEAST of them, or all the text has where it has fewer."""
+    want, have = _words(words), _words(text)
+    return len(want) >= min(LEAST, len(have)) > 0 and any(have[i:i + len(want)] == want for i in range(len(have) - len(want) + 1))
+
+
+def _passage(p, words):
+    """(line, its text, the ids it stands under) of the passage that bears <words>, or None: the one the pair names, an entry's Rule alone,
+    or another of the document's living text."""
+    if p["rule"] or _stands(words, p["passage"]):
+        return (p["line"], p["passage"], p["ids"]) if _stands(words, p["passage"]) else None
+    for n, _, text, under, head, _ in passages(living(_read(p["copy"], "a document of --index"))):
+        if not head and len(_words(text)) >= LEAST and _stands(words, text):
+            return n, text, " ".join(i for h in under for i in re.findall(r"^\[[A-Z]+#?\d+\]", h))
+    return None
+
+
+def judge(index_path, reply):
+    index, _, folder = _beside(index_path)
+    beside = re.compile(r"(?<![A-Za-z0-9_-])%s-\d+(?![A-Za-z0-9_]|-\d)" % re.escape(index["epic"].rpartition("-")[0]))  # an Epic of this PRD, by its key
+    try:
+        pairs = json.loads(_read(os.path.join(folder, "pairs.json"), "pairs.json"))
+        held, over = os.path.join(folder, "held.json"), os.path.join(folder, "left.json")
+        before, earlier = (json.loads(_read(path, "an earlier check")) if os.path.exists(path) else [] for path in (held, over))
+    except ValueError:
+        raise Stop("pairs.json is not an output of this script")
+    said = {}
+    for row in _read(reply, "--reply").split("\n"):
+        parts = [x.strip() for x in row.strip().split(" | ", 3)]
+        if re.fullmatch(REF, parts[0]):
+            said.setdefault(parts[0], []).append(parts[1:])
+    now, left, looked = [], [], {p["ref"] for p in pairs}
+    for p in pairs:
+        rows = said.get(p["ref"], [])
+        row = rows[0] if len(rows) == 1 else []
+        verdict, answer, why = "cannot tell", None, "the check gave no answer for it" if not rows else "the check gave more than one answer for it"
+        if row[:1] == ["holds"]:
+            words = " | ".join(row[1:])
+            found = _passage(p, words)
+            others = sorted(set(beside.findall(found[1])) - {p["key"]}, key=natural) if found else []
+            if others:
+                why = "the words name %s too" % ", ".join("[[%s]]" % k for k in others)
+            elif found:
+                line, text, ids = found
+                now.append({"ref": p["ref"], "title": p["title"], "key": p["key"], "document": p["document"], "state": p["state"], "line": line, "words": cut(text, 0), "unmet": p["unmet"], "here": p["here"],
+                            "disposition": NOT_OURS + ("answered in [[%s]] design.md" % p["key"] if p["rule"] else "the interface it attacks is not built by this design: [[%s]] builds it%s" % (p["key"], " (%s %s)" % (p["document"], ids) if ids else ""))})
+                continue
+            else:
+                why = "the words the check gave do not stand in one passage of that document, or are too few to show it"
+        elif row[:1] == ["does not hold"] and len(row) == 3 and row[2]:
+            verdict, why = "does not hold", row[2]
+            answer = row[1] if ANSWERS_RE.fullmatch(row[1]) else None
+        elif row[:1] == ["cannot tell"] and len(row) > 1:
+            why = " | ".join(row[1:])
+        # a reason of this script's says nothing of the threat, so no two of those are one question
+        left.append({"ref": p["ref"], "title": p["title"], "key": p["key"], "document": p["document"], "verdict": verdict, "answer": answer, "why": " ".join(why.split()),
+                     "said": row[:1] in (["does not hold"], ["cannot tell"]) and len(row) > 1})
+    left = [x for x in earlier if x["ref"] not in looked] + left
+    rest, again = {}, [{k: x[k] for k in ("ref", "title", "why")} for x in left if not x["said"]]
+    for x in left:
+        if x["said"]:  # one reason of the check's, word for word and about one document, is one fact; but what this design is to answer takes a Rule for each
+            alike = x["ref"] if x["answer"] == "this design" else (x["verdict"], x["answer"], x["why"], x["key"], x["document"])
+            rest.setdefault(alike, {k: x[k] for k in ("verdict", "answer", "why", "key")}).setdefault("threats", []).append({"ref": x["ref"], "title": x["title"]})
+    # an earlier check of this index stands, save for what this one looked at again
+    settled = [h for h in before if h["ref"] not in looked] + now
+    by, unmet, waiting, out = {}, {}, {}, ["# Threats of other designs, each checked", ""]
+    for h in settled:
+        if h["state"] != "merged":
+            waiting.setdefault((h["key"], h["document"], h["state"]), []).append(h)
+            continue
+        by.setdefault(h["key"], []).append(h)
+        if h["unmet"]:
+            unmet.setdefault(h["key"], []).append(h["ref"])
+    for title, group in [("[[%s]]" % k, by[k]) for k in sorted(by, key=natural)] + [("[[%s]], its %s %s" % k, waiting[k]) for k in sorted(waiting, key=lambda k: natural(k[0]) + [k[1], k[2]])]:
+        out += ["## " + title, ""]
+        for h in group:
+            out += ["- %s %s" % (h["ref"], h["title"]), "  - %s" % h["disposition"], "  - %s, line %d: \u201c%s\u201d%s" % (h["document"], h["line"], h["words"], " \u2014 its design has no entry for this threat yet" if h["unmet"] else "")]
+        out.append("")
+    if rest or again:
+        out += ["## Not borne out", ""] + ["- %s\n%s" % (r["why"], "\n".join("  - %s %s" % (x["ref"], x["title"]) for x in r["threats"])) for r in [*rest.values(), *({"why": a["why"], "threats": [a]} for a in again)]] + [""]
+    shown = os.path.join(folder, "threats-elsewhere.md")
+    for path, text in ((shown, "\n".join(out)), (held, json.dumps(settled, ensure_ascii=False, indent=1)), (over, json.dumps(left, ensure_ascii=False, indent=1))):
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+    return {"holds": sum(map(len, by.values())), "by": {k: len(v) for k, v in by.items()}, "unmet": unmet, "waiting": [{"key": k, "document": d, "state": s, "refs": [h["ref"] for h in hs]} for (k, d, s), hs in waiting.items()],
+            "here": [{"ref": h["ref"], "title": h["title"], "key": h["key"], "words": h["words"]} for hs in by.values() for h in hs if h.get("here")], "rest": list(rest.values()), "again": again, "list": shown, "held": held}
 
 
 # --- the self-test --------------------------------------------------------------------------
@@ -569,7 +896,7 @@ def selftest():
             o, self.index = json.loads(r.stdout), os.path.join(out, "index.json")
             with open(self.index, encoding="utf-8") as fh:
                 check(json.load(fh) == o, "what is printed is index.json")
-            for what in ("names", "shared", "threats"):
+            for what in ("names", "shared", "threats", "disowned", "met"):
                 with open(o["files"][what], encoding="utf-8") as fh:
                     o[what] = json.load(fh)
                 check(len(o[what]) == o["found"][what], "found counts %s" % what)
@@ -604,7 +931,7 @@ def selftest():
             with open(d["copy"], encoding="utf-8") as fh:
                 check(fh.read().startswith("---" if d["name"] == "design.md" else "# S"), "a copy is the document: %r" % d["copy"])
         check([(t["key"], t["entry"], t["answers"], t["disposition"]) for t in o["threats"]] == [("ACME-1-01", "[DT#1]", "[[ACME-1]] [TH#4]", "Mitigated — Rule: the host comes from the configuration.")], "threats: %r" % o["threats"])
-        check(o["shared"] == [] and o["left_out"] == {"names": 0, "shared": 0, "threats": 0} and o["epic"] == "ACME-1-02" and o["unread"] == [], "the rest: %r" % o)
+        check(o["shared"] == [] and o["left_out"] == {"names": 0, "shared": 0, "threats": 0, "disowned": 0, "met": 0} and o["epic"] == "ACME-1-02" and o["unread"] == [], "the rest: %r" % o)
         # the files both name
         draft = os.path.join(tmp, "draft.md")
         with open(draft, "w", encoding="utf-8") as fh:
@@ -688,6 +1015,173 @@ def selftest():
         o = World(tmp, "heads", dict({folder("01") + "/design.md": ONE, folder("03") + "/design.md": design("## Handed to ACME-1-02\n\n- The stub.\n- The seed.\n\n## Data flow\n\nSee [its file](../EPIC-ACME-1-02-x/epic.md).\n\n### For ACME-1-02 too\n\nThe clock.")}, **ME)).run()
         check([t.get("where") for t in o["threats"]] == ["api; interface —"], "a threat's Where: %r" % o["threats"])
         check([e["text"] for e in o["names"] if e["key"] == "ACME-1-03"] == ["- The stub.", "- The seed.", "See [its file](../EPIC-ACME-1-02-x/epic.md).", "The clock."], "what stands under a heading that names it, and a link to its folder: %r" % [e["text"] for e in o["names"]])
+        # the threats siblings call not their own: whose reasons come first, and who says so
+        no = lambda n, why, th=6: ENTRY % (n, "Elsewhere", "[[ACME-1]] [TH#%d]" % th, "Not this design's — " + why)
+        said = lambda *entries: design("## Threat review\n\n" + "\n\n".join(entries))
+        GONE, HERE, TILL = "answered in [[ACME-1-09]] design.md", "the interface it attacks is not built by this design: ACME-1-02 builds it", "the interface it attacks is not built by this design: [[ACME-1-03]]"
+        x = World(tmp, "passed", dict({folder("01") + "/design.md": ONE, folder("03") + "/design.md": said(no(1, GONE), no(2, "does not arise: no till", 12)),
+                                       folder("04") + "/design.md": said(no(1, TILL)), folder("05") + "/design.md": said(no(1, TILL), ENTRY % (2, "Kept", "[[ACME-1]] [TH#12]", "Mitigated — Rule: z."))}, **ME))
+        x.git("switch", "-q", "-c", "design/six")
+        x.commit({folder("06") + "/design.md": said(no(1, HERE), no(2, "does not arise: x", 6) + "\n- **Withdrawn:** moot")})
+        x.git("switch", "-q", "main")
+        o = x.run()
+        check([(t["answers"], t["by"], t["more"]) for t in o["disowned"]] == [("[[ACME-1]] [TH#6]", ["ACME-1-01", "ACME-1-03", "ACME-1-04", "ACME-1-05", "ACME-1-06"], 1), ("[[ACME-1]] [TH#12]", ["ACME-1-03"], 0)], "who passes a threat on: %r" % o["disowned"])
+        check([(s["text"].partition("— ")[2], s["by"], s["merged"], s["here"], s["gone"]) for s in o["disowned"][0]["says"]] == [
+            (HERE, ["ACME-1-06"], False, True, False), (TILL, ["ACME-1-04", "ACME-1-05"], True, False, False), ("the interface it attacks is not built by this design: the till.", ["ACME-1-01"], True, False, False)], "their reasons: %r" % o["disowned"][0]["says"])
+        check([(t["key"], t["answers"]) for t in o["threats"]] == [("ACME-1-01", "[[ACME-1]] [TH#4]"), ("ACME-1-05", "[[ACME-1]] [TH#12]")], "no such entry is an answer: %r" % o["threats"])
+        # a Rule's last words, and an Epic named without brackets
+        LONG = "Mitigated — Rule: " + "the token is compared in constant time, " * 20 + "for this design's requests alone; the basket's are ACME-1-02's."
+        x = World(tmp, "whole", dict({folder("03") + "/design.md": said(ENTRY % (1, "Long", "[[ACME-1]] [TH#4]", LONG), no(2, "the interface it attacks is not built by this design: ACME-1-09 builds it, CWE-79", 7)),
+                                      folder("04") + "/design.md": said(no(1, "does not arise: " + "no page shows it, " * 40 + "and the basket is [[ACME-1-02]]'s", 8))}, **ME))
+        o = x.run()
+        check(len(LONG) > TEXT and [(t["disposition"], t["here"]) for t in o["threats"]] == [(LONG, True)], "a Rule is given to its end: %r" % o["threats"])
+        check([[(s["here"], s["gone"]) for s in t["says"]] for t in o["disowned"]] == [[(False, True)], [(True, False)]], "an Epic named without brackets, and this one past a cut: %r" % o["disowned"])
+        # which threats a sibling's design has met: an Epic that is designed and holds no entry has not
+        x = World(tmp, "met", dict({folder("01") + "/design.md": ONE, folder("03") + "/design.md": said(no(1, TILL, 12), ENTRY % (2, "Back", "[[ACME-1]] [TH#9]", "Returned to the architect — z."), no(3, TILL, 5) + "\n- **Withdrawn:** moot"),
+                                    folder("05") + "/design.md": design("## Architecture & components\n\nThe export job."), folder("06") + "/specification.md": "# S\n"}, **ME))
+        o = x.run()
+        check([(m["key"], m["state"], m["holds"]) for m in o["met"]] == [("ACME-1-01", "merged", {"[[ACME-1]]": [4, 6]}), ("ACME-1-03", "merged", {"[[ACME-1]]": [9, 12]}), ("ACME-1-05", "merged", {})], "what each design has met: %r" % o["met"])
+        # what cannot say that an Epic builds something
+        SPEC = ("---\nkind: specification\n---\n\n# S\n\n## Scope\n\n**In scope**\n\n- LIVE the page\n\n**Out of scope**\n\n- gone the export\n\n### Open questions\n\n- [ ] gone which\n\n## User stories\n\n"
+                "### [U02]: Export — Superseded by [U05], 2026-12-01\n\ngone The system builds the export.\n\n#### [AC01]: gone nested\n\ngone too\n\n### [U03]: Old — Withdrawn 2026-12-01: gone\n\n```\n## gone in a fence\n```\n\n"
+                "### [U05]: Show — Withdrawn — LIVE\n\nLIVE The system shows invoices.\n\n#### [AC01]: LIVE\n\n**[TC01]: gone — Functional:** — Superseded by [TC02], 2026-12-01\n\n**Given** gone\n\n**[TC02]: LIVE — Functional:**\n\n"
+                "- LIVE step\n- [x] gone ticked\n  gone below it\n- LIVE again\n- gone — Withdrawn 2026-12-01: x\n\n## Engineering review\n\n- gone note\n\n## Data\n\nLIVE end\n")
+        x = World(tmp, "living", dict({folder("06") + "/specification.md": SPEC}, **ME))
+        o = x.run()
+        with open(o["documents"][0]["live"], encoding="utf-8") as fh:
+            kept = fh.read().split("\n")
+        want = [n for n, ln in enumerate(SPEC.split("\n")) if "LIVE" in ln]
+        check(len(kept) == len(SPEC.split("\n")) and all(kept[n] == SPEC.split("\n")[n] for n in want) and not [ln for ln in kept if "gone" in ln], "only what holds is left, at its line: %r" % [ln for ln in kept if ln])
+        # threats said to be another design's, beside the words they rest on, and the check of them
+        OWN = "Mitigated \u2014 Rule: this design's own exports are written after the night's job has ended."
+        EVERY = "Mitigated \u2014 Rule: every request of every page checks that its session is live."
+        x = World(tmp, "pairs", dict({folder("01") + "/design.md": said(ENTRY % (1, "Session", "[[ACME-1]] [TH#1]", EVERY), ENTRY % (2, "Locks", "[[ACME-1]] [TH#2]", OWN), ENTRY % (3, "Back", "[[ACME-1]] [TH#3]", "Returned to the architect \u2014 z.")),
+                                      folder("03") + "/design.md": design("## Architecture & components\n\n- Builds the export job.") , folder("04") + "/specification.md": "# S\n\n### [U02]: Pay \u2014 Superseded by [U05]\n\nBuilds the old form.\n\n### [U05]: Pay\n\nThe service builds the payment callback.\n",
+                                      folder("05") + "/design.md": said(no(1, HERE, 5), no(2, TILL, 6))}, **ME))
+        x.git("switch", "-q", "-c", "design/seven")
+        x.commit({folder("07") + "/design.md": said(ENTRY % (1, "Later", "[[ACME-1]] [TH#4]", EVERY))})
+        x.git("switch", "-q", "main")
+        o = x.run()
+        at = os.path.dirname(x.index)
+        TH = "### [TH#%d]: Threat %d\n\n- **Category:** S\n- **Where:** api\n- **Threat:** attacker: a reader; action: does %d; asset: a loan\n- **CWE:** \u2014\n- **Disposition:** Deferred to design: answer %d\n"
+        files = {"model.md": "# M\n\n## Threats\n\n" + "\n".join(TH % (n, n, n, n) for n in range(1, 10)), "built.txt": "1. POST /basket \u2014 boundary: yes \u2014 locks the row\n",
+                 "sorted.txt": "".join("[[ACME-1]] [TH#%d] | %s\n" % row for row in ((1, "ACME-1-01-design.md [DT#1]"), (2, "ACME-1-01-design.md [DT#2]"), (3, "ACME-1-01-design.md [DT#3]"), (4, "ACME-1-07-design.md [DT#1]"), (5, "ACME-1-04-specification.md:9"),
+                                                                                     (6, "ACME-1-05-design.md:1"), (7, "ACME-1-04-specification.md:9"), (8, "ACME-1-04-specification.md:5"), (9, "ACME-1-03-design.md:11"), (9, "ACME-1-03-design.md:11"), (12, "ACME-1-03-design.md:11")))}
+        for name, text in files.items():
+            with open(os.path.join(at, name), "w", encoding="utf-8") as fh:
+                fh.write(text)
+        def call(*args, code=0):
+            r = subprocess.run([sys.executable, os.path.abspath(__file__), *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            check(r.returncode == code, "exit %d of %s: %s" % (r.returncode, args[0], r.stderr.decode("utf-8", "replace")))
+            return json.loads(r.stdout) if not r.returncode else r.stderr.decode("utf-8", "replace")
+        paired = ("pair", "--index", x.index, "--sorted", os.path.join(at, "sorted.txt"), "--interfaces", os.path.join(at, "built.txt"), "--model", "ACME-1=" + os.path.join(at, "model.md"))
+        o = call(*paired)
+        with open(o["pairs"], encoding="utf-8") as fh:
+            laid = fh.read()
+        check((o["count"], o["unmet"]) == (4, {"ACME-1-03": ["[[ACME-1]] [TH#9]"]}), "what is laid out, and whose design has not met it: %r" % o)
+        check([(r["ref"][-6:], r["why"]) for r in o["refused"]] == [("[TH#3]", "that entry answers nothing"), ("[TH#4]", "that design is not merged"), ("[TH#5]", "a sibling's design gives it to this Epic"), ("[TH#6]", "that Epic's own design passes it on"),
+              ("[TH#8]", "that line says nothing the Epic builds"), ("[TH#9]", "it stands in the list twice"), ("TH#12]", "no model given holds it")], "what needs no reader: %r" % o["refused"])
+        check(all(t in laid for t in ("1. POST /basket", "### [[ACME-1]] [TH#2] Threat 2", "action: does 2;", "Deferred to design: answer 2", OWN, "at api; interface", "[U05]: Pay / The service builds the payment callback.")) and "old form" not in laid, "side by side: %s" % laid)
+        def judged(text):
+            with open(os.path.join(at, "reply.txt"), "w", encoding="utf-8") as fh:
+                fh.write(text)
+            return call("judge", "--index", x.index, "--reply", os.path.join(at, "reply.txt"))
+        T = "[[ACME-1]] [TH#%d] | "
+        o = judged("checked: 4\n" + T % 1 + "holds | \u201cevery request of every page checks\u201d\n" + T % 2 + "does not hold | this design | Its Rule is for that design's own exports | and this one calls a service too.\n" + T % 7 + "holds | The service builds the `payment callback`\n" + T % 9 + "holds | Builds the export job.\n")
+        with open(o["list"], encoding="utf-8") as fh:
+            shown = fh.read()
+        with open(o["held"], encoding="utf-8") as fh:
+            held = json.load(fh)
+        check((o["holds"], o["by"], o["unmet"]) == (3, {"ACME-1-01": 1, "ACME-1-04": 1, "ACME-1-03": 1}, {"ACME-1-03": ["[[ACME-1]] [TH#9]"]}), "what holds: %r" % o)
+        one = lambda o: [([x["ref"].partition("] ")[2] for x in r["threats"]], r["verdict"], r["answer"], r["why"]) for r in o["rest"]]
+        check(o["again"] == [] and o["rest"][0]["threats"][0]["title"] == "Threat 2" and one(o) == [(["[TH#2]"], "does not hold", "this design", "Its Rule is for that design's own exports | and this one calls a service too.")], "a Rule for its own requests alone goes to a person: %r" % o["rest"])
+        check([h["disposition"] for h in held] == ["Not this design's \u2014 answered in [[ACME-1-01]] design.md", "Not this design's \u2014 the interface it attacks is not built by this design: [[ACME-1-04]] builds it (specification.md [U05])",
+              "Not this design's \u2014 the interface it attacks is not built by this design: [[ACME-1-03]] builds it"], "their Dispositions: %r" % held)
+        check(shown.count("\n- [[ACME-1]]") == 3 and "Threat 7" in shown and "has no entry for this threat yet" in shown, "the list a person can open: %s" % shown)
+        o = judged(T % 1 + "holds | every request of every service\n" + T % 2 + "does not hold | accept the risk | why\n" + T % 7 + "holds | The service builds the payment callback\n" * 1 + T % 7 + "holds | The service builds the payment callback\n" + T % 5 + "holds | every request of every page\n")
+        check(o["holds"] == 0 and one(o) == [(["[TH#2]"], "does not hold", None, "why")] and [(a["ref"][-6:], a["why"]) for a in o["again"]] == [("[TH#1]", "the words the check gave do not stand in one passage of that document, or are too few to show it"),
+              ("[TH#7]", "the check gave more than one answer for it"), ("[TH#9]", "the check gave no answer for it")], "what a reply does not bear out: %r %r" % (o["rest"], o["again"]))
+        check(judged("ERROR: pairs cannot be read\n")["holds"] == 0, "a reply that failed lets nothing through")
+        words = lambda said: judged(T % 1 + "holds | %s\n" % said)["holds"]
+        check([words(s) for s in ("every request of every page", "that its session is live", "very request of every page checks that", "checks that its session of every page", "every request of every page checks that its")] == [0, 0, 0, 0, 1], "words too few, cut, or put together")
+        # what rests on a document not merged, the lists whole, odd Answers lines, a better passage and a second look
+        many = ["### [DT#%d]: Many\n\n- **Answers:** [[ACME-1]] [TH#%d]\n- **Where:** api\n- **Disposition:** %s" % (n, n + 100, why) for n, why in ((n, "Not this design's \u2014 does not arise: x") for n in range(1, 402))]
+        y = World(tmp, "rests", dict({folder("01") + "/design.md": said(no(1, "the interface it attacks is not built by this design: [[ACME-1-02]]", 1), no(2, TILL, 2), ENTRY % (3, "Two", "[[ACME-1]] [TH#3], [[ACME-1]] [TH#4]", EVERY), ENTRY % (4, "Odd", "TH-5, as before", EVERY)),
+                                      folder("03") + "/design.md": said(no(1, "does not arise: x", 1), no(2, TILL.replace("03", "05"), 2)), folder("05") + "/design.md": design("## Data flow\n\nBuilds the import of books, and nothing else.\n\nThe page waits for the import of books.", *["## Threat review\n\n" + "\n\n".join(many)]),
+                                      folder("06") + "/epic.md": "---\nkey: ACME-1-06\nkind: epic\n---\n\n- Mails.\n"}, **ME))
+        y.git("switch", "-q", "-c", "spec/six")
+        y.commit({folder("06") + "/specification.md": "# S\n\n### [U01]: Mails\n\nThe service sends each mail of the shop by itself.\n"})
+        y.git("switch", "-q", "main"), y.git("switch", "-q", "-c", "design/five")
+        y.commit({folder("05") + "/design.md": design("## Data flow\n\nBuilds the import of books, and nothing else.") + "\n## Threat review\n\n" + ENTRY % (1, "Late", "[[ACME-1]] [TH#8]", EVERY) + "\n"})
+        y.git("switch", "-q", "main")
+        o = y.run()
+        first, at, x.index = (at, x.index), os.path.dirname(y.index), y.index
+        check(o["left_out"]["disowned"] == 3 and o["found"]["disowned"] == 400, "a list at its limit: %r" % o["left_out"])
+        names = [os.path.basename(d["copy"]) for d in o["documents"]]
+        for name, text in dict(files, **{"model.md": "# M\n\n## Threats\n\n" + "\n".join(TH % (n, n, n, n) for n in (*range(1, 12), 501))}).items():
+            with open(os.path.join(at, name), "w", encoding="utf-8") as fh:
+                fh.write(text)
+        def sort(*rows):
+            with open(os.path.join(at, "sorted.txt"), "w", encoding="utf-8") as fh:
+                fh.write("".join("[[ACME-1]] [TH#%d] | %s\n" % row for row in rows))
+            return call("pair", "--index", y.index, "--sorted", os.path.join(at, "sorted.txt"), "--interfaces", os.path.join(at, "built.txt"), "--model", "ACME-1=" + os.path.join(at, "model.md"))
+        BOOKS = next(n for n in names if n.startswith("ACME-1-05") and "Builds" in open(os.path.join(at, n), encoding="utf-8").read())
+        MAILS = next(n for n in names if n.startswith("ACME-1-06") and n.endswith("specification.md"))
+        o = sort((1, BOOKS + ":11"), (2, BOOKS + ":11"), (3, "ACME-1-01-design.md [DT#3]"), (5, BOOKS + ":11"), (501, BOOKS + ":11"), (6, MAILS + ":5"), (7, BOOKS + ":13"), (8, BOOKS + ":11"), (9, BOOKS + ":13"))
+        check([(r["ref"].partition("] ")[2], r["why"]) for r in o["refused"]] == [("[TH#1]", "a sibling's design gives it to this Epic"), ("[TH#3]", "that entry is not there, or answers another threat, or more than one"), ("[TH#5]", "a design names it, or may, in an Answers line that cannot be read"),
+              ("[TH#501]", "that Epic's own design passes it on")], "two say so, one line names two, one cannot be read, and one stands past the limit: %r" % o["refused"])
+        check(o["unmet"] == {"ACME-1-05": ["[[ACME-1]] [TH#2]", "[[ACME-1]] [TH#7]", "[[ACME-1]] [TH#9]"]}, "a design on a branch has met one: %r" % o["unmet"])
+        o = judged(T % 2 + "holds | Builds the import of books, and\n" + T % 6 + "holds | The service sends each mail of the shop\n" + T % 7 + "holds | Builds the import of books, and nothing else\n" + T % 8 + "does not hold | another Epic ACME-1-06 | w\n" + T % 9 + "holds | the import of books, and the page\n")
+        with open(o["held"], encoding="utf-8") as fh:
+            held = json.load(fh)
+        check(o["holds"] == 2 and o["waiting"] == [{"key": "ACME-1-06", "document": "specification.md", "state": "not merged: spec/six, in this clone only", "refs": ["[[ACME-1]] [TH#6]"]}], "what rests on a document not merged is no answer yet: %r" % o)
+        check([(h["ref"][-6:], h["line"], h["words"]) for h in held] == [("[TH#2]", 11, "Builds the import of books, and nothing else."), ("[TH#6]", 5, "The service sends each mail of the shop by itself."), ("[TH#7]", 11, "Builds the import of books, and nothing else.")], "the passage the words stand in is the one recorded: %r" % held)
+        check(one(o) == [(["[TH#8]"], "does not hold", "another Epic ACME-1-06", "w")] and [a["ref"][-6:] for a in o["again"]] == ["[TH#9]"], "words of two passages: %r" % o)
+        sort((8, MAILS + ":5"))
+        o = judged(T % 8 + "holds | The service sends each mail of the shop\n")
+        check(o["holds"] == 2 and o["waiting"][0]["refs"] == ["[[ACME-1]] [TH#6]", "[[ACME-1]] [TH#8]"] and o["rest"] == [] and [a["ref"][-6:] for a in o["again"]] == ["[TH#9]"], "a threat looked at again, beside what stands and what was left: %r" % o)
+        # words that stand there and prove nothing; a Rule taken for something built here; one reason, one question
+        HAND = "Mitigated \u2014 Rule: every order takes a token that is good for one use; the refunds are ACME-1-07's to answer."
+        z = World(tmp, "guards", dict({folder("01") + "/design.md": said(ENTRY % (1, "Own", "[[ACME-1]] [TH#1]", OWN), ENTRY % (2, "Hands on", "[[ACME-1]] [TH#2]", HAND), ENTRY % (3, "Every", "[[ACME-1]] [TH#3]", EVERY)),
+                                       folder("03") + "/design.md": design("## Data flow\n\nThe basket page of the shop is built by ACME-1-02.\n\nThe refund form of the shop is built by ACME-1-07.\n\nThe export file of the shop is written here each night.\n\n- Login\n\n## Out of scope\n\n- The till is ACME-1-02's.\n- So is its receipt, says ACME-1-02.\n- ACME-1-02 prints it.\n- ACME-1-02 keeps it."),
+                                       folder("07") + "/epic.md": "---\nkey: ACME-1-07\nkind: epic\n---\n\n- Refunds.\n"}, **ME))
+        z.run()
+        at, x.index = os.path.dirname(z.index), z.index
+        for name, text in dict(files, **{"model.md": "# M\n\n## Threats\n\n" + "\n".join(TH % (n, n, n, n) for n in range(1, 12))}).items():
+            with open(os.path.join(at, name), "w", encoding="utf-8") as fh:
+                fh.write(text)
+        y.index = z.index
+        rows = ((1, "ACME-1-01-design.md [DT#1]"), (2, "ACME-1-01-design.md [DT#2]"), (3, "ACME-1-01-design.md [DT#3] | here"), *((n, "ACME-1-03-design.md:%d" % line) for n, line in ((4, 11), (5, 13), (6, 15), (7, 15), (8, 15), (9, 15), (10, 15))))
+        o = sort(*rows)
+        with open(o["pairs"], encoding="utf-8") as fh:
+            laid = fh.read()
+        block = laid.partition("### [[ACME-1]] [TH#4]")[2].partition("\n### ")[0]
+        check(o["count"] == 10 and block.count("- It says of this design's Epic, line ") == PLACES and "The basket page of the shop is built by ACME-1-02." in block, "where that document names this Epic: %s" % block)
+        WHY = "cannot tell | It does not say who may read the file.\n"
+        o = judged(T % 1 + "holds | Mitigated \u2014 Rule: this design's own\n" + T % 2 + "holds | every order takes a token that is good for one use\n" + T % 3 + "holds | every request of every page checks that\n" + T % 4 + "holds | The basket page of the shop is built\n"
+                   + T % 5 + "holds | The refund form of the shop is built\n" + T % 6 + "holds | Login\n" + T % 7 + WHY + T % 8 + WHY + T % 9 + "does not hold | this design | The lock is held here.\n" + T % 10 + "does not hold | this design | The lock is held here.\n")
+        check([(a["ref"][-6:], a["why"]) for a in o["again"]] == [("[TH#1]", "the words the check gave do not stand in one passage of that document, or are too few to show it"), ("[TH#2]", "the words name [[ACME-1-07]] too"), ("[TH#4]", "the words name [[ACME-1-02]] too"),
+              ("[TH#5]", "the words name [[ACME-1-07]] too"), ("[TH#6]", "the words the check gave do not stand in one passage of that document, or are too few to show it")], "a Rule's label, a hand-over, this Epic, a third one, one word: %r" % o["again"])
+        check(o["holds"] == 1 and [(h["ref"][-6:], h["title"], h["key"], h["words"]) for h in o["here"]] == [("[TH#3]", "Threat 3", "ACME-1-01", "every request of every page checks that its session is live.")], "a Rule taken for something built here is named: %r" % o["here"])
+        check(one(o) == [(["[TH#7]", "[TH#8]"], "cannot tell", None, "It does not say who may read the file."), (["[TH#9]"], "does not hold", "this design", "The lock is held here."), (["[TH#10]"], "does not hold", "this design", "The lock is held here.")],
+              "one reason is one question, but for what this design is to answer: %r" % o["rest"])
+        with open(o["list"], encoding="utf-8") as fh:
+            shown = fh.read().partition("## Not borne out")[2]
+        check(shown.count("\n- ") == 8 and shown.count("\n  - [[ACME-1]]") == 9, "and the list says so: %s" % shown)
+        with open(os.path.join(at, "built.txt"), "w", encoding="utf-8") as fh:
+            fh.write(" \n")
+        check("says nothing of what this design builds" in call("pair", "--index", z.index, "--sorted", os.path.join(at, "sorted.txt"), "--interfaces", os.path.join(at, "built.txt"), "--model", "ACME-1=" + os.path.join(at, "model.md"), code=2), "an empty head stops the call")
+        at, x.index = first
+        with open(os.path.join(at, "sorted.txt"), "a", encoding="utf-8") as fh:
+            fh.write("TH#7 is ACME-1-04's\n")
+        check("is not in its form" in call(*paired, code=2) and "needs --index" in call("judge", "--index", x.index, code=2) and "not an output" in call("judge", "--index", os.path.join(at, "met.json"), "--reply", os.path.join(at, "reply.txt"), code=2), "what cannot be run")
+        # lines no person writes take no time: a long run of blanks in a heading, a marker begun again and again
+        began = time.monotonic()
+        for odd in ("## a" + " " * 200000 + "b", "## " + "# " * 100000 + "b", "## a" + " — Superseded by [" * 50000, "- a" + " — Withdrawn " * 50000 + "b", " " * 200000 + "**a", "- " + " " * 200000 + "[ x"):
+            check(living(odd) == odd, "an odd line stands: %r" % odd[:30])
+        took = time.monotonic() - began
+        check(took < 10, "odd lines took %.1f s" % took)
+        check(living("## Out of scope ##\n\ngone\n\n## Data #\n\nLIVE") == "\n\n\n\n## Data #\n\nLIVE", "a heading closed by its own marks")
         # epics/ branches, CRLF, a file too large, and what a merged copy says already
         x = World(tmp, "rest", dict({folder("09") + "/design.md": design("## Data flow\n\nACME-1-02 old.")}, **ME))
         x.git("switch", "-q", "-c", "epics/x")
@@ -919,7 +1413,7 @@ def selftest():
 
 def main():
     ap = argparse.ArgumentParser(description="What the other Epics of a PRD say about one of them.", add_help=True)
-    ap.add_argument("verb", nargs="?", choices=("collect",))
+    ap.add_argument("verb", nargs="?", choices=("collect", "pair", "judge"))
     ap.add_argument("--specs")
     ap.add_argument("--ref")
     ap.add_argument("--epic")
@@ -927,14 +1421,28 @@ def main():
     ap.add_argument("--out")
     ap.add_argument("--draft")
     ap.add_argument("--since")
+    ap.add_argument("--index")
+    ap.add_argument("--sorted")
+    ap.add_argument("--interfaces")
+    ap.add_argument("--model", action="append")
+    ap.add_argument("--reply")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
         return selftest()
     try:
-        if not (a.verb and a.specs and a.ref and a.epic and a.epic_folder and a.out):
+        if a.verb == "pair":
+            if not (a.index and a.sorted and a.interfaces and a.model):
+                raise Stop("usage: pair needs --index, --sorted, --interfaces and --model")
+            out = pair(a.index, a.sorted, a.interfaces, a.model)
+        elif a.verb == "judge":
+            if not (a.index and a.reply):
+                raise Stop("usage: judge needs --index and --reply")
+            out = judge(a.index, a.reply)
+        elif not (a.verb and a.specs and a.ref and a.epic and a.epic_folder and a.out):
             raise Stop("usage: collect needs --specs, --ref, --epic, --epic-folder and --out")
-        out = collect(a.specs, a.ref, a.epic, a.epic_folder, a.out, a.draft, a.since)
+        else:
+            out = collect(a.specs, a.ref, a.epic, a.epic_folder, a.out, a.draft, a.since)
     except Stop as e:
         print("sibling-epics: not run (%s)" % e, file=sys.stderr)
         return 2

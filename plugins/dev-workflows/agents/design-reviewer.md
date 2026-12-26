@@ -193,8 +193,8 @@ working tree is at it, in the working tree, since no commit holds what that scan
   calls, and along the path that reaches it, its middleware and guards: a script that calls another script is read through to the one that produces the result. A claim the code contradicts → `MAJOR`; → `BLOCKER` where it is the premise of a decision
   `_design-session.md`, in the design's folder, records as settled — one the user chose or confirmed
   in the grill — because the fix is to put that decision to the user again on the true premise, not
-  to edit a line. A claim stated as fact that nothing in the repositories bears out, neither
-  confirmed nor contradicted → `MINOR`, and so, at most, is a finding of yours, under any check, that
+  to edit a line. A claim stated as fact that nothing in the repositories, and no page of a third party's
+  documentation it cites, bears out, neither confirmed nor contradicted → `MINOR`, and so, at most, is a finding of yours, under any check, that
   rests on how a dependency behaves whose sources you could not read: call it *unverified*, with the
   version and what would settle it. A statement about what the change will do is the design's
   decision, judged by the other checks, not this one; architecture-governance citations and
@@ -272,6 +272,8 @@ If nothing is actionable, say so and state the classification you reviewed again
   weakness class that the security findings register of a repository the work touches holds. It
   is advisory too — never raise a finding on it — and never open its `register` link, which is for
   people: a register holds scan output, and none of it is yours to read.
+- A `- Left open by the review: …` line there is an earlier review's finding, left open: no risk, and
+  no finding by itself. Raise the finding it names only where it still holds, at its own severity.
 
 ## Searching without Glob or Grep
 

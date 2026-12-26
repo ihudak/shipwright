@@ -21,7 +21,8 @@ every question still in the file against it, so a question that leaves the file 
 
 Q = {"qid": ^[A-Za-z0-9/._-]+$, "tag": "V"|"C"|"DEF", "text", "rows": ["[BR#n]"], "findings": ["[CG#n]"|"[DG#n]"],
 "strategic": bool, "covers": [qid], "carried": bool, "rank": int, "recommendation": str|null,
-"confidence": "high"|"medium"|"low"|null}. Only qid, tag and text are required. A Q may also carry the state
+"confidence": "high"|"medium"|"low"|null, "customer_only": bool}. Only qid, tag and text are required. customer_only
+marks a question only the customer can accept, which is never re-tagged; a merge hands it on, and it is kept only where true. A Q may also carry the state
 fields of a question a round already wrote -- state (open|merged|dropped|auto|applied|table|answered|deferred),
 into, reason, decision, applied_from, answer, proposed, sitting, original_tag -- and they are checked as an
 event would be.
@@ -43,7 +44,8 @@ is. It prints {"qid", "carried": true, "changed": bool}.
 rank sets the rank of each question its stdin object names, a whole number from 0, lower asked first; a
 question it does not name keeps its rank, and an empty object writes nothing; prints {"ranked": n}.
 next prints the open, not carried, qids: open strategic first, then by rank, then by qid; default limit is
-the budget. sitting-list prints markdown: "### Applied from <decision-id>" groups, "### Merged",
+the budget. sitting-list prints markdown: "### Held for the customer until now", each question of tag C that this run
+re-tagged and closed as applied or in a table, with the decision it follows; "### Applied from <decision-id>" groups, "### Merged",
 "### Dropped", "### Confirmed in a table", for the questions of that sitting; an empty group is left out.
 account prints {"V": {...}, "C": {...}, "DEF": {...}, "closes": bool}, each tag's eleven counts: generated,
 retagged_in, merged, dropped, auto, applied, table, answered, deferred, open, retagged_out.
@@ -51,9 +53,9 @@ retagged_in, merged, dropped, auto, applied, table, answered, deferred, open, re
 It refuses, and writes nothing, on: an unknown qid; an event on a question that is not open; any event but
 proposed on a carried question; answered, applied or table on tag C; applied without applied_from and
 decision; answered or table without a decision; auto on a tag other than DEF; deferred on tag DEF with a
-decision other than sent-on-unreviewed; retagged without tag and reason, or to the same tag; narrowed
+decision other than sent-on-unreviewed; retagged without tag and reason, to the same tag, or on a customer_only question; narrowed
 without text; proposed without answer; a merge across tags, into a question that is not open, or of a
-carried question; a drop of a carried question; a reopen of a carried question or of one already open; a
+carried question; a drop of a carried question, or of a customer_only one for any reason but that a sent package asks it; a reopen of a carried question or of one already open; a
 carry of a question that is not open or not tag C; a rank of an unknown, carried or not open question, or a rank that is not a whole number from 0; init over an
 existing registry; a Q or an event that does not match the shape above; any of it that is not UTF-8 text.
 
@@ -233,7 +235,7 @@ def _check_question(raw, exc, stored):
         raise exc("a question is not a JSON object")
     qid = raw.get("qid")
     label = "question %s" % json.dumps(qid) if isinstance(qid, str) else "a question"
-    unknown = sorted(set(raw) - set(FIELDS))
+    unknown = sorted(set(raw) - set(FIELDS) - {"customer_only"})  # a registry of an older release holds no customer_only
     if unknown:
         raise exc("%s carries %s, which no question has" % (label, ", ".join(unknown)))
     if stored:
@@ -242,6 +244,10 @@ def _check_question(raw, exc, stored):
             raise exc("%s lacks %s" % (label, ", ".join(absent)))
     q = {name: raw[name] if name in raw else (list(default) if isinstance(default, list) else default)
          for name, default in BLANK}
+    if not isinstance(raw.get("customer_only", False), bool):
+        raise exc("%s has customer_only that is not true or false" % label)
+    if raw.get("customer_only"):
+        q["customer_only"] = True
     if not isinstance(qid, str) or not QID_RE.fullmatch(qid):
         raise exc("%s has no qid of letters, digits and / . _ -" % label)
     if q["tag"] not in TAGS:
@@ -427,6 +433,8 @@ def merge(path, into, froms, reason, sitting):
     for qid in sources:
         q = registry["questions"][qid]
         q.update(state="merged", into=into, reason=reason, sitting=sitting)
+        if q.get("customer_only"):
+            target["customer_only"] = True
     _write(path, registry)
     return {"merged": sources, "into": into}
 
@@ -438,6 +446,8 @@ def drop(path, qid, reason, sitting):
     sitting = _positive(sitting, "--sitting", 0)
     registry = _load(path)
     q = _open_question(registry, qid, "the question dropped,")
+    if q.get("customer_only") and not re.fullmatch(r"already asked as [A-Za-z0-9/._-]+ in a sent package", reason):
+        raise InputRefused("%s asks what only the customer can accept, so it is dropped only where a sent package asks it" % qid)
     q.update(state="dropped", reason=reason, sitting=sitting)
     _write(path, registry)
     return {"dropped": qid}
@@ -503,6 +513,8 @@ def record(path, text, sitting):
             raise InputRefused("retagged takes a tag (V, C or DEF) and a reason")
         if new_tag == q["tag"]:
             raise InputRefused("%s is already tag %s" % (qid, new_tag))
+        if q.get("customer_only"):
+            raise InputRefused("%s asks what only the customer can accept, so it keeps its tag" % qid)
         q.update(tag=new_tag, reason=reason)
     _write(path, registry)
     return {"qid": qid, "state": q["state"], "tag": q["tag"]}
@@ -590,12 +602,17 @@ def next_qids(path, limit):
 def sitting_list(path, sitting):
     sitting = _positive(sitting, "--sitting")
     mine = [q for q in _load(path)["questions"].values() if q["sitting"] == sitting]
+    held = [q for q in mine if (q["original_tag"], q["tag"]) == ("C", "V") and q["state"] in ("applied", "table")]
+    mine = [q for q in mine if q not in held]
     groups = {}
     for q in mine:
         if q["state"] == "applied":
             groups.setdefault(q["applied_from"], []).append(
                 "- %s: %s (%s)" % (q["qid"], _one_line(q["answer"] or ""), _one_line(q["reason"] or "")))
-    out = []
+    out = ["### Held for the customer until now"] * bool(held)
+    out += ["- %s: %s (%s%s)" % (q["qid"], _one_line(q["answer"] or q["text"]),
+                                 "follows %s" % q["applied_from"] if q["applied_from"] else "confirmed in a table",
+                                 "; " + _one_line(q["reason"]) if q["reason"] else "") for q in held] + [""] * bool(held)
     for source, lines in groups.items():
         out += ["### Applied from %s" % source] + lines + [""]
     for state, heading, line in (
@@ -1186,6 +1203,54 @@ def case_sitting_list_groups_by_source(tmp):
     assert code == 0 and out3.strip() == "", out3
     code, out3, err = _run(tmp, "sitting-list", ["--sitting", "0"])
     assert code == 3
+
+
+def case_what_only_the_customer_can_accept_is_never_the_teams(tmp):
+    _init(tmp, [_q("1/1", "C", customer_only=True), _q("1/2", "C", customer_only=False), _q("1/3", "C"), _q("1/4", "C", customer_only=True)])
+    stored = _state(tmp)
+    assert [k for k, v in stored.items() if "customer_only" in v] == ["1/1", "1/4"], stored
+    before = _get(tmp)
+    _unchanged(tmp, before, _run(tmp, "drop", ["--qid", "1/1", "--reason", "[VD#3] puts it into stage two"])[0])
+    code, out, err = _event(tmp, qid="1/1", event="retagged", tag="V", reason="the team decided stage two")
+    assert "only the customer" in err, err
+    _unchanged(tmp, before, code)
+    assert _event(tmp, qid="1/1", event="proposed", answer="Later \u2014 follows [VD#3]")[0] == 0
+    assert _event(tmp, qid="1/3", event="retagged", tag="V", reason="the team's to decide")[0] == 0
+    assert _run(tmp, "merge", ["--into", "1/2", "--from", "1/4", "--reason", "one question"])[0] == 0
+    before = _get(tmp)
+    _unchanged(tmp, before, _event(tmp, qid="1/2", event="retagged", tag="V", reason="x")[0])
+    assert _run(tmp, "add", (), {"questions": [_q("2/1", "C", customer_only="yes")]})[0] == 3
+    assert _run(tmp, "drop", ["--qid", "1/1", "--reason", "already asked as 1/7 in a sent package"])[0] == 0
+
+
+def case_one_taken_back_is_the_customers_again(tmp):
+    _init(tmp, [_q("1/1", "C"), _q("1/2", "C"), _q("1/3")])
+    for qid, own in (("1/1", "[VD#4]"), ("1/2", "[VD#5]")):
+        assert _event(tmp, qid=qid, event="retagged", tag="V", reason="the team's to decide")[0] == 0
+        assert _event(tmp, qid=qid, event="applied", applied_from="[VD#3]", decision=own, answer="Yes")[0] == 0
+    assert _run(tmp, "reopen", ["--qid", "1/1"])[0] == 0
+    assert _event(tmp, qid="1/1", event="retagged", tag="C", reason="the operator leaves it to the customer")[0] == 0
+    q = _state(tmp)["1/1"]
+    assert (q["tag"], q["state"], q["decision"]) == ("C", "open", None), q
+    _unchanged(tmp, _get(tmp), _event(tmp, qid="1/1", event="answered", decision="[VD#6]")[0])
+    code, out, err = _run(tmp, "sitting-list", ["--sitting", "1"])
+    assert "1/1" not in out and "- 1/2: Yes (follows [VD#3])" in out, out
+    acct = _account(tmp)[1]
+    assert acct["closes"] and acct["C"]["open"] == 1 and acct["C"]["retagged_out"] == 1 and acct["V"]["retagged_in"] == 1, acct
+
+
+def case_what_was_held_for_the_customer_is_listed_apart(tmp):
+    _init(tmp, [_q("1/1", "C"), _q("1/2"), _q("1/3", "C"), _q("1/4", "C")])
+    for qid in ("1/1", "1/3", "1/4"):
+        assert _event(tmp, qid=qid, event="retagged", tag="V", reason="the team's to decide")[0] == 0
+    assert _event(tmp, qid="1/1", event="applied", applied_from="[VD#3]", decision="[VD#4]", answer="Yes", reason="ours\nall along")[0] == 0
+    assert _event(tmp, qid="1/2", event="applied", applied_from="[VD#3]", decision="[VD#5]", answer="No")[0] == 0
+    assert _event(tmp, qid="1/3", event="table", decision="[VD#6]", answer="Weekly")[0] == 0
+    assert _event(tmp, qid="1/4", event="answered", decision="[VD#7]", answer="Put singly")[0] == 0
+    code, out, err = _run(tmp, "sitting-list", ["--sitting", "1"])
+    assert code == 0 and out.rstrip("\n").split("\n") == [
+        "### Held for the customer until now", "- 1/1: Yes (follows [VD#3]; ours all along)", "- 1/3: Weekly (confirmed in a table)", "",
+        "### Applied from [VD#3]", "- 1/2: No ()"], (code, out, err)
 
 
 def case_account_detects_gap(tmp):

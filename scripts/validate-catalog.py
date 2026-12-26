@@ -66,7 +66,11 @@ than once:
   8. An agent, command or skill whose frontmatter a YAML parser refuses, or that
      carries no ``description``, or an agent with no ``name``, or with one that is
      not its file's. Two agents' unquoted descriptions held a ``: ``: Claude Code
-     recovered, and any other reader saw an agent with no name.
+     recovered, and any other reader saw an agent with no name. And an agent whose
+     ``tools`` name none of those a subagent was seen to be given: with none named it
+     gets every tool, and one naming only others is refused at each dispatch. Nor one that
+     names a tool a subagent was refused beside one it is given: it starts without it
+     (docs/maintainers/rationale.md, "threat-model-agents").
 
   9. A command or a skill whose text holds ``$1``, or ``$ARGUMENTS[1]``. Claude Code puts
      the word typed at that place in its stead, counted from 0, in quotes and in code too,
@@ -398,7 +402,7 @@ def frontmatter_fields(text: str) -> dict[str, list[str]] | None:
         if key:
             value = [line[key.end():].strip()]
             fields.setdefault(key[1], value)
-        elif line and not line[0].isspace():
+        elif line and not line[0].isspace() and line[0] != "-":  # a list may stand at the key's own indent
             value = []  # no line of the last key's value
         else:
             value.append(line.strip())
@@ -476,6 +480,15 @@ def check_entry_frontmatter(root: Path) -> tuple[int, int]:
         name = " ".join(fields.get("name", [])).strip("\"'")
         if agent and name and name != path.stem:
             print(f"  ERROR {rel}: its `name` is {name!r}, not its file's -- a dispatch by either misses the other")
+            errors += 1
+        tools = re.findall(r"\w+", " ".join(re.sub(r"(^|\s)#.*", "", v) for v in fields.get("tools", [])))
+        if agent and not GRANTED_TOOLS.intersection(tools):
+            print(f"  ERROR {rel}: its `tools` name none a subagent is known to be given -- "
+                  + ("it then gets every tool" if not tools else "it is then refused at each dispatch"))
+            errors += 1
+        elif agent and REFUSED_TOOLS.intersection(tools):
+            print(f"  ERROR {rel}: its `tools` name {', '.join(sorted(REFUSED_TOOLS.intersection(tools)))}, "
+                  "which no subagent is given -- it starts without")
             errors += 1
         for key, value in fields.items():
             fault = yaml_fault(key, value)
@@ -611,6 +624,11 @@ def check_typed_words(root: Path) -> tuple[int, int]:
                 errors += 1
     return errors, 0
 
+
+# The tools a subagent was given, and those it was refused, one probe agent each (Claude Code 2.1.347, 2026-12-15).
+GRANTED_TOOLS = frozenset("Read Glob Grep Bash Write Edit WebFetch WebSearch Skill Task Agent SendMessage ToolSearch Monitor".split())
+REFUSED_TOOLS = frozenset("TaskList TaskGet TaskCreate TaskUpdate TodoWrite AskUserQuestion EnterPlanMode ExitPlanMode StructuredOutput "
+                          "LSP Sleep CronList ListAgents ListMcpResourcesTool".split())
 
 # A coding dispatch names its model. /implement codes through `code-writer` and fixes through
 # `review-fixer` on a model its routing chose, and a dispatch line that names none runs on whatever
@@ -949,7 +967,7 @@ def _selftest() -> int:
          entries={"commands/c.md": "---\ndescription: " + "x" * (ENTRY_DESC_MAX + 1) + "\n" + TYPED
                                    + "---\n"})
     case("an agent description past the entry warning threshold is reported", True,
-         "plugins/fixture/agents/a.md", entries={"agents/a.md": "---\nname: a\ndescription: \""
+         "plugins/fixture/agents/a.md", entries={"agents/a.md": "---\nname: a\ntools: [\"Read\"]\ndescription: \""
                                                  + "x" * (ENTRY_DESC_WARN + 1) + "\"\n---\n"})
     # A folded block scalar is measured as YAML reads it -- its lines joined -- not as its
     # first line: many of this repository's descriptions are written that way.
@@ -962,14 +980,23 @@ def _selftest() -> int:
                                    + "\\\"y\\\"\"\n" + TYPED + "---\n"})
 
     # Frontmatter a YAML parser reads, holding what Claude Code lists an entry by.
-    def agent(head: str) -> dict:
-        return {"entries": {"agents/a.md": f"---\n{head}\n---\nBody.\n"}}
+    def agent(head: str, tools: str = 'tools: ["Read"]\n') -> dict:
+        return {"entries": {"agents/a.md": f"---\n{tools}{head}\n---\nBody.\n"}}
     case("an agent with its name and description passes", True, "OK", **agent("name: a\ndescription: d"))
     case("an agent with no name is rejected", False, "agents/a.md: no `name`", **agent("description: d"))
     case("an agent with no description is rejected", False, "agents/a.md: no `description`",
          **agent("name: a\ndescription:"))
     case("an agent named otherwise than its file is rejected", False, "its `name` is 'b', not its file's",
          **agent("name: b\ndescription: d"))
+    for tools in ("", "tools: []\n", "tools:\n", "tools: # Read\n"):
+        case(f"an agent that names no tool is rejected: {tools!r}", False, "it then gets every tool", **agent("name: a\ndescription: d", tools))
+    case("an agent whose tools no subagent is given is rejected", False, "refused at each dispatch",
+         **agent("name: a\ndescription: d", "tools: [\"CronList\", \"ListAgents\"]\n"))
+    for tools in ("tools: Glob, NewTool\n", "tools:\n  - NewTool\n  - Glob\n", "tools:\n- Read\n- Glob\n",
+                  "tools: # what it needs\n  - Read # one file\n  - Glob\n"):
+        case(f"an agent with one tool a subagent is given passes: {tools!r}", True, "OK", **agent("name: a\ndescription: d", tools))
+    case("an agent that names one no subagent is given beside another is rejected", False, "name AskUserQuestion, which no subagent",
+         **agent("name: a\ndescription: d", "tools: [\"Read\", \"AskUserQuestion\"]\n"))
     case("a frontmatter that is never closed is rejected", False, "one whose closing '---' is missing",
          entries={"commands/c.md": "---\ndescription: d\n" + TYPED + "Body.\n"})
     case("a command with no description is rejected", False, "commands/c.md: no `description`",
@@ -995,7 +1022,7 @@ def _selftest() -> int:
     case("a comment after a flag may hold what it likes", True, "OK",
          entries={"commands/c.md": "---\ndescription: d\ndisable-model-invocation: true # typed: always\n---\n"})
     case("the same signs where they are text pass", True, "OK",
-         **agent("name: a\ndescription: \"it reads: issue #1\"\ntools: [\"Read\"]\nnote: >\n  so: #1\n"
+         **agent("name: a\ndescription: \"it reads: issue #1\"\nnote: >\n  so: #1\n"
                  "link: https://a.b/c#d e:f"))
 
     # Coding dispatches name their model (IMP-G4).

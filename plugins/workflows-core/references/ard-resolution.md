@@ -143,8 +143,10 @@ none.
 
 **A departure is a person's choice, never the run's.** In `/design`, `/implement`, `/specify`, `/update-spec` and `/epics`, one nobody has chosen
 yet, a review's finding among them save in `/implement` (below), is put to the user, the question's own text quoting the Rule and what departs from it, and saying why, and what keeping the Rule would change:
-`choices: ["Keep the Rule (Recommended)", "Depart from it — recorded for the architect (you'll be prompted for why)"]`
+`choices: ["Keep the Rule<recommended>", "Depart from it — recorded for the architect (you'll be prompted for why)"]`
+`<recommended>` is ` (Recommended)`, and nothing where keeping the Rule would reverse an answer the user gave in this run, or where the run itself argues for the departure: the question's text then names that answer or that reason, offers a form that keeps both where there is one, and says that no option is recommended.
 Where it is asked, only the second answer writes the line; on the first, the artifact is changed to keep the Rule. A free-text answer is read onto one of the two or asked again.
+A slip of the run's own text is no departure anybody wants: it is corrected to keep the Rule, and the next summary the user confirms names it.
 One question stands for one departure, its text naming every place that makes it. `/implement` asks it of its plan,
 before the plan's approval; once code is being written, a departure reaches the user as `code-writer`'s question or as a
 plan conflict's (its Phase 3A step 1 and Phase 3B step 7), and a review's finding on one nobody chose is fixed by keeping the Rule.
@@ -162,4 +164,4 @@ plan conflict's (its Phase 3A step 1 and Phase 3B step 7), and a review's findin
 
 `components` and `contracts` are read by `${CLAUDE_PLUGIN_ROOT}/references/components.md` §3 and §6, read directly by `/specify`, `/design`, `/ready` and `/conformance`, and passed on by `/epics` to `epic-writer` and `epic-reviewer`, and by `/design` to `design-reviewer` (its interface rows); a caller that reads neither field behaves exactly as it did before they existed. Each invariant's `file` is read by `/conformance` (above); a caller that reads no `file` behaves exactly as it did before the field existed.
 
-Of the consumers listed above, `/design`, `/implement`, `/fix`, `/specify`, `/update-spec`, `/epics` and `/ready` pass `invariants` to their reviewer as `applicable_ard`, `/design`, `/specify` and `/update-spec` by file: `ard_paths`, and under each path the ids that bind; the reviewer's ARD-conformance dimension is skipped entirely when it is absent. `/create-ard` does not: it inherits PRD-level `AD#N` read-only straight into its own grill and drafting (Phase 4), and `ard-reviewer` checks non-contradiction directly against the drafted file, never via that field. `/conformance` passes them to no reviewer, since it traces each `Rule` itself.
+Of the consumers listed above, `/design`, `/implement`, `/fix`, `/specify`, `/update-spec`, `/epics` and `/ready` pass the ids of `invariants` to their reviewer as `applicable_ard`, under each path of `ard_paths`, and the reviewer reads each Rule in its file; the reviewer's ARD-conformance dimension is skipped entirely when it is absent. `/create-ard` does not: it inherits PRD-level `AD#N` read-only straight into its own grill and drafting (Phase 4), and `ard-reviewer` checks non-contradiction directly against the drafted file, never via that field. `/conformance` passes them to no reviewer, since it traces each `Rule` itself.

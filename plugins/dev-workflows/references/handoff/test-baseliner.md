@@ -48,7 +48,14 @@ command_hint: "./mvnw test -q"   # optional; one or more commands. Detection sti
                                  # step 2's four sources put it, not at the scan root by
                                  # default, and that holds in BOTH modes
                                  # (agents/test-baseliner.md capture step 2, verify step 3).
-baseline: |                # required for mode: verify — the full `## Test Baseline` block
+slow: yes                  # optional: a suite takes more than ten minutes, so it runs in the
+                           # background, bounded at 40 minutes, from the start. A verify needs no
+                           # such line: the baseline's `### Notes` say how a suite ran.
+report_file: /tmp/x        # optional, both modes, sent as `Report file:` or under this name: a path
+                           # outside every repository the agent writes its whole block to, or none.
+                           # With the line, the reply counts the passing tests and lists none.
+baseline: |                # required for mode: verify — the full `## Test Baseline` block,
+                           # inline or as the absolute path of the file that holds it
   ## Test Baseline         # from the capture call, verbatim, `### Suites` included
   - **Mode**: capture
   …

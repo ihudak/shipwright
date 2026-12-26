@@ -5,6 +5,46 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.190.0] — 2026-12-27
+
+**A run no longer asks for what you have told it already, and a long run no longer writes out a text twice to hand it on.** Real runs showed the need. Update `workflows-core` 1.190.0, `product-workflows` 3.129.0, `dev-workflows` 4.91.0, `docs-workflows` 1.73.0 and `security-workflows` 0.16.0 together, then restart Claude Code. The scripts were run, no session was.
+
+### Added
+
+- **`threat-checker`, an agent that holds a threat against the words said to settle it**, before `/design` or `/create-ard` passes over the threat without a question. What it cannot bear out is put to you.
+- **`--checks-first`** (or `WORKFLOWS_CHECKS_FIRST=1`), a flag of `/dev-workflows:implement` and `/dev-workflows:fix`. Every other command says that it does not apply there.
+
+### Changed
+
+- **What you typed, picked or handed over as your answers is not asked for again.** The run says in one line what it took from your words, and lists it in the next summary you confirm, where you can take it back. A wish in general words settles nothing. You are still asked to confirm each summary; where a question shows something your answer could not know; before the run departs from a rule of your architecture document or throws anything away; at what looks like a secret; and before a push, a pull request or a move of the checkout that your words did not name.
+- **A command that keeps a run folder hands an agent its brief by path, and takes its answer from the session's own transcript.** Neither is written out a second time, which makes a long run cheaper, and the answer is kept word for word. The folder lies outside your project, so Claude Code may ask you before an agent reads there. If you refuse, the run hands the text over as before.
+- **`/frames` describes a whole set of pictures in one run and one pull request**, where it used to stop after 40. It asks first when more than 200 have no description yet. What its agents noticed about the export, such as a picture that stands in the set twice, stands below the table of the index. When a picture has left a set, the report says where it is now.
+- **What a review leaves open stands in the document**, not only in the report, so that the next run offers it.
+- **After a review that blocks, `/design`, `/specify` and `/update-spec` have an agent read the repairs before the second review.** Where the second one still blocks, the smaller findings are offered for repair as after any review, once you have settled what blocks.
+- **With `/workflows-core:answer-recommended` on:**
+  - A question that asks you to confirm something comes to you in person, save `/epics`' list of components and `/design`'s set of repositories. An automatic answer is told as *taken automatically*, no longer as one you confirmed.
+  - A question without a recommendation no longer brings the recommended ones of the same dialog to you.
+  - An automatic answer never gives a threat to another Epic or to the architect, and never drops one.
+- The end of a report names the PRD's other Epics only where they are built and not merged, and points to `/workflows-core:epic-report` for the rest. Where the architecture document gives a landing order, it says which components' Epics merge first.
+- After a check or a scan that decides on a fix, the next step first names the document that asks for the code as it is.
+- *Keep the Rule* is no longer recommended where it would undo an answer you gave in the run.
+- `/answer-recommended`'s page says how long it stays on: also when you resume the session, days later too. After `/clear`, and in a copy made with `/branch` or `--fork-session`, it is off.
+
+### Fixed
+
+- **What a run says of your system in a question carries the line it was read at, or is marked unverified**, in every command that interviews you. A question that rests on a rule of your architecture document quotes the rule. Numbers are counted, not remembered.
+- **Before a question rests on how a browser, a protocol, a library or a service behaves, the run looks it up** in its documentation and names the page.
+- **A repair that would change something you had settled is asked, not made.** A contradiction that something you confirmed already decides is corrected and shown to you, not asked.
+- **The question on an older document no longer recommends *Stop* for nothing**: because a note names a requirement, or because only the number of another one was replaced in the text. Where an Epic's numbers really cannot be read, it names the line.
+- A document is not recorded as built from its inputs while a question about an input that changed during the run is still open.
+- After a compaction the run finds its own record again.
+- The check of a review's findings also checks the suggested fix, and corrects it or leaves it out where it would not end the fault.
+- The code scanner tests that a line it cites holds what it found there, and marks what it read on no line as unverified. A run passes on to it what you said must not be read.
+- Grounding in the documentation stays off where the documentation folder is the specs repository or lies in it; `--docs` still points it anywhere. It also says how old a fact is that comes from a page pinned to a commit.
+- The check for keys that would turn into links passes over the end of a longer id, wraps a planned key without asking, and no longer breaks a link.
+- `/frames`: a run that is cut off keeps the descriptions it has. It never writes over a line you wrote in an index, and one index in another form no longer stops the other sets. New descriptions hold plain characters, no HTML code.
+- A run folder refuses to record as an answer a file that is none.
+
 ## [1.189.1] — 2026-12-26
 
 ### Fixed
@@ -432,7 +472,7 @@ Install with `product-workflows` 3.122.0, which needs it.
 
 ### Added
 
-- `epic-coverage`, a reference, and `scripts/epic-coverage.py`: the requirements a PRD and its specification hold, which Epic takes each, and `_coverage.md`, for `/product-workflows:epics`. On a PRD of 449 requirements and 59 Epics it gives the counts the runs had worked out by hand, and finds five rows that named an Epic which does not list the requirement.
+- `epic-coverage`, a reference, and `scripts/epic-coverage.py`: the requirements a PRD and its specification hold, which Epic takes each, and `_coverage.md`, for `/product-workflows:epics`. On a real PRD with hundreds of requirements and dozens of Epics it gives the counts the runs had worked out by hand, and finds rows that named an Epic which does not list the requirement.
 
 ### Changed
 
@@ -444,7 +484,7 @@ Install with `product-workflows` 3.122.0, which needs it.
 
 ### Added
 
-- **`/workflows-core:epic-report <PRD-KEY> [me|team|unassigned|<name>]`** shows where every Epic of a PRD stands, whose it is, which can start now and which wait for what, with the next command for each, and the requirements that no Epic covers. A design that is older than its specification is named, and the command that revises it comes first. It reads the default branches with git, asks no hosting service and no tracker, and changes nothing. Tried on two real specs repositories, one with 59 Epics.
+- **`/workflows-core:epic-report <PRD-KEY> [me|team|unassigned|<name>]`** shows where every Epic of a PRD stands, whose it is, which can start now and which wait for what, with the next command for each, and the requirements that no Epic covers. A design that is older than its specification is named, and the command that revises it comes first. It reads the default branches with git, asks no hosting service and no tracker, and changes nothing. Tried on two real specs repositories, one with dozens of Epics.
 - **An Epic's owner** is the person an `assignee:` line in the head of its `epic.md` names. Write it by hand and merge it. Without one, the report takes whoever wrote the Epic's documents, and says so.
 - **`/workflows-core:answer-recommended [on|off|status]`** has the session take the option marked `(Recommended)` of each question by itself. You are still asked to approve a plan, to start the next Epic, before anything is thrown away or merged, where the answer needs a text or says that you did something, and when one question comes back for the third time. It is off until you type it, and holds for that session alone. **With it, a run also commits, pushes and opens its pull request without asking**, where that is recommended. Every answer it took is listed in a file on your machine.
 - A fifth hook, `answer-recommended`, which does the answering. It does nothing in a session that did not switch it on. An earlier version of it, on the maintainer's machine, gave about 140 answers in three long runs; this version was run by its self-test, not yet in a live session.
@@ -460,7 +500,7 @@ Update it with `product-workflows` 3.121.0; nothing breaks where one of the two 
 
 ### Fixed
 
-- **The question about a changed document no longer recommends *Stop* only because an Epic holds a link.** The dots of a relative address, as in `[ARD](../ard.md)`, between two requirement ids were read as a range of them, and nothing could then be told about that Epic. In one live PRD this held for 12 of 59 Epics.
+- **The question about a changed document no longer recommends *Stop* only because an Epic holds a link.** The dots of a relative address, as in `[ARD](../ard.md)`, between two requirement ids were read as a range of them, and nothing could then be told about that Epic. In one live PRD this held for several Epics.
 - `code-scanner` gives each path in full, and says beside a piece of evidence what it is no model for.
 - `doc-fixer` checks before it reports that each change stands where its finding asked for it.
 

@@ -159,17 +159,17 @@ moving between `[V]` and `[C]` is a correction of a mis-tagging, and it is handl
 the same prohibition on the change being silent.
 
 **The one such correction an interview makes after tagging is a held `[C]` that a delivery-team
-answer shows was the delivery team's to decide all along** (`workflows-core:question-budget` §8):
+answer, or a delivery-team decision already on file, shows was the delivery team's to decide all along** (`workflows-core:question-budget` §8):
 `commands/brd-interview.md` re-tags it `[V]`, its cause recorded on a line of its own,
 `- **Re-tagged:** [C] → [V] — <reason>`, which is no disposition — the question's state is the one
-it then reaches as a `[V]`, written with that line, applied from that answer where the answer
+it then reaches as a `[V]`, written with that line, applied from that answer or decision where it
 alone decides it and otherwise put to the delivery team like any `[V]`. The
 customer's authority is not spent by it, since the customer was never asked, and the
 recoverable direction of §2's asymmetry is kept: a correction that was itself wrong is a `[V]` with
 its reasoning on the page. **It is never made on a `[C]` a package has already carried** — the
 customer holds it as asked, and `commands/brd-reconcile.md` matches their answer to it by round and
 position — **nor on one that is a `[C]` by rule**: a requirement defect's question (§1), or a
-rejected row's, whose acceptance only the customer can give — **nor on a strategic `[C]`, or on one
+rejected or a deferred row's, whose acceptance only the customer can give — **nor on a strategic `[C]`, or on one
 a strategic `[C]` covers**: the strategic question is the customer's to answer, and its
 `- **Covers:**` line names each question it covers as one its answer decides, so a covered question
 re-tagged away would leave that line naming a question no package puts to the customer. Short of a re-tag, the same answer may

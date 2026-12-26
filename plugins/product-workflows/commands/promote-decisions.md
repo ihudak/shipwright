@@ -15,12 +15,13 @@ Promote team decisions to organisation ADRs: $ARGUMENTS
 
 These shared references load by part — `escalation-rules`, `finding-triage`, `next-phase-offer` and `session-hygiene`. A citation of one names a rule: before applying it, load the part that holds it, `Skill(skill: "workflows-core:reference", args: "<name> <part>")`, the part its rule index names, unless that part is already in this conversation word for word; never guess a part's name — until you hold the index (every part carries it), load it with `args: "<name> index"`. A citation that names no rule the index holds loads the whole reference, `args: "<name>"`. Never apply a rule of these references from memory.
 
-Usage: `/product-workflows:promote-decisions [--reconsider] [--max <n>] [--skip-feedback] [--enforce-model=<model>]`
+Usage: `/product-workflows:promote-decisions [--outcomes | [--reconsider] [--max <n>]] [--skip-feedback] [--enforce-model=<model>]`
+- `--outcomes` records what became of the ADRs proposed before, and nothing else: no comparison, no shortlist, no draft (Phase 2). Beside `--reconsider` or `--max` it stops the run with this usage line;
 - `--reconsider` also proposes records marked `declined` or `rejected`, and compares those marked `covered` again;
 - `--max <n>` caps each shortlist (default 10), whose other rows are named and numbered on request; a `--max` whose `<n>` is missing or not a positive integer stops the run with Phase 0 step 1's `PROMOTE_BAD_MAX`, not with this usage line;
 - any other argument stops the run with this usage line.
 
-**Ending early.** Every stop in this run — the usage line, Phase 0 step 1's `PROMOTE_BAD_MAX`, each other Phase 0 and `promotion-guards` stop, the model gate's **Cancel** and its relaunch answer, a script's exit 2, Phase 3's stop with nothing to promote, `ARCHITECTURE_TESTS_WRITE`, a scout `ERROR`, any other answer that ends the run, and every stop `architecture-promotion.md` names after the branch is cut — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 7's step 4 alone, `commit-artifacts`, which commits what an earlier run left and prints the run's `Specs repo:` line once. It runs no maintenance or feedback step (steps 1–2), and this command writes no cost entry (step 3). The stop's own message — which, after the branch is cut, names the branch and the paths left on it, as that reference says — and the `Specs repo:` line end the run; the final report is not printed, save *The next step*, which follows them on a stop with nothing to promote. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no `commit-artifacts` and no `Specs repo:` line. Declining Phase 6's specs-repository handoff is not one of these: the marks stay written and uncommitted, and the run goes on through Phase 7.
+**Ending early.** Every stop in this run — the usage line, Phase 0 step 1's `PROMOTE_BAD_MAX`, each other Phase 0 and `promotion-guards` stop, the model gate's **Cancel** and its relaunch answer, a script's exit 2, Phase 2's stop with nothing to record, Phase 3's with nothing to promote, `ARCHITECTURE_TESTS_WRITE`, a scout `ERROR`, any other answer that ends the run, and every stop `architecture-promotion.md` names after the branch is cut — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 7's step 4 alone, `commit-artifacts`, which commits what an earlier run left and prints the run's `Specs repo:` line once. It runs no maintenance or feedback step (steps 1–2), and this command writes no cost entry (step 3). The stop's own message — which, after the branch is cut, names the branch and the paths left on it, as that reference says — and the `Specs repo:` line end the run; the final report is not printed, save *The next step*, which follows them on a stop with nothing to promote or to record. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no `commit-artifacts` and no `Specs repo:` line. Declining Phase 6's specs-repository handoff is not one of these: the marks stay written and uncommitted, and the run goes on through Phase 7.
 
 ## Phase 0 — Guards
 
@@ -28,7 +29,7 @@ Usage: `/product-workflows:promote-decisions [--reconsider] [--max <n>] [--skip-
 
 **Load the question rules.** Load `escalation-rules core` now, with `Skill(skill: "workflows-core:reference", args: "escalation-rules core")`, before this run asks the user anything: every question it asks follows them — two to four options, presented verbatim with the `(Recommended)` marker where one is recommended, and a selection that carries no text.
 
-1. Parse `--reconsider` and `--max <n>` from what `strip-run-flags` leaves, `--max` taking the token after it as `<n>`. `<n>` must be a positive integer, written in decimal digits alone: a `--max` with no token after it, or whose `<n>` is anything else — zero, a signed or negative number, a fraction, a word — stops the run here, before the preflight: `PROMOTE_BAD_MAX: --max takes a positive integer — re-run /product-workflows:promote-decisions with '--max <n>', or without the flag for the default of 10.`
+1. Parse `--outcomes`, `--reconsider` and `--max <n>` from what `strip-run-flags` leaves, `--max` taking the token after it as `<n>`. `<n>` must be a positive integer, written in decimal digits alone: a `--max` with no token after it, or whose `<n>` is anything else — zero, a signed or negative number, a fraction, a word — stops the run here, before the preflight: `PROMOTE_BAD_MAX: --max takes a positive integer — re-run /product-workflows:promote-decisions with '--max <n>', or without the flag for the default of 10.`
 2. `command -v python3` fails → stop: `/product-workflows:promote-decisions needs python3 — its signals are a bundled script.`
 3. Run `promotion-guards` (`architecture-promotion.md` §1); its step 4 runs **`specs-preflight`** (`workflows-core:specs-repo-git` §3, `Skill(skill: "workflows-core:specs-git", args: "")` for `specs-repo-git specs-preflight`) as a keyless run. Keep `<root>`, `<arch-ref>` and the specs `<default-ref>`. Every stop there writes nothing.
 
@@ -57,11 +58,13 @@ model_routing:
 If it is false, there is nothing to relaunch onto, so §9.3 drops the relaunch option:
 `choices: ["Proceed on the Sonnet floor — the degradation is recorded in `notes` and the final report (Recommended)", "Cancel"]`
 
-**Under `--enforce-model`** (`workflows-core:model-routing/classification` §10) the gate does not fire, as in `/product-workflows:create-ard`.
+**Under `--enforce-model`** (`workflows-core:model-routing/classification` §10) the gate does not fire, as in `/product-workflows:create-ard`; nor does it with `--outcomes`, where nothing is judged.
 
 ## Phase 2 — Reconcile
 
 `promotion-reconcile` (`architecture-promotion.md` §4). Keep its `changes`, the clears it decides, the pending records, its problems, and each ADR that merged undecided: an entry of the JSON's `adrs` whose `status` is `proposed` or `draft`, and a `by` of its `superseding`. Such an ADR binds nobody, and the records it names wait for it. Show its `problems` now, one line each: a run that stops with nothing to promote prints no final report.
+
+**With `--outcomes`** go from here to Phase 6's specs step with these changes and clears, or, where there are none, stop: `Nothing to record: <m> records still wait for an ADR.`, with the line §4 or the final report gives each of them, since no final report follows. Say either way, and in the final report: `Left out by --outcomes: the signals, the weakness classes, the comparison and the shortlist, so no undecided decision was looked at.`
 
 ## Phase 3 — Signals and comparison
 
@@ -122,11 +125,11 @@ Report:
 - the feedback path, or the `Session feedback:` line;
 - the `Specs repo:` outcome line.
 
-**The next step** closes the report, its last lines, on every run that completes, one that drafted nothing included, and on one that stops with nothing to promote, after its own message. Print the lines that apply, numbered from 1, a pull request by its URL, or by its branch where none was opened:
+**The next step** closes the report, its last lines, on every run that completes, one that drafted nothing included, and on one that stops with nothing to promote or to record, after its own message. Print the lines that apply, numbered from 1, a pull request by its URL, or by its branch where none was opened:
 
 - where this run drafted an ADR, or Phase 2 left a record waiting for one or found one that merged undecided: `Decide the ADRs: <each pull request; by its id, each that merged undecided>. Set each one's status to accepted or rejected, before it merges where it has not: in its file, in its catalog entry and in its row of the ADR table, whichever of these the repository keeps.` Where one of them supersedes another, add: `Accepting one that supersedes another also sets that one to superseded in the same places, with superseded_by: naming the new one in its file.`
 - where this run drafted an ADR and `<root>` has no `origin`: `Then merge <branch> into <default branch> there.`
 - where this run handed marks off: `Merge the specs repository's pull request: <url>. Until then /product-workflows:promote-decisions stops, and /product-workflows:apply-decisions does not see the marks.`
 - where this run's marks were left uncommitted: `Commit architecture/ in the specs repository and bring it to <default-ref>. Until then /product-workflows:promote-decisions stops.`
-- where an ADR drafted, or one waited for, names a team decision: `Once both are merged, run /product-workflows:promote-decisions once more: it records on the team's decisions what became of their ADRs.` — `Once it is merged` where the line before was not printed, `Once its new status is on the default branch` for one that merged undecided;
+- where an ADR drafted, or one waited for, names a team decision: `Once both are merged, run /product-workflows:promote-decisions --outcomes: it records on the team's decisions what became of their ADRs, and compares nothing.` — `Once it is merged` where the line before was not printed, `Once its new status is on the default branch` for one that merged undecided;
 - always: `Then run /product-workflows:apply-decisions: it carries what is decided into the chapters.`

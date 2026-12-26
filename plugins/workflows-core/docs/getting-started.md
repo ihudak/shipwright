@@ -28,7 +28,7 @@ claude plugin update workflows-core@shipwright
 
 ## What this plugin is
 
-`workflows-core` is the shared foundation of the workflow plugin family: `product-workflows`, `dev-workflows`, `docs-workflows` and `security-workflows`. Most of what it ships is not a command: it is the reference corpus the sibling plugins read — `dev-workflows`, `product-workflows`, `docs-workflows` and `security-workflows` all declare it as a dependency — the `model-routing` skill every pipeline command loads at its classification step, the `specs-git` skill that runs a command's specs-repository start, gates, handoff and end, and sixteen agents any of them may dispatch. If you have installed a plugin from that family, you want this one installed too.
+`workflows-core` is the shared foundation of the workflow plugin family: `product-workflows`, `dev-workflows`, `docs-workflows` and `security-workflows`. Most of what it ships is not a command: it is the reference corpus the sibling plugins read — `dev-workflows`, `product-workflows`, `docs-workflows` and `security-workflows` all declare it as a dependency — the `model-routing` skill every pipeline command loads at its classification step, the `specs-git` skill that runs a command's specs-repository start, gates, handoff and end, and seventeen agents any of them may dispatch. If you have installed a plugin from that family, you want this one installed too.
 
 It does ship ten commands of its own, and one of them is worth running first — see below. Type them: each is typed-only (`disable-model-invocation: true`), which keeps it out of the list of skills the model picks from and that list inside Claude Code's budget, so asking in prose does not start one. The same holds for every command of `dev-workflows`, for those of `product-workflows` save `/prd-ground`, for those of `docs-workflows` save `/docs-profile` and `/docs-brand` — the three that other commands run for you — and for `security-workflows`' one command. The box at the top of every getting-started page says what to set so the list fits, and this plugin's `skill-listing` hook [tells you](reference/hooks.md) where it does not.
 
@@ -36,7 +36,7 @@ It does ship ten commands of its own, and one of them is worth running first —
 
 ## What you set on your machine
 
-`workflows-core` documents twelve environment variables: it reads nine on behalf of every plugin in the family, `/dev-workflows:implement` reads the tenth, `WORKFLOWS_FABLE_ESCALATION`, itself, the eleventh, `XDG_STATE_HOME`, says where a command that keeps a run folder keeps it, and the twelfth, `WORKFLOWS_STATUSLINE_PLAN_USAGE`, turns on a part of the status line. One is required for anything in the family to have somewhere to write (`SPECS_PATH`); the rest are optional. Most fall back to a documented default or are skipped silently, but three say so: an unset `ARCHITECTURE_REPO_PATH` turns architecture grounding off with a line naming the variable; where no entry of `REPOS_PATH`, or of its `/workspace` default, exists, a command that needs the code asks you to set it; and where `GIT_USER_INITIALS` is unset and neither `git config user.initials` nor the repository's existing branch names supply an identifier, a command creating a branch outside the specs repository asks you for a prefix or your initials before it creates the branch — where that repository's branch convention has a place for your name or initials, or it documents no convention at all — while a specs repository in session-branch mode commits nothing for the run, its `Specs repo:` line naming the variable to set. [Environment](reference/environment.md) has the exact defaults and failure behaviour.
+`workflows-core` documents thirteen environment variables: it reads ten on behalf of every plugin in the family, `/dev-workflows:implement` reads the eleventh, `WORKFLOWS_FABLE_ESCALATION`, itself, the twelfth, `XDG_STATE_HOME`, says where a command that keeps a run folder keeps it, and the thirteenth, `WORKFLOWS_STATUSLINE_PLAN_USAGE`, turns on a part of the status line. One is required for anything in the family to have somewhere to write (`SPECS_PATH`); the rest are optional. Most fall back to a documented default or are skipped silently, but three say so: an unset `ARCHITECTURE_REPO_PATH` turns architecture grounding off with a line naming the variable; where no entry of `REPOS_PATH`, or of its `/workspace` default, exists, a command that needs the code asks you to set it; and where `GIT_USER_INITIALS` is unset and neither `git config user.initials` nor the repository's existing branch names supply an identifier, a command creating a branch outside the specs repository asks you for a prefix or your initials before it creates the branch — where that repository's branch convention has a place for your name or initials, or it documents no convention at all — while a specs repository in session-branch mode commits nothing for the run, its `Specs repo:` line naming the variable to set. [Environment](reference/environment.md) has the exact defaults and failure behaviour.
 
 ### `SPECS_PATH`
 
@@ -60,7 +60,7 @@ Your branch identifier. Branch naming is repo-rule-first: where the target repo'
 
 ### `DEV_WORKFLOWS_COST_PRICES`
 
-An optional path to your own price table, overriding the bundled `references/cost-prices.yaml` that session-cost reporting prices tokens against. It is the variable of the eleven the family itself defines that you are least likely ever to set — the bundled defaults are used until you do. It keeps its original name so a setting already exported on a working machine is not silently ignored.
+An optional path to your own price table, overriding the bundled `references/cost-prices.yaml` that session-cost reporting prices tokens against. It is the variable of the twelve the family itself defines that you are least likely ever to set — the bundled defaults are used until you do. It keeps its original name so a setting already exported on a working machine is not silently ignored.
 
 ### `WORKFLOWS_FABLE_ESCALATION`
 
@@ -76,11 +76,15 @@ Set to `1`, it has the [status line](commands/statusline.md) also show the usage
 
 ### `WORKFLOWS_SKIP_COSTS`
 
-Persistent default for the `--skip-costs` run flag every applicable command accepts — the command still advances the session-cost checkpoint, but never writes a cost entry. [Run flags](reference/environment.md#run-flags) lists all three flags and the values each accepts.
+Persistent default for the `--skip-costs` run flag every applicable command accepts — the command still advances the session-cost checkpoint, but never writes a cost entry. [Run flags](reference/environment.md#run-flags) lists the flags and the values each accepts.
 
 ### `WORKFLOWS_SKIP_FEEDBACK`
 
 Persistent default for the `--skip-feedback` run flag — narrows an applicable command's maintenance phase to bug capture only, dropping the in-session Lessons Learned report. See [Run flags](reference/environment.md#run-flags).
+
+### `WORKFLOWS_CHECKS_FIRST`
+
+Persistent default for the `--checks-first` flag of `/dev-workflows:implement` and `/dev-workflows:fix`: their lint, build, type-check and tests run before the Opus review of a change instead of after it, and again after it only where the review changed a file. See [Run flags](reference/environment.md#run-flags).
 
 ### `WORKFLOWS_ENFORCE_MODEL`
 

@@ -136,6 +136,51 @@ plain `init` and `init --resume` are not guarded. `session`, `started`, `updated
                                      tree.snapshot` also writes `tree.snapshot`, the copy's path: it
                                      is that key's only writer. A file that is not there exits 2, and
                                      a label naming no path location exits 3.
+             [--from-agent <id>] ... first adds to <file>, after what it holds, what the subagent <id>
+                                     of this session returned, word for word, out of its own
+                                     transcript -- several in the order given, a blank line between
+                                     two, and none twice where the call is made again -- and prints
+                                     after the copy's path one line for each: its id, its length and
+                                     its first line. <file>'s name begins `dw-impl-`, or it is a
+                                     durable copy. A return that is not there exits 2, nothing
+                                     written: no session id, no transcript of that id, an agent still
+                                     running or one that ended in an error. run-folder.py, beside this
+                                     script, reads the transcript (its last_return says how); a shape
+                                     it does not know is no return.
+  run-state.py tree-record "<when>" [--snapshot <file>]
+                                     the tree record: a snapshot of the work tree by tree-snapshot.py,
+                                     beside this script, or the one <file> holds, kept as `persist
+                                     tree.snapshot` keeps it, then `tree`'s `head`, HEAD's id, and
+                                     `when`, `before <action>` or `after <action>` as WHEN has them.
+                                     Where no snapshot can be made, a second look included, it writes no
+                                     record, appends a line that says so to `assumptions`, prints it and
+                                     exits 0: a missing record stops no run.
+  run-state.py before-dispatch code-writer --steps '<json list>' | --attempt <n>|directed
+                                     [--tmp <dir>] [--resume-note]
+                                     all that goes before one dispatch of code-writer, for a group of the
+                                     plan's steps or for a fix attempt: the diff so far, by
+                                     review-diff.py, where the run has made an edit
+                                     (`files.partial_diff_file`; one that cannot be captured is left out
+                                     and named); an empty report file; the tree record `before
+                                     dispatch:code-writer`; the entry in `step_groups`, its `model` the
+                                     run's `coding_model`, an entry still without a status first written
+                                     `failed`; and the request, every field of
+                                     references/handoff/code-writer.md read off the file, in a file of
+                                     its own. The files go to <dir>, else the system's temporary
+                                     directory. Prints a JSON object: request, report, model, left_out.
+                                     Exits 10, nothing written, where /implement's Fable escalation guard
+                                     has to settle first, printing what it reads, and 6 where a path the
+                                     request names is not there, printing it.
+  run-state.py after-dispatch code-writer --status <word>|none
+                                     all that goes after it, <word> the reply's status and none a reply
+                                     with no such line: the tree record `after dispatch:code-writer`; the
+                                     report read and held to what its status needs; where it is readable,
+                                     the report persisted, the entry's status written, and its `### Settled
+                                     by the run` and **Degraded inputs** lines appended to `assumptions`,
+                                     its `### Runs` and `### Tool runs` lines to `report.commands_run`;
+                                     where it is not, the status `failed`. The request file goes. Prints a
+                                     JSON object: status, readable, why, and each part of the report the
+                                     run still acts on. An entry that has a status exits 2.
   run-state.py remove [--keep <path>] ...
                                      the end-of-run removal: every temp file `files` names, each
                                      `step_groups` report, each `reviews` diff and return file, each
@@ -176,7 +221,8 @@ Exit codes:
   1  there is no run-state file (and nothing was created)
   2  usage: bad arguments -- set's or append's among them an odd count, or a key opening with `"`,
      `[` or `{`, a value written where its key belongs, and append's a JSON array value -- a value
-     that does not parse, a path through null, no such list entry, and persist's file not there
+     that does not parse, a path through null, no such list entry, and persist's file, or an agent's
+     return it is to take, not there
   3  a key the file does not hold (set, append, read, persist), or an init object or a set call adding
      a key or member KEYS lacks, or giving one the wrong type; a script-owned key written (set,
      append, init); a persist label naming no path location; an init --resume key outside its list
@@ -184,13 +230,17 @@ Exit codes:
      its path included -- or git failing to name it
   5  the run-state file is there and does not parse, one that is not UTF-8 among them
   8  the run-state file's format is not 2 (peek, init --resume)
+  6  before-dispatch: a path the request names is not there, as commands/implement.md's own `test -e`
+     exits
   9  the session guard: the file belongs to another session; or, from init --recover, the tombstone
      names another session
-No call exits 6 or 7: commands/implement.md keeps 6 for a missing path its own `test -e` finds.
+  10 before-dispatch: the Fable escalation guard settles first
+No call exits 7.
 Standard library only; `python3 run-state.py --selftest` runs the tests.
 """
 import copy
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -265,7 +315,7 @@ KEYS = [
     ("fable_escalation", {"source": None, "choice": None}),
     ("branch_answer", {"answer": None, "moves": [], "lines": []}), ("branch", None),
     ("stash_before", None), ("stash_ref", None), ("pre_existing_dirty", None), ("check_run_answers", []),
-    ("pre_edit_tree", None),
+    ("pre_edit_tree", None), ("checked_tree", None),
     ("session_branch_lift", False),
     ("session_branch_created", None), ("test_decision", None), ("test_typechecks", []),
     ("clean_finish", True),
@@ -287,7 +337,7 @@ KEYS = [
 KEYS_LINE = " ".join(k + ("{%s}" % " ".join(d) if isinstance(d, dict) else "") for k, d in KEYS)
 # The keys added since format 2, which a file an earlier format-2 release wrote can lack: load gives
 # each one it lacks its KEYS default. No other key is filled -- `format` least of all.
-FILLED = ("fable_escalation", "address", "pre_edit_tree")
+FILLED = ("fable_escalation", "address", "pre_edit_tree", "checked_tree")
 
 
 # The one redaction rule, and the credential line, as workflows-core's scripts hold them -- redact_url and the line
@@ -860,7 +910,9 @@ PAIRS =("takes <key> '<json>' [<key> '<json>' ...], the key written again before
 def pairs(args, stdin, verb):
     if args:
         if len(args) % 2:
-            raise Fail(2, "%s: an odd number of arguments -- %s %s" % (verb, verb, PAIRS))
+            raise Fail(2, "%s: an odd number of arguments -- %s %s; with the value on stdin or in a file the call names no "
+                          "key: %s, or %s --from <file>, reads the object {%s: <json>}"
+                       % (verb, verb, PAIRS, verb, verb, json.dumps(args[0] if len(args) == 1 else "<key>")))
         for i in range(0, len(args), 2):
             if args[i][:1] in ('"', "[", "{"):
                 raise Fail(2, "%s: %s is a JSON value where a key belongs -- %s %s"
@@ -1222,10 +1274,54 @@ def named_elsewhere(d, label):
     return out
 
 
+def load_run_folder():
+    """run-folder.py, the copy beside this script, as a module: it holds the one reader of an agent's transcript."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "run-folder.py")
+    spec = importlib.util.spec_from_file_location("run_folder", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def agent_return(agent, session, reader):
+    """The return of this session's subagent <agent>, as run-folder.py reads it. Fail(2) where there is none to take."""
+    try:
+        return reader.agent_return(agent, session)
+    except reader.MissingResult as e:
+        raise Fail(2, "persist: %s" % e)
+
+
+def take_returns(src, agents, session, dd):
+    """Add the returns of <agents> to <src>, after what it holds and not twice, and give the lines persist prints."""
+    if os.path.islink(src) or not (os.path.basename(src).startswith(TEMP_PREFIX) or inside(src, dd)):
+        raise Fail(2, "persist: --from-agent writes only into a file of the run's own, named %s... or in %s"
+                   % (TEMP_PREFIX, dd))
+    reader = load_run_folder()
+    texts = [agent_return(a, session, reader) for a in agents]  # each one there before any is written
+    new = ("\n\n".join(t.rstrip("\n") for t in texts) + "\n").encode("utf-8", "replace")
+    try:
+        with open(src, "rb") as r:
+            held = r.read()
+        if not held.strip():
+            held = b""
+        elif not held.endswith(new):
+            held = held.rstrip(b"\n") + b"\n\n"
+        else:
+            new = b""
+        with open(src, "wb") as w:
+            w.write(held + new)
+    except OSError as e:
+        raise Fail(2, "persist: cannot write %s: %s" % (show(src), e))
+    return ["%s: %d characters, opening: %s%s\n" % (a, len(t), strip_userinfo(t.strip().split("\n", 1)[0][:120]),
+                                                    "" if new else " (already in the file)") for a, t in zip(agents, texts)]
+
+
 def cmd_persist(f, args, out, session):
-    if len(args) != 2:
-        raise Fail(2, "persist takes <label> <file>: a key path, or note:<path>, then the file to copy")
-    label, src = args
+    agents = args[3::2]
+    if len(args) < 2 or args[2::2] != ["--from-agent"] * len(agents):
+        raise Fail(2, "persist takes <label> <file> [--from-agent <id>] ...: a key path, or note:<path>, then the file "
+                      "to copy")
+    label, src = args[:2]
     note = label.startswith(NOTE)
     if note and label == NOTE:
         raise Fail(2, "persist: note: takes the note's path, as note:<path>")
@@ -1233,6 +1329,10 @@ def cmd_persist(f, args, out, session):
         raise Fail(2, "persist: %s is no file to copy" % show(src))
     require(f)
     dd = durable_dir(f)
+    took = []
+    if agents:
+        guard(load(f), session, "persist")
+        took = take_returns(src, agents, session, dd)
     with locked(f):
         d = load(f)
         guard(d, session, "persist")
@@ -1276,7 +1376,314 @@ def cmd_persist(f, args, out, session):
                 os.unlink(old["copy"])
             except OSError:
                 pass
-    say(out, "%s\n" % target)
+    say(out, "%s\n%s" % (target, "".join(took)))
+
+
+ACTIONS = (r"dispatch:(?:code-writer|test-writer|review-fixer|maintenance)|patch-apply|probe-strip|note|bisect|lift|"
+           r"put-back|commit|check-run:(?:lint|build|verify|typecheck|repro|install)")
+WHEN = re.compile(r"(?:before|after) (?:%s)" % ACTIONS)
+RE_PLAN = "## Re-plan \u2014 the rest"  # the heading Approve gives a re-plan in plan_file
+
+
+class _Quiet:
+    """An output for the calls a composed call makes, whose lines it does not pass on."""
+
+    def write(self, data):
+        pass
+
+
+def beside(name, *args, cwd):
+    """The script <name> beside this one, run in <cwd>: (its exit code, its output, its message in one line)."""
+    r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), name), *args], cwd=cwd,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    return r.returncode, r.stdout, " ".join(redact_text(r.stderr.decode("utf-8", "replace")).split())[:300]
+
+
+def git_line(repo, *args):
+    """What git prints in <repo>, without its last line break; "" where it fails."""
+    r = subprocess.run(["git", "-C", repo, *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    return "" if r.returncode else os.fsdecode(r.stdout).rstrip("\n")
+
+
+def temp_file(kind, folder, data=b""):
+    """A new file of the run's own, named dw-impl-<kind>-..., in <folder>."""
+    try:
+        fd, path = tempfile.mkstemp(prefix="%s%s-" % (TEMP_PREFIX, kind), dir=folder)
+        with os.fdopen(fd, "wb") as w:
+            w.write(data)
+    except OSError as e:
+        raise Fail(2, "no temporary file could be made: %s" % e)
+    return path
+
+
+def tree_record(f, repo, when, out, session, given=None):
+    guard(load(f), session, "tree-record")
+    top, own, why = git_line(repo, "rev-parse", "--show-toplevel"), None, ""
+    if given is None:
+        for _ in (1, 2):
+            code, data, why = beside("tree-snapshot.py", "snapshot", "--dir", top or repo, cwd=repo)
+            if code == 0:
+                os.makedirs(durable_dir(f), exist_ok=True)
+                own = given = temp_file("tree", durable_dir(f), data)
+                break
+    try:
+        if given is None:
+            line = "No tree record could be made %s: %s. A later resume compares the tree with the record before it." % (when, why)
+            cmd_append(f, ["assumptions", json.dumps(line)], None, session)
+            say(out, line + "\n")
+            return
+        cmd_persist(f, ["tree.snapshot", given], _Quiet(), session)
+        head = git_line(repo, "rev-parse", "-q", "--verify", "HEAD")
+        cmd_set(f, ["tree", json.dumps({"head": head, "when": when})], None, _Quiet(), session)
+    finally:
+        if own:
+            os.unlink(own)
+
+
+def cmd_tree_record(f, repo, args, out, session):
+    if len(args) not in (1, 3) or args[1:2] not in ([], ["--snapshot"]) or not WHEN.fullmatch(args[0]):
+        raise Fail(2, 'tree-record takes "before <action>" or "after <action>" and, if any, --snapshot <file>; an action is '
+                      "one of " + ACTIONS.replace("(?:", "(").replace("|", " | "))
+    tree_record(f, repo, args[0], out, session, args[2] if args[1:] else None)
+
+
+def guard_first(d):
+    """What /implement's Fable escalation guard reads, where it has to settle before a dispatch; else None."""
+    block = ((d.get("routing") or {}).get("block")) or {}
+    escalation = d.get("fable_escalation") or {}
+    if (d.get("class") != "HIGH-RISK" or escalation.get("choice") is not None or (d.get("run_flags") or {}).get("enforced_model")
+            or re.match(r"claude-(fable|mythos)-", str(block.get("current_model")))):
+        return None
+    return {"class": d.get("class"), "fable_escalation": escalation, "run_flags": d.get("run_flags"), "routing.block": block}
+
+
+def options(args, takes, flags=()):
+    """{option: value} of <args>, each of <takes> with a value, each of <flags> alone; Fail(2) otherwise."""
+    got, i = {}, 0
+    while i < len(args):
+        if args[i] in flags:
+            got[args[i]], i = True, i + 1
+        elif args[i] in takes and i + 1 < len(args):
+            got[args[i]], i = args[i + 1], i + 2
+        else:
+            raise Fail(2, "%s does not belong here -- it takes %s" % (show(args[i]), ", ".join([*takes, *flags]) or "no option"))
+    return got
+
+
+def scalar(v):
+    """<v> for the request: a plain word or path as it stands, anything else as JSON."""
+    return v if isinstance(v, str) and re.fullmatch(r"[^\s\"'#\[{:,&*!|>%@`-][^\n\r\t\"#:]*(?<! )", v) else json.dumps(v, ensure_ascii=False)
+
+
+def request(d, top, mode, steps, diff, failure, two, report, note):
+    """The `## Code Writer Request` of references/handoff/code-writer.md, filled from the file."""
+    spec, block, files = d.get("spec_context") or {}, (d.get("routing") or {}).get("block") or {}, d.get("files") or {}
+    lines = ["## Code Writer Request", "mode: " + mode, "plan_file: " + scalar(files.get("plan_file") or "none"),
+             "steps: " + ("none" if mode == "fix" else json.dumps(steps))]
+
+    def many(name, entries):
+        lines.append("%s:%s" % (name, "" if entries else " none"))
+        for first, *more in entries:
+            lines.append("  - " + first)
+            lines.extend("    " + m for m in more)
+
+    many("spec_paths", [[scalar(p)] for p in [*(spec.get("spec_paths") or []), *(spec.get("ard_paths") or [])]])
+    lines += ["summary_file: " + scalar(files.get("summary_file") or "none"), "repo_root: " + scalar(top),
+              "diff_so_far: " + scalar(diff or "none")]
+    many("earlier_reports", [["report: " + scalar(e["report"]), *(["plan: " + e["plan"]] if two and e.get("plan") else []),
+                              *(["answer: " + json.dumps(e["answer"], ensure_ascii=False)] if e.get("answer") is not None else [])]
+                             for e in d.get("step_groups") or [] if e.get("status") not in (None, "failed") and e.get("report")])
+    many("patches", [["patch: " + scalar(p.get("patch")), "outcome: " + str(p.get("outcome")),
+                      *(["files: " + json.dumps(p.get("files"), ensure_ascii=False)] if p.get("outcome") == "applied" else [])]
+                     for p in d.get("patches") or []])
+    bug = d.get("task_shape") == "bug"
+    dirty = [e.get("path") if isinstance(e, dict) else e for e in d.get("pre_existing_dirty") or []]
+    lines += ["task_shape: " + ("bug" if bug else "none"), "class: " + str(d.get("class")),
+              "scratch_checkout: " + ("HEAD" if bug and mode == "step" else "none"),
+              "pre_existing_dirty: " + (json.dumps(dirty, ensure_ascii=False) if dirty else "none"),
+              "failure_input: " + scalar(failure or "none"), "model_routing:"]
+    lines += ["  %s: %s" % (k, scalar(block[k])) for k in ("classification", "implementation_model", "enforced_model", "routing")
+              if block.get(k) is not None]
+    lines.append("report_file: " + scalar(report))
+    if note:
+        lines.append("Resume note: An earlier attempt may have partly edited the files this task covers; read them as they stand "
+                     "and complete the work.")
+    return ("\n".join(lines) + "\n").encode("utf-8", "surrogateescape")
+
+
+def request_file(report):
+    """The path of the request that goes with <report>: the two differ in one word."""
+    folder, name = os.path.split(report)
+    return os.path.join(folder, name.replace(TEMP_PREFIX + "code-", TEMP_PREFIX + "request-", 1))
+
+
+def cmd_before(f, repo, args, out, session):
+    if args[:1] != ["code-writer"]:
+        raise Fail(2, "before-dispatch takes code-writer, then its options; another agent's dispatch takes a tree-record")
+    o = options(args[1:], ("--steps", "--attempt", "--tmp"), ("--resume-note",))
+    if ("--steps" in o) == ("--attempt" in o):
+        raise Fail(2, "before-dispatch code-writer takes one of --steps '<json list>' and --attempt <n>|directed")
+    mode, steps, attempt = "step", [], None
+    if "--steps" in o:
+        steps = parse(o["--steps"], "the value for --steps")
+        if not isinstance(steps, list) or not steps:
+            raise Fail(2, "--steps takes a JSON list of the plan's step numbers, as [3, 4]")
+    else:
+        mode, attempt = "fix", o["--attempt"]
+        if attempt != "directed" and not re.fullmatch(r"[1-9][0-9]*", attempt):
+            raise Fail(2, "--attempt takes the attempt's number, or directed")
+        attempt = attempt if attempt == "directed" else int(attempt)
+    d = load(f)
+    guard(d, session, "before-dispatch")
+    first = guard_first(d)
+    if first:
+        emit(out, first)
+        raise Fail(10, "the Fable escalation guard settles first -- nothing was written; make this call again once it has")
+    files, spec = d.get("files") or {}, d.get("spec_context") or {}
+    if not d.get("coding_model") or not files.get("plan_file"):
+        raise Fail(2, "the file holds no %s yet" % ("plan_file" if d.get("coding_model") else "coding_model"))
+    failure = files.get("failure_file") if mode == "fix" else None
+    if mode == "fix" and not failure:
+        raise Fail(2, "a fix attempt needs files.failure_file: write what broke, and record its path, first")
+    named_here = [files["plan_file"], failure, files.get("summary_file"), *(spec.get("spec_paths") or []), *(spec.get("ard_paths") or []),
+                  *(e["report"] for e in d.get("step_groups") or [] if e.get("status") not in (None, "failed") and e.get("report"))]
+    for p in named_here:
+        if p and not os.path.exists(p):
+            say(out, "%s\n" % p)
+            raise Fail(6, "a path the request names is not there: %s" % show(p))
+    top = git_line(repo, "rev-parse", "--show-toplevel")
+    folder, left_out, diff = o.get("--tmp"), [], None
+    if d.get("step_groups") or any(p.get("outcome") == "applied" for p in d.get("patches") or []):
+        base = d.get("pre_edit_tree")
+        code, data, why = beside("review-diff.py", *(["--base", base] if base else []), cwd=top)
+        if code == 0:
+            diff = temp_file("partial", folder, data)
+            cmd_set(f, ["files.partial_diff_file", json.dumps(diff)], None, _Quiet(), session)
+        else:
+            left_out.append("diff_so_far: it could not be captured: " + why)
+    with open(files["plan_file"], encoding="utf-8", errors="replace") as r:
+        two = any(line.rstrip() == RE_PLAN for line in r)
+    report = temp_file("code", folder)
+    tree_record(f, repo, "before dispatch:code-writer", _Quiet(), session)
+    if d.get("step_groups") and d["step_groups"][-1].get("status") is None:
+        cmd_set(f, ["step_groups.-1.status", '"failed"'], None, _Quiet(), session)
+    cmd_append(f, ["step_groups", json.dumps({
+        "steps": steps, "plan": None if mode == "fix" else "re-plan" if two else "first", "attempt": attempt, "status": None,
+        "report": report, "answer": None, "left_to_caller": [], "model": d["coding_model"]})], None, session)
+    path = request_file(report)
+    with open(path, "xb") as w:
+        w.write(request(d, top, mode, steps, diff, failure, two, report, "--resume-note" in o))
+    emit(out, {"request": path, "report": report, "model": d["coding_model"], "left_out": left_out})
+
+
+def uncommented(text):
+    """<text> without the HTML comments that open and close in one line, outside a code span. One that only opens there can
+    be an item's own words, as in a project of templates, and what follows it is still the report."""
+    return re.sub(r"(`+[^`\n]*`+)|<!--[^\n]*?-->", lambda m: m.group(1) or "", text)
+
+
+def section(text, name):
+    """What stands under `### <name>` of a report, None where it has no such heading; an HTML comment is no text."""
+    m = re.search(r"(?ms)^### %s[ \t]*$\n?(.*?)(?=^#{2,3} |\Z)" % re.escape(name), uncommented(text))
+    return m and m.group(1).strip()
+
+
+def is_none(item):
+    return re.sub(r"[_*.`]", "", item).strip().lower() in ("", "none", "or none")
+
+
+def listed(text, name):
+    """The items under `### <name>`, a line that goes on below its item joined to it; none where it says none."""
+    items = []
+    for line in (section(text, name) or "").split("\n"):
+        if line.startswith("- "):
+            items.append(line[2:].strip())
+        elif line.strip() and items:
+            items[-1] += " " + line.strip()
+    return [i for i in items if not is_none(i)]
+
+
+def field(text, name):
+    """The value of a report's `- **<name>**:` line, None where there is no such line."""
+    m = re.search(r"(?m)^- \*\*%s\*\*:[ \t]*(.*)$" % re.escape(name), uncommented(text))
+    return m and m.group(1).strip()
+
+
+def unreadable(text, status, entry, risk):
+    """Why the report is no answer with <status>, by references/handoff/code-writer.md; "" where it is one."""
+    fix = entry.get("attempt") is not None
+    if status not in ("done", "needs_decision", "trigger", "blocked"):
+        return "the reply carries none of the four statuses"
+    if not re.search(r"(?m)^## Code Writer Report[ \t]*$", text):
+        return "the report file holds no ## Code Writer Report"
+    if (field(text, "Status") or "").split(" ")[0] != status:
+        return "the report's Status is not the reply's %s" % status
+    if status == "done" and fix and section(text, "Not fixed") is None:
+        return "a fix attempt's report has no ### Not fixed"
+    if status == "done" and not fix:
+        steps = field(text, "Steps") or ""
+        missing = [n for n in entry.get("steps") or [] if not re.search(r"(?<![\w.])%s(?![\w.])" % re.escape(str(n)), steps)]
+        if not re.search(r"coded|left to the caller", steps):
+            return "its Steps line marks no step"
+        if missing and not re.search(r"\d\s*(?:-|\u2013|to)\s*\d|\ball\b", steps):
+            return "its Steps line leaves out step %s" % ", ".join(map(str, missing))
+    if status == "needs_decision" and not 2 <= len(re.findall(r"(?m)^\d+\. ", section(text, "Decision") or "")) <= 4:
+        return "its ### Decision has no two to four options"
+    if status == "trigger" and (fix or risk or not section(text, "Trigger")):
+        return "a trigger does not belong here" if fix or risk else "it has no ### Trigger"
+    if status == "blocked" and not section(text, "Blocked"):
+        return "it has no ### Blocked"
+    if status == "blocked" and fix and not section(text, "Blocked").startswith("Unreadable:"):
+        return "a fix attempt is blocked by an unreadable input alone"
+    return ""
+
+
+def cmd_after(f, repo, args, out, session):
+    if args[:1] != ["code-writer"]:
+        raise Fail(2, "after-dispatch takes code-writer, then --status; another agent's dispatch takes a tree-record")
+    status = options(args[1:], ("--status",)).get("--status")
+    if status is None:
+        raise Fail(2, "after-dispatch code-writer takes --status <the reply's word>, or --status none")
+    d = load(f)
+    guard(d, session, "after-dispatch")
+    entry = (d.get("step_groups") or [{}])[-1]
+    if not entry or entry.get("status") is not None:
+        raise Fail(2, "no dispatch waits for its return: the last step_groups entry %s" % (
+            "has the status %s" % entry["status"] if entry else "is missing"))
+    tree_record(f, repo, "after dispatch:code-writer", _Quiet(), session)
+    try:
+        with open(entry["report"], encoding="utf-8", errors="replace") as r:
+            text = r.read()
+    except OSError as e:
+        text, why = "", "the report file cannot be read: %s" % e.strerror
+    else:
+        why = unreadable(text, status, entry, d.get("class") in ("SIGNIFICANT", "HIGH-RISK"))
+    who = "attempt %s" % entry["attempt"] if entry.get("attempt") is not None else "steps %s" % ", ".join(
+        map(str, entry.get("steps") or []))
+    if why:
+        cmd_set(f, ["step_groups.-1.status", '"failed"'], None, _Quiet(), session)
+        got = {"status": "failed", "readable": False, "why": why}
+    else:
+        cmd_persist(f, ["step_groups.-1.report", entry["report"]], _Quiet(), session)
+        lacked = field(text, "Degraded inputs") or "none"
+        notes = listed(text, "Settled by the run") + ([] if is_none(lacked) else [
+            "code-writer (%s) worked without %s, which it could not read" % (who, lacked)])
+        runs = ["%s (in the scratch checkout of HEAD)" % r for r in listed(text, "Runs")]
+        more = [w for key, items in (("assumptions", notes), ("report.commands_run", runs + listed(text, "Tool runs")))
+                for item in items for w in (key, json.dumps(item))]
+        if more:
+            cmd_append(f, more, None, session)
+        cmd_set(f, ["step_groups.-1.status", json.dumps(status)], None, _Quiet(), session)
+        got = {"status": status, "readable": True, "steps": field(text, "Steps"),
+               "install_scripts": field(text, "Install scripts left to the caller")}
+        got.update((key, listed(text, name)) for key, name in (
+            ("out_of_scope", "Out of scope"), ("tool_runs", "Tool runs"), ("duplicates", "Duplicates"), ("not_fixed", "Not fixed")))
+        got.update((name.lower(), section(text, name)) for name in ("Decision", "Trigger", "Blocked") if section(text, name))
+    try:
+        os.unlink(request_file(entry["report"]))
+    except OSError:
+        pass  # it goes with the run's other files, or was never made
+    emit(out, got)
 
 
 def cmd_remove(f, args, out, session):
@@ -1371,7 +1778,8 @@ def rescue(keep, f, dd, out):
             say(out, "kept: %s\n" % moved)
 
 
-VERBS = ("init", "open", "read", "peek", "set", "append", "persist", "remove", "redact-text")
+VERBS = ("init", "open", "read", "peek", "set", "append", "persist", "tree-record", "before-dispatch", "after-dispatch", "remove",
+         "redact-text")
 
 
 class given_in:
@@ -1426,6 +1834,12 @@ def run(argv, stdin, out, repo=".", session=None):
             cmd_append(f, args, stdin, session)
         elif verb == "persist":
             cmd_persist(f, args, out, session)
+        elif verb == "tree-record":
+            cmd_tree_record(f, repo, args, out, session)
+        elif verb == "before-dispatch":
+            cmd_before(f, repo, args, out, session)
+        elif verb == "after-dispatch":
+            cmd_after(f, repo, args, out, session)
         else:
             cmd_remove(f, args, out, session)
     except OSError as e:
@@ -2159,6 +2573,102 @@ def selftest():
               call(["persist", "step_groups.9.report", s2], repo=g, session="C")[0] == 2)
         check("persist takes a label and a file", call(["persist", "files.plan_file"], repo=g, session="C")[0] == 2)
 
+        # --from-agent: the return is taken from the agent's own transcript, or nothing is written
+        conf = os.path.join(tmp, "conf")
+        subs = os.path.join(conf, "projects", "-w", "C", "subagents")
+        os.makedirs(subs)
+
+        def said_by(name, *records):
+            with open(os.path.join(subs, "agent-%s.jsonl" % name), "w", encoding="utf-8") as w:
+                w.write("".join(json.dumps(x) + "\n" if isinstance(x, dict) else x for x in records))
+
+        def turn(mid, stop, *blocks, **over):
+            return dict({"type": "assistant", "message": {"id": mid, "stop_reason": stop, "content": list(blocks)}}, **over)
+
+        def text(t):
+            return {"type": "text", "text": t}
+
+        def used(i, name, **given):
+            return {"type": "tool_use", "id": i, "name": name, "input": given}
+
+        def result(i, **over):
+            return {"type": "user", "message": {"content": [dict({"type": "tool_result", "tool_use_id": i}, **over)]}}
+
+        asked = {"type": "user", "message": {"content": "the brief"}}
+        said_by("plain", asked, turn("m1", "tool_use", text("I look first.")), turn("m1", "tool_use", used("t1", "Read")),
+                result("t1"), turn("m2", "end_turn", {"type": "thinking", "thinking": "h"}),
+                turn("m2", "end_turn", text("## Plan \u2014 one\n\n1. `a`  \n")), {"type": "api-request"})
+        reader = load_run_folder()  # it has rows of its own for the shapes; these hold what this script makes of them
+        HANDBACK = reader.HANDBACK
+        back = (asked, turn("m1", "tool_use", text("Done.")),
+                turn("m1", "tool_use", used("t1", HANDBACK, message="## Report\nbody")), result("t1"))
+        woken = {"type": "user", "origin": {"kind": "task-notification"}, "message": {"content": "a task ended"}}
+        said_by("back", *back)
+        said_by("woken", *back, woken, turn("m2", "end_turn", text("That was the leftover test command.")))
+        said_by("closing", *back, turn("m2", "end_turn", text("Report delivered.")))
+        said_by("resumed", *back, asked, turn("m3", "tool_use", used("t3", HANDBACK, message="## Report\nbody")), result("t3"))
+        said_by("asked-after", *back, asked, turn("m3", "end_turn", text("Yes.")))
+        said_by("torn", *back, "{not json\n")
+        said_by("open", asked, turn("m1", "tool_use", text("I look first.")), turn("m1", "tool_use", used("t1", "Read")))
+        said_by("cut", asked, turn("m1", "tool_use", used("t1", HANDBACK, message="late")))
+        said_by("refused", asked, turn("m1", "tool_use", used("t1", HANDBACK, message="late")), result("t1", is_error=True))
+        said_by("error", asked, turn("m1", "stop_sequence", text("API Error"), isApiErrorMessage=True))
+        said_by("asked-on", asked, turn("m1", "end_turn", text("first")), asked)
+        said_by("stopless", asked, turn("m1", None, text("perhaps more")))
+        keep_env = {k: os.environ.get(k) for k in ("CLAUDE_CONFIG_DIR",)}
+        load, reader.RETURN_WAIT = load_run_folder, (0,)
+        globals()["load_run_folder"] = lambda: reader
+        os.environ["CLAUDE_CONFIG_DIR"] = conf
+        try:
+            ag = mkf("dw-impl-return-g1", "")
+            call(["set", "files.review_return_file", json.dumps(ag)], repo=g, session="C")
+            persist = ["persist", "files.review_return_file", ag]
+            code, out = call(persist + ["--from-agent", "plain"], repo=g, session="C")
+            lines = out.splitlines()
+            check("persist --from-agent writes the return, word for word, into the file and its copy", code == 0
+                  and open(ag, encoding="utf-8").read() == "## Plan \u2014 one\n\n1. `a`  \n"
+                  and open(lines[0], encoding="utf-8").read() == open(ag, encoding="utf-8").read())
+            check("persist --from-agent says what it took",
+                  lines[1:] == ["plain: 24 characters, opening: ## Plan \u2014 one"])
+            code, out = call(persist + ["--from-agent", "back", "--from-agent", "open"], repo=g, session="C")
+            check("persist --from-agent writes none of several where one is missing", code == 2
+                  and open(ag, encoding="utf-8").read() == "## Plan \u2014 one\n\n1. `a`  \n")
+            for _ in (1, 2):  # the same call made again adds nothing
+                code, out = call(persist + ["--from-agent", "back", "--from-agent", "plain"], repo=g, session="C")
+                check("persist --from-agent adds after what the file holds, several in the order given, once", code == 0
+                      and open(ag, encoding="utf-8").read() == "## Plan \u2014 one\n\n1. `a`  \n\n## Report\nbody\n\n"
+                                                               "## Plan \u2014 one\n\n1. `a`  \n"
+                      and len(out.splitlines()) == 3 and out.count("(already in the file)") == (0 if _ == 1 else 2))
+            for name in ("woken", "closing", "resumed"):
+                other = mkf("dw-impl-return-" + name, "")
+                code, out = call(["persist", "note:" + other, other, "--from-agent", name], repo=g, session="C")
+                check("persist --from-agent takes the report, whatever the agent says after it: " + name, code == 0
+                      and open(other, encoding="utf-8").read() == "## Report\nbody\n")
+            held = open(ag, "rb").read()
+            for name in ("open", "cut", "refused", "error", "asked-on", "asked-after", "torn", "stopless", "absent", "../plain", "plai?"):
+                code, out = call(persist + ["--from-agent", "plain", "--from-agent", name], repo=g, session="C")
+                check("persist --from-agent refuses where there is no return: " + name,
+                      code == 2 and out == "" and open(ag, "rb").read() == held)
+            check("persist --from-agent refuses another session's agent and a call with no session",
+                  call(persist + ["--from-agent", "plain"], repo=g, session="D")[0] == 9
+                  and call(persist + ["--from-agent", "plain"], repo=g)[0] == 2)
+            alien = mkf("notes-g1", "mine")
+            check("persist --from-agent writes into no file but the run's own",
+                  call(["persist", "files.review_return_file", alien, "--from-agent", "plain"], repo=g, session="C")[0] == 2
+                  and open(alien, encoding="utf-8").read() == "mine")
+            check("persist refuses an --from-agent without an id",
+                  call(persist + ["--from-agent"], repo=g, session="C")[0] == 2)
+            copied = call(persist, repo=g, session="C")[1].splitlines()[0]  # what a resumed run's key names
+            call(["set", "files.review_return_file", json.dumps(copied)], repo=g, session="C")
+            code, out = call(["persist", "files.review_return_file", copied, "--from-agent", "back"], repo=g, session="C")
+            check("persist --from-agent adds to a durable copy a resumed run reads", code == 0
+                  and open(out.splitlines()[0], encoding="utf-8").read().endswith("`a`  \n\n## Report\nbody\n"))
+        finally:
+            globals()["load_run_folder"] = load
+            for k, v in keep_env.items():
+                os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+        call(["set", "files.review_return_file", "null"], repo=g, session="C")
+
         # set drops a copy whose key has moved on; a note: entry and tree.snapshot's stay
         pp = mkf("dw-impl-plan-g1", "plan")
         call(["set", "files.pending_plan_file", json.dumps(pp)], repo=g, session="C")
@@ -2757,6 +3267,7 @@ def selftest():
                       for n, source in (("redact_url", theirs), ("redact_text", quoting))) and line_of(mine) is not None
                   and line_of(mine) == line_of(theirs))
 
+    selftest_dispatch(check, call)
     if failures:
         for n in failures:
             print("FAIL %s" % n)
@@ -2764,6 +3275,170 @@ def selftest():
         return 1
     print("run-state selftest: PASS (%d checks)" % checks[0])
     return 0
+
+
+def selftest_dispatch(check, call):
+    """tree-record, before-dispatch and after-dispatch in a repository of their own."""
+    def go(*argv):
+        code, out = call(list(argv), repo=repo, session="S")
+        return code, out
+
+    def got(key):
+        return json.loads(go("read", key)[1])
+
+    def put(name, text):
+        path = os.path.join(tmp, name)
+        with open(path, "w", encoding="utf-8") as w:
+            w.write(text)
+        return path
+
+    def git(*args):
+        subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, stdout=subprocess.DEVNULL)
+
+    def report(status, *more, steps="3 coded; 4 left to the caller \u2014 it runs the suite", degraded="none"):
+        with open(got("step_groups.-1.report"), "w", encoding="utf-8") as w:
+            w.write("## Code Writer Report\n- **Status**: %s\n- **Mode**: step\n- **Steps**: %s\n- **Install scripts left to the "
+                    "caller**: none\n- **Degraded inputs**: %s\n\n%s\n" % (status, steps, degraded, "\n\n".join(more)))
+
+    with tempfile.TemporaryDirectory() as tmp:
+        repo, folder = os.path.join(tmp, "a repo"), os.path.join(tmp, "scratch pad")
+        os.mkdir(folder)
+        subprocess.run(["git", "init", "-q", repo], check=True)
+        with open(os.path.join(repo, "a.txt"), "w") as w:
+            w.write("one\n")
+        git("add", ".")
+        git("commit", "-qm", "one")
+        plan, spec = put("plan.md", "### Steps\n3. x\n"), put("a spec.md", "s")
+        check("init starts the state the dispatch rows work on", call(["init"], "{}", repo=repo, session="S")[0] == 0)
+        state = {"class": "HIGH-RISK", "files": {"plan_file": plan}, "spec_context": {"spec_paths": [spec]}, "task_shape": "bug",
+                 "routing": {"block": {"classification": "HIGH-RISK", "implementation_model": "opus", "current_model": "claude-opus-5-6"}},
+                 "coding_model": "opus", "pre_existing_dirty": [{"path": "my notes.txt"}],
+                 "patches": [{"path": "/p", "patch": "s/p.patch", "temp": False, "outcome": "refused", "files": None}]}
+        for key, value in state.items():
+            go("set", key, json.dumps(value))
+
+        code, out = go("tree-record", "before patch-apply")
+        tree = got("tree")
+        check("tree-record keeps the snapshot, HEAD and when", code == 0 and tree["when"] == "before patch-apply"
+              and len(tree["head"]) == 40 and os.path.isfile(tree["snapshot"]) and out == "")
+        check("tree-record refuses an action it does not know", go("tree-record", "before lunch")[0] == 2
+              and go("tree-record", "after check-run:tests")[0] == 2)
+        shot = put("shot.json", "{}")
+        go("tree-record", "after check-run:lint", "--snapshot", shot)
+        with open(got("tree")["snapshot"], encoding="utf-8") as r:
+            check("tree-record takes a snapshot handed to it, and leaves the file", r.read() == "{}" and os.path.isfile(shot))
+        real, globals()["beside"] = beside, lambda *a, **k: (2, b"", "no git here")
+        try:
+            before = got("tree")
+            code, out = go("tree-record", "before note")
+        finally:
+            globals()["beside"] = real
+        check("a tree-record that cannot be made stops nothing and says so", code == 0 and got("tree") == before
+              and "before note: no git here" in out and got("assumptions")[-1] + "\n" == out)
+
+        code, out = go("before-dispatch", "code-writer", "--steps", "[3, 4]", "--tmp", folder)
+        check("before-dispatch waits for the Fable guard, writing nothing", code == 10 and got("step_groups") == []
+              and json.loads(out)["class"] == "HIGH-RISK" and os.listdir(folder) == [])
+        go("set", "fable_escalation", json.dumps({"source": "answer", "choice": "opus"}))
+        code, out = go("before-dispatch", "code-writer", "--steps", "[3, 4]", "--tmp", folder)
+        made = json.loads(out)
+        with open(made["request"], encoding="utf-8") as r:
+            asked = r.read()
+        entry = got("step_groups.-1")
+        check("before-dispatch records the dispatch", code == 0 and entry["steps"] == [3, 4] and entry["plan"] == "first"
+              and entry["attempt"] is None and entry["status"] is None and entry["model"] == made["model"] == "opus"
+              and entry["report"] == made["report"] and os.path.dirname(made["report"]) == folder
+              and got("tree.when") == "before dispatch:code-writer" and stamped_at(entry.get("started")))
+        check("before-dispatch fills the request", asked == "\n".join((
+            "## Code Writer Request", "mode: step", "plan_file: " + plan, "steps: [3, 4]", "spec_paths:", "  - " + spec,
+            "summary_file: none", "repo_root: " + os.path.realpath(repo), "diff_so_far: none", "earlier_reports: none", "patches:",
+            "  - patch: s/p.patch", "    outcome: refused", "task_shape: bug", "class: HIGH-RISK", "scratch_checkout: HEAD",
+            'pre_existing_dirty: ["my notes.txt"]', "failure_input: none", "model_routing:", "  classification: HIGH-RISK",
+            "  implementation_model: opus", "report_file: " + made["report"])) + "\n")
+
+        report("needs_decision", "### Settled by the run\n- kept the name \u2014 as the plan has it\n  and as the code has it\n- _or_ none",
+               "### Runs\n- `npm test x` \u2014 red \u2014 decides 1", "### Tool runs\n- none", "### Out of scope\n- repository `b` \u2014 y",
+               "### Decision\nQuestion: which?\nOptions:\n1. this\n2. that\nAlready coded: 3", degraded="summary_file at /s")
+        code, out = go("after-dispatch", "code-writer", "--status", "needs_decision")
+        back = json.loads(out)
+        check("after-dispatch folds a readable report", code == 0 and back["readable"] and got("step_groups.-1.status") == "needs_decision"
+              and got("assumptions")[-2:] == ["kept the name \u2014 as the plan has it and as the code has it",
+                                              "code-writer (steps 3, 4) worked without summary_file at /s, which it could not read"]
+              and got("report.commands_run") == ["`npm test x` \u2014 red \u2014 decides 1 (in the scratch checkout of HEAD)"])
+        check("after-dispatch gives what the run acts on", back["out_of_scope"] == ["repository `b` \u2014 y"] and "1. this" in back["decision"]
+              and back["steps"].startswith("3 coded") and back["tool_runs"] == [] and "blocked" not in back)
+        check("after-dispatch persists the report, takes its record, and removes the request", not os.path.exists(made["request"])
+              and got("tree.when") == "after dispatch:code-writer" and "step_groups.0.report" in got("durable"))
+        check("after-dispatch refuses a dispatch that has returned", go("after-dispatch", "code-writer", "--status", "done")[0] == 2)
+
+        go("set", "step_groups.-1.answer", '"this: \\"one\\""')
+        with open(os.path.join(repo, "a.txt"), "a") as w:
+            w.write("two\n")
+        with open(plan, "a") as w:
+            w.write("## Re-plan \u2014 the rest\n")
+        made = json.loads(go("before-dispatch", "code-writer", "--steps", "[4]", "--tmp", folder, "--resume-note")[1])
+        with open(made["request"], encoding="utf-8") as r:
+            asked = r.read()
+        with open(got("files.partial_diff_file"), encoding="utf-8") as r:
+            check("a later request carries the diff, the reports and the answer", "+two" in r.read()
+                  and "  - report: %s\n    plan: first\n    answer: \"this: \\\"one\\\"\"\n" % got("step_groups.0.report") in asked
+                  and got("step_groups.-1.plan") == "re-plan" and asked.endswith("complete the work.\n") and made["left_out"] == [])
+        report("done", steps="4 coded")
+        for status, text, why in (("none", None, "none of the four"), ("done", "nothing", "no ## Code Writer Report")):
+            if text is not None:
+                go("set", "step_groups.-1.status", "null")
+                with open(got("step_groups.-1.report"), "w") as w:
+                    w.write(text)
+            back = json.loads(go("after-dispatch", "code-writer", "--status", status)[1])
+            check("after-dispatch writes failed where there is no answer: " + why, not back["readable"] and why in back["why"]
+                  and got("step_groups.-1.status") == "failed")
+        go("before-dispatch", "code-writer", "--steps", "[4, 5]", "--tmp", folder)
+        report("done", steps="4 coded")
+        back = json.loads(go("after-dispatch", "code-writer", "--status", "done")[1])
+        check("a step the report does not mark is no answer", not back["readable"] and "leaves out step 5" in back["why"])
+
+        check("a fix attempt needs what broke", go("before-dispatch", "code-writer", "--attempt", "1", "--tmp", folder)[0] == 2)
+        go("set", "files.failure_file", json.dumps(put("fail.md", "x")))
+        made = json.loads(go("before-dispatch", "code-writer", "--attempt", "1", "--tmp", folder)[1])
+        with open(made["request"], encoding="utf-8") as r:
+            asked = r.read()
+        entry = got("step_groups.-1")
+        check("a fix attempt's request and entry", "mode: fix" in asked and "steps: none" in asked and "scratch_checkout: none" in asked
+              and "failure_input: " + os.path.join(tmp, "fail.md") in asked and entry["attempt"] == 1 and entry["plan"] is None)
+        go("before-dispatch", "code-writer", "--attempt", "directed", "--tmp", folder)
+        check("a dispatch the run died in is written failed first", [e["status"] for e in got("step_groups")][-2:] == ["failed", None])
+        report("blocked", "### Blocked\nthe step names a file that is not there")
+        check("a fix attempt is blocked by an unreadable input alone",
+              not json.loads(go("after-dispatch", "code-writer", "--status", "blocked")[1])["readable"])
+        go("before-dispatch", "code-writer", "--attempt", "2", "--tmp", folder)
+        report("done", "### Not fixed\n- _or_ none", steps="n/a")
+        back = json.loads(go("after-dispatch", "code-writer", "--status", "done")[1])
+        check("a fix attempt's done is read by its Not fixed", back["readable"] and back["not_fixed"] == [])
+        go("before-dispatch", "code-writer", "--attempt", "3", "--tmp", folder)
+        with open(request_file(got("step_groups.-1.report")), encoding="utf-8") as r:
+            asked = r.read()
+        check("an earlier fix attempt's report names no plan", "plan: None" not in asked and asked.count("    plan: ") == 1)
+        report("done", "### Settled by the run\n- the marker opens with <!-- and ends elsewhere\n- `<!-- x -->` stays <!-- a note -->",
+               "### Not fixed   <!-- mode: fix only -->\n- x \u2014 none found", "### Duplicates\n- it closes with -->", steps="n/a")
+        back = json.loads(go("after-dispatch", "code-writer", "--status", "done")[1])
+        check("a comment mark in an item takes nothing of the report", back["readable"] and back["not_fixed"] == ["x \u2014 none found"]
+              and back["duplicates"] == ["it closes with -->"]
+              and got("assumptions")[-2:] == ["the marker opens with <!-- and ends elsewhere", "`<!-- x -->` stays"])
+        check("a tree record leaves no file of its own", not [n for n in os.listdir(durable_dir(state_path(repo))) if n.startswith(TEMP_PREFIX)])
+
+        os.unlink(spec)
+        held = got("step_groups")
+        code, out = go("before-dispatch", "code-writer", "--steps", "[5]", "--tmp", folder)
+        check("before-dispatch names a path that is gone, writing nothing", code == 6 and out == spec + "\n" and got("step_groups") == held)
+        check("the two dispatch calls are code-writer's alone", go("before-dispatch", "review-fixer")[0] == 2
+              and go("after-dispatch", "test-writer", "--status", "done")[0] == 2)
+        check("the three calls are guarded", all(call(list(a), repo=repo, session="T")[0] == 9 for a in (
+            ("tree-record", "before note"), ("before-dispatch", "code-writer", "--steps", "[5]"),
+            ("after-dispatch", "code-writer", "--status", "done"))))
+
+
+def stamped_at(v):
+    return isinstance(v, str) and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", v) is not None
 
 
 def main(argv):

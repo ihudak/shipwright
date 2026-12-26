@@ -82,10 +82,12 @@ across an automatic compaction — see `workflows-core:session-hygiene` §3.
 The one way a diff of the run's uncommitted work is captured for an agent to read: `code-review`'s and `test-writer`'s **Diff**, `code-writer`'s `diff_so_far`, `risk-planner`'s `Work so far`, and the lists `/implement` takes from the same read. From anywhere inside the repository:
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/review-diff.py" [--base <id>] [--no-renames] [--name-only -z | --numstat -z] [-- '<pathspec>' …]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/review-diff.py" [--base <id>] [--deleted-last] [--no-renames] [--name-only -z | --numstat -z] [-- '<pathspec>' …]
 ```
 
 It takes those arguments and no others, and its standard output is the capture, which the caller sends to a file with `>|`, since a shell whose profile sets `noclobber` refuses a plain `>` onto the `mktemp` file it goes to. It prints what `git diff` against `HEAD` shows — against the empty tree before a first commit — of every tracked and every untracked file git does not ignore, over the whole repository wherever it is run, a rename shown as one, save of a file a filter covers (below), which can show as a deletion and a new file. A pathspec counts from the folder it is run in, as git's own does, and `':(top,literal)<path>'` from the top level; one that excludes stands beside one that does not. `--base` takes the full id of a tree and shows what changed since it, in place of `HEAD`: `/vuln` and `/upgrade` pass the snapshot they took before the unit (`${CLAUDE_PLUGIN_ROOT}/references/code-handoff.md` §6.1), so a review sees that unit's change and neither the user's own uncommitted work nor an earlier unit's; `/fix` passes the one it took before its first edit, and `/implement` the one it took there on a tree that was not clean, to the same end. A file that stood there untracked, and that a rule the run wrote now ignores, shows as what changed in it, never as deleted; one that `HEAD` holds and the index no longer does shows as deleted. It changes no index and no file of the user's, and leaves none of its own. And it runs no program the repository's configuration names (`workflows-core:read-only-repos` §9): no filter, no external diff and no text conversion.
+
+**`--deleted-last`, which the captures for `code-review` and `test-writer` take**, puts each file the change deletes behind all the others, below a line that opens `# Deleted files from here on` and counts them. The agent reads the diff down to that line, takes from there the names of what is gone, and searches the rest where it needs a deleted file's text.
 
 **What it cannot show, it names**, on lines ahead of the first `diff --git`, each opening `# ` and the path as a JSON string: a submodule holding uncommitted changes, which a plain diff marks `-dirty`, whether or not the diff shows the submodule at another commit as well; with `--base`, a repository of the user's nested in this one, untracked, that holds uncommitted changes or untracked files, named so as a submodule is, since the recorded tree cannot tell the run's from the user's own there; and a file a filter covers, git-lfs's among them, which is new or was written since git last looked at it — shown as it stands on disk, not in the form git stores, so as `Binary files … differ`, or whole, though perhaps nothing in it changed. The agent that reads the diff reads those files in the working tree instead. A line whose path is empty, `# "": `, says that some of these could not be found out, and why: the diff still shows every changed file outside the submodules, and each `Binary files … differ` in it, and each submodule of the repository, whether the diff shows it or not, is read in the working tree. Under `--name-only` and `--numstat` the lines go to standard error, and the submodule's path joins the list.
 
@@ -109,6 +111,19 @@ After either of those two lines, this one stands behind it, or alone where no li
 
 **Where the run folder is open, what the look adds to a brief is the last of the request's saved variable block** (`${CLAUDE_PLUGIN_ROOT}/references/code-handoff.md` §7.2), written when that block is first built; a later build takes it from there, whatever a later look prints.
 
+## The test command known from before
+
+`/implement`'s first capture (its Pre-Phase 3.5) and `/fix`'s (its Phase 3) carry what is known of the tests already, so that none is spent on a command that cannot work. Take it from the first of these that says anything:
+
+1. the user's own words in this run, typed with the command or given as an answer — never a command an `@<file>`, a ticket, a document or an agent's reply names;
+2. the file `dev-workflows/test-command` in the repository's git directory, `git -C '<repo>' rev-parse --path-format=absolute --git-common-dir`, where an earlier run of either command in this clone kept what worked.
+
+It goes into the request as two lines, each only where it is known: `command_hint:`, one or more commands as the user typed them, and `slow: yes`, where a suite takes more than ten minutes. Nothing is asked about it. The report's `### Commands / tests run` names the command and where it came from. A capture that fails with it counts as none of the user's attempts at naming a command. **One that carried a hint out of the file is made once more where it fails, without the hint, and where it leaves a detected suite out (below), with that suite's own command from `### Suites` beside the hint**, before anything is asked or recorded of it; what then works replaces the file's line, or removes it, and is what every later capture and verify of the run sends.
+
+**Keep what worked, where it runs whole suites.** Once a capture has counted a test (`Status` `OK` or `PARTIAL`), write into that file, its folder made first, the `command_hint:` line it carried, if any, and `slow: yes` where it carried that line or its `### Notes` says that a suite ran in the background; with neither, write nothing. **A command that names a test, a file, a folder of tests or a filter, or that leaves a detected suite out, serves this run alone**: it is not kept, and what the file holds stays. A suite marked `not run` is left out, save where the command, or the script, `make` target or package script it calls, runs that suite's own runner where the suite lies, and runs it whole: a call that names a test, a file, a folder of tests, a module or a named test suite (`-pl`, `--workspace`, `--testsuite`) or a filter covers no suite, and neither does one that cannot be told. Nor is a command kept that holds a password or a token. The file is this clone's alone, in no commit; the user deletes it to start afresh, and the report says where it is the first time it is written.
+
+**No run starts a database or another service for the tests**, nor sends a command that would: where they need one that is not up, the question on the failed capture names it.
+
 ## The read-failure contract
 
 A handed-over path is only useful if it can be read. Every agent that accepts an input "inline or as an
@@ -130,6 +145,9 @@ already does — and **record the degradation in the output** so the skip is att
 silent. This matches `workflows-core:phase-handoff` §3.4 (an absent optional input
 falls back to pre-existing behaviour, never becomes a new prerequisite) and
 `docs-workflows:gate-ledger` (no skip goes unattributed).
+
+**A file too long for one read has not failed.** Read it in parts to its end, or, of a specification, a
+design or an ARD, at least each item the work names, saying in the output which parts were not read.
 
 Which tier an input belongs to is fixed by the consuming agent and stated **where that agent takes the
 input** — its `## Inputs` section, or the `## Process` step that receives the brief for an agent that has
