@@ -9958,5 +9958,69 @@
     "old": "    \"remedy.refused.elsewhere\": \"to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; another worktree, <path>, has <branch> checked out, so the reset runs there, and only while it still has it; where the line stops after its push, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear what is in the reset's way and run what follows the push on its own; where <path> has moved to another branch, run the line's merge-base call, and only where that exits 0 look with the second command beneath which worktree has <branch> checked out now, and run the third command beneath with that worktree's folder in place of <that worktree>, or, where none has, run the fourth command beneath; where the merge-base call stops it without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, and not before, run the fifth command beneath, which removes the record of its refusal\\ngit -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && { test \\\"$(git -C <path> branch --show-current)\\\" = <branch> || { echo \\\"<branch> is no longer checked out there, so the line stops here\\\" >&2; false; }; } && git -C <path> reset --keep origin/<branch>\\ngit -C \\\"<SPECS_PATH>\\\" worktree list\\ngit -C '<that worktree>' reset --keep origin/<branch>\\ngit -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\\n<the record's removal>\",",
     "new": "    \"remedy.refused.elsewhere\": \"to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; another worktree, <path>, has <branch> checked out, so the reset runs there, and only while it still has it; where the line stops after its push, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear what is in the reset's way and run what follows the push on its own; where <path> has moved to another branch, run the line's merge-base call, and only where that exits 0 look with the second command beneath which worktree has <branch> checked out now, and run the third command beneath with that worktree's folder in place of <that worktree>, or, where none has, run the fourth command beneath; where the merge-base call stops it without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, and not before, run the fifth command beneath, which removes the record of its refusal\\ngit -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && { test \\\"$(git -C <path> branch --show-current)\\\" = <branch> || { echo \\\"<branch> is no longer checked out there, so the line stops here\\\" >&2; false; }; } && git -C <path> reset --keep origin/<branch>\\ngit -C \\\"<SPECS_PATH>\\\" worktree list\\ngit reset --keep origin/<branch>\\ngit -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\\n<the record's removal>\",",
     "fails": "l_layout: a template"
+  },
+  {
+    "id": "answers_never_listed",
+    "group": "answers",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    _list_answers(run, keep, commit_key, boundary)",
+    "new": "    pass",
+    "fails": "an_own: one file"
+  },
+  {
+    "id": "answers_in_the_epic",
+    "group": "answers",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            return above if above != adr.TREE and adr.level(got[\"path\"], got[\"rel\"], got[\"kind\"], got[\"key\"]) == \"epic\" else got[\"rel\"]",
+    "new": "            return got[\"rel\"]",
+    "fails": "an_own: one file"
+  },
+  {
+    "id": "answers_above_the_tree",
+    "group": "answers",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            return above if above != adr.TREE and adr.level(got[\"path\"], got[\"rel\"], got[\"kind\"], got[\"key\"]) == \"epic\" else got[\"rel\"]",
+    "new": "            return above if adr.level(got[\"path\"], got[\"rel\"], got[\"kind\"], got[\"key\"]) == \"epic\" else got[\"rel\"]",
+    "fails": "an_places: ACME-3-01"
+  },
+  {
+    "id": "answers_listed_again",
+    "group": "answers",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                    ar.listed(home, sid, done + len(entries), rel)",
+    "new": "                    pass",
+    "fails": "an_own: the notes know"
+  },
+  {
+    "id": "answers_marked_short",
+    "group": "answers",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                    ar.listed(home, sid, done + len(entries), rel)",
+    "new": "                    ar.listed(home, sid, len(entries), rel)",
+    "fails": "an_places: ACME-3-01"
+  },
+  {
+    "id": "answers_of_any_session",
+    "group": "answers",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            if sid != session and (where is None or not _left_open(run[\"state\"], sid, specs, where)):",
+    "new": "            if sid != session and where is None:",
+    "fails": "an_killed: the answers of a session"
+  },
+  {
+    "id": "answers_of_any_repository",
+    "group": "answers",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    return any(os.path.realpath(r.get(\"specs\") or \"\") == os.path.realpath(specs) and _answers_folder(specs, _run_keys(r)) == where",
+    "new": "    return any(_answers_folder(specs, _run_keys(r)) == where",
+    "fails": "an_killed: those of another PRD"
+  },
+  {
+    "id": "answers_with_a_password",
+    "group": "answers",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                text = \"\\n\".join(redact_text(row) for row in ar.listing(sid, entries, by).split(\"\\n\"))",
+    "new": "                text = ar.listing(sid, entries, by)",
+    "fails": "an_redacted:"
   }
 ]

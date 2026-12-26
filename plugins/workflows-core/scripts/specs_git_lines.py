@@ -326,6 +326,10 @@ T = {
     "app.declined": "; the deliverable at <path> remains uncommitted, as you asked",
     # Before the line, once for each --declined-from file end could not read; the end goes on without its paths.
     "end.declined-unreadable": "Specs repo: the declined paths in <file> could not be read (<reason>), so the line below does not name them",
+    # Before the line, once for each list of automatic answers end wrote (§4, *The automatic answers*), and once where this session's
+    # could not be written.
+    "end.answers": "Automatic answers: <N> taken for you in session <session>, listed in <path>",
+    "end.answers-kept": "Automatic answers: <N> of session <session> not in the specs repository (<reason>); listed in <file>, and the next run of this session that has a folder there adds what is missing",
     # Before the line, once for each member of the stop's tail profile the run made no call for (end --profile, §6), in the profile's order.
     "end.tail-missing": "NOTE: tail member <member> did not run — the <profile> tail runs it, and this run made no call for it.",
     # §6, after a landing: in this order after the row its commit on <default> takes -- app.landed, app.landed.unlisted

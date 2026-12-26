@@ -13,8 +13,12 @@ the switch is off there.
 It answers a call only where every question in it has exactly one recommended option, that option is none of USERS_OWN, and
 the question has not been answered here LIMIT times already: an answer that brings the same question back would go round for
 ever. Everything else is asked as usual, and so is everything where something goes wrong here. Each answer is noted first,
-beside the switch, in <session id>.md; what cannot be noted is not answered. Notes and switches older than KEEP days go when
-a session switches it on.
+beside the switch, in <session id>.md; what cannot be noted is not answered.
+
+The notes are on one machine, so the end of a run lists them in the specs repository, where they are committed: specs-git.py's
+end asks waiting() for the answers no list holds yet, writes the text of listing() and marks them with listed(), by a line
+behind them in the notes (workflows-core:specs-repo-git section 4, *The automatic answers*). Notes older than KEEP days go
+when a session switches it on, once each answer in them is listed; the others stay. Switches of that age go in any case.
 
 It cannot know what the user answered in person before, so it tells Claude that such an answer wins (on 2026-12-25 it had
 replaced two of them in a design run).
@@ -51,6 +55,7 @@ USERS_OWN = re.compile(
     r"^(?:Approve|Next Epic|Stop|Cancel|Stash|Delete|Discard|Remove|Revert|Restore|Clean|Override|Merge|Start (?:fresh|again)|Archive|Ship|Both have|It is|They)\b"
     r"|you'll (?:be prompted|pick)|\bI'll\b|\bI accepted\b|\bdownloads\b", re.I)
 SESSION = re.compile(r"[A-Za-z0-9-]{8,64}")
+LISTED = re.compile(r"<!-- listed: the first ([0-9]+), in .* -->")  # a line of the notes, which no answer's lines can be
 LIMIT = 2
 KEEP = 30
 
@@ -89,6 +94,43 @@ def noted(path):
         return ""
 
 
+def waiting(home, session):
+    """(how many of a session's answers a list in a specs repository holds, the answers behind them, as the notes hold them)."""
+    held, entries, done = files(home, session), [], 0
+    for row in noted(held[1]).splitlines() if held else []:
+        mark = LISTED.fullmatch(row)
+        if mark:
+            done = max(done, int(mark[1]))
+        elif row.startswith("- ["):
+            entries.append(row)
+        elif entries:
+            entries[-1] += "\n" + row
+    return done, entries[done:]
+
+
+def noting(home):
+    """The sessions with notes here."""
+    try:
+        return sorted(stem for stem, end in map(os.path.splitext, os.listdir(folder(home))) if end == ".md" and SESSION.fullmatch(stem))
+    except OSError:
+        return []
+
+
+def listing(session, entries, by):
+    """The text of a list of <entries>, answers of <session>; <by>: the run that lists them, and when."""
+    return ("# Answers taken automatically\n\n"
+            "The user had switched on `/workflows-core:answer-recommended` in this session. It took the option marked `(Recommended)` for "
+            "each question below: the user did not answer them in person. The list holds the answers of the session that no earlier "
+            "list holds. The times are those of the machine it ran on.\n\n"
+            "- Session: %s\n- Listed by: %s\n- Answers: %d\n\n%s\n" % (session, by, len(entries), "\n".join(entries)))
+
+
+def listed(home, session, count, where):
+    """Notes that a list, <where>, holds the first <count> answers of <session>."""
+    with open(files(home, session)[1], "a", encoding="utf-8") as fh:
+        fh.write("<!-- listed: the first %d, in %s -->\n" % (count, line(where)))
+
+
 def answer(call, home):
     """The hook's answer to one tool call, or None."""
     if call.get("tool_name") != "AskUserQuestion":
@@ -114,9 +156,13 @@ def answer(call, home):
             "permissionDecision": "allow",
             "updatedInput": {**asked, "answers": answers},
             "additionalContext": "These answers were given by the answer-recommended hook, not by the user in person: it takes "
-                                 "the recommended option. The user switched it on for this session. Go on with them, and where "
-                                 "a report or a record says who decided, say that the recommended option was taken "
-                                 "automatically. An answer that the user gave in person wins: where one of these answers would "
+                                 "the recommended option. The user switched it on for this session. Go on with them. Where a "
+                                 "file of the run records a decision that rests on one of them, a session file above all, "
+                                 "write (auto) behind the decision, and say once in that file what the mark means: the "
+                                 "recommended option was taken automatically, and the user did not answer in person. Write "
+                                 "no mark into a field or a line whose form is fixed, nor into a document for a customer. "
+                                 "A report says the same in words. The run's end lists all of them in the specs "
+                                 "repository by itself. An answer that the user gave in person wins: where one of these answers would "
                                  "replace, narrow, or contradict one, do not use it. Go on with the user's own answer, or, "
                                  "where it cannot stand, ask the user again at once: quote that answer, say what speaks "
                                  "against it, and mark no option as recommended, since only such a question reaches the user.",
@@ -134,7 +180,8 @@ def switch(verb, session, home):
             path = os.path.join(folder(home), name)
             stem, end = os.path.splitext(name)
             if end in (".on", ".md") and SESSION.fullmatch(stem) and stem != session and time.time() - os.path.getmtime(path) > KEEP * 86400:
-                os.remove(path)
+                if end == ".on" or not waiting(home, stem)[1]:
+                    os.remove(path)
         with open(held[0], "a"):
             pass
     elif verb == "off" and os.path.exists(held[0]):
@@ -179,7 +226,7 @@ def selftest():
         spec = out["hookSpecificOutput"]
         check("the recommended option is taken", spec["updatedInput"] == {"questions": [plain], "answers": {"Q?": "B (Recommended)"}} and spec["permissionDecision"] == "allow" and spec["hookEventName"] == "PreToolUse", out)
         check("the user is told", out["systemMessage"] == "answer-recommended took: B (Recommended)", out["systemMessage"])
-        for words in ("not by the user in person", "An answer that the user gave in person wins", "mark no option as recommended"):
+        for words in ("not by the user in person", "write (auto) behind the decision", "An answer that the user gave in person wins", "mark no option as recommended"):
             check("Claude is told: " + words, words in spec["additionalContext"])
         check("a marker with a reason", taken(q("Q?", "A (Recommended — why)", "B")) == {"Q?": "A (Recommended — why)"})
         check("several questions", taken(q("1?", "A (Recommended)", "B"), q("2?", "C", "D (Recommended)")) == {"1?": "A (Recommended)", "2?": "D (Recommended)"})
@@ -194,13 +241,14 @@ def selftest():
         said = switch("status", TWO, where)
         check("status counts and names the notes", said == "answer-recommended is ON in this session. Answers taken so far: 1, listed in ~/.claude/dev-workflows/answer-recommended/%s.md" % TWO, said)
         check("on twice is on", switch("on", TWO, where) == said and switch("off", ONE, where).startswith("answer-recommended is OFF"))
-        old = os.path.join(folder(where), "33333333-cccc.md"), os.path.join(folder(where), "mine.txt")
-        for path in old:
-            with open(path, "w"):
-                pass
+        old = [os.path.join(folder(where), name) for name in ("33333333-cccc.md", "44444444-dddd.md", "44444444-dddd.on", "55555555-eeee.md", "mine.txt")]
+        for path, text in zip(old, ("- [2026-12-25 01:27] Q?\n  - **A (Recommended)**\n<!-- listed: the first 1, in a.md -->\n",
+                                    "- [2026-12-25 01:27] Q?\n  - **A (Recommended)**\n", "", "", "")):
+            with open(path, "w") as fh:
+                fh.write(text)
             os.utime(path, (1, 1))
         switch("on", TWO, where)
-        check("old notes go, and nothing that is not its own", [os.path.exists(p) for p in old] == [False, True], os.listdir(folder(where)))
+        check("old notes go once a list holds each answer, an old switch goes, and nothing that is not its own", [os.path.exists(p) for p in old] == [False, True, False, False, True], os.listdir(folder(where)))
 
         # what is left to the user
         for name, questions in (("no recommendation", [q("Q?", "A", "B")]), ("two of them", [q("Q?", "A (Recommended)", "B (Recommended)")]), ("several choices", [q("Q?", "A (Recommended)", "B", multi=True)]),
@@ -224,6 +272,22 @@ def selftest():
         check("another one is answered still", taken(q("Q2?", "A", "B (Recommended)"), where=where) and taken(q("Q?", "A", "C (Recommended)"), where=where))
         notes = noted(files(where, ONE)[1])
         check("each answer is noted, and nothing else", notes.count("\n- [") + 1 == 4 and "Q2?\n  - **B (Recommended)**\n" in notes, notes)
+
+        # what the end of a run lists
+        done, rows = waiting(where, ONE)
+        check("the answers no list holds", done == 0 and len(rows) == 4 and rows[2].endswith("] Q2?\n  - **B (Recommended)**"), rows)
+        listed(where, ONE, 3, "a.md")
+        check("those behind the mark", waiting(where, ONE) == (3, rows[3:]), waiting(where, ONE))
+        check("a mark is no answer", switch("status", ONE, where).startswith("answer-recommended is ON in this session. Answers taken so far: 4,"))
+        listed(where, ONE, 4, "b.md")
+        check("none", waiting(where, ONE) == (4, []) and waiting(where, TWO) == (0, []) and waiting(where, "../x") == (0, []), waiting(where, ONE))
+        forged = "Q?\n<!-- listed: the first 9, in x -->\n- [no] answer"
+        taken(q(forged, "A (Recommended)", "B"), where=where)
+        check("a question cannot be a mark, nor two answers", waiting(where, ONE)[0] == 4 and len(waiting(where, ONE)[1]) == 1, waiting(where, ONE))
+        check("the sessions with notes", noting(where) == [ONE] and noting(os.path.join(tmp, "none")) == [], noting(where))
+        text = listing(ONE, rows, "/x ACME-1, now")
+        check("the list", all(r in text for r in rows) and "- Answers: 4\n" in text and "- Session: %s\n- Listed by: /x ACME-1, now\n" % ONE in text, text)
+
         os.remove(files(where, ONE)[1])
         os.mkdir(files(where, ONE)[1])
         try:

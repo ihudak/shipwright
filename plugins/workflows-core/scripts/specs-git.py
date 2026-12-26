@@ -252,6 +252,7 @@ its record's save.
 
 import argparse
 import calendar
+import datetime
 import importlib.util
 import json
 import math
@@ -3111,6 +3112,7 @@ def _end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, sess
     # §5's G1 block as the end repeats it: until the outcome is known -- and for an early stop, and a line that
     # commits none of the run's files -- in the form that leaves to the outcome line what came of them
     run["view"] = _end_view(lines, keep, view, d["default"], specs, stay, False)
+    _list_answers(run, keep, commit_key, boundary)
     if stay is not None:
         boundary()
 
@@ -3150,6 +3152,77 @@ def _end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, sess
         run["pre"].extend(held)
         run["held_shown"] = bool(held)
     return _push_step(run, saved, commit, d["default"], shown)
+
+
+def _answers_folder(specs, keys, session=None):
+    """The folder of the specs tree, relative to <specs>, whose dev-workflows/ takes a run's list of automatic answers
+    (specs-repo-git §4, *The automatic answers*): that of the first of <keys> the tree has a folder for, the folder above
+    it for an Epic's, or its own where none is above it; with no such key, and <session> given, the one documentation/ or
+    security/ area that holds the session's uncommitted cost entry; else None."""
+    for key in keys:
+        got = adr.by_key(specs, key)
+        if got["status"] == "found":
+            above = os.path.dirname(got["rel"])
+            return above if above != adr.TREE and adr.level(got["path"], got["rel"], got["kind"], got["key"]) == "epic" else got["rel"]
+    if session is None:
+        return None
+    entry = re.compile(r"((?:documentation|security)/[^/]+)/dev-workflows/cost/%s\.md" % re.escape(session[:8]))
+    areas = {m[1] for m in map(entry.fullmatch, status(specs)["artifact"]) if m}
+    return areas.pop() if len(areas) == 1 else None
+
+
+def _list_answers(run, rec, commit_key, boundary):
+    """specs-repo-git §4's *The automatic answers*: the answers answer-recommended.py took in this session that no list
+    holds yet, written to a new file under _answers_folder's dev-workflows/answers/ and marked in its notes as listed, for
+    the commit that follows; and those of any other session on this machine whose run on the same folder of this repository
+    left its record, so never reached its end. One line for each list, and one where this session's could not be written,
+    in run["pre"]; <boundary> is called before the first write. Raises for a signal alone: a list is no reason for an end to
+    fail."""
+    lines, specs, session = run["lines"], run["specs"], run["session"]
+    home = os.path.expanduser("~")
+    try:
+        ar = _load_module("answer-recommended")
+        found = {s: ar.waiting(home, s) for s in ar.noting(home)}
+    except Exception:  # no notes that can be read: nothing to list, and nothing to say
+        return
+    where, why = None, "this run has no folder there"
+    for sid in sorted((s for s in found if found[s][1]), key=lambda s: s != session):
+        done, entries = found[sid]
+        try:
+            if where is None:
+                where = _answers_folder(specs, [k for k in [commit_key, *_run_keys(rec or {})] if k], session)
+            if sid != session and (where is None or not _left_open(run["state"], sid, specs, where)):
+                continue
+            if where is not None:
+                tail, now = _load_module("specs_git_tail"), datetime.datetime.now(datetime.timezone.utc)
+                rel = "%s/dev-workflows/answers/%s" % (where, tail._resume_name(sid, now))
+                by = " ".join(w for w in (run["command"], commit_key) if w) + now.strftime(", %Y-%m-%dT%H:%M:%SZ")
+                if sid != session:
+                    by += ", in session %s, as the run that took them had not come to its end" % session
+                text = "\n".join(redact_text(row) for row in ar.listing(sid, entries, by).split("\n"))
+                boundary()
+                wrote = tail._write_entry({"specs": specs, "report_only": False, "reason": None, "host": _tail_host()}, rel, None, text, "create")
+                if wrote["ok"]:
+                    run["pre"].append(lines.fill("end.answers", {"<N>": len(entries), "<session>": sid[:8], "<path>": rel}))
+                    try:
+                        ar.listed(home, sid, done + len(entries), rel)
+                    except OSError:  # the list stands; the next one repeats these answers
+                        pass
+                    continue
+                why = wrote["error"]
+        except Exception as e:
+            if _signal_of(e) is not None:  # the harness ends the call
+                raise
+            why = " ".join(redact_text(str(e)).split()) or type(e).__name__
+        if sid == session:
+            run["pre"].append(lines.fill("end.answers-kept", {"<N>": len(entries), "<session>": sid[:8], "<reason>": why,
+                                                              "<file>": ar.files(home, sid)[1]}))
+
+
+def _left_open(state, session, specs, where):
+    """Whether <session> left the record of a run on <specs> whose key's folder is <where> (_answers_folder)."""
+    return any(os.path.realpath(r.get("specs") or "") == os.path.realpath(specs) and _answers_folder(specs, _run_keys(r)) == where
+               for _full, r in state.records(session))
 
 
 def open_run_keys(opened):
