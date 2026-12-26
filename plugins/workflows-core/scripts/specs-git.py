@@ -52,7 +52,7 @@ it could not tell was changed, and handoff-diff lists such a path under unread a
                (--folder=<f> | --keyless harvest|promote) [--label=<the handoff>]
                [--recorded-branch <b>, with --effect-started] [--effect-started] [--path=<p>]... [--paths-from=<file>]...
                [--inputs-from=<file>] --message-file=<file> [--body-file=<file>] [--misrooted-stdin] [--ended <stamp>]...
-               [--secret=commit|stop] [--answers=<what the question's call gives>]
+               [--secret=commit|stop|look] [--answers=<what the question's call gives>]
   specs-git.py --specs "<value>" handoff pr --command /<name> [--started <stamp>] --branch <b>
                --mode new|earlier|reused --title <title> --body-file <file> [--label=<the handoff>] [--misrooted-stdin]
   specs-git.py --specs <root> replay --for start|end --command /<name> --branch <name> [--set-upstream] [--timed-out]
@@ -7863,7 +7863,7 @@ def main():
     q.add_argument("--body-file")
     q.add_argument("--misrooted-stdin", action="store_true")
     q.add_argument("--ended", action="append", default=[])
-    q.add_argument("--secret", choices=("commit", "stop"))
+    q.add_argument("--secret", choices=("commit", "stop", "look"))
     q.add_argument("--answers")
     q = hsub.add_parser("pr")
     q.add_argument("--command", required=True)

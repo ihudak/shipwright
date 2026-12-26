@@ -2787,13 +2787,21 @@ def _as_held(line):
 _JSON_BREAKS = {"\\n": "\x1e", "\\r": "\x1d", "\\t": "\x1f"}
 
 
+# What a run writes in the place of a value it left out itself (feedback-emission §1.1). The look would take one behind a secret's
+# name for the secret, so it sees a stand-in of a form it passes, `<SECRET-1>`, whose words bring the run's own back.
+_LEFT_OUT = re.compile(r"\[((?:SECRET|HOST|EMAIL)-[0-9]+)\]")
+
+
 def take_out_new(net, text, held, as_json=False):
     """(<text> without what looks like a password or a token on a line that is not among <held>, lines as _as_held gives them,
     {kind: how many}), by <net>, published_text.py. Every line of <held> stays as it is, whatever it holds: a commit has it
     already. The look sees a line of ours in its place, so that nothing can be read out of it, save that its name for a secret
     still stands before a value on the next line. A private key goes whole where one line of its body is new, since the first
     line of every key reads the same. net.CouldNotLook where the look was not made."""
-    given = text
+    given, own = text, next(x for x in ("", "A-", "THE-", "ONE-" * 9) if not re.search("<%s(?:SECRET|HOST|EMAIL)-" % x, text))
+    text = _LEFT_OUT.sub(r"<%s\1>" % own, text)
+    if text != given:
+        held = {_LEFT_OUT.sub(r"<%s\1>" % own, x) for x in held}
     if as_json and not any(c in text for c in _JSON_BREAKS.values()):
         text = re.sub(r"\\.", lambda m: _JSON_BREAKS.get(m[0], m[0]), text)
     else:
@@ -2838,7 +2846,7 @@ def take_out_new(net, text, held, as_json=False):
     if as_json:
         for pair, one in _JSON_BREAKS.items():
             new = new.replace(one, pair)
-    return new, found
+    return re.sub("<%s((?:SECRET|HOST|EMAIL)-[0-9]+)>" % own, r"[\1]", new), found
 
 
 def look_through(root, paths, commits, had=None):
@@ -2851,7 +2859,8 @@ def look_through(root, paths, commits, had=None):
     What it came to goes into LOOKED, for the line that says it: {"found": {kind: how many}}; with "why" beside it where what
     was found could not be taken out of the file; "why" alone where the file was not looked through, one that a filter driver
     applies to among them, whose own form of it no read here gives. Such a file is committed as it stands, since a look that
-    fails is no reason not to commit; one that is known to hold something is not. Returns the paths of the last kind, which the
+    fails is no reason not to commit; one that is known to hold something is not, also where it was seen in a version somebody has saved over
+    since and the look at the new one failed. Returns the paths of the last kind, which the
     caller leaves out of the commit. It raises nothing."""
     files = [p for p in paths if os.path.isfile(os.path.join(root, p)) and not linked(root, p)]
     if not files:
@@ -2882,22 +2891,26 @@ def look_through(root, paths, commits, had=None):
                 stays = moved[0]
             stage = None
 
-            def make(data):
-                found.clear()
+            def make(data):  # where this look fails, what the one before found in the file still counts
                 new, got = take_out_new(net, data.decode("utf-8", "surrogateescape"), stays, p.endswith((".json", ".jsonl")))
+                found.clear()
                 found.update(got)
                 return new.encode("utf-8", "surrogateescape") if got else data
             rewrite_copy(root, p, make)
             return found, None
         except net.CouldNotLook as e:  # whose words name no part of the text
-            return {}, str(e)
+            return found, str(e)
         except KeptOn:
             return found, "something else was writing it"
         except Exception as e:
             return found, stage or "it could not be %s: %s" % ("written" if found else "read", getattr(e, "strerror", None) or type(e).__name__)
     for p in files:
-        found, why = (({}, "a filter driver applies to it") if p in filtered else ({}, "the look took longer than %d s" % LOOK_SECONDS)
-                      if time.monotonic() > until else look(p))
+        if p in filtered:
+            found, why = {}, "a filter driver applies to it"
+        elif time.monotonic() > until:
+            found, why = {}, "the look took longer than %d s" % LOOK_SECONDS
+        else:
+            found, why = look(p)
         if found or why:
             was = LOOKED.get(p, {}).get("found", {})
             LOOKED[p] = dict({"found": {k: was.get(k, 0) + found.get(k, 0) for k in {**was, **found}}} if was or found else {}, **({"why": why} if why else {}))

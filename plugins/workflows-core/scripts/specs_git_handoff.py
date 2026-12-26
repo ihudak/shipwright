@@ -3704,8 +3704,8 @@ def forget_answers_of(entry):
 
 
 class _Scan:
-    """The scan of one handoff act call. <said>, the call's --secret, is what the person answered, None on a call that answers
-    nothing, and <answers> its --answers: the folder, outside every repository and nobody else's to read, in which secret-scan.py
+    """The scan of one handoff act call. <said>, the call's --secret, is what the person answered: commit, stop, or look, that the
+    find is gone or changed, so that the question stands open until a look has been made; None on a call that comes from none; and <answers> its --answers: the folder, outside every repository and nobody else's to read, in which secret-scan.py
     keeps what was answered in this handoff, made at the first find and taken away by the call that ends the handoff
     (forget_answers) or by the run's end; or, where none can be made or an answer cannot be kept there, `text:` and the digest
     of the question's own text, so that a question that reads word for word as the one just answered is not put again.
@@ -3716,7 +3716,7 @@ class _Scan:
         self.host, self.said, self.declared = host, said, declared
         self.digest = answers if answers and _DIGEST.match(answers) else None
         self.folder = answers if answers and not self.digest else None
-        self.unread, self.answered, self.why = [], [], None
+        self.unread, self.answered, self.why, self.open = [], [], None, said == "look"
         if self.folder and said == "commit":
             with contextlib.redirect_stderr(io.StringIO()):  # its words to a caller that reads them there
                 try:
@@ -3727,19 +3727,22 @@ class _Scan:
     def carried(self):
         """The flags by which a later call of this handoff knows what was answered."""
         if self.folder:
-            return ["--answers=" + self.folder]
-        return ["--secret=commit", "--answers=" + self.digest] if self.digest and self.said == "commit" else []
+            return ["--secret=look"] * self.open + ["--answers=" + self.folder]
+        return ["--secret=look"] if self.open else ["--secret=commit", "--answers=" + self.digest] if self.digest and self.said == "commit" else []
 
     def look(self, root, paths, index=None):
         """The finds in what a commit of <paths> adds to HEAD, as the working tree holds them, that nobody has answered for, in the
         order the handoff declares its paths, which is the same at both looks; <index> is the index git reads by, where it is not the repository's own (index_ahead). [] where the
-        scan did not run, which is no reason not to commit."""
-        self.unread, self.answered, self.why = [], [], None
+        scan did not run, which is no reason not to commit, save while a question stands open: what it named is then neither
+        gone, as far as anybody can tell, nor answered for."""
+        self.unread, self.why = [], None
         before = os.environ.get("GIT_INDEX_FILE")
         try:
             _env("GIT_INDEX_FILE", index or before)
             with contextlib.redirect_stderr(io.StringIO()):
-                return self._looked(self.host.scan(), root, paths) if paths else []
+                hits = self._looked(self.host.scan(), root, paths) if paths else []
+            self.open = False
+            return hits
         except Exception as e:  # its own words are shown only where they are git's or the system's, never what a rule read
             said = _ha_first(self.host.redact_text(str(e))) if isinstance(e, (self.host.not_run, RuntimeError, OSError)) else ""
             self.why = _hr_printable(self.host.lines, said or type(e).__name__)
@@ -3756,7 +3759,7 @@ class _Scan:
             found = scan.scan(root, paths, key) if key else found
         place = {posixpath.normpath(p): i for i, p in enumerate(self.declared)}
         found["hits"].sort(key=lambda h: (place.get(h["path"], len(place)), h["line"] or 0, h["rule"]))
-        self.unread, hits = found["doubt"], found["hits"]
+        self.unread, self.answered, hits = found["doubt"], [], found["hits"]
         if self.folder:
             known = set(scan.kept_answers(self.folder)["commit"])
             self.answered = [h for h in hits if h["key"] in known]
@@ -3804,7 +3807,7 @@ def _ha_ask(ctx, hits):
         return {"run": _ha_call(ctx, ctx.ended, *more), "timeout_ms": GATE_TIMEOUT_MS}
     return {"kind": "secret", "print": [scan.text(hits)], "choices": [lines.PH_T["hand.secret.stop"], lines.PH_T["hand.secret.commit"]],
             "on": {"1": call("--secret=stop", *folder), "2": call("--secret=commit", *(folder or ["--answers=" + scan.digest]))},
-            "again": call(*folder) if folder else {"run": _ha_call(ctx, ctx.ended), "timeout_ms": GATE_TIMEOUT_MS}}
+            "again": call("--secret=look", *folder)}
 
 
 def _ha_asked(ctx, **held):
@@ -3846,7 +3849,8 @@ def _ha_first_look(ctx):
         takes = ctx.host.handoff_stage(ctx.root, ctx.declared, _ha_hidden(ctx), only_look=True)["staged"]
         with ctx.sb.index_ahead(ctx.root, takes) as index:
             return takes, ctx.scan.look(ctx.root, takes, index)
-    except (ctx.host.not_run, OSError):
+    except (ctx.host.not_run, OSError) as e:
+        ctx.scan.why = _ha_error(ctx.host, ctx.lines, e)
         return takes, []
 
 
@@ -3867,7 +3871,7 @@ def _ha_stopped(ctx, out, takes, hits, switch=None, staged=False):
     where = lines.placeholder("hand.secret.stopped", "<written")
     folder = [p for p in takes if os.path.isdir(os.path.join(root, p)) and not os.path.islink(os.path.join(root, p))]
     v = {"<SPECS_PATH>": root, "<branch>": out["branch"], "<current>": out["head"], "<default>": ctx.default, "<finds>": lines.Shown(ctx.scan.words(hits)) if hits else None,
-         lines.placeholder("hand.secret.stopped", "<: "): 0 if hits else 1, where: 1 if staged else 0,
+         lines.placeholder("hand.secret.stopped", "<: "): 0 if hits else 2 if ctx.scan.why else 1, where: 1 if staged else 0, "<why>": ctx.scan.why,
          "<the lift>": lines.AsIs(lift.text) if lift else None, "<the switch>": lines.AsIs(switch) if switch else None,
          "<path list>": [lines.shell_paths(takes), lines.pathspecs([p for p in takes if p not in folder])],
          "<title>": lines.sq_path(title or "NOISSUE Add the documents"),
@@ -4558,6 +4562,8 @@ def _ha_finish(ctx, done, created, refused, hidden=()):
         if why is None:
             return _ha_out(**dict(done, ask=_ha_ask(ctx, hits), print=list(ctx.notes), acted=False))
         return _ha_stopped(ctx, dict(done, error=why), st["staged"], hits, staged=True)  # the answer would find nothing to go on from
+    if ctx.scan.open:  # as before the move
+        return _ha_stopped(ctx, done, st["staged"], [], staged=bool(st["staged"]))
     if st["staged"]:
         with _as_called(ctx):
             try:
@@ -4716,7 +4722,7 @@ def _ha_act(host, root, command, started, prefix, folder, keyless, label, record
                 move = {"command": command, "the move": lines.fill("hand.switch.move", {"<branch>": name}),
                         "call": lambda stamps: _ha_call(ctx, stamps), "timeout_ms": GATE_TIMEOUT_MS}
             takes, hits = _ha_first_look(ctx)
-            if scan.said == "stop":
+            if scan.said == "stop" or scan.open:  # open: the find is said to be gone, and no look could be made
                 return _ha_stopped(ctx, out, takes, hits, None if stay else _ha_way(ctx, name, how, at))
             if hits:
                 _ha_asked(ctx)

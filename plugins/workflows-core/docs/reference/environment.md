@@ -74,6 +74,21 @@ A run calls your specs repository's `origin` at its start, at some of its gates,
 
 A stored login works all the way through, so store one and no run asks: a git credential helper where `origin`'s address starts with `https`, a key in your ssh agent where it goes by ssh.
 
+### A question about what a commit adds
+
+Before a run commits your documents to the specs repository, on the way to a pull request, it looks through the lines the commit adds and the names of its files for what looks like a secret: a private key, a token of a known form, a password in an address, a password or a key given a value in quotes, an added `.env` or keystore file. Where it finds one, it names each place, never the value, and asks once for all of them:
+
+- **Stop — leave it uncommitted so I can remove it (Recommended).** Nothing is committed or pushed, and your documents stay as they are. The run's `Phase handoff:` line names each find and gives the commands that bring the documents to a branch and to `origin`: take the value out first, or run them as they are where it was no secret.
+- **Not a secret — commit it.** The run goes on and says which place it committed after your answer. It looks once more right before it commits, and asks about what has changed since.
+
+If you have taken the value out meanwhile, say so, and the run looks again. Where nobody can answer, as in a run started with `claude -p`, *Stop* holds. A line that a document already held is no find, also in a document you renamed.
+
+**A document can show a login on purpose.** Samples such as `<token>`, `YOUR_API_KEY`, `changeme` or `user:pass@localhost` pass. One that could be real is asked about: a password with digits in an address, a whole token or key. Write the sample as `<password>`, or put `gitleaks:allow` in its line, and the question does not come.
+
+**The files a run writes about itself bring no question**: feedback, follow-ups, cost entries, the implementation record, the resume pointer and the security register. What looks like a password or a token in a line the run adds to one of them is taken out as the file is committed, `[left out: looks like a password]` stands in its place, and a line that starts `Left out of` names the file. If it was no secret, write it back there and commit the file yourself: no run touches a line that is committed already. In a file that git-lfs or another filter covers nothing is taken out, and a line says so.
+
+Where the look cannot run, or cannot read a file, the run commits and says so. What a commit hook of the repository writes into the commit is not looked at. The look knows a secret by its shape alone, and it finds many, not all: a password made of plain words passes, and so, in a document, does one that stands without quotes behind its name. So go on reading what you commit.
+
 ### A specs repository whose default branch takes no push
 
 Where your specs repository protects its default branch, the plugin cannot push the session files it commits there — feedback, cost, follow-ups, the implementation record, the resume pointer and the security register. The first push the server refuses switches that clone to **session-branch mode**; you can switch it on in advance with `git -C "$SPECS_PATH" config workflows.sessionBranch true` — where a container mounts `.git/config` read-only, run it on the host instead, since the write fails there. In the mode, those files go to a branch of your own, `session/<identity>` — your identity from `$GIT_USER_INITIALS`, `git config user.initials`, the session branch your clone already uses, or the prefix your branches already share (see `$GIT_USER_INITIALS` below) — which the plugin keeps merged with the default branch and pushes; merge its pull request to land them. A run that finds no `session/<identity>` in your clone, the first in the mode among them, creates it there and says so: in its `Specs preflight:` line where the preflight's flush created it, and otherwise in its `Specs repo:` line. The run's `Specs repo:` line gives the `gh pr create` command that opens it.

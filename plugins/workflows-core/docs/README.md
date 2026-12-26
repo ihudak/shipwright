@@ -16,6 +16,7 @@
 | see live cost and context while you work | [`/statusline`](commands/statusline.md) — **run this first** |
 | make a folder of exported design frames readable | [`/frames`](commands/frames.md) |
 | see what a command grounds on, and how to turn a source off | [Grounding sources](reference/grounding.md) |
+| know why a run asks about a secret before it commits, or took something out of a file | [A question about what a commit adds](reference/environment.md#a-question-about-what-a-commit-adds) |
 | understand what a run cost | [Session cost](reference/session-cost.md) |
 
 ## Commands

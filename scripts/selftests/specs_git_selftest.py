@@ -31660,13 +31660,12 @@ exit 3
             return (got["_rc"] == 0 and a.get("kind") == "secret" and a.get("print") == [text(*finds)] and a.get("choices") == CHOICES
                     and SECRET.encode() not in got["_raw"] and SECRET_2.encode() not in got["_raw"] and b'"key"' not in got["_raw"])
 
-        def stop_line(r, finds, branch=OWN, current="main", staged=False, switch=None, takes=(SPEC,), lift=None, push=True):
+        def stop_line(r, finds, branch=OWN, current="main", staged=False, switch=None, takes=(SPEC,), lift=None, push=True, why=None):
             """§4.1's row for the values, read out of the reference."""
             line = ROW
-            for whole, k in (("<: <finds> | , and what looked like a secret is there no more>", 0 if finds else 1),
+            for whole, k in (("<: <finds> | , and what looked like a secret is there no more | , since what looked like a secret could not be looked for again (<why>)>", 2 if why else 0 if finds else 1),
                              ("<written and uncommitted on <current> | staged on <branch>, not committed>", 1 if staged else 0)):
-                a, b = whole[1:-1].split(" | ")
-                line = line.replace(whole, (a, b)[k])
+                line = line.replace(whole, whole[1:-1].split(" | ")[k])
             for opening, has in (("[ lift the", lift), ("[ go to", switch), ("[; push", push)):
                 i, j = line.index(opening), line.index("]", line.index(opening))
                 line = line[:i] + (line[i + 1:j] if has else "") + line[j + 1:]
@@ -31675,7 +31674,7 @@ exit 3
                 line = line.replace("⏎" + slot, "⏎" + command if command else "")
             line = line.replace("-- <path list> &&", "-- %s &&" % " ".join(shlex.quote(p) for p in takes)).replace(
                 "-- <path list>", "-- " + " ".join(shlex.quote(":(literal)" + p) for p in takes))
-            for slot, v in (("<finds>", "; ".join("%s: what looks like a password or a key (%s characters)" % f for f in finds)), ("<current>", current),
+            for slot, v in (("<why>", why or ""), ("<finds>", "; ".join("%s: what looks like a password or a key (%s characters)" % f for f in finds)), ("<current>", current),
                             ("<branch>", branch), ("<default>", "main"), ("<SPECS_PATH>", r.path), ("<title>", "ACME-1 Say what '\\''x'\\'' is")):
                 line = line.replace(slot, v)
             said, *held = line.split("⏎")
@@ -31719,7 +31718,7 @@ exit 3
             folder = "--answers=" + os.path.join(env["TMPDIR"], kept(env)[0])
             calls = [shlex.split(x["run"]) for x in (got["ask"]["on"]["1"], got["ask"]["on"]["2"], got["ask"]["again"])]
             tails = [c[c.index("--message-file=" + MSG) + 1:] for c in calls]
-            check(tails == [["--secret=stop", folder], ["--secret=commit", folder], [folder]],
+            check(tails == [["--secret=stop", folder], ["--secret=commit", folder], ["--secret=look", folder]],
                   "sd_ask_calls: each option leads to a call that carries its answer, and one more looks again and answers nothing (%r)" % tails)
             check(all(SECRET.encode() not in open(os.path.join(folder[len("--answers="):], f), "rb").read() for f in ("key", "answers")),
                   "sd_ask_folder_holds_no_value: neither file of it holds the value")
@@ -31845,6 +31844,27 @@ exit 3
                   and "an ignore rule (.gitignore:1:*.ign.md) hides" in "".join(done["clauses"]),
                   "sd_ignored: and the outcome line still names the rule that hides it (%r)" % done)
 
+        def without_the_scan(line):
+            """<line>, a call of the scripts here, made of a copy of them that has no secret-scan.py."""
+            alone = os.path.join(tmp, "sd-plugin", "scripts")
+            if not os.path.isdir(alone):
+                shutil.copytree(HERE, alone, ignore=shutil.ignore_patterns("__pycache__", "secret-scan.py"))
+            return line.replace(shlex.quote(me), shlex.quote(os.path.join(alone, "specs-git.py")), 1)
+
+        def open_question():
+            for name, make in (("first", made), ("late", late)):
+                r, env, act = make("open-" + name, {SPEC: "# S\n" + (holds() if name == "first" else "")})
+                got = act()
+                done = shell(without_the_scan(got["ask"]["again"]["run"]), env)
+                why = done["print"][0].partition("looked for again (")[2].partition("). Nothing")[0]
+                check(done["row"] == "stopped" and done["committed"] is False and why.startswith("secret-scan could not be loaded") and kept(env) == [] and on_branch(r, SPEC) is None
+                      and done["print"] == [stop_line(r, (), why=why, staged=name == "late", switch=None if name == "late" else CUT)],
+                      "sd_open: a find that is said to be gone, and cannot be looked for again, is not committed, %s look (%r)" % (name, done))
+            r, env, act = made("stop-blind", {SPEC: holds()})
+            done = shell(without_the_scan(act()["ask"]["on"]["1"]["run"]), env)
+            check(done["row"] == "stopped" and ", since what looked like a secret could not be looked for again (secret-scan could not be loaded" in done["print"][0],
+                  "sd_stop_blind: a Stop never says that a find is gone where it could not look (%r)" % done["print"])
+
         def late(name, files, **kw):
             """made, with a hook that puts a secret into the document once the branch is switched to, after the first look."""
             r, env, act = made(name, files, **kw)
@@ -31938,7 +31958,7 @@ exit 3
             env["TMPDIR"] = inside
             got = act()
             flag = shlex.split(got["ask"]["on"]["2"]["run"])[-1]
-            check(asked(got, (SPEC + ", line 2", 11)) and re.fullmatch(r"--answers=text:[0-9a-f]{64}", flag) is not None and "--answers" not in got["ask"]["again"]["run"] and kept(env) == [],
+            check(asked(got, (SPEC + ", line 2", 11)) and re.fullmatch(r"--answers=text:[0-9a-f]{64}", flag) is not None and got["ask"]["again"]["run"].endswith(" --secret=look") and kept(env) == [],
                   "sd_unkept: where no folder can keep an answer, the call carries a digest of the question's text (%r)" % got)
             again = shell(got["ask"]["again"]["run"], env)
             check(asked(again, (SPEC + ", line 2", 11)), "sd_unkept_again: a look that answers nothing is asked again there too (%r)" % again)
@@ -31983,10 +32003,8 @@ exit 3
             r, env, act = made("filter-one", {D + "/a.bin": "x\n", SPEC: "# S\n"}, setup=covered)
             got = act()
             check(got["row"] == "pushed" and got["print"] == ["Not looked through for secrets: %s/a.bin (%s)." % (D, WHY)], "sd_unread_one: and names up to three (%r)" % got)
-            alone = os.path.join(tmp, "sd-plugin", "scripts")
-            shutil.copytree(HERE, alone, ignore=shutil.ignore_patterns("__pycache__", "secret-scan.py"))
             r, env, act = made("noscan", {SPEC: holds()})
-            got = act(script=os.path.join(alone, "specs-git.py"))
+            got = act(script=without_the_scan(me))
             check(got["row"] == "pushed" and len(got["print"]) == 1 and got["print"][0].startswith("The scan for secrets did not run: secret-scan could not be loaded"),
                   "sd_not_run: without the scan the commit is made, and a line says so (%r)" % got)
 
@@ -32051,7 +32069,7 @@ exit 3
         for name, fn in (("sd_ask", question), ("sd_commit", commits), ("sd_changed_meanwhile", changed_meanwhile), ("sd_stop", stops), ("sd_stop_gone", gone_and_stopped),
                          ("sd_stop_switch", way_onto_its_branch), ("sd_stop_title", titled), ("sd_late_copies", late_copies), ("sd_late_unsaved", late_unsaved),
                          ("sd_unkept_full", unkept_by_a_full_disk), ("sd_choice_again", choice_again),
-                         ("sd_old_lines", kinds_of_change), ("sd_ignored", hidden_and_named), ("sd_late", before_the_commit), ("sd_late_clauses", late_clauses),
+                         ("sd_old_lines", kinds_of_change), ("sd_ignored", hidden_and_named), ("sd_late", before_the_commit), ("sd_open", open_question), ("sd_late_clauses", late_clauses),
                          ("sd_late_stop", late_stop), ("sd_late_nothing_left", late_and_undone), ("sd_no_answer", no_answer), ("sd_unkept", unkept), ("sd_unread", unread),
                          ("sd_label", by_label), ("sd_session", session_mode), ("sd_moving", beside_a_run), ("sd_usage", misbuilt), ("sd_no_remote", no_remote)):
             case(name, fn)
@@ -32240,6 +32258,18 @@ exit 3
             check(json.loads(stands_at(r, rec)) == {"at": "x", "evidence": "the job said\n[left out: looks like a token]\n\tand \\n stopped", "id": "v3:" + "0f3c" * 16} and said == [out((rec, "a token"))],
                   "sf_json: a token at the start of a line inside a JSON text goes, and the file reads as before (%r)" % stands_at(r, rec))
 
+        def left_out_by_the_run():
+            r, env = begun("ours", {NOTES: OLD})
+            forms = ("DB_%s=[SECRET-1]" % LOGIN.upper(), "%s: [SECRET-12] on [HOST-1]" % LOGIN, "https://u:" + "[SECRET-2]@[HOST-3]:8443/x", "--%s [SECRET-3] for [EMAIL-1]" % LOGIN,
+                     "a <SECRET-1> of a page")
+            body = OLD + ENTRY + "".join("- %s\n" % x for x in forms)
+            r.write(NOTES, body)
+            back, said = looked(r, [NOTES])
+            check(stands_at(r, NOTES) == body and said == [], "sf_ours: what the run itself left out of an entry, by its own marks, is no secret (%r, %r)" % (stands_at(r, NOTES), said))
+            r.write(NOTES, body + holds(SECRET_2))
+            _, said = looked(r, [NOTES])
+            check(stands_at(r, NOTES) == body + holds(MARK), "sf_ours: and those marks stand as they were where something else goes (%r)" % stands_at(r, NOTES))
+
         def renamed_folder():
             r, env = begun("moved", {NOTES: OLD})
             new = NOTES.replace("ACME-1-x", "ACME-1-y")
@@ -32273,6 +32303,20 @@ exit 3
                 back, said = looked(r, [NOTES])
                 check(back == [NOTES] and said == ["Not committed, since what looks like a secret could not be taken out of %s: a password or a key (something else was writing it). Take it out yourself, or commit the file yourself where it is none." % NOTES],
                       "sf_held_back: a file in which something was found that could not be taken out is held back, and named (%r, %r)" % (back, said))
+                r.write(NOTES, OLD + holds(SECRET_2))
+                times.clear()
+
+                def once(text):
+                    times.append(1)
+                    if len(times) > 1:
+                        raise net.CouldNotLook("it took longer than 20 s")
+                    r.write(NOTES, OLD + "- theirs\n" + holds(SECRET_2))
+                    return real(text)
+                net.take_out = once
+                back, said = looked(r, [NOTES])
+                check(back == [NOTES] and said == ["Not committed, since what looks like a secret could not be taken out of %s: a password or a key (it took longer than 20 s). Take it out yourself, or commit the file yourself where it is none." % NOTES]
+                      and stands_at(r, NOTES) == OLD + "- theirs\n" + holds(SECRET_2),
+                      "sf_seen_before: what a look found in a file that somebody then saved, and that could not be looked through again, still holds it back (%r, %r)" % (back, said))
                 net.take_out = lambda text: (_ for _ in ()).throw(net.CouldNotLook("it took longer than 20 s"))
                 r.write(NOTES, OLD + holds(SECRET_2))
                 back, said = looked(r, [NOTES])
@@ -32334,7 +32378,7 @@ exit 3
                 sb._NET[:] = real
 
         for name, fn in (("sf_end", at_the_end), ("sf_start", at_the_start), ("sf_land", landed), ("sf_session", on_the_session_branch), ("sf_given", given_version), ("sf_by_hand", by_hand), ("sf_key", a_key),
-                         ("sf_parts", parted_from_its_name), ("sf_bytes", line_ends_and_json), ("sf_moved", renamed_folder), ("sf_meanwhile", saved_meanwhile),
+                         ("sf_parts", parted_from_its_name), ("sf_bytes", line_ends_and_json), ("sf_ours", left_out_by_the_run), ("sf_moved", renamed_folder), ("sf_meanwhile", saved_meanwhile),
                          ("sf_held", held_back_alone), ("sf_filter", filtered_linked_or_broken)):
             case(name, fn)
 
