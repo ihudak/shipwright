@@ -32,7 +32,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 - No commit names Claude as co-author where you, or a `CLAUDE.md`, say that none does.
 - What you stage right after a commit stays staged, also where a run commits in the specs repository by hand.
 - **A document you were asked about right before its commit, and held back, is staged no longer.** Your next commit in that repository would have taken it along.
-- **A password or a token in a file's own name** is in no line about the files a handoff has looked through, and in no command it gives you: a mark stands in its place.
+- **A password or a token in a file's own name** is in no line about the files a handoff has looked through, and in no command it gives you: a mark stands in its place, and `NAME` in a command.
 
 ## [1.189.0] — 2026-12-26
 

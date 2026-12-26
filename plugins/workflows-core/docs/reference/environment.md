@@ -76,7 +76,7 @@ A stored login works all the way through, so store one and no run asks: a git cr
 
 ### What you have said about git counts
 
-A command that writes a document asks near its end what to do with it: branch, commit, push and open a pull request, just write the files, or cancel. If you have said it already in this run, in the line you started it with or since, in so many words, it does not ask again. What you said before you typed the command does not count. It prints one line that starts `Not asked: how this run's files are handed off`, with your words and the answer it took, and names that answer in the next summary you confirm, or in its report, where you can take it back.
+A command that writes a document asks near its end what to do with it: branch, commit, push and open a pull request, just write the files, or cancel. If you have said it already in this run, in the line you started it with or since, in so many words, it does not ask again. It prints one line that starts `Not asked: how this run's files are handed off`, with your words and the answer it took, and names that answer in the next summary you confirm, or in its report, where you can take it back. What you said before you typed the command does not count.
 
 - **The push needs its own word.** *Commit, push and open the pull request at the end* names it. *Finish it by yourself* or *I agree to everything* does not, so the run asks.
 - **Commit only** is an end of its own: the run makes the branch and the commit, pushes nothing, and gives you the command for the push.
