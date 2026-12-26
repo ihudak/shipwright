@@ -19,7 +19,7 @@ upstreams:                   # the lineage record — written by workflows-core'
 ---
 ```
 
-**`upstreams:` is the lineage record** (`workflows-core:document-lineage` §1): one entry per input the writing run read — the PRD, the ARDs, on an Epic its `epic.md` and the PRD-level `specification.md` where the PRD has one, the grounding files and, on the BRD route, the slice's `decisions.md` — with the git blob id of the bytes it read and the input's `Version` where its kind carries one. An optional `accepted:` block beside it records what an operator accepted when an input had moved (§6 there). `/specify` stamps both on every run that writes this file and `/product-workflows:update-spec` on every run; every other writer — `/dev-workflows:design`, `/dev-workflows:implement` and `/dev-workflows:conformance`, which add notes (*Notes other commands write*, below) — keeps them unchanged, as every unknown key is kept. `/update-spec` diffs each input from its recorded blob to find what moved upstream, and every consumer's `upstream-check` reads it.
+**`upstreams:` is the lineage record** (`workflows-core:document-lineage` §1): one entry per input the writing run read — the PRD, the ARDs, on an Epic its `epic.md` and the PRD-level `specification.md` where the PRD has one, the grounding files and, on the BRD route, the slice's `decisions.md` — with the git blob id of the bytes it read and the input's `Version` where its kind carries one. An optional `accepted:` block beside it records what an operator accepted when an input had moved (§6 there). `/specify` stamps both on every run that writes this file and `/product-workflows:update-spec` on every run; every other writer — `/dev-workflows:design`, `/dev-workflows:implement` and `/dev-workflows:conformance`, which add notes (*Notes other commands write*, below) — keeps them unchanged, as every unknown key is kept. `/update-spec` compares each input with its recorded blob to find what moved upstream, and every consumer's `upstream-check` reads it.
 **`inputs_at` is the legacy form** — the default-branch commit an earlier run read its inputs at, a 40-character SHA. Nothing writes it any more; `/update-spec` reads it, on a specification with no `upstreams:`, as the baseline for its upstream diff, and a revision it writes carries `upstreams:` instead. **Absent both — every specification written before either existed — it is a null baseline**: what moved upstream since cannot be told, and `/update-spec` says so rather than guess a baseline from this file's history, which records those other writers' notes as well as its authoring.
 
 **Unknown frontmatter keys are preserved.** Every command that rewrites this file keeps fields it does not recognise, in place and unmodified — the same rule `workflows-core:prd-format` states for a PRD, and for the same reason: a user's own field must survive a run that did not author it. `workitem_key` is the documented example, and it is reserved rather than special-cased.
@@ -151,8 +151,8 @@ outcome asserting the *parent* AC's behaviour, reusing the AC's exact terms). Va
   criterion does not name needs that behaviour added to the criterion (or a criterion of its own) first.
   An edit to a criterion, one split in two among them, is held against each of its cases in the same pass.
 - Can fail: for each case name, in the run's working, a wrong build it would catch, and change the data
-  or the expected result where there is none. Nothing earlier on the path — a limiter, a lock, a check —
-  answers before what the case tests; a wait is timed from the event that opens its window; and test
+  or the expected result where there is none. Nothing earlier on the path — a validation, a permission,
+  a cache — answers before what the case tests; a wait is timed from the event that opens its window; and test
   data the case looks for, or says is absent, occurs in no fixed text the specification quotes there.
 - Ordered within an AC by criticality (primary success first).
 - `###### Open questions` after the criterion's last test case, each item a `- [ ]` naming the `[TCxx]`
@@ -278,12 +278,14 @@ missing:
 `Engineering proposal (/design): …` answers (`dev-workflows:design-format`); `/dev-workflows:implement`
 adds `- [ ]` notes for a conformance gap or a post-review departure; `/dev-workflows:conformance` adds
 notes on a PRD run, on other documents than this one too (below). `/specify` and `/update-spec` add `## Refinement notes`: one plain `- ` bullet for each
-review finding the user deferred. None of these is a stage: a reader reads them as context, and none is
+review finding the user deferred, and for each other one the run leaves open whose fix is only an edit. None of these is a stage: a reader reads them as context, and none is
 renumbered.
 
 **What an update settles.** `/update-spec` offers, as an item to change, every open `- [ ]` in the file
-save one under an item that is not live — a stage's own open question and a note alike — and each
-`## Refinement notes` bullet still plain. One it adopts becomes `- [x] … — adopted in Version <N>`, one it
+save one under an item that is not live — a stage's own open question, a note and a change of an input
+that an earlier update put off (`… — put off <YYYY-MM-DD>`) alike — and each
+bullet still plain under `## Refinement notes` or `## Engineering review`, which `/dev-workflows:design`
+writes so. One it adopts becomes `- [x] … — adopted in Version <N>`, one it
 declines `- [x] …` with the reason, one the user leaves open stays as it is, and none is deleted. **An
 item that is not live keeps no open question**: an update ticks each `- [ ]` under one,
 `- [x] … — closed with [ACxx]`, the ID of the item superseded or withdrawn, and writes one that is open

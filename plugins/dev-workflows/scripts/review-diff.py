@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""review-diff.py [--base <id>] [--no-renames] [--name-only -z | --numstat -z] [-- <pathspec>...]
+"""review-diff.py [--base <id>] [--deleted-last] [--no-renames] [--name-only -z | --numstat -z] [-- <pathspec>...]
 
 The one capture of a run's uncommitted work for an agent to read: `git diff` against HEAD, or against the empty tree
 before a first commit, or, with --base, against the tree of that full id, of every tracked file and every untracked one
@@ -15,6 +15,9 @@ Standard output is the diff, whole. Ahead of its first `diff --git` stands one l
 show, or may show where nothing changed:
   # "<path, as a JSON string>": <what about it>
   # "": <which of these could not be found out, and why>
+With --deleted-last each file the change deletes stands behind all the others, below a line that opens
+`# Deleted files from here on`, so that a reader of a large removal knows where the rest ends; where the change deletes
+nothing, or nothing else, the diff is as it is without the option.
 With --name-only -z or --numstat -z it is git's NUL-separated list, a submodule changed inside added to it, and those
 lines go to standard error.
 
@@ -53,7 +56,7 @@ if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" 
     except (AttributeError, OSError, TypeError, ValueError):
         pass  # the script runs as it is
 
-USAGE = "review-diff.py [--base <id>] [--no-renames] [--name-only -z | --numstat -z] [-- <pathspec>...]"
+USAGE = "review-diff.py [--base <id>] [--deleted-last] [--no-renames] [--name-only -z | --numstat -z] [-- <pathspec>...]"
 
 
 def _git_read():
@@ -71,6 +74,18 @@ ON_DISK = GR.FILTERED + "; what stands below is the file as it is on disk, so re
 UNKNOWN = "which other files a filter covers, or which other submodules hold uncommitted changes, could not all be read: %s"
 
 
+def deleted_last(diff):
+    """<diff>, git's own bytes, with the files it deletes behind the others. A line of a file's content opens with a
+    blank, +, - or \\, so `diff --git ` at a line's start opens a file's part and nothing else."""
+    parts = re.split(rb"(?m)^(?=diff --git )", diff)
+    gone = [part for part in parts if re.match(rb"diff --git [^\n]*\ndeleted file mode ", part)]
+    kept = [part for part in parts if part not in gone]
+    if not gone or not b"".join(kept):
+        return diff
+    return b"".join(kept) + b"# Deleted files from here on, %d in %d lines: search them, there is nothing to read on.\n" % (
+        len(gone), sum(part.count(b"\n") for part in gone)) + b"".join(gone)
+
+
 class Failed(Exception):
     """A git call failed; `code` is what this script then exits with."""
 
@@ -85,7 +100,7 @@ class Usage(Exception):
 
 def form(args):
     """(whether it is a list and of which kind: "--name-only", "--numstat" or None, the pathspecs, the id --base names or
-    None, the arguments without it). Usage otherwise."""
+    None, whether --deleted-last stands there, the arguments without those two). Usage otherwise."""
     options, paths = (args[:args.index("--")], args[args.index("--") + 1:]) if "--" in args else (args, [])
     given = None
     if "--base" in options:
@@ -94,21 +109,27 @@ def form(args):
         if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", given):
             raise Usage("--base takes the full id of a tree")
         options, args = options[:at] + options[at + 2:], args[:at] + args[at + 2:]
+    last = "--deleted-last" in options
+    if last:
+        at = options.index("--deleted-last")  # as in args, which the options open
+        options, args = options[:at] + options[at + 1:], args[:at] + args[at + 1:]
     for option in options:
         if option not in ("--no-renames", "--name-only", "--numstat", "-z"):
             raise Usage("no %s here" % json.dumps(option))
     kinds = [kind for kind in ("--name-only", "--numstat") if kind in options]
     if len(kinds) > 1 or bool(kinds) != ("-z" in options):
         raise Usage("-z goes with one of --name-only and --numstat, and each of them with -z")
+    if last and kinds:
+        raise Usage("--deleted-last goes with no list")
     if paths and all(re.match(r":(/*[!^]|\((?:[^)]*,)?exclude[,)])", path) for path in paths):
         raise Usage("a pathspec that excludes stands beside one that does not")
-    return (kinds[0] if kinds else None), paths, given, args
+    return (kinds[0] if kinds else None), paths, given, last, args
 
 
 def capture(args, folder, repo=".", env=None, stderr=None):
     """(what goes to standard output, the lines about what it does not show), both bytes. <folder> is an empty one of the
     caller's, for the index copy; git's messages go to <stderr>, the process's own by default. Raises Failed, Usage and GR.NotRun."""
-    kind, paths, given, args = form(args)
+    kind, paths, given, last, args = form(args)
     env = os.environ if env is None else env
     read = GR.inert(repo, env)
 
@@ -234,7 +255,7 @@ def capture(args, folder, repo=".", env=None, stderr=None):
     if kind:
         added = b"%s\0" if kind == "--name-only" else b"0\t0\t%s\0"  # as plain git lists a submodule changed inside
         return diff + b"".join(added % os.fsencode(name) for name in inside), said
-    return said + diff, b""
+    return said + (deleted_last(diff) if last else diff), b""
 
 
 def main(args):
@@ -488,6 +509,31 @@ def case_as_plain_git(t):
                     continue  # it leads out of the repository
                 yield "%s %s %s" % (state.__name__, args, where[-7:]), (*t.plain(repo, *args), b""), t.mine(where, *args)
         yield state.__name__ + ": the index as it was", before, _index(t, repo)
+
+
+def case_deleted_last(t):
+    """--deleted-last: the deleted files behind the others, each part as git gives it, and refused beside a list."""
+    repo = t.make()
+    _edited(t, repo)
+    t.put(repo, "f0.txt", data=b"diff --git a/x b/x\ndeleted file mode 100644\n")
+    whole = t.mine(repo)[1]
+    yield "nothing deleted: the same bytes", whole, t.mine(repo, "--deleted-last")[1]
+    for name in ("f2.txt", "f3.txt"):
+        os.remove(os.path.join(repo, name))
+    whole, last = t.mine(repo)[1], t.mine(repo, "--deleted-last")[1]
+    head, mark, tail = last.partition(b"# Deleted files from here on, 2 in ")
+    line, _, tail = tail.partition(b"\n")
+    yield "the same parts, the deleted ones last", (sorted(re.split(rb"(?m)^(?=diff --git )", whole)), 0, 2), (
+        sorted(re.split(rb"(?m)^(?=diff --git )", head + tail)), len(re.findall(rb"(?m)^deleted file mode", head)),
+        len(re.findall(rb"(?m)^deleted file mode", tail)))
+    yield "it counts their lines", str(tail.count(b"\n")).encode(), line.split(b" ")[0]
+    yield "with --base too", True, b"\n# Deleted files from here on, 2 in " in t.mine(
+        repo, "--base", t.git(repo, "rev-parse", "HEAD^{tree}").stdout.decode().strip(), "--deleted-last")[1]
+    for name in ("f1.txt", "f0.txt", "sub dir/a.md"):
+        os.remove(os.path.join(repo, *name.split("/")))
+    only = (":(top)*.txt",)
+    yield "nothing else but deletions: the same bytes", t.mine(repo, "--", *only)[1], t.mine(repo, "--deleted-last", "--", *only)[1]
+    yield "beside a list it is refused", 2, t.script(repo, "--deleted-last", "--name-only", "-z").returncode
 
 
 def case_settings(t):
@@ -921,7 +967,7 @@ def case_runs_no_program(t):
     yield "a folder laid out as a git directory", (True, b"", []), (r.returncode != 0, r.stdout, lab.marks())
 
 
-CASES = (case_as_plain_git, case_settings, case_command, case_submodules, case_submodule_settings, case_filter,
+CASES = (case_as_plain_git, case_deleted_last, case_settings, case_command, case_submodules, case_submodule_settings, case_filter,
          case_folder_inside, case_same_second,
          case_partial_clone, case_base, case_base_ignored, case_base_nested, case_fails, case_signalled, case_runs_no_program)
 

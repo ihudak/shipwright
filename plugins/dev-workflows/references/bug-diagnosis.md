@@ -93,7 +93,10 @@ tagged line not — dividing it:
   `HEAD`, the pre-change tree, with that test file copied in at its own path, must fail there on its
   assertion of this bug's symptom, not on a symbol only the change adds — read from its output or the
   report it writes, never from its exit status alone, since the Maven command `test-baseliner` runs
-  exits 0 over a failing test. On `/implement` two paths
+  exits 0 over a failing test. **Where the code is right and lacks only the test**, as an item of
+  `/fix` can, no unfixed tree makes it fail: the orchestrator first breaks, in that checkout alone,
+  the lines the test guards, by the smallest change that ends the behaviour, and a test not red there
+  leaves the item unfixed. On `/implement` two paths
   reach it, both on bug work (`task_shape: bug`) alone: Phase 3B step 8 on SIGNIFICANT / HIGH-RISK
   work, and, at every class, a plan step `code-writer` left to the caller that runs a test the run
   created or changed and expects it to fail — the repro written as a new test, a test-first step —
@@ -105,9 +108,18 @@ tagged line not — dividing it:
   is the caller's verify run (`/implement` Phase 3.5, `/fix` Phase 7), in which the same test must
   pass. Where the red check passes instead, the test does not show it catches this bug, and the
   caller's report says so. Where it fails on anything but that assertion — a missing test bootstrap,
-  a submodule's content, a helper only the change adds — the red check is **inconclusive**: the
-  caller's report says so under `### Assumptions & limitations`, naming what it failed on, and the
-  green check is still the caller's verify run.
+  a submodule's content, a helper only the change adds — or passes and does not show that it
+  read the checkout's code (*What such a run proves*, below), the red check is **inconclusive**: the
+  caller's report says so under `### Assumptions & limitations`, naming what it failed on or what was
+  not shown, and the green check is still the caller's verify run.
+
+**Where the user set `--checks-first`** (`run_flags.checks_first`), the caller's own runs do not wait for the gate. Once the change and its tests are written and every probe
+is stripped, the orchestrator makes each run the list above places after the gate, the checks and
+their fix attempts with them, and only then dispatches the first review. It records the tree so
+checked, the id `${CLAUDE_PLUGIN_ROOT}/references/code-handoff.md` §6.1's snapshot prints. Once the gate has cleared it takes that
+snapshot again: the same id means that the review changed no file, so the results stand and nothing
+runs twice; another id, or none, and the runs are made again. Nothing else moves: `risk-planner`,
+`code-writer` and every reviewer run what they ran, and where.
 
 **The scratch checkout** is outside every repository and is removed whatever the run in it exits
 with, a red check's expected failure included. One Bash call makes it, runs in it and removes it, since
@@ -121,9 +133,34 @@ no hook of the repository's runs, as a `post-checkout` hook otherwise would. The
 removes the directory on every exit, and its guard matches the `mktemp` prefix, since BSD
 `mktemp -t` appends a suffix of its own after the template. **Its limit: it holds no submodule's
 content**, a submodule's directory standing empty there, so a run that needs one is inconclusive in
-it. Where the run needs a dependency directory git does not track — `node_modules`, say — link it
-from the working tree inside the same call
-(`ln -s '<top level>/<dir>/node_modules' "$d"/'tree/<dir>/node_modules'`, each `'` in it written `'\''`) rather than installing one.
+it.
+
+**Each dependency directory git does not track** — `node_modules`, a workspace package's own among
+them, `vendor` — which the run needs is copied in from the working tree inside the same call, before
+the run, and nothing is installed:
+`T="$d"/'tree/<dir>/node_modules' && command mkdir -p -- "$T" && command cp -a '<top level>/<dir>/node_modules/.' "$T"`,
+each `'` in a path written `'\''`. **The directory itself is never linked**: what is in it finds the
+project's own code from where it stands — a workspace's packages by relative links, Composer's
+autoloader by its own folder — so through a link the run loads that code from the working tree, the
+change included. Nor is a build output (`dist`, `target`) brought in: it may hold the change, built.
+
+- **A `node_modules` above some 1 GB** (`du -sk`) may have its packages linked one by one and its own
+  links copied, its caches left out, by this in place of that `cp`:
+  `S='<top level>/<dir>/node_modules' && ( builtin cd -- "$S" && command find . -mindepth 1 -maxdepth 2 \( -type d \( -name .cache -o -name .vite \) -prune \) -o \( -type d -name '@*' -exec mkdir "$T"/{} \; \) -o \( -type d -exec ln -s "$S"/{} "$T"/{} \; -prune \) -o -exec cp -a {} "$T"/{} \; )`.
+- **A Python virtual environment is neither copied nor linked**: the paths in it are absolute, so an
+  editable install leads to the working tree from a copy too. Run its interpreter where it stands,
+  with the source folder of every package of the repository's own on `PYTHONPATH` before it, each as
+  it lies in the checkout, `"$d"/'tree/<source folder>'`, a `:` between two.
+
+**What such a run proves.** An outcome the working tree does not give counts by itself: the red
+check's failure on its assertion, a lint that passes. **One the working tree gives too** — a red check
+that passes, a lint or a type-check that fails — **counts only where the run shows which code it
+read**: for each file the change edits, a template or a data file among them, or the break where one is
+made, the same call prints the file it is loaded from, as the runtime or the checker names it (`require.resolve`, `__file__`, `getFileName()`, a type-checker's
+list of files), and each lies in the checkout; a lint that reads the files it is given and no other
+shows it by its command. Otherwise that outcome is **inconclusive**, since a link, an absolute path, an
+editable install or a package cache outside the repository can each have led to the change: it is
+never read as a test that misses its bug, nor as a failure older than the change.
 
 **No run here goes through a package runner to a tool the project has not installed**, a repro on the
 working tree included: `npx` and `npm exec` fetch it, or run a copy left in npm's cache, and

@@ -1,8 +1,8 @@
 # Environment reference
 
-[Getting started](../getting-started.md) says what each variable is *for* and what to export before your first use of this plugin. This page says what each variable **is** — its default, what happens when it is unset, and what happens when it points somewhere unreadable. The plugin documents 12 user-settable variables.
+[Getting started](../getting-started.md) says what each variable is *for* and what to export before your first use of this plugin. This page says what each variable **is** — its default, what happens when it is unset, and what happens when it points somewhere unreadable. The plugin documents 13 user-settable variables.
 
-The twelve are what the whole family needs. Nine are read by a reference this plugin ships, inside whichever plugin's command is running, `/frames` also checks `$SPECS_PATH` itself and stops on an unset one, and `/after-merge` reads three of them itself: `$SPECS_PATH`, without which it still runs but cannot name the next command, and, where it finds no record it can check, `$DOCS_PATH` and `$ARCHITECTURE_REPO_PATH`, to look for a merged branch there, while `/epic-report` reads `$SPECS_PATH`, and stops without it, and `$REPOS_PATH`; the tenth, `$WORKFLOWS_FABLE_ESCALATION`, is documented here and read by `/dev-workflows:implement` alone; the eleventh, `$XDG_STATE_HOME`, is read by `scripts/run-folder.py`, which every plugin whose commands keep a run folder ships; and the twelfth, `$WORKFLOWS_STATUSLINE_PLAN_USAGE`, is read by the status line `/workflows-core:statusline` installs. Four of the twelve are the price-table override and the three run-flag defaults, `$XDG_STATE_HOME` says where a command keeps a run folder, in whichever plugin it runs, and `$WORKFLOWS_STATUSLINE_PLAN_USAGE` concerns no command; of the other six, `$WORKFLOWS_FABLE_ESCALATION` among them, the sibling plugins' own commands use these:
+The thirteen are what the whole family needs. Ten are read by a reference this plugin ships, inside whichever plugin's command is running, `/frames` also checks `$SPECS_PATH` itself and stops on an unset one, and `/after-merge` reads three of them itself: `$SPECS_PATH`, without which it still runs but cannot name the next command, and, where it finds no record it can check, `$DOCS_PATH` and `$ARCHITECTURE_REPO_PATH`, to look for a merged branch there, while `/epic-report` reads `$SPECS_PATH`, and stops without it, and `$REPOS_PATH`; the eleventh, `$WORKFLOWS_FABLE_ESCALATION`, is documented here and read by `/dev-workflows:implement` alone; the twelfth, `$XDG_STATE_HOME`, is read by `scripts/run-folder.py`, which every plugin whose commands keep a run folder ships; and the thirteenth, `$WORKFLOWS_STATUSLINE_PLAN_USAGE`, is read by the status line `/workflows-core:statusline` installs. Five of the thirteen are the price-table override and the four run-flag defaults, `$XDG_STATE_HOME` says where a command keeps a run folder, in whichever plugin it runs, and `$WORKFLOWS_STATUSLINE_PLAN_USAGE` concerns no command; of the other six, `$WORKFLOWS_FABLE_ESCALATION` among them, the sibling plugins' own commands use these:
 
 - `dev-workflows` uses `$SPECS_PATH`, `$REPOS_PATH`, `$GIT_USER_INITIALS`, since it branches a code repository, `$ARCHITECTURE_REPO_PATH`, through `/design`'s architecture grounding, and `$WORKFLOWS_FABLE_ESCALATION`, through `/implement`'s HIGH-RISK coding — not `$DOCS_PATH`, since it grounds nothing in documentation.
 - `product-workflows` uses `$SPECS_PATH`, `$REPOS_PATH`, `$DOCS_PATH` and `$ARCHITECTURE_REPO_PATH`, through `/create-ard`, `/specify`, `/update-spec`, `/promote-decisions` and `/apply-decisions`, and `$GIT_USER_INITIALS`, since those last two and `/init-architecture` branch the architecture repository.
@@ -11,9 +11,9 @@ The twelve are what the whole family needs. Nine are read by a reference this pl
 
 All four, and this plugin's own commands that commit session files, also read `$GIT_USER_INITIALS` to name your session branch where your specs repository is in session-branch mode (*Session branch*, under `$GIT_USER_INITIALS` below) — `security-workflows` there and nowhere else.
 
-Not among the twelve are two variables of Claude Code's own:
+Not among the thirteen are two variables of Claude Code's own:
 
-- `CLAUDE_CONFIG_DIR` is the folder Claude Code keeps its settings, its transcripts, its plugin registry and its login in, `~/.claude` where it is unset. The [status line](../commands/statusline.md), the command that installs it, the [`skill-listing` and `after-compaction` hooks](hooks.md), the cost steps and `/diagnose-session` look for Claude Code's files there. What this family writes for itself stays under `~/.claude/`, wherever the variable points.
+- `CLAUDE_CONFIG_DIR` is the folder Claude Code keeps its settings, its transcripts, its plugin registry and its login in, `~/.claude` where it is unset. The [status line](../commands/statusline.md), the command that installs it, the [`skill-listing` and `after-compaction` hooks](hooks.md), the cost steps, `/diagnose-session` and the commands that save an agent's answer out of its transcript look for Claude Code's files there. What this family writes for itself stays under `~/.claude/`, wherever the variable points.
 - `SLASH_COMMAND_TOOL_CHAR_BUDGET` is read by the `skill-listing` hook, to name what sets the limit on your machine.
 
 Nor is `AI_MACHINE_NAME`, which only the [status line](../commands/statusline.md) reads: the machine name its first line shows ([*Identity line*](../commands/statusline.md#identity-line)).
@@ -128,7 +128,7 @@ A repository can name programs for git to run, in its `.git/config` and in its `
 
 - **`$DOCS_PATH`** — your shipped product documentation's clone, **read-only** in its role as a docs-grounding root — the role this plugin's docs grounding and `docs-grounder` give it. Defaults to `/workspace/docs`. (`docs-workflows`' docs commands also use it as a write target for a docs repository — a different role, not a contradiction.)
 
-**Resolution.** Docs grounding gates on it being a readable directory holding at least one markdown file — `.md`, `.mdx` or `.markdown`, outside any `node_modules/` — and a path that is a symbolic link to such a directory counts as one; `docs-grounder` reads it and never writes to it.
+**Resolution.** Docs grounding gates on it being a readable directory holding at least one markdown file — `.md`, `.mdx` or `.markdown`, outside any `node_modules/` — and a path that is a symbolic link to such a directory counts as one, while the specs repository, or a folder in it, does not; `docs-grounder` reads it and never writes to it.
 
 **When unset.** The default is tried, and every miss — unset, missing, or no markdown found — is a silent, non-blocking skip. Grounding is advisory, never a gate.
 
@@ -227,6 +227,8 @@ Three flags change what a run does around its work, and each has an environment 
 | `--skip-feedback` | The maintenance phase records bugs in the plugin only, and drops the in-session Lessons Learned report. | `$WORKFLOWS_SKIP_FEEDBACK` |
 | `--enforce-model=<model>` | Every subagent the run dispatches runs on one model, in place of model routing's choice for each step. | `$WORKFLOWS_ENFORCE_MODEL` |
 
+A fourth flag, `--checks-first`, belongs to `/dev-workflows:implement` and `/dev-workflows:fix` alone. Both run nothing of a change, its tests included, before an Opus review has read it. With this flag you say that they may: lint, build, type-check and tests, and the fixes of what fails, come before the review, so that no fix follows its verdict only because a check failed, and they run again after it only where the review changed a file. Its default is `$WORKFLOWS_CHECKS_FIRST`, and like the first two it is on when given bare and off with `=false`.
+
 `--skip-costs` and `--skip-feedback` are on when given bare, and `=false` turns one off for a single run against its variable. `--enforce-model` takes its model after `=` or as the next argument, and accepts:
 
 - a family — `opus`, `sonnet`, `haiku` or `fable` — which runs every dispatch on that family's model;
@@ -252,6 +254,16 @@ Any other value, or a model the session cannot reach, stops the run before it wr
 **Resolution.** Same boolean grammar as `$WORKFLOWS_SKIP_COSTS` above; a `--skip-feedback` flag on the command line always overrides it.
 
 **When unset.** Off — the maintenance phase dispatches `impl-maintenance` exactly as if the variable did not exist.
+
+**When it points somewhere unreadable.** Not applicable — this variable holds a literal value, not a path.
+
+## `$WORKFLOWS_CHECKS_FIRST`
+
+- **`$WORKFLOWS_CHECKS_FIRST`** — the persistent default for the `--checks-first` flag: `/dev-workflows:implement` and `/dev-workflows:fix` run their checks before the review ([Run flags](#run-flags)).
+
+**Resolution.** Same boolean grammar as `$WORKFLOWS_SKIP_COSTS` above; a `--checks-first` flag on the command line always overrides it.
+
+**When unset.** Off — nothing of a change runs before its review.
 
 **When it points somewhere unreadable.** Not applicable — this variable holds a literal value, not a path.
 

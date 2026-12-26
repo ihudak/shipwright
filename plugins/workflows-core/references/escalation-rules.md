@@ -8,35 +8,31 @@ part scan
 part branch-prefix
 part version-line
 part review needs=version-line
+part blocked
 alias core "§0" "A selection carries no text" "When no option is safe to recommend" "no option safe to recommend"
 alias stops "Set <VAR>"
-alias review "The offer to apply what a review leaves open" "A verdict that is not `BLOCK` spends neither"
+alias review "The offer to apply what a review leaves open" "A verdict that is not `BLOCK` spends neither" "A finding left open that needs a decision is recorded in the artifact"
 -->
 
 <!-- part: core -->
-Canonical `choices:` arrays for escalation decision points. Command bodies are authoritative; where
-`/document` and `/epics` differ for the same scenario, both variants are listed.
+Canonical `choices:` arrays for escalation decision points, and the rules every question follows: they
+bind every command of this plugin and of every plugin that depends on it, whether or not a rule here
+names it. Command bodies are authoritative; where `/document` and `/epics` differ for the same
+scenario, both variants are listed.
 
 ## §0 — Array shape: two to four options, and the free-text option is the harness's
 
-**Every `choices:` array in this plugin and in every plugin that depends on it carries between two
-and four options, and never authors an "Other" option of its own.** `AskUserQuestion` renders
+**Every `choices:` array carries between two and four options, and never authors an "Other" option of
+its own.** `AskUserQuestion` renders
 `minItems: 2, maxItems: 4` and supplies the free-text escape itself — its own schema says *"There
 should be no 'Other' option, that will be provided automatically."* A five-option array is not a
 long prompt; it is a tool call the harness rejects at validation, so the run cannot present it at
 all.
 
-This replaces the rule that stood here, which said the opposite: that every array ends in
-`"Other… (describe)"` and that adding one where a phase omitted it was a permitted adjustment. That
-rule authored 136 duplicate options across 30 files and pushed 42 arrays past the cap, and it did it
-while the file next to it insisted the arrays be presented verbatim — a rule the harness made
-unfollowable.
-
 **Two consequences, both of which the rest of `escalation-rules` now depends on:**
 
-1. **The free-text option is unconditional.** No array can decline it. A picker that used to protect
-   a closed vocabulary by *omitting* the option cannot do that any more, and must handle the answer
-   instead — see *Closed-vocabulary pickers must normalise the free-text answer*.
+1. **The free-text option is unconditional.** No array can decline it. A picker with a closed vocabulary
+   handles the answer: *Closed-vocabulary pickers must normalise the free-text answer*.
 2. **A fifth option must go somewhere else, not away.** Where an offer has more routes than four,
    `${CLAUDE_PLUGIN_ROOT}/references/next-phase-offer.md`'s *overflow rule* applies: the prose carries
    every route, the array carries the likeliest, and the run says the list is longer than the prompt
@@ -64,28 +60,28 @@ question instead. A plain-text question may still name its own way out in the qu
 (`…, or type cancel`), as the *Branch prefix undetected* identity variant does, and needs no array
 for it.
 
+**A call waits for what it rests on.** A question is the last call of its message, and where a step asks several at once, they are entries of one call: a call sent beside one is dropped, or made before its answer. A question another's answer can make needless, as the handoff's after the re-review offer, and a dispatch that a check can change, as a review's, are sent once that has returned.
+
+**A question that rests on an `[AD#N]` Rule quotes it**, as read again in the ARD for this question: the question first, in one sentence; under it, word for word, each clause that bears on it and what its Binds line says of this case, `[…]` for what is left out, and the place; the limit below never takes this quote away. It names an option that departs from it as an ARD deviation. An option the run words itself that its inputs or an earlier answer exclude is dropped, or put as a challenge that quotes them.
+
+**A command the run names of its own accord while it is still going comes with when to type it**: say first what has to happen before it, a merge or this run's end, and give no copy-ready form until then; then go on with the run, or put its open question again. One that a phase's text or a script gives goes out as it came.
+
 ### A question's own text has a limit
 
-`AskUserQuestion` refuses a question of more than about 2,000 characters, so a rule that puts content in *the question's own text* — a play-back, a list of findings, a conflict quoted whole — is kept by fitting the content, never by asking a question the tool refuses or by moving the content into prose printed before it. Count the text before the call and keep it under 1,900 characters. Where it does not fit, take the first of these that does:
+`AskUserQuestion` refuses a question of more than about 2,000 characters, so a rule that puts content in *the question's own text* — a play-back, a list of findings, a conflict quoted whole — is kept by fitting the content, never by asking a question the tool refuses or by moving the content into prose printed before it. Count the text before the call and keep it under 1,900 characters. **Any count a question gives comes from a command that has returned**, never from memory. Where the text does not fit, take the first of these that does:
 
-1. **Split it at its own items** — a story, a criterion, a finding, a conflict — into up to four questions in one call, each showing its items whole and offering the same options, the first saying how many there are. A gate split this way is passed only where every one of them is answered with the option that passes it; an answer that corrects one part reopens that part alone.
-2. **One line per item, with the whole text in a file.** Write the content to a file where the run keeps its temporary files, or name the artifact where it is already written there, and give in the question the file's absolute path and one line per item: its id and what it says happens. Split those lines by step 1 where they need it, over more than one call where four questions do not hold them.
+1. **One line per item, where the text stands in a file already**, the artifact or a draft — never for words the person is to compare or that the answer freezes, an old text beside its new one or a customer's own answer: those go by 2 —: give the file's absolute path and, for each item, its id and what it says happens, and type none of it again, a word in another language copied as it stands.
+2. **Split it at its own items** — a story, a criterion, a finding, a conflict — into up to four questions in one call, each showing its items whole and offering the same options, the first saying how many there are. A gate split this way is passed only where every one of them is answered with the option that passes it; an answer that corrects one part reopens that part alone.
+3. **Write it to a file** where the run keeps its temporary files, and go on as in 1. Lines too many for one question are split as in 2, over more than one call where four questions do not hold them.
 
 **No item is dropped, and none is replaced by a count.** *"62 test cases"* asks the user to confirm what nothing showed them. Leave out what means nothing to the user, such as the path of a copy the run made for an agent, and say that the text is shortened wherever it is. Where a command records a question's shown text, it records the text as asked, each part of a split as a question of its own.
 
 ## Choice lists are presented verbatim
 
 **A choice list written into a command phase is presented to the user verbatim. Its options, their
-order, their wording, and the `(Recommended)` marker are not the orchestrator's to change. An
-orchestrator that believes a different option is correct for this run says so in prose alongside the
-list — it never edits the list.**
-
-This rule binds every command in the family — this plugin's own and those of every plugin that depends on it — not only the ones `escalation-rules` documents. It exists because a
-`/document` run presented Phase 6.5's `["Run smoke-check (Recommended)", "Skip — use the manual table
-only", "Cancel"]` with the recommendation moved onto Skip, and the render gate was never exercised.
-
-There is no permitted adjustment. Under §0 an array's options are exactly what its phase wrote, and
-the free-text option is the harness's — neither is the orchestrator's to add to or take from.
+order, their wording, and the `(Recommended)` marker are not the orchestrator's to change, add to or
+take from. An orchestrator that believes a different option is correct for this run says so in prose
+alongside the list — it never edits the list.** There is no permitted adjustment.
 <!-- /part -->
 
 <!-- part: pickers -->
@@ -120,45 +116,19 @@ above … There is no fourth disposition and no 'skip on my own judgement' path 
 | the contract-answer confirmation picker, with its two-option re-read form for an entry a `--contract @<record>` run takes from a record already on file | `confirm` / `correct` / `drop` — *Correct it* asks for the shown item to re-enter, and the entry is put again; on the re-read form, `confirm` / `leave`; on either, a typed `cancel`, which aborts the walk with nothing written, as the walk's preamble names it in each question's text; never a freeze of an entry not confirmed as shown, and never another outcome | `/product-workflows:brd-reconcile`, *Contract mode* |
 | the two pairs that answer the customer | `the finding stands` / `the customer is right`, and `build it` / `still not built`, or the deferral every `[V]` offers; what holds instead and the reason are the answer's text, never a third value (`product-workflows:decision-register-format` §1) | `/product-workflows:brd-interview`, *What the customer left for us to answer* |
 
-**The eighth is the one whose value is re-read as configuration by later runs of the same commands**,
-which is why it is here rather than left to the command: the answer is written to a committed
-`proposal-profile.yml` and loaded again on every later run of **both** proposal commands, to choose
-which of `product-workflows:proposal-format` §4's two section shapes to render — so a third value
-written through would be re-read indefinitely by two commands with no shape to render for it. It is
-never consumed once and closed.
+**The eighth's value is configuration**: it is written to a committed `proposal-profile.yml` and loaded
+again on every later run of both proposal commands, to choose which of
+`product-workflows:proposal-format` §4's two section shapes to render, so a third value written through
+would be re-read with no shape to render for it. The proposal-profile confirmation picker's *Correct a
+field* option, in both commands, is a second route to the same field, and is normalised the same way.
 
-**Outliving its own run is not what distinguishes it, and nine other rows falsify that weaker
-property** — it was claimed here once and was wrong. Row 5's `[SR#n]` disposition is read by a later
-run of a **different** command, as the defect-remediation sweep's third source
-(`product-workflows:proposal-format` §7). Rows 1, 2, 4, 9, 12 and 13 write into `decisions.md`, whose frozen
-`[VD#n]`s and `[CD#n]`s are read on later runs by `/create-prd`, `/create-ard` and `/specify`, each
-filtering them by altitude. Row 3's disposition is written onto a dependent BRD's register row and
-read there the same way. Row 10's decisions are written into `_conformance.md` and read back by later runs of `/conformance` (`dev-workflows:conformance-format` §5). Every one of those is a **record** of what was decided, read back as evidence
-about one finding or one requirement; only the eighth is a **setting** that shapes what a later run
-renders. Rows 6, 7 and 11 are the three genuinely spent inside their run — row 6's tier is recorded as a
-fact about that dated bundle, never reloaded to shape a later one, row 7's ruling binds the
-passes of the run that took it and reaches the run's final report as an outcome line, nothing later
-reading it back, and row 11's ruling binds that run's fix and re-review, reaching its report as an
-assumption. So check the property in every row before claiming one, rather than checking that
-the row is in the table.
+**The first three, the ninth and the twelfth carry a customer's authority into the decision register.**
+Normalising prose into a register row is inference, and promoting inference to customer authority
+silently is the one way that workflow could fabricate a mandate the customer never gave (D14): what is
+typed there and is neither their decision nor a refusal of it is never frozen as theirs.
 
-The eighth also has a **second route to the same field** — the proposal-profile confirmation
-picker's *Correct a field* option, in both commands — and that route is normalised the same way.
-
-**The first three, the ninth and the twelfth are load-bearing beyond tidiness, and the reason is worth carrying.** They are the
-pickers through which a customer's authority enters the decision register, and D14 exists because
-**normalising prose into a register row is inference, and promoting inference to customer authority
-silently is the one way that workflow could fabricate a mandate the customer never gave.** A free-text
-entry on a picker about what the customer decided is a box into which something that is neither their
-decision nor a refusal of it can be typed and then frozen as theirs — the exact route D14 closes,
-re-opened by an adjustment made in good faith against `escalation-rules`. A rule contradicted by its own
-authority is not a rule, so the carve-out is written here, by name, rather than left to each command
-to assert against a reference that overrules it.
-
-**No operator is trapped, and the reason is no longer `Cancel`.** Three of the first nine carried a
-trailing `Cancel` until the four-option cap was enforced, and it was dropped from each — a fifth slot
-the harness would not render. The escape that replaces it is the free-text option, which is always
-present and, on these thirteen, is normalised rather than frozen. The tenth keeps its `Cancel` within the cap on every form but its cluster form, whose four slots hold the three decisions and *Split*: there the exit is the free-text answer, a typed `Cancel`, which the walk's preamble names above the first question and which ends the run as the other forms' *Cancel* does. The second keeps one too, labelled for what it does: it returns the candidate to the first's four options rather than aborting, so it adds no value to that picker's vocabulary. The twelfth carries none on either form: its exit is a typed `cancel`, which every question of its walk names in its own text and which aborts the walk, freezing nothing. Where aborting has a consequence the
+**No operator is trapped**: the free-text option is always there and, on these thirteen, is normalised
+rather than frozen. The tenth keeps its `Cancel` within the cap on every form but its cluster form, whose four slots hold the three decisions and *Split*: there the exit is the free-text answer, a typed `Cancel`, which the walk's preamble names above the first question and which ends the run as the other forms' *Cancel* does. The second keeps one too, labelled for what it does: it returns the candidate to the first's four options rather than aborting, so it adds no value to that picker's vocabulary. The twelfth carries none on either form: its exit is a typed `cancel`, which every question of its walk names in its own text and which aborts the walk, freezing nothing. Where aborting has a consequence the
 operator must see before choosing, the command states it in the prose introducing the walk rather
 than in an option: `/brd-package`'s and `/brd-reconcile`'s walks both do.
 
@@ -182,15 +152,7 @@ A **reason** annotation is not a condition and is fine: `(Recommended — <why>)
 is recommended, unconditionally, and is honoured verbatim like any other marker (`/document`
 Phase 5 and `/epics` Phase 1 both use it).
 
-**A marker the command resolves through a placeholder is not a violation of this rule, and it is not
-an edit to the list.** Where which option is recommended varies per showing, the array may carry a
-placeholder the command substitutes — `/brd-split`'s Phase 4 walk writes `<recommended>` on each of
-its dispositions and resolves it, per row, to `(Recommended — <why>)` on one and to the empty string
-on the rest. That is substitution, exactly as `<BRD-KEY>` and `<merge-clause>` are substituted in
-the same strings (`references/next-phase-offer.md`'s *Resolving this placeholder is not a rewording*), and it is the mechanism this section's first
-bullet asks for: the **command** evaluates the condition and prints a bare, reasoned marker, rather
-than printing the condition for the user to evaluate. What stays forbidden is the orchestrator
-adding a marker to a written list where the command put no placeholder.
+**An array may carry a placeholder, such as `<recommended>`, that the command resolves at each showing**, to `(Recommended — <why>)` on one option and to nothing on the rest, as `<BRD-KEY>` and `<merge-clause>` are filled in (`references/next-phase-offer.md`'s *Resolving this placeholder is not a rewording*): that is no edit to the list. Adding a marker where the command put no placeholder is one.
 
 **A question the run words itself is marked too** — one with no `choices:` list in the command or in a
 reference: a grill's, a decision met on the way. Where the run recommends an answer, the option that
@@ -200,16 +162,26 @@ carries no text*). `/workflows-core:answer-recommended` goes by the label alone,
 that only the question's text names is one it cannot take. **Some of these questions carry no mark, whatever the
 run would answer**, since a marked option can be taken with nobody asked: one on what a customer decided
 or wants, or one that answers a customer; one that throws away work or a requirement; one that accepts a
-risk or lets a finding stand; one that sends something to other people for the first time; and one on a
-fact only the user holds, what they did, saw or were told. A choice the documents or the code speak for
+risk or lets a finding stand; one that confirms a summary of what the run did or is about to write; one
+that sends something to other people for the first time; and one on a fact only the user holds, what they did, saw or were told. A choice the documents or the code speak for
 is none of these, though the user decides it: it is marked. Where no option is marked, the question's
-text may say what the run would answer, and says that the answer is the user's.
+text may say what the run would answer, and says that the answer is the user's. A run adds no gate of its
+own where its command has none.
+
+**What a hook answered is never told as the user's.** Such an answer comes with a note, *These answers were
+given by the answer-recommended hook, not by the user in person*; once a compaction has taken the note,
+`~/.claude/dev-workflows/answer-recommended/<session id>.md` lists them, the id what
+`printenv CLAUDE_CODE_SESSION_ID` prints. A question, a summary, a report or a
+record that names one later says *taken automatically*, never *you confirmed* or *as you decided*, in place of
+a command's own *you chose it* too; and no step that needs the user's own confirmation rests on one.
+
+**A call holds marked questions or unmarked ones, never both**: one unmarked, or marked on an option that
+needs a text, sends the whole call to the user, and the marked ones wait with it. Keep the order, and end
+the call where the kind changes. Questions that a command itself puts into one call stay together.
 
 When no option is safe to recommend across the runs that reach a prompt, omit the marker and say so
 beside the list, in the question's own text, where the dialog shows it — never only in prose printed
 before the prompt (`/document` Phase 5.6 omits it so for its per-occurrence image review).
-
-This rule binds every command in the family — this plugin's own and those of every plugin that depends on it — not only the ones `escalation-rules` documents.
 
 ## When a choice list fires
 
@@ -234,11 +206,11 @@ An inline confirmation is **not** a choice list: it carries no `choices:` array,
 run continues on the stated resolution. It is the correct form wherever a phase would otherwise ask a
 question with one plausible answer.
 
-This rule governs only *whether* a list is presented. Option wording, option order, and the
-`(Recommended)` marker are governed by *Choice lists are presented verbatim* and
-*The `(Recommended)` marker is unconditional*, and are untouched by it.
+**An answer the user has already given is not asked for again.** Where their own words in this run settle a question as it would be shown now, the run does not put it: it prints `Not asked: <the question> — "<their words>": <the answer>`, records and takes that answer, and lists it, with each correction made on the way, in the next summary they confirm, where *Correct it* takes it back, or in the final report where none follows. Each later review is told what is settled.
 
-This rule binds every command in the family — this plugin's own and those of every plugin that depends on it — not only the ones `escalation-rules` documents.
+- **Their own words**: what they typed or picked, and a text they handed over as their answers; no other document (what one settles of the artifact is the grill's own rule), no agent's report, no answer a hook gave, no earlier session's file, save what the command says a resumed run takes up. Of two, the later counts, and one given for one Epic or one handoff is none for the next unless it says so.
+- **They settle it** where they speak of this very point and leave only one of its answers. A wish in general words (*keep it simple*) settles nothing and only speaks for a recommendation. An instruction on a kind of question answers each of that kind.
+- **Asked all the same**: the gate at which a summary is confirmed; what the words could not know and might change them; a `BLOCKER` left standing or a risk accepted; a departure from an `[AD#N]` Rule; a push, a pull request or a move of the checkout they do not name (*finish it by yourself* names none, and *commit only* is an end of its own); what looks like a secret; anything thrown away.
 <!-- /part -->
 
 <!-- part: stops -->
@@ -532,12 +504,9 @@ The condition gates the prompt, so the `(Recommended — <why>)` reason annotati
 <!-- part: version-line -->
 ## A recorded verdict names the version it was taken against
 
-**The review cap assumes a fix cycle only removes defects, and three live runs proved otherwise.** On
-each, the fix applied after a BLOCK **introduced** something the re-review then found — and by then
-the one-fix-cycle-plus-one-re-review budget was spent, so the run's choice was to ship a known defect
-or to fix it and leave the final text unreviewed. Both branches end the same way: the verdict on
-record was reached against a version of the artifact that is no longer the one on disk, and nothing
-says so. A reader meets a `PASS` beside a file the `PASS` never saw.
+**The review cap assumes a fix cycle only removes defects, and a fix can introduce one.** Once the cap
+is spent, the verdict on record can have been reached against a version of the artifact that is no
+longer the one on disk: a reader meets a `PASS` beside a file the `PASS` never saw.
 
 **Every command that records a review verdict states what that verdict was taken against**, and where
 **any** edit followed it — a `MAJOR` fix applied inline, a decision the user settled at a finding's question, an escalation's manual fix notes, a deferred
@@ -550,26 +519,17 @@ an edit after the verdict changed what an identified item says — an `[AD#N]` d
 contract row, a criterion or test case (`[Uxx]`, `[ACxx]`, `[TCxx]`), a PRD's `[FR#N]` or `[AC#N]` —
 the line adds *"Changed in substance since: <each id>"*, and an edit that changed the substance of
 text carrying no id names its section; an edit that changed only wording is counted among the edits
-and listed nowhere else. A reviewer of the pull request then checks exactly those, where *"the
-current text has not been reviewed"* alone left them diffing the whole artifact: three live runs —
-an `[AD#2]` lookup changed after a capped re-review, ten edits applied after a `PASS WITH
-RECOMMENDATIONS`, post-review `MINOR` edits to a design — each shipped with that line and no list.
+and listed nowhere else. A reviewer of the pull request then checks exactly those, and need not diff the whole artifact.
 
-**The line also goes into the pull request of a specs-repository handoff, and into a session record.** A command that hands a reviewed artifact off in its specs-repository handoff puts the verdict in the handoff's `body_facts`, and the pull request is what a reviewer reads before merging: there the verdict carries this line, and every finding the run leaves open is listed beside it with its severity. A session record the command keeps (`/specify`'s `_session.md`, `/design`'s `_design-session.md`) records the verdict with the same line. A live `/specify` run had to work out both places for itself.
+**The line also goes into the pull request of a specs-repository handoff, and into a session record.** A command that hands a reviewed artifact off in its specs-repository handoff puts the verdict in the handoff's `body_facts`, and the pull request is what a reviewer reads before merging: there the verdict carries this line, and every finding the run leaves open is listed beside it with its severity. A session record the command keeps (`/specify`'s `_session.md`, `/design`'s `_design-session.md`) records the verdict with the same line.
 
-**Which commands record a verdict is derived, not listed, and a phrase grep is not the derivation.** The set
-was first taken from the commands carrying the literal *"one fix cycle + one re-review"* cap, which
-missed `/vuln` and `/upgrade` — both run one fixer pass and one re-review, both edit afterwards
-through a resumed verify step, and `/upgrade`'s own results table carries a `Review` column. The test
-is behavioural: **a command records a review verdict, and anything it does afterwards can change what
-that verdict was about.**
+**Which commands this binds is a behavioural test, not a list**: a command records a review verdict, and
+anything it does afterwards can change what that verdict was about — `/vuln` and `/upgrade`, which edit
+through a resumed verify step, among them.
 
 **Once the cap is spent, this is deliberately a reporting rule and not another cycle**, for every command, save that a command that dispatches `overlap-reader` — `/design`, `/specify` and `/update-spec` — first has it read, once, the edits answering the last review and the decisions settled at its questions (*The read after the last review*, which part `review` holds); that read is not a review and raises no cap. Raising the
-cap trades one unreviewed version for a later one and has no fixed point, since each new review can
-find something the previous fix introduced. What actually costs the reader is not the unreviewed
-edit — a run has to stop somewhere — but believing the verdict covers it. Saying which version it
-covers costs nothing, cannot itself introduce a defect, and leaves the decision about the residue
-where it belongs — with the user. Where that read ran, the version line names it and the number of conflicts it returned, zero included, names each edit answering one of those conflicts as read by nothing further, and still says the verdict predates the edits. **Where no edit followed the verdict,
+cap has no fixed point, since each new review can find something the previous fix introduced; what
+costs the reader is not the unreviewed edit but believing the verdict covers it. Where that read ran, the version line names it and the number of conflicts it returned, zero included, names each edit answering one of those conflicts as read by nothing further, and still says the verdict predates the edits. **Where no edit followed the verdict,
 say that too**, so a clean run reads as checked rather than as unreported. A run whose verdict was
 not `BLOCK` has not spent the cap. Two offers can follow such a review, each under a rule of its own that part `review` holds and that names the commands making it: *Findings a review leaves open — the offer to apply them*, which puts the residue to the user, and *Edits after a verdict that is not BLOCK — the unspent re-review*, which offers the re-review the cap still holds.
 <!-- /part -->
@@ -578,13 +538,7 @@ not `BLOCK` has not spent the cap. Two offers can follow such a review, each und
 ## Findings a review leaves open — the offer to apply them
 
 **A finding the gate does not fix is a defect the run knows of, and shipping it is the user's
-decision, not the run's.** Under the cap a `MAJOR`, `MINOR` or `NIT` finding carries no mandatory
-fix, and nothing offered to apply a re-review's. A live `/design` run applied a first review's
-findings at the user's choice, and one fix wrote a namespace-wide restart into the design's rollout
-that would also have restarted its databases and a data-wiping sidecar. The re-review found it as a
-`MAJOR` with the cap spent, and the run asked to open the pull request without naming it, saying
-only in its final report, after the pull request was open, that it had to be fixed before merging.
-The user merged, and the fix took a second pull request.
+decision, not the run's.**
 
 **So, after each review the gate takes whose verdict is not `BLOCK` — the first review or the
 re-review, or, where the command triages, one the run goes on from as from such a verdict at a
@@ -595,12 +549,12 @@ survivor set, § On re-review) — and before whatever follows it, where it leav
 
 **The question's own text lists the findings, one line per finding** — its severity, where it is,
 and what the edit would change — and says whether a re-review remains. It never points at a list
-printed elsewhere ("listed above"): text a run prints before a question can stay in its thinking,
-and two live offers made after a re-review asked about findings no text had shown, one of them as
-"listed above". **Left open** means not applied, not overridden and not dismissed; where the
+printed elsewhere ("listed above"): text a run prints before a question can stay in its thinking. **Left open** means not applied, not overridden and not dismissed; where the
 command triages, a finding its triage marked unverified is never applied (`workflows-core:finding-triage` § The step), here as anywhere; and the re-review's offer carries every finding of the first
 review still open beside its own, save one whose decision the user left open at its question, which is not put to them again. A free-text
 answer naming some of the findings applies those.
+
+**A last review that returned `BLOCK`, or stayed blocked, is followed by the same offer and the same questions in the commands that fix inline and in `/epics`**, once each of its BLOCKERs is settled by anything but *Cancel the whole run*.
 
 - **Taken**, each edit is the orchestrator's own, read against what it overlaps (*An inline fix is
   read against what it overlaps*, below) before anything follows — save in `/implement` and `/fix`, whose
@@ -615,7 +569,8 @@ answer naming some of the findings applies those.
   option says.
 
 **A finding whose fix needs a decision the run does not have is no edit, and the offer does not apply
-it.** The **asking set** — `/create-prd`, `/update-prd`, `/create-ard`, `/specify`, `/update-spec`,
+it; one whose edit would change what the user settled**, a threshold, a limit, a name, **is such a
+finding**. The **asking set** — `/create-prd`, `/update-prd`, `/create-ard`, `/specify`, `/update-spec`,
 `/design` and `/epics`, each of which settles decisions of this kind with the user as it goes — puts each such finding to the user
 in a question of its own, as *A decision a finding needs — one question per finding* (below) says:
 after the offer is answered, whatever the answer, *Go on without applying them* included, since each
@@ -623,7 +578,7 @@ question carries its own *Leave it open*; and where no finding whose fix is only
 offer is made and those questions alone are asked. In the asking set the offer's own text says that
 each such decision follows as a question of its own. Every other command — save `/fix`, which asks
 about a `BLOCKER` or `MAJOR` its fixer defers as soon as it does (its Phase 6) — records such a finding where
-*A finding left open that needs a decision is recorded in the artifact* (below) names the command, and
+*A finding left open is recorded in the artifact* (below) names the command, and
 otherwise lists it in the final report and the pull request.
 
 **It is not a fix cycle and raises no cap**, and neither are the asking set's decision questions:
@@ -640,12 +595,7 @@ re-review, never after its review of the Phase 3.5 delta, whose edits would foll
 ### A decision a finding needs — one question per finding
 
 **A finding whose fix needs a decision is the grill's to settle while the person is there, not the
-final report's.** Three live `/specify` runs each wrote two or three product decisions a review raised
-as open questions after the last review, without asking — one specification ended with four, three
-of which the person could have answered on the spot — and `/design`, which writes no open question,
-could only list its own in the final report. `/epics` stood outside the asking set at first, as a command
-with no grill; its clarification gate asks the user questions of the same kind, and three live runs left
-such decisions as markers while the user was answering beside them.
+final report's.**
 
 **So a command of the asking set puts each finding whose fix needs a decision the run does not have
 — where the command triages, a survivor of its triage — to the user, one question per finding:**
@@ -665,7 +615,7 @@ such decisions as markers while the user was answering beside them.
 - **The last option is always *Leave it open*.**
 
 A finding the command's triage marked unverified is never asked: it stays open, recorded where *A
-finding left open that needs a decision is recorded in the artifact* names the command and otherwise
+finding left open is recorded in the artifact* names the command and otherwise
 listed in the final report and the pull request, as any finding left open is.
 
 An option, or a free-text answer that settles the decision, is applied as an edit, read against what
@@ -676,9 +626,7 @@ reaches, that cycle's re-review covers it — `/epics`, whose fixes are `doc-fix
 answering the verdict's findings, and the unspent re-review offer, made after these questions where
 the cap still holds one, covers it where it is taken; after the last review the version line names
 it among the edits the verdict predates, and a command that dispatches `overlap-reader` has it read first (*The read after the last review*, below). **Leave it open** leaves the finding open, recorded as *A
-finding left open that needs a decision is recorded in the artifact* says for the command —
-`/specify` and `/update-spec` as a `- [ ]` open question; `/epics` as a marker; `/design`, which keeps no open question,
-lists it in the final report and the pull request — and the run does not put it to the user again.
+finding left open is recorded in the artifact* says for the command, and the run does not put it to the user again.
 
 ## Edits after a verdict that is not BLOCK — the unspent re-review
 
@@ -687,11 +635,6 @@ settle prompt's **Proceed** settles as not `BLOCK` before any fixer ran, so the 
 above reaches neither. A run that edits the reviewed artifact in answer to such a verdict's
 findings — a first review's findings the user chose to apply at the offer above, a decision one of them needed that the user settled at its question, or the fixer pass a command dispatches over them — still holds the cap's one re-review, and handing off without offering it ships edited text
 unreviewed for no reason the cap gives.
-
-A live `/create-prd` run is the case: `PASS WITH RECOMMENDATIONS` with four `MAJOR` findings, two of
-them acceptance criteria contradicting each other; the user applied every finding, criteria were
-merged and renumbered, and the text went to its pull request with only the version line above to say
-the verdict predated it.
 
 **So, before the step that follows the review gate, offer it once** — the handoff in most adopters,
 step 7.5 in `/implement`, whose tests still run on either answer:
@@ -703,7 +646,7 @@ step 7.5 in `/implement`, whose tests still run on either answer:
 three hold: the verdict was not `BLOCK`, or was settled as not `BLOCK` at a triage settle prompt's
 **Proceed**, as *Findings a review leaves open — the offer to apply them* counts such a verdict; the
 run has not re-reviewed this artifact; and an edit answering the verdict's findings followed it — or,
-in `/design`, a change taken in from an input after the copies that review read were made (its Phase 6,
+in `/design`, a change taken in from an input, or made for a sibling Epic's document, after the copies that review read were made (its Phase 6,
 *Saved, where the run folder is open*). An edit of any other kind — a style pass, a resumed verify
 step — stays under the reporting rule above and makes no offer.
 
@@ -711,8 +654,8 @@ step — stays under the reporting rule above and makes no offer.
   a `BLOCK` — with the fixer's report as `claims_file` where the command passes one there — and
   triage it where the command triages its re-review (`workflows-core:finding-triage` § On re-review). A `BLOCK`,
   or, where the command triages, a review that **stayed blocked**, is handled as the command handles
-  one after its fix cycle — its own `Review verdict BLOCK (unresolved after one fix cycle)` rule
-  below, or `/implement`'s stayed-blocked stop; any other verdict, or **Proceed** at a settle prompt,
+  one after its fix cycle — its own `Review verdict BLOCK (unresolved after one fix cycle)` rule,
+  which part `blocked` holds, or `/implement`'s stayed-blocked stop; any other verdict, or **Proceed** at a settle prompt,
   goes on to the step that follows the review gate, as after the command's own re-review, and none
   starts a fix cycle: a command that fixes inline, or `/implement`, puts its findings to the offer above — and a command of the asking set each decision one needs to its own question — whose edits no review follows, and every other reports them. The version line then names the re-review's verdict, and
   an edit after it falls back to the reporting rule above, the cap now spent — read first, in a command that dispatches `overlap-reader`, as *The read after the last review* (below) says.
@@ -726,34 +669,34 @@ allows a re-review, whose verdict that is not `BLOCK` leads to the handoff witho
 edit the reviewed artifact on the way.** The eight commands that fix inline edit it through the offer
 above, and the seven of the asking set through their decision questions too; `/epics`, `/document`, `/docs-write` and `/docs-verify` dispatch `doc-fixer` over the findings — `/docs-verify` also `doc-writer`, over a finding on an answer's application, and `/epics` also folds a
 finding's rewording in itself, under any verdict, where the user takes it for text they chose, and splits, at its last count, an Epic an *Epic size* finding named —
-and `/implement` `review-fixer`, over the findings and over those the user applies at the offer above. The open questions `A finding left open that needs a decision is
+and `/implement` `review-fixer`, over the findings and over those the user applies at the offer above. The points `A finding left open is
 recorded in the artifact` writes answer no finding, and make no offer. `/vuln` and `/upgrade` re-run their review after the `PASS WITH RECOMMENDATIONS`
 fixer pass, spending the re-review there, so the offer never arises; `/fix`'s capped review loop decides its own rounds, so it makes none; `/docs-init`, `/docs-brand` and
 `/docs-audit` cap at no re-review, so there is none to offer.
 
+### The read after a BLOCK's fix cycle
+
+**Before the re-review a `BLOCK`'s fix cycle leads to, a command that dispatches `overlap-reader` (`/design`, `/specify`, `/update-spec`) has it read the cycle's edits, once, in place of the inline read** (*An inline fix is read against what it overlaps*, below), since the re-review is the last one and would be spent on what the cycle itself wrote. `caller` names this read, and `changed` lists each edit of the cycle, one for a folded finding or a settled decision among them; the rest of the brief, and what becomes of its conflicts, is as the next section says, each settled before the re-review is dispatched and its edit read inline. An operational step is read inline all the same, since the agent reads no repository. A verdict that is not `BLOCK` leads to no such read.
+
 ### The read after the last review
 
-**Where the cap's last review — its re-review, whether after a `BLOCK`'s fix cycle or taken at the unspent re-review offer above — is followed by an edit applied at its offer to apply what it leaves open or in an escalation's manual fix notes, or by a decision settled at a finding's question, a command that dispatches `overlap-reader` (`/design`, `/specify`, `/update-spec`) dispatches it once more, before the handoff.** A live `/design` run applied its re-review's findings, settled four more decisions at their questions, and handed off a design whose verdict predated seven substantive edits that nothing but the version line named. An edit answering the review's findings is one applied at the offer to apply what it leaves open, or an escalation's manual fix notes; an edit of any other kind — a deferral's note, an open question *A finding left open that needs a decision is recorded in the artifact* writes, a style pass — makes no read, and the version line alone names it. The read comes once the questions that review led to are settled, and before any such open question is written.
+**Where the cap's last review — its re-review, whether after a `BLOCK`'s fix cycle or taken at the unspent re-review offer above — is followed by an edit applied at its offer to apply what it leaves open or in an escalation's manual fix notes, or by a decision settled at a finding's question, a command that dispatches `overlap-reader` (`/design`, `/specify`, `/update-spec`) dispatches it once more, before the handoff.** An edit answering the review's findings is one applied at the offer to apply what it leaves open, or an escalation's manual fix notes; an edit of any other kind — a deferral's note, a point *A finding left open is recorded in the artifact* writes, a style pass — makes no read, and the version line alone names it. The read comes once the questions that review led to are settled, and before any such point is written.
 
-- **The brief.** `caller` is the read after the last review, and `scope` is `all`. `artifact_path` is the written artifact's path, never `none`. `changed` lists each of those edits made after that review — its id, or its section where it has none, and its source: `review` for an edit answering a finding, `decision` for a decision settled at its question. The command's other inputs are those its whole-artifact read passes, each as that read passes it: `session_path` (absent on `/update-spec`), `spec_path` (on `/design` only), `ard_paths`, `applicable_ard` and `first`.
-- **Its conflicts.** Each conflict it returns is asked at its own question, as the command asks a play-back's conflicts; a read that returns none asks nothing. On `status: ERROR`, or a dispatch that fails, the orchestrator runs the read inline over the brief's inputs, as for its whole-artifact read, and the version line says the agent failed and why.
-- **No loop.** An edit answering one of this read's conflicts is not read again by the agent, and *An inline fix is read against what it overlaps*, which reaches an inline edit answering a review finding, does not reach it. The version line names each such edit as read by nothing further.
+- **The brief.** `caller` is the read after the last review, and `scope` is `all`. `artifact_path` is the written artifact's path, never `none`. `changed` lists each of those edits made after that review — its id, or its section where it has none, and its source: `review` for an edit answering a finding, `decision` for a decision settled at its question. The command's other inputs are those its whole-artifact read passes, each as that read passes it: `session_path` (absent on `/update-spec`), `spec_path` (on `/design` only), `covers` (on `/update-spec` only), `ard_paths`, `applicable_ard`, `do_not_read` and `first`.
+- **Its conflicts.** One that a confirmed decision, a live requirement or an inherited `[AD#N]` Rule already decides, and none of the others says otherwise, or where one side is a plain error or two wordings of one outcome, is corrected and not asked by itself (`workflows-core:grilling-technique`, *Before the play-back, read what the part settles against what overlaps it*). No play-back follows this read, so all such corrections stand in one question, a line each with what settles it: `choices: ["Apply them as listed (Recommended)", "Take some one by one (you'll be prompted for which)"]`; after a `BLOCK`'s fix cycle they are made at once and named at the run's next question. One that leaves a choice, an `uncarried` entry only where it is the person's by the specification's format, or where keeping the Rule would change what the user chose, is asked at its own question. On `status: ERROR`, or a dispatch that fails, the orchestrator runs the read inline over the brief's inputs, as for its whole-artifact read, and the version line says the agent failed and why.
+- **No loop.** After the last review, an edit answering one of this read's conflicts is not read again by the agent, and *An inline fix is read against what it overlaps*, which reaches an inline edit answering a review finding, does not reach it. The version line names each such edit as read by nothing further.
 
 **Where the unspent re-review was declined**, the cap was never spent and no such read follows: the version line says the verdict predates the edits, as before, since the person chose to go on without a review. **A command that dispatches no `overlap-reader`** reports the edits after its last review under the version line alone, as before.
 
 ## An inline fix is read against what it overlaps
 
 **A fix edits a few places in an artifact and leaves the rest unread, and the rest is where its new
-defects land.** On a live `/specify` run, the fix cycle that answered seven BLOCKERs added a
-criterion that hides the subscribe action while stock cannot be read, and left two test cases that
-select that action with stock unreadable; and it gave two new criteria the bare trigger "the alerts
-service does not answer", which two other new criteria met with the opposite outcome. The one
-re-review found both, so the cap was spent on what the fix itself had written. A `/create-ard` fix
-had already spent a re-review the same way, on an unsearched *only* (that command's Phase 5).
+defects land**, which then spend the one re-review.
 
 **So every inline edit that answers a review finding is read against everything that overlaps it, in
 the artifact and among the `[AD#N]` Rules it inherits, and an operational step against what it acts
-on, before the step that follows it** — a `BLOCK`'s fix cycle before its re-review, a finding the
+on, before the step that follows it** — a `BLOCK`'s fix cycle before its re-review (by
+`overlap-reader` in a command that dispatches it: *The read after a BLOCK's fix cycle*), a finding the
 user chose to apply at the offer above, or a decision they settled at its question, before the
 re-review offer or the handoff, and an escalation's manual fix notes before the handoff, which no
 review follows at all:
@@ -762,15 +705,11 @@ review follows at all:
   decision's Rule, a cost line — is read against everything that overlaps it, in its own section and
   across the others, as `workflows-core:grilling-technique`'s *What a requirement overlaps* lists
   it: its condition, what it imports and what imports it, its trigger's other outcomes, its place on
-  a path, and the inherited `[AD#N]` Rules, each kind listed before it is read. A `/specify` fix
-  that limited one criterion to `PUT` missed another that imported it as "every rule of a change",
-  and a `/design` fix accepted missing an `[AD#N]` bound with no deviation recorded; each was the
-  re-review's only BLOCKER;
+  a path, and the inherited `[AD#N]` Rules, each kind listed before it is read;
 - each operational step the edit adds or changes — a restart, a delete, a scale, a migration, a
   bootstrap, run against a deployed system — is read against everything its selector reaches in the
   deploy files of the repositories the run grounded in, stateful workloads and containers with side
-  effects included: a live `/design` fix wrote a namespace-wide restart that reached two databases
-  and a sidecar that empties six services, and only the re-review saw it;
+  effects included: a restart by namespace reaches the databases in it;
 - each test case the edit left alone is read against every criterion the edit changed, since a
   criterion can forbid a step a test case written before it still takes;
 - a pair that gives one condition two outcomes, or a test case whose step a criterion now forbids,
@@ -778,80 +717,60 @@ review follows at all:
   user one question at a time, as the grill asks.
 
 This is the orchestrator reading its own edit; it is not a review, and it neither spends nor adds to
-the cap. It costs one read of what the edit touched and what overlaps it, against a re-review spent
-on a defect the fix wrote.
+the cap.
 
 Used by the commands that fix inline — `/create-prd`, `/update-prd`, `/create-ard`, `/specify`,
 `/update-spec`, `/design`, `/prd-proposal` and `/brd-proposal` — at their own fix steps, and by `/epics` at the
 edits it makes itself — on the offer to apply what a review leaves open, and for a decision a finding needed —
 and, before a re-review, at every edit of the cycle, `doc-fixer`'s among them.
 
-## A finding left open that needs a decision is recorded in the artifact
+## A finding left open is recorded in the artifact
 
-**The final report is read once, by whoever ran the command; the next phase reads the artifact.** A
-finding a run leaves open reaches its final report under every command, and where all its fix lacks
-is an edit, that is enough. Where its fix needs a decision the run did not take — a product decision
-in a specification, a PRD or an Epic, an architecture decision in an ARD — it is not: the next phase builds
-on the artifact without it. A live `/specify` run left four product-input gaps open, among them a
-bound on how many books a client may wait on and where an alert for a since-removed book links, and
-its re-review flagged that the specification recorded none of them; `/epics` would have split it
-without them. The `/create-ard` run before it left its architect-input gaps in its final report the
-same way.
+**The final report is read once, by whoever ran the command; the next phase reads the artifact. So
+every finding the run leaves open is also written into the artifact**, as a point still to settle that
+names the finding and, where it puts one in doubt, the requirement: one the user did not have applied,
+one whose decision they left open, a deferred `BLOCKER`, and, where the command triages, one its triage
+marked unverified, with `unverified` beside it. One they overrode is settled; a note whose Fix asks for
+neither an edit nor a decision is none; and a point that stands there already is not written twice. It
+stands where the artifact keeps its open points:
 
-**So such a finding is also written into the artifact as an open question that names it**, where
-the artifact's own format keeps its open questions:
-
-- `specification.md` — a `- [ ]` item under the `Open questions` sub-heading of the stage it
-  concerns, at the depth `product-workflows:specification-format` fixes for that stage, with the
-  header's `- **Open questions**: N` count updated;
+- `specification.md` — a finding that needs a decision as a `- [ ]` item under the `Open questions`
+  sub-heading of the stage it concerns, at the depth `product-workflows:specification-format` fixes for
+  that stage, with the header's `- **Open questions**: N` count updated; one that needs only an edit, and
+  each deferral, as one plain `- ` bullet under `## Refinement notes`, which counts as no question and
+  which `/update-spec` offers as an item to change;
 - `ard.md` — an entry under `## Open questions`;
 - `prd.md` — a `- [ ]` line (`references/prd-format.md` § Adapt-in menu) under
   `## Assumptions & open questions`, adding that adapt-in section where a hybrid or full PRD does
-  not carry it yet, since the finding now warrants it. A PRD on the lean
-  profile — `/create-prd`'s kept `--lean`, or the profile `/update-prd` infers from the sections
-  present — has no such cluster, so there the PRD gets no entry and the final report carries it,
-  as `/create-prd` already records a kept contradiction. On the BRD route, `/create-prd` also puts
-  each such finding through its Phase 3 triage of a gap the grill cannot close, on any profile, so
-  one only the customer can settle becomes an `[AS#n]` in `decisions.md` and reaches the customer
-  through `/brd-package`, rather than stopping at a paragraph. `/update-prd` records no decision
-  and no assumption, so it writes the PRD entry alone;
-- `epic.md` — an inline `[NEEDS CLARIFICATION: <question>]` marker at the point in the Epic it concerns, which is the form an Epic keeps its open questions in (`product-workflows:epic-writer`, *Uncertainty markers*), within that section's cap of three per Epic, counting the markers the Epic already carries, the open slots going to the Epic's open findings that need a decision, ranked highest severity first, then in the order the review listed them: a finding past the cap stays in the final report, which names the Epic as under-specified, as the writer's notes would.
+  not carry it yet. A PRD on the lean profile — `/create-prd`'s kept `--lean`, or the profile
+  `/update-prd` infers from the sections present — has no such cluster, so there the final report
+  alone carries it. On the BRD route, `/create-prd` also puts each finding that needs a decision
+  through its Phase 3 triage of a gap the grill cannot close, on any profile, so one only the customer
+  can settle becomes an `[AS#n]` in `decisions.md` and reaches the customer through `/brd-package`;
+  `/update-prd` records no decision and no assumption, so it writes the PRD entry alone;
+- `epic.md` — a finding that needs a decision as an inline `[NEEDS CLARIFICATION: <question>]` marker at
+  the point in the Epic it concerns (`product-workflows:epic-writer`, *Uncertainty markers*), within that
+  section's cap of three per Epic, counting the markers the Epic already carries, the open slots going
+  to the highest severity first, then in the order the review listed them; every other one, a finding
+  past the cap among them, as a plain bullet under `## Refinement notes`, the final report naming the
+  Epic as under-specified where the cap left one out;
+- `design.md` — a line under `## Risks & mitigations`, a section added where it is absent,
+  `- Left open by the review: <the finding> — <what would settle it>`, never a `- [ ]`, which would
+  block its handoff.
 
-**The question names the requirement it puts in doubt, where it puts one in doubt**, so the next
-run knows which requirement to revisit when it settles the question. **And it is written after the last
-review the run takes** — once the offers to apply findings, the asking set's decision questions and
-the unspent re-review offer are settled and any re-review they led to has returned, immediately
-before the handoff — so no review of this run is spent on the question itself.
-
-It reaches findings of any severity the run leaves open — a `MAJOR`, `MINOR` or `NIT` it did not
-apply, a `BLOCKER` deferred at the escalation — and no others: one the user overrode is settled, and
-one whose fix is only an edit asks nobody anything. **A command of the asking set puts each such
-decision to the user first** (*A decision a finding needs — one question per finding*), so what it
-records is a decision the user chose to leave open at its question, a deferred `BLOCKER`'s, and one
-no question was put for — a finding still open when a re-review returned `BLOCK`, or, where the
-command triages, one its triage marked unverified. A `BLOCKER` that `/specify`'s, `/update-spec`'s or `/epics`'
-"Defer" writes into `## Refinement notes` is still written as an open question where its fix needs a
-decision: the note records the deferral, as a plain bullet that counts as no question, and the open
-question records the decision. A specification's open
-questions stop nothing downstream — `/design` reads them and may resolve or inherit them. An Epic's
-marker is asked again wherever the Epic is next read: `/specify`'s grill asks it, an Epic-level
-`/create-ard`'s grill asks it where it is an architecture decision, and a later `/epics` run on the
-Epic puts it through its clarification gate, where one left unresolved is an
-`epic-reviewer` `BLOCKER`, as every marker is. Writing
-one is an edit after the verdict, which the final report names under `A recorded verdict names the
-version it was taken against`; it answers no finding, so it makes no re-review offer.
-
-Used by `/create-prd`, `/update-prd`, `/create-ard`, `/specify`, `/update-spec` (which records as `/specify` does) and `/epics`. `/design` is not among them: its
-own open questions must be resolved before its gate passes, so a finding it leaves open stays in its final report and its pull request. It asks first, though, as one of the asking set, so the only decisions that reach its report and pull request are those the other six of that set write into their artifact. Those are a decision the user chose to leave open, a deferred `BLOCKER`'s decision, and a decision no question was put for. No question is put for a finding still open when a re-review returned `BLOCK`, nor, where a command triages, for a finding its triage marked unverified.
+**It is written after the last review the run takes** — once the offers, the decision questions and the
+unspent re-review offer are settled and any re-review they led to has returned, immediately before the
+handoff — so no review of this run is spent on it. **A command of the asking set puts each decision to
+the user first** (*A decision a finding needs — one question per finding*). Writing one is an edit after
+the verdict, which the final report names under `A recorded verdict names the version it was taken
+against`; it answers no finding, so it makes no re-review offer. An Epic's marker is asked again
+wherever the Epic is next read: by `/specify`'s grill, by an Epic-level `/create-ard`'s where it is an
+architecture decision, and by a later `/epics` run on the Epic, whose reviewer holds one left
+unresolved as a `BLOCKER`. Used by the asking set, `/update-spec` recording as `/specify` does.
 
 ## A BLOCK review's other findings — folded into its fix cycle
 
-**A `BLOCK` review seldom carries its BLOCKERs alone, and no rule said what became of the rest
-before the re-review.** Four live runs — `/specify` once, `/design` three times — each asked its own
-question, in a wording of its own, when a first review returned `BLOCK` with `MAJOR`, `MINOR` or
-`NIT` findings beside its BLOCKERs, and each recommended folding them in.
-
-**So, where a command that fixes inline — `/create-prd`, `/update-prd`, `/create-ard`, `/specify`,
+**A `BLOCK` review seldom carries its BLOCKERs alone. So, where a command that fixes inline — `/create-prd`, `/update-prd`, `/create-ard`, `/specify`,
 `/update-spec`, `/design`, `/prd-proposal` and `/brd-proposal` — has a review return `BLOCK` and go to its fix cycle,
 ask once, before the fix cycle starts, where that `BLOCK` review also leaves open at least one
 `MAJOR`, `MINOR` or `NIT` finding whose fix is only an edit, or, in a command of the asking set
@@ -883,11 +802,9 @@ waits for the re-review.
   finding of the first review still open, and in the asking set that rule puts each finding that
   needs a decision to its own question after the re-review, whether or not an offer is made.
   Elsewhere, a finding that needs a decision makes no offer on its own; it is recorded where *A
-  finding left open that needs a decision is recorded in the artifact* names the command, and
+  finding left open is recorded in the artifact* names the command, and
   otherwise listed in the final report and the pull request. A re-review that returns `BLOCK`, or
-  stays blocked where the command triages, makes no offer and puts no decision question, so the
-  findings stay in the final report and the pull request, and one that needs a decision is also
-  recorded where that rule names the command.
+  stays blocked where the command triages, is followed by both once its BLOCKERs are settled.
 
 A free-text answer naming some of the findings folds those in, and leaves the rest open.
 
@@ -898,21 +815,21 @@ outside it, since their `BLOCK` path dispatches a fixer: it takes the BLOCKERs w
 survivors — in `/epics` the `MAJOR`s whose fix is only an edit — and `/implement`'s and `/fix`'s `review-fixer` the `MINOR` ones too, and the rest go where each command
 says — to the re-review's offer in `/epics` and `/implement`, to the offer of the round that raised them in `/fix`, and to Phase 9's `### Deferred items`
 in `/document`.
+<!-- /part -->
 
+<!-- part: blocked -->
 ## Review verdict BLOCK (unresolved after one fix cycle) — commands that fix inline
 
 `choices: ["Provide manual fix notes (you'll be prompted)", "Defer to a follow-up issue (record in the final report)", "Override and accept the finding (you'll be prompted for the rationale)", "Cancel the whole run"]`
 
 Used by the commands that fix their own reviewer's findings inline, with no delegated writer — `/create-prd`, `/update-prd`, `/create-ard`, `/specify`, `/update-spec`, `/design`, `/prd-proposal` and `/brd-proposal` — when the one re-review returns `BLOCK`, whether it followed a `BLOCK`'s fix cycle or was the unspent re-review offered after a verdict that was not (*Edits after a verdict that is not BLOCK — the unspent re-review*); for `/prd-proposal` and `/brd-proposal`, which triage their re-review, when the review stayed blocked (`workflows-core:finding-triage` § On re-review). The other six do not triage their re-review, so their re-review's `BLOCK` verdict itself is what takes this rule.
-Escalate per unresolved BLOCKER individually. "Manual fix notes" → get the BLOCKER's notes as *Manual fix notes — the run drafts them* says, then apply them inline in one bounded pass, with no further re-review, reading them first per `An inline fix is read against what it overlaps` and, in a command that dispatches `overlap-reader`, once more as *The read after the last review* says. "Defer" → record the finding as deferred in the run's final report; `/specify`, and `/update-spec`, which acts as it does, also append it to a `## Refinement notes` section of `specification.md`, as one plain `- ` bullet per finding. Never a `- [ ]` item there: the header's `Open questions` count takes in every `- [ ]` of the file, and a deferral is no question. "Override" → ask for the user's rationale in plain text and record the finding, with it, in the run's final report. "Cancel" aborts the run.
+Escalate per unresolved BLOCKER individually. "Manual fix notes" → get the BLOCKER's notes as *Manual fix notes — the run drafts them* says, then apply them inline in one bounded pass, with no further re-review, reading them first per `An inline fix is read against what it overlaps` and, in a command that dispatches `overlap-reader`, once more as *The read after the last review* says. "Defer" → record the finding as deferred in the run's final report, and in the artifact as *A finding left open is recorded in the artifact* says. "Override" → ask for the user's rationale in plain text and record the finding, with it, in the run's final report. "Cancel" aborts the run.
+
+**Then the other findings**: once each BLOCKER is settled by anything but *Cancel*, the offer and the questions of *Findings a review leaves open — the offer to apply them* follow for the rest.
 
 ### Manual fix notes — the run drafts them
 
-**A bare request for notes reads as a run still at work.** In two live runs whose user chose
-*Provide manual fix notes* — `/design` and `/specify` — the follow-up was a plain-text request that
-never said the run was waiting, and each user typed "done?" minutes later.
-
-**So the option drafts before it asks, one BLOCKER at a time.** The escalation asks about each
+**A bare request for notes reads as a run still at work. So the option drafts before it asks, one BLOCKER at a time.** The escalation asks about each
 unresolved BLOCKER on its own, so the drafted-notes question is asked straight after a BLOCKER's
 *Provide manual fix notes* answer and carries that BLOCKER's draft alone: notes the run drafts from the
 finding's suggested fix and the artifact, in the question's own text, never in text printed before
@@ -960,5 +877,5 @@ the Phase 9 report records with the finding. "Defer" means the finding goes
 into an Epic-refinement note in the draft itself (appended as a
 `## Refinement notes` section, one plain `- ` bullet per finding) in addition to the Phase 9 report;
 a deferred finding whose fix needs a decision also becomes a marker in the Epic (*A finding left
-open that needs a decision is recorded in the artifact*).
+open is recorded in the artifact*). The other findings follow as in the commands that fix inline.
 <!-- /part -->

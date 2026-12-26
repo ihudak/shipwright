@@ -7,6 +7,7 @@
   waiting-versions.py pending --specs <SPECS_PATH> --default-ref <ref> --command /<name> [--started <stamp>] --prefix <prefix>...
                       --path=<path>...
   waiting-versions.py first --specs <SPECS_PATH> --default-ref <ref> --key <KEY> --path=<path> [--areas]
+  waiting-versions.py asked --specs <SPECS_PATH> --command /<name> --key <KEY> [--pointers=<folder>] [--notes=<path>]... [--asks=<path>]...
   waiting-versions.py --selftest [--group <name>]...
 
 A command that builds on a document reads it as the default branch holds it: the version before the last, where the last one
@@ -70,6 +71,16 @@ where it stands on a branch of the document's own prefix (OWN), on which only a 
 ever held one. first prints {copies, unread, unnamed}: copies a list of {branch, refs, path, finished, line}, path as the
 branch holds it, those of the document's own prefix first; unread one of {branch, line}, branch null where its name is not
 shown; unnamed null, or the sentence for the copies counted and not shown.
+
+asked finds what waits for a run of /<name> on the folder of <KEY> and stands in no document the run reads for its own text:
+  --pointers  the PRD folder, whose open resume pointers (resume_pointers.py) are read: each item that asks for this command on this
+              key, or names the key and no command
+  --notes     a document whose notes are meant for whoever works on the folder, as an Epic's epic.md: each open `- [ ]` and each
+              plain bullet in the sections its kind's row of lineage-kinds.json calls notes
+  --asks      a document that can ask for the run, as an ARD: each open `- [ ]` that asks for it as a pointer's item does
+It reads the checkout, asks no git, and prints {items, more, unread}: items a list of {in, line, text}, line null for a pointer's,
+the same words once; more how many are left out past LISTED; unread each file that could not be read. Whether an item is met
+already is the run's to say.
 
 A branch's, a folder's and a file's name come out of commits other people pushed. Each is shown, or put in a command, only in
 the class such names are held to (_branch, _fit); the rest are counted.
@@ -1695,6 +1706,68 @@ def pending(specs, default_ref, paths, prefixes, record=None):
 
 # ==== the command line ====
 
+_POINT = re.compile(r"(?P<at>[ \t]*)(?:[-*+]|[0-9]+[.)])[ \t]+(?:\[(?P<box>[ xX])\][ \t]+)?(?P<said>.*)")
+
+
+def _points(path, text, notes):
+    """[(line, its words)] of a document's open points: every open `- [ ]` of it or, with <notes>, each in a section of notes, and each
+    plain bullet that opens at the margin there. A point takes along what is indented beneath it."""
+    lineage, kind = _load("lineage"), _load("lineage").kind_of(path)
+    lines = lineage._strip_frontmatter(text).split("\n")
+    above = text.replace("\r\n", "\n").count("\n") + 1 - len(lines)
+    code = lineage._code(kind, lines) if kind else set()
+    among = (lineage._noted(kind, lines, code) if kind else ()) if notes else range(len(lines))
+    out, held = [], None  # held: the point the next line can belong to, by its indent
+    for i, line in enumerate(lines):
+        m = _POINT.match(line) if i in among and i not in code else None
+        at = len(line) - len(line.lstrip())
+        if m and (m["box"] == " " or notes and not m["box"] and not at):
+            held = at
+            out.append([above + i + 1, m["said"]])
+        elif held is None or not line.strip() or at <= held:
+            held = None
+        elif not (m and m["box"]):
+            out[-1][1] += " " + line.strip()
+    return out
+
+
+def asked(specs, name, key, pointers=None, notes=(), asks=()):
+    """What waits for a run of <name> on <key>, in the checkout."""
+    rp, lineage = _load("resume_pointers"), _load("lineage")
+    with open(os.path.join(HERE, "command-namespaces.json"), encoding="utf-8") as fh:
+        family = {command for held in json.load(fh).values() for command in held}
+    found, unread = [], []
+
+    def read(path):
+        try:
+            return lineage._read(specs, os.path.join(specs, path))
+        except (lineage.LineageError, OSError, UnicodeDecodeError):
+            unread.append(path)
+
+    if pointers is not None:
+        folder, legacy = pointers + "/dev-workflows/resume", pointers + "/dev-workflows/resume.md"
+        there = lambda path: os.path.lexists(os.path.join(specs, path))
+        names = sorted(n for n in (os.listdir(os.path.join(specs, folder)) if os.path.isdir(os.path.join(specs, folder)) else ()) if n.endswith(".md"))
+        texts = {n: t for n, t in ((n, read(folder + "/" + n)) for n in names) if t is not None}
+        old = read(legacy) if there(legacy) else None
+        state = rp.classify(texts, old, None)
+        unread += [folder + "/" + n for n in state["unreadable"]]
+        for path, text in [(folder + "/" + n, texts[n]) for n in reversed(state["open"])] + ([(legacy, old)] if state["legacy"] == "open" else []):
+            items, whose = rp.waiting(text)
+            found += [(path, None, x) for x in items if rp.asks(x, name, key, family, whose == key)]
+    for path in [*notes, *asks]:
+        text = read(path) if os.path.lexists(os.path.join(specs, path)) else None
+        if text is not None:
+            own = _fields(text.encode("utf-8")).get("key") == key  # a question that names no key is of the folder its document stands in
+            found += [(path, line, said) for line, said in _points(path, text, path in notes) if path in notes or rp.asks(said, name, key, family, own)]
+    once = {}
+    for path, line, said in found:
+        said = re.sub(r"^[-*+]\s+", "", " ".join(said.split()))
+        once.setdefault(re.sub(r"\s*\(waiting since [^()]*\)", "", said), {"in": path, "line": line, "text": said if len(said) <= DOCS else said[:DOCS - 1] + "\u2026"})
+    items = list(once.values())
+    return {"items": items[:LISTED], "more": max(0, len(items) - LISTED), "unread": unread}
+
+
 class _Parser(argparse.ArgumentParser):
     def error(self, message):
         """Python before 3.12 comes here for an argument that is missing, and would print a usage of its own beside our line."""
@@ -1706,7 +1779,7 @@ def _usage(error):
     said = str(error)
     m = re.match(r"argument (--[a-z-]+)", said) or re.match(r"the following arguments are required: ((?:--[a-z-]+(?:, )?)+)\Z", said)
     return "usage: %s %s" % (m[1], "is missing" if said.startswith("the") else "is given a value it does not take") if m else (
-        "usage: look, first or pending, each with the flags its docstring gives")
+        "usage: look, first, pending or asked, each with the flags its docstring gives")
 
 
 def _path(value):
@@ -1749,8 +1822,15 @@ def _call(argv):
     """What a command line asks for."""
     ap = _Parser(add_help=False, allow_abbrev=False, exit_on_error=False)
     ap.add_argument("--specs", required=True)
-    ap.add_argument("--default-ref", required=True, type=_matching(r"[^-].*"))
-    if argv[:1] == ["first"]:
+    if argv[:1] != ["asked"]:
+        ap.add_argument("--default-ref", required=True, type=_matching(r"[^-].*"))
+    if argv[:1] == ["asked"]:
+        ap.add_argument("--command", required=True, type=_matching(r"/[a-z][a-z0-9-]*"))
+        ap.add_argument("--key", required=True, type=_matching(KEY.pattern))
+        ap.add_argument("--pointers", type=_one_path)
+        for flag in ("notes", "asks"):
+            ap.add_argument("--" + flag, action="append", default=[], type=_one_path)
+    elif argv[:1] == ["first"]:
         ap.add_argument("--key", required=True, type=_matching(KEY.pattern))
         ap.add_argument("--path", required=True, type=_first_path)
         ap.add_argument("--areas", action="store_true")
@@ -1769,13 +1849,18 @@ def _call(argv):
             ap.add_argument("--" + flag, action="append", default=[], type=_path if flag in ("work", "aside") else _one_path)
         ap.add_argument("--answered", action="append", default=[], type=_matching(r"[0-9a-f]{40}(?:[0-9a-f]{24})?"))
     else:
-        raise NotRun("usage: look, first or pending, each with the flags its docstring gives")
+        raise NotRun("usage: look, first, pending or asked, each with the flags its docstring gives")
     try:
         a, more = ap.parse_known_args(argv[1:])
     except (argparse.ArgumentError, SystemExit) as e:
         raise NotRun(_usage(e)) from None
     if more:
-        raise NotRun("usage: look, first or pending, each with the flags its docstring gives")
+        raise NotRun("usage: look, first, pending or asked, each with the flags its docstring gives")
+    if argv[0] == "asked":
+        if not os.path.isdir(a.specs):
+            raise NotRun("SPECS_PATH names no folder")
+        a.pointers = _inside(a.pointers, a.specs) if a.pointers else None
+        a.notes, a.asks = ([p for p in (_inside(p, a.specs) for p in given) if p] for given in (a.notes, a.asks))
     if argv[0] == "first" and a.areas and not a.path.endswith("/ard.md"):
         raise NotRun("usage: --areas goes with an ard.md")
     if argv[0] == "look":
@@ -1794,7 +1879,9 @@ def main(argv):
     try:
         a = _call(argv)
         with _in_time():
-            if argv[0] == "first":
+            if argv[0] == "asked":
+                out = asked(a.specs, a.command[1:], a.key, a.pointers, a.notes, a.asks)
+            elif argv[0] == "first":
                 out = first(a.specs, a.default_ref, a.key, a.path, a.areas)
             elif argv[0] == "pending":
                 paths = [p for p in dict.fromkeys(_inside(p, a.specs) for p in a.path) if p]
@@ -3727,6 +3814,7 @@ def group_calls(lab):
     same([word for word in ("**`read`**", "`print`", "**`not_read`**", "**`docs`**", "`--answered=<commit>`", "*Ending early*", "/first-and-pending.md`", "/ask-and-stop.md`") if word not in texts["SKILL.md"]], [],
          "and the skill of what every run needs, and of the files beside it")
     check("\n## `pending`" in texts["SKILL.md"], "its section `pending`, by which a command tells this skill from an older one", "")
+    check("\n## `asked`" in texts["SKILL.md"] and all("`%s`" % word in texts["SKILL.md"] for word in ("items", "in", "line", "text", "more", "unread")), "and its section `asked`, with each field of that answer", "")
     same([" waiting-versions.py\" %s " % sub in texts["first-and-pending.md"].replace("/scripts/waiting", " waiting") for sub in ("first", "pending")], [True, True], "each call stands in one text")
     copies = ("first", "--specs", r.top, "--default-ref", "main", "--key", "A-1", "--path=specifications/x/ard.md")
     same(r.script(*copies).returncode, 0, "first")
@@ -3743,8 +3831,8 @@ def group_calls(lab):
     wrong("a tip that is no commit", *base, *doc, "--answered=HEAD", says="usage: --answered is given a value it does not take")
     wrong("a stamp that is none", *base, *doc, "--started", "today", says="usage: --started is given a value it does not take")
     wrong("a command that is none", "look", "--specs", r.top, "--default-ref", "main", "--command", "design", "--own", "none", *doc)
-    wrong("an unknown flag", *base, *doc, "--x$(id)", says="usage: look, first or pending, each with the flags its docstring gives")
-    wrong("no subcommand", says="usage: look, first or pending, each with the flags its docstring gives")
+    wrong("an unknown flag", *base, *doc, "--x$(id)", says="usage: look, first, pending or asked, each with the flags its docstring gives")
+    wrong("no subcommand", says="usage: look, first, pending or asked, each with the flags its docstring gives")
     wrong("a path that is none", *base, "--writes", "design", "--doc=x/")
     wrong("a * in a --doc", *base, "--writes", "design", "--doc=x/*/ard.md", says="usage: --doc is given a value it does not take")
     wrong("a * in a file's name", *base, "--writes", "design", "--work=x/*.md", says="usage: --work is given a value it does not take")
@@ -3782,9 +3870,58 @@ def group_calls(lab):
         same(_by(json.loads(done.stdout or b'{"docs": []}')), {"spec/A-1-01-cart": ["specification.md"]}, "a path spelled through a link")
 
 
+def group_asked(lab):
+    """asked: what waits for a run on one Epic, from the pointers, the Epic's notes and the ARD's questions, and nothing else."""
+    r, folder = lab(), P + "/dev-workflows/resume"
+    pointer = lambda title, ahead, *notes, read="none", **more: "# Resume \u2014 %s (pe)\n\n- **Last completed:** /a:b \u2014 done (2026-03-01T10:00Z)\n- **Next step:** %s\n%s- **Read:** %s\n" % (
+        title, ahead, "" if more.get("torn") else "- **Carry-forward decisions:** " + ("none" if not notes else "\n  - " + "\n  - ".join(notes)) + "\n", read)
+    wait = " (waiting since 2026-03-01T09:00Z)"
+    r.write({
+        folder + "/1-a.md": pointer("A-1 / A-1-01", "/product-workflows:update-spec A-1-01, long done"),
+        folder + "/2-b.md": pointer("A-1 / A-1-02", "/dev-workflows:design A-1-02", "A-1-01 has to reject an empty cart", "`/product-workflows:update-spec A-1-01` for the two criteria" + wait,
+                                    "/dev-workflows:design A-1-01 once the specification is merged", "/product-workflows:update-spec A-1-011", "A-1-01-2 is another's", "a decision of nobody's", read="1-a.md"),
+        folder + "/3-c.md": pointer("A-1 / A-1-01", "run /update-spec for the open questions", "/product-workflows:update-spec A-1-01 for the two criteria", read="none"),
+        folder + "/4-d.md": pointer("A-1", "/product-workflows:update-spec A-1-01", torn=True),
+        P + "/dev-workflows/resume.md": pointer("A-1 / A-1-03", "PRD fully processed", "A-1-01: the old file asks too"),
+        EPIC: _doc("epic", "A-1-01", "\n## Scope\n\n- not a note\n\n## Refinement notes\n\n- A-1-02 needs the total\n  in cents ([AC04])\n  - with tax\n\n- [x] settled\n  - under it\n- [ ] which currency?\n"
+                   "\n### Engineering review\n\n- under the notes still\n\n## Engineering review\n\n* what shipped differs\n\n```\n- in a block\n```\n\n## Covers\n\n- [US#1]\n- [ ] a criterion as a box\n"),
+        ARD: _doc("ard", "A-1", "\n- [ ] /product-workflows:update-spec A-1-01 has to cite [AD#2]\n- [ ] /update-spec moves the citations\n- [ ] /product-workflows:epics A-1-01 first\n- [ ] [[A-1-01]] and the retry\n- [x] A-1-01 is done\n- A-1-01 in a plain line\n"),
+    })
+    base = ("asked", "--specs", r.top, "--command", "/update-spec", "--key", "A-1-01")
+    done = r.script(*base, "--pointers=" + P, "--notes=" + EPIC, "--asks=" + ARD, "--asks=" + P + "/ard-none.md")
+    out = json.loads(done.stdout or b"{}")
+    same([(i["in"].split("/")[-1], i["text"]) for i in out.get("items", [])], [
+        ("3-c.md", "run /update-spec for the open questions"), ("3-c.md", "/product-workflows:update-spec A-1-01 for the two criteria"),
+        ("2-b.md", "A-1-01 has to reject an empty cart"), ("2-b.md", "`/product-workflows:update-spec A-1-01` for the two criteria" + wait),
+        ("resume.md", "A-1-01: the old file asks too"),
+        ("epic.md", "A-1-02 needs the total in cents ([AC04]) - with tax"), ("epic.md", "which currency?"), ("epic.md", "under the notes still"), ("epic.md", "what shipped differs"),
+        ("ard.md", "/product-workflows:update-spec A-1-01 has to cite [AD#2]"), ("ard.md", "[[A-1-01]] and the retry")], "what waits, each once, and no other")
+    same((out["more"], out["unread"]), (0, [folder + "/4-d.md"]), "a pointer that cannot be read is named")
+    for item in out["items"]:
+        if item["line"]:
+            with open(os.path.join(r.top, item["in"]), encoding="utf-8") as fh:
+                line = fh.read().split("\n")[item["line"] - 1]
+            check(item["text"].split(" ")[0] in line, "its line in the file", (item, line))
+    same(json.loads(r.script(*base).stdout), {"items": [], "more": 0, "unread": []}, "nowhere to look")
+    r.write({EPIC: _doc("epic", "A-1-01", "\n## Refinement notes\n\n" + "".join("- note %d %s\n" % (n, "x" * 700) for n in range(45))).replace("\n", "\r\n")})
+    out = json.loads(r.script(*base, "--notes=" + EPIC).stdout)
+    same((len(out["items"]), out["more"], {len(i["text"]) for i in out["items"]}), (LISTED, 5, {DOCS}), "no more than an answer holds, and a file with CRLF")
+    same([i["text"] for i in json.loads(r.script(*base[:-1], "A-1", "--asks=" + ARD).stdout)["items"]], ["/update-spec moves the citations"], "a question that names no key is of the folder's own")
+    os.unlink(os.path.join(r.top, EPIC))
+    os.symlink("prd.md", os.path.join(r.top, EPIC))
+    same(json.loads(r.script(*base, "--notes=" + EPIC).stdout)["unread"], [EPIC], "nothing is read through a link")
+    for args, said in (((*base[:-1], "a-1"), "--key is given a value it does not take"), ((*base[:3], *base[5:]), "--command is missing"), (("asked", "--specs", r.top + "/none", *base[3:]), None)):
+        done = r.script(*args)
+        check(done.returncode == 2 and not done.stdout and (said or "names no folder") in done.stderr.decode(), "refused: %s" % (said or "no folder"), done)
+    rp, family = _load("resume_pointers"), {"update-spec", "design"}
+    for item, want in (("/update-spec A-1-01", True), ("/product-workflows:update-spec `A-1-01`", True), ("/update-spec A-1-02 and A-1-01", False), ("/update-spec for A-1-01", True), ("/update-spec", False),
+                       ("/design A-1-01, then /update-spec A-1-01", True), ("/design A-1-01", False), ("see x/update-spec A-1-01", True), ("/update-specs A-1-01", True), ("A-1-01", True), ("nothing", False)):
+        same(rp.asks(item, "update-spec", "A-1-01", family), want, "asks: " + item)
+
+
 # Each group_ of this file, the longest first: they run side by side.
 GROUPS = (group_first, group_states, group_clones, group_calls, group_unpushed, group_merged, group_route, group_pending, group_records, group_reads, group_landed, group_odd_names, group_changes, group_bounds, group_first_ard, group_named_once,
-          group_gates, group_record, group_notes)
+          group_gates, group_record, group_notes, group_asked)
 AT_MOST = 4  # groups side by side
 
 

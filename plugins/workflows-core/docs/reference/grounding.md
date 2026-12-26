@@ -19,7 +19,7 @@ The status lines are printed in the command's configure or plan step; the off sw
 ## Shipped product docs
 
 - **Feeds:** what the product already does and how the published docs say it — challenges such as "already documented", a terminology mismatch or a contradiction. The grill ranks them in `/idea`, `/create-prd`, `/update-prd`, `/create-ard`, `/specify`, `/update-spec` and `/brd-intake`; the writer gets them as background in `/epics` and `/release-notes`; `/prd-ground` reads them as the lead's context. Agent: `docs-grounder`.
-- **Turned on by:** `$DOCS_PATH`, default `/workspace/docs`, when it is a readable directory with at least one markdown file (`.md`, `.mdx` or `.markdown`); `--docs <path>` points a run at another root. Retrieval uses a `qmd` index where one covers the root, and takes the pages of this root alone from it, whatever else your index holds; else keyword search.
+- **Turned on by:** `$DOCS_PATH`, default `/workspace/docs`, when it is a readable directory with at least one markdown file (`.md`, `.mdx` or `.markdown`) and is not your specs repository or a folder in it; `--docs <path>` points a run at another root. Retrieval uses a `qmd` index where one covers the root, and takes the pages of this root alone from it, whatever else your index holds; else keyword search.
 - **Status line:** `docs grounding: ON <root> (retrieval: …)` or `docs grounding: OFF (<reason>)`.
 - **Off switch:** `--no-docs`.
 - **Not used by** `/document`, which treats `$DOCS_PATH` only as a hint for which docs repository to write, nor by `/brd-split`.

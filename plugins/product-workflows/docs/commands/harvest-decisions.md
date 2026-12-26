@@ -53,7 +53,7 @@ flowchart TD
 
 ## Gates
 
-No reviewer and no model: the script is deterministic, and its self-test runs in CI. Two prompts — `Apply / Cancel` on the plan, then the usual commit-and-pull-request choice for a `kb/harvest-<date>` branch.
+No reviewer and no model: the script is deterministic, and its self-test runs in CI. Two prompts — `Apply / Cancel` on the plan, then the usual commit-and-pull-request choice for a `kb/harvest-<date>` branch — and a third before the commit, where the lines it adds hold what looks like a secret.
 
 ## Example
 
@@ -72,7 +72,7 @@ It asks no next-step question. The report ends with the steps that follow, also 
 2. Run [`/promote-decisions`](promote-decisions.md) in the architecture repository: it proposes the decisions worth an ADR.
 3. Run [`/apply-decisions`](apply-decisions.md) there: it carries what is decided into the chapters.
 
-After you merge the harvest's pull request, `/workflows-core:after-merge`, which the run names once it has pushed, checks the merge, brings the specs checkout back to its default branch, deletes the merged branch and names those two commands.
+What looks like a secret in the lines the commit adds is asked about first: see *A question about what a commit adds* on `workflows-core`'s Environment reference page. After you merge the harvest's pull request, `/workflows-core:after-merge`, which the run names once it has pushed, checks the merge, brings the specs checkout back to its default branch, deletes the merged branch and names those two commands.
 
 A project with no architecture repository yet gets one from [`/init-architecture`](init-architecture.md).
 

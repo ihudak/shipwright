@@ -5,6 +5,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.16.0] — 2026-12-27
+
+**`/scan` leaves your checkout as it is, and says where a requirement asks for the very thing a finding objects to.** Real runs showed the need. Update `workflows-core` 1.190.0, `product-workflows` 3.129.0, `dev-workflows` 4.91.0, `docs-workflows` 1.73.0 and `security-workflows` 0.16.0 together, then restart Claude Code. No session was run with it.
+
+### Changed
+
+- **`/scan` offers a separate working copy where the Epic's branch is not checked out**, so that your checkout stays as it is, with uncommitted changes in it too.
+- With one to four findings to decide, you are asked about each at once.
+- The next step names the PRD's other Epics only where they are built and not merged, and `/workflows-core:epic-report` for the rest.
+- The documentation and instructions agents run only where there is a page or a `CLAUDE.md` for them.
+
+### Fixed
+
+- **`/scan`, run with a key, says on a finding's row which requirement or design line asks for what the finding objects to**, and names the run that changes it before `/fix`.
+- A scan of an Epic names the findings raised for other units that it did not judge.
+- On Python 3.9 and 3.10, with a recent git, `/scan` did not see a fix that was merged by squash with its time in UTC, and listed the finding as one it cannot check. It proposes to close it now.
+- On Python 3.9 and 3.10, with a recent git, `/scan` did not see a fix that was merged by squash with its time in UTC, and listed the finding as one it cannot check. It proposes to close it now.
+
 ## [0.15.14] — 2026-12-26
 
 ### Changed

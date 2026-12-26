@@ -229,8 +229,8 @@ contract document — in the fields its caller's register format names.
 
 **A held `[C]` is never answered by the delivery team.** Where a delivery-team answer determines
 what the team would propose, the `[C]` becomes a **proposal** — "we propose X, because `[VD#m]`;
-confirm or correct" — which the customer meets in a table (§13). Where the question was the
-delivery team's to decide all along, it is re-tagged to `[V]` under
+confirm or correct" — which the customer meets in a table (§13). Where that answer, or a delivery-team
+decision on file, shows that the question was the delivery team's to decide all along, it is re-tagged to `[V]` under
 `product-workflows:interview-tagging` §3, its cause recorded, and then applied like any `[V]`.
 Nothing but a customer answer confirmed at `/brd-reconcile` becomes a `[CD#n]`.
 
@@ -291,6 +291,9 @@ the queue and is asked singly.
 At the end of every sitting, before the sitting's answers are written to the caller's record, the
 run shows what the sitting closed without asking it singly (`sitting-list`, §12):
 
+- each question held for the customer until now that a decision of the team closed — first, apart from the
+  rest, and in a question of its own with no option marked, since only a person can say that it is not the
+  customer's;
 - every answer applied in it — the question, the derived answer, what it follows — **grouped by the
   answer it follows**, so that one answer misread shows as one group;
 - the merges and the drops made, each with its reason;
@@ -298,7 +301,7 @@ run shows what the sitting closed without asking it singly (`sitting-list`, §12
 
 It asks **once**: all correct, or name the ones — or a whole group — to reopen. A reopened question
 is open in the registry again, and so is every answer applied from its decision, in turn; a question
-its answer narrowed or re-tagged goes back to how it stood — save a re-tagged one the person has
+its answer narrowed or re-tagged goes back to how it stood, one held for the customer to the customer — save a re-tagged one the person has
 answered since, whose answer stands — and one closed since in the narrowed words is reopened too; an
 undone merge or drop reopens the question it closed. **A question the person names to reopen here,
 one closed in narrowed words that is reopened with it, or an exception named to a table (§9), is put singly in its turn**: for the rest of the run no later plan
@@ -344,7 +347,7 @@ its contract, and this section maps it to the rules above.
 | `add` | adds questions, strategic ones (`strategic`, `covers`) among them | §7 |
 | `merge` | closes questions as merged into another, with the reason | §5 |
 | `drop` | closes a question as dropped, with the reason | §2, §7 |
-| `record` | one event: `answered`, `applied`, `table`, `deferred` or `auto` closes the question; `narrowed`, `proposed` or `retagged` leaves it open | §4, §8, §9 |
+| `record` | one event: `answered`, `applied`, `table`, `deferred` or `auto` closes the question; `narrowed`, `proposed` or `retagged` leaves it open; a question marked `customer_only` is never re-tagged | §4, §8, §9 |
 | `reopen` | `--qid`, one question; `--follows <decision-id>`, every one applied from that decision, transitively | §8, §10 |
 | `carry` | marks an open `[C]` carried, where a package carried it after it entered the registry | §1, §8 |
 | `rank` | sets the rank of each open, uncarried question named, from the planner's plan | §6, §7 |

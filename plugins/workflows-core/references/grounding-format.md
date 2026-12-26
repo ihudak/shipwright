@@ -422,7 +422,7 @@ Exactly six:
 | Verdict | Meaning |
 |---|---|
 | `CONFIRMED` | The premise holds, with evidence |
-| `AMENDED` | Partly true; the finding states the correction |
+| `AMENDED` | Partly true, or about a surface the commit does not have (below); the finding states the correction |
 | `REWRITTEN` | The premise is materially wrong; the finding replaces it |
 | `FALSE-FRIEND` | A name, field or constant appears to support the premise and does not |
 | `NOT-PROVABLE` | Cannot be established from the repository — a valid, final answer |
@@ -447,10 +447,9 @@ searched, and why it fell short of settling the claim.
 
 ### Why `FALSE-FRIEND` earns its own verdict
 
-An absent mechanism is easy to be honest about — nothing is there, so the finding says
-`NOT-PROVABLE` or `REWRITTEN` (or `AMENDED`, for a rule that only restricts a surface the commit
-lacks — *A rule about a surface the commit does not have*, below) and a careful reader keeps looking
-if they need to. A
+An absent mechanism is easy to be honest about — nothing is there, so the finding says so, `AMENDED`
+with its correction or `NOT-PROVABLE` (*A rule about a surface the commit does not have*, below), and a
+careful reader keeps looking if they need to. A
 **plausibly-named** constant, column, or field is more dangerous than an absent one, because it
 gives the reader a place to stop. A configuration key called `AUTO_APPROVE_THRESHOLD` reads as
 though it supports a BRD premise about automatic approval; if it is in fact unused, or gates an
@@ -501,24 +500,32 @@ re-derivation that both read the line showing the gap can both cite the guard.
 
 ### A rule about a surface the commit does not have
 
-**A premise that restricts or conditions a surface without asserting that the surface exists is
-`AMENDED` where the pinned commit has no such surface**, with the correction `the surface does not
-exist at <commit>; the rule is a requirement on new work`. "A not-for-sale book is never suggested",
-ground against a commit with no suggestions feature, is the case: nothing violates it, so it is not
-materially wrong, and nothing enforces it, so it is not `CONFIRMED`; it is true only vacuously,
-which is the partial truth `AMENDED` records.
+**A premise about a surface the pinned commit does not have is `AMENDED`, whatever the premise says of
+that surface** — that it is there, how it behaves, what it must never do — with the correction `the
+surface does not exist at <commit>; the rule is a requirement on new work`. The surface is the thing the
+premise is about: a screen, a list, a job, an endpoint, a field — and where it is about a part of
+something, the part: a checkout that is there and shows no discount line lacks the surface of a premise
+about that line. A rule that is missing on something that is there is no missing part: a login that checks
+no password length has the login, and the claim goes by *A claim that restricts a value*. "A not-for-sale book is never
+suggested", ground against a commit with no suggestions, and "The nightly export runs at 02:00 UTC",
+ground against one with no export, are both the case: nothing there meets the rule, nothing there breaks
+it, and it binds what is still to be built.
 
-Two limits hold it in place:
+**Two questions settle the verdict, in this order, in a front end as in a service:**
 
-- **The absence is an absence claim and owes §2.2's control.** Where the control fires, the verdict
-  is `AMENDED` as above; where it fails, the search was never shown to work, and the verdict is
-  `NOT-PROVABLE` with the failed control recorded, exactly as §2.2 says for any absence.
-- **A premise that asserts the surface exists is not this case.** "The nightly export runs at 02:00
-  UTC", ground against a commit with no export, states that something is there, and it is not: that
-  premise is materially wrong and stays `REWRITTEN`. The test is the premise's own verb — one that
-  says how a surface behaves where it occurs restricts it; one that says it occurs asserts it.
+1. **Does this commit have the surface?** Where it does not, this subsection gives the verdict — save
+   that a name there which looks like the surface and is not makes it `FALSE-FRIEND` — and nothing else
+   is asked: not how the premise is worded, and not which system decides the behaviour.
+2. **Only where it does: does this repository hold the code that decides the behaviour?** Where that is
+   a service it calls or a store another system writes, the verdict is `NOT-PROVABLE`. Where this
+   repository holds it, the premise is judged as any other is, `REWRITTEN` where the surface is there
+   and works otherwise than the premise says.
 
-**Choosing the control's case.** The control on the surface's absence, whether the premise restricts the surface or asserts it, is the same search pointed at a surface of the same kind as the absent one — the sort of thing the premise is about: a list shown to a user for a suggestion list, a scheduled job for an export, an endpoint for an API call. Its case is chosen in this order, so that a grounder and a blind re-derivation, choosing apart, each reach a case that is present wherever the commit has one:
+**The absence is an absence claim and owes §2.2's control.** Where the control fires, the verdict is
+`AMENDED` as above; where it fails, the search was never shown to work, and the verdict is `NOT-PROVABLE`
+with the failed control recorded, exactly as §2.2 says for any absence.
+
+**Choosing the control's case.** The control on the surface's absence is the same search pointed at a surface of the same kind as the absent one — the sort of thing the premise is about: a list shown to a user for a suggestion list, a scheduled job for an export, an endpoint for an API call. Its case is chosen in this order, so that a grounder and a blind re-derivation, choosing apart, each reach a case that is present wherever the commit has one:
 
 1. a surface of that kind the claim's own text names, where this commit has it — "never suggested or shown in search results" names the search results;
 2. otherwise, the first surface of that kind that a search of this commit for the kind itself finds — for its ordinary names and for the construct the code uses for it, a route table for an endpoint, a scheduler's registration for a job — taken in the order `git grep -n` prints its matches, path then line, and read to confirm it is a surface of that kind before it is used.
@@ -527,9 +534,11 @@ Which case of the kind is chosen does not move the verdict; whether the commit h
 
 **A commit that holds nothing of the surface's kind at all is a case of its own.** A rule about a screen, ground against a repository that holds only database migrations, leaves the control no case to point at: the search for the kind finds none, so the search for this surface was never shown able to find one. The verdict is `NOT-PROVABLE`, its control recording the search for the kind and that no surface of that kind exists at this commit, ending `— no match` as a failed control does (§2.2). That keeps it apart from this subsection's rule, where the commit builds surfaces of that kind but not this one, the control fires and the surface's absence is settled: here this repository is not where surfaces of that kind live, and the finding says that much and no more. It is `NOT-PROVABLE` because its control could not fire, never on the ground that the rule is about another system.
 
-**Where a run grounds several repositories, each finding answers for its own commit, and the rule applies in each unchanged.** A claim is ground once per repository, and the surface its premise is about may live in one repository of the run and not in another. The second worked example is that case: "A not-for-sale book is never suggested", ground against a run's storefront, which builds suggestions, and its back office, which builds none. In the back office the search for a suggestion surface finds none, and the same search pointed at a surface of the same kind that the back office does build — its catalogue listing — finds that one, so the control fires and the finding is `AMENDED`, with the correction above; the storefront's own finding on the same requirement says whether the rule holds where suggestions are built. **The back office's finding is never `NOT-PROVABLE` on the ground that the rule is about another system**, or that the surface could live in a repository this one does not contain. That ground says nothing about the search, which the fired control has shown sees surfaces of this kind here, so a `NOT-PROVABLE` resting on it would say the repository cannot settle what it has settled: that the surface is not at this commit. A premise that asserts the surface exists is `REWRITTEN` there, on the same terms. The correction speaks for this commit alone — the rule binds new work here, should the surface be built here — and names no other repository: the finding rests on this repository's search alone, so it holds no evidence of where the surface lives, and the finding of the repository that has the surface is the record of that. `NOT-PROVABLE` stays the verdict on its own grounds: a control that fails — a commit with nothing of the surface's kind, which leaves it no case, among them — or a repository that holds the surface while the behaviour the claim describes is decided by code it does not contain — a service it calls, a store another system writes.
+**Where a run grounds several repositories, each finding answers for its own commit, and the rule applies in each unchanged.** "A not-for-sale book is never suggested", ground against a run's storefront, which builds suggestions, and its back office, which builds none, is `AMENDED` in the back office: the search for a suggestion surface finds none there, and the same search pointed at a surface of that kind the back office does build — its catalogue listing — fires. The storefront's own finding says whether the rule holds where suggestions are built. The back office's correction speaks for its own commit alone and names no other repository, since its search holds no evidence of where the surface lives; and it is never `NOT-PROVABLE` on the ground that the rule is about another system, which the first question above has already passed over.
 
-The worked pairs are the reason for this subsection. Of four such restricting premises on one live run, the grounder classed all four `AMENDED` while the blind re-derivation classed two `AMENDED` and two `REWRITTEN`, and §8's `contradict` branch rewrote the two — so one corpus carried two verdicts for one shape of premise, decided by which side ran last. On another, one slice ground against seven repositories, the two sides split wherever the surface lived in another repository of the run, one writing `AMENDED` and the other `NOT-PROVABLE` — *this repository is not the system the rule is about* — and the same branch rewrote several hundred findings, most of that slice's contradicts. `code-grounder` and `grounding-verifier` both apply this rule as written here, the order the control's case is chosen in and the several-repository case included, so the two sides read the rule alike rather than racing on it.
+**An absence finding, and the two verdicts one can carry on file.** An **absence finding** is a `[CG#n]` reading `AMENDED` or `REWRITTEN` that records, in its correction, `evidence`, `control` or `notes`, that its commit lacks the surface its premise is about. It is known by that text, never by its verdict alone. Every one written by this rule reads `AMENDED`. **One on file from an earlier release can read `REWRITTEN`**: a premise that asserted the surface took that verdict then, by a test of the premise's verb on which a grounder and a blind re-derivation kept parting. It stands as it was written, and a reader takes the two alike: **two absence findings on one claim at one commit, or on it before and after a re-grounding, carry the same verdict, whichever of the two words each reads.** So no comparison, test or count tells them apart, no finding is rewritten or superseded for that difference alone, and no decision is reopened for it. `REWRITTEN` on a finding that shows the surface present keeps its own meaning.
+
+`code-grounder` and `grounding-verifier` both apply this subsection as written here, so the two sides read the rule alike.
 
 ## 4. Baseline integrity
 
@@ -767,7 +776,7 @@ inventory. A PRD folder on the `/idea` route holds one whenever an image that id
 asked for yet, which `/prd-ground` settles the moment an operator invokes it.
 
 **Two commands WRITE a frame set's index, and §6.2 is the one format both write.** `/idea` Phase 4.5
-copies the images it actually read into `<PRD-folder>/design/idea-sources/` and indexes that set;
+copies the images it had read, or could not make out, into `<PRD-folder>/design/idea-sources/` and indexes that set;
 `/frames` (re)builds the index of **every** `design/*/` set of one resolved folder, whatever kind of
 folder that is. **Writing images into a set without its index was never an option**: the paragraph
 above makes a missing index a refusal, so images dropped into a frame set with no index would
@@ -831,6 +840,16 @@ Every frame this set holds. The set accumulates across runs and across commands,
 |---|---|---|
 | `toggle-01.png` | `attachments/dark-mode.md` | <the description, verbatim> |
 ```
+
+**Below the table can stand `## Notes on the export`**, one `- ` line for each thing the describing agent
+noticed about the pictures as an export: the frames it is about, each in backticks, a colon, and the note,
+or `The whole set: ` and the note. It is there for whoever exported the set, and for a
+reader of the set, who takes it as a hint and never as evidence, as a description is. `/frames` writes it;
+every writer keeps it, and drops a line once a frame it names is gone or has been exported again, one on the whole set once every frame was. Whatever
+else a person wrote above or below the table stays as it is.
+
+**`/frames` writes the file with `${CLAUDE_PLUGIN_ROOT}/scripts/frame-pictures.py index`**, which carries out
+the steps below for one set and prints what it did.
 
 **The paragraph under the heading is one line, and a writer copies it as one line.** An index is an
 artifact a person reads, so `workflows-core:prose-formatting` governs it — never hard-wrap prose —
@@ -908,7 +927,7 @@ Every writer runs exactly these steps, **after** whatever files it was going to 
    first is that reason read forwards**: a row whose description is step 4's literal `_no description on
    record_` holds no description to preserve, so a writer that *can* obtain one replaces that row
    instead of preserving it. A writer that cannot leaves it exactly as it stands. Without this
-   exception the placeholder would be permanent, and step 4 would convert every cap into a frame
+   exception the placeholder would be permanent, and step 4 would make of every frame left for later one
    nothing could ever describe.
 
    **The first exception is keyed on that one literal, and step 4's other placeholder is deliberately
@@ -916,7 +935,7 @@ Every writer runs exactly these steps, **after** whatever files it was going to 
    failed, not a run that never looked, so it is preserved like any real description and does **not**
    rejoin the describe set. Retrying it costs one read per run to reproduce the identical failure,
    forever, while consuming budget a frame that could succeed would have used — and it never
-   converges, which is the property the cap's own recoverability argument rests on. A live run met
+   converges, which is what leaving a frame for a later run rests on. A live run met
    exactly this: three oversized exports returned to the describe set on every future run, with
    nothing about the set having changed.
 
@@ -937,17 +956,16 @@ Every writer runs exactly these steps, **after** whatever files it was going to 
    writer's answer is recorded.
 4. **A frame in the listing the run accounts for in no way still gets a row** — `—` in `Linked from`,
    and one of **two** literals in the last column. Something the run cannot speak for put that frame in
-   the set, or a cap or a failed read stopped the run from looking at it. Omitting it would rebuild the
+   the set, or a person's answer or a failed read kept the run from looking at it. Omitting it would rebuild the
    exact defect this contract exists to prevent, and inventing a description for it is the inference
    §6.1 forbids. **Report it**, with the run's reason where it has one, so the operator knows a re-run
    has work left.
 
    Which literal is decided by **whether a re-run would do anything different**, and nothing else:
 
-   - **`_no description on record_`** — the run **never looked at this file**: the cap bit before it,
+   - **`_no description on record_`** — the run **never looked at this file**: it was left for a later run,
      the frame is accounted for nowhere, the describing agent failed for the whole set rather than for
-     this file, or it rejected the *entry* without ever opening the file. A re-run reaches it with a
-     fresh budget, so step 2's first exception puts it back in the describe set and the set converges.
+     this file, or it rejected the *entry* without ever opening the file. A re-run reaches it, so step 2's first exception puts it back in the describe set and the set converges.
    - **`_could not be read: <reason>_`** — the describing agent **opened this file, or tried to, and
      could not read it**. Nothing about a re-run changes that, so step 2 preserves the row and the
      frame is not retried. The reason goes inside the literal because it is the operator's whole
@@ -967,8 +985,9 @@ Every writer runs exactly these steps, **after** whatever files it was going to 
    git, which step 2's second exception asks, never held it.
 5. **A row whose image is no longer in the listing is dropped**, and reported. The index states what the
    set holds, and a row naming a frame that is not there is a promise `design-grounder` would resolve to
-   nothing. Nothing is restored and nothing is re-copied: this step reconciles an index with a directory,
-   it never manages the directory.
+   nothing. Where a file of that name stands elsewhere in the folder that holds `design/`, the report says
+   where, so that a frame somebody moved is told from one that is lost. Nothing is restored and nothing is
+   re-copied: this step reconciles an index with a directory, it never manages the directory.
 6. **Write the index whenever that listing is non-empty** — not only when the run added something. A
    re-run that added nothing writes it too, and, with every row preserved and none appended, writes back
    exactly the file that was there, save a `Linked from` that held an absolute path. Where the listing is empty, or the directory does not exist, **write
@@ -976,7 +995,7 @@ Every writer runs exactly these steps, **after** whatever files it was going to 
    `design/<frame-set>/` is a directory `design-grounder` would open for nothing.
 
 **The index is written whole or not at all.** Steps 1–5 resolve every row before step 6 writes the file
-once, so a run stopped by a cap, an unreadable frame, or an image nothing could describe still leaves a
+once, so a run cut short, an unreadable frame, or an image nothing could describe still leaves a
 **valid and complete** index — every frame in the listing carries a row — rather than a half-written
 one. What such a run leaves behind is step 4's placeholder and a report saying so; step 2's first
 exception is what lets the next run finish the job for the frames a re-run can actually reach, and step 4's second
@@ -987,13 +1006,13 @@ never finish.
 
 | Writer | The frames it accounts for | Where a new row's description comes from |
 |---|---|---|
-| `/idea` | each image it copied into `design/idea-sources/` this run | `idea-reader`'s per-image `description` — `figure-reader`'s `depicts` sentence for that image |
+| `/idea` | each image it copied into `design/idea-sources/` this run | `idea-reader`'s per-image `description` — `figure-reader`'s `depicts` sentence for that image; for one nobody could read, step 4's second literal |
 | `/frames` | each frame `frame-describer` read for the set this run | that agent's per-frame `description` |
 
-Neither invents one. An image `/idea` never had transcribed is not copied, so it reaches step 4
+Neither invents one. An image `/idea` never sent to its reader is not copied, so it reaches step 4
 only as a copy an earlier run or a person left in the set **without a row** — one with a row is
 preserved at step 2 — and this run accounts for that copy nowhere; a frame `/frames` could not
-describe, or did not reach before its cap bit, is accounted for nowhere either. Both land on step 4,
+describe, or was told to leave for a later run, is accounted for nowhere either. Both land on step 4,
 and both are reported.
 
 ### 6.3 The four reconciliation classes
@@ -1134,7 +1153,7 @@ its notes record why rather than either comparison's argument.
 
 **The two verdicts decide the outcome, never its label.** The verifier returns its own re-derived
 verdict alongside every outcome, `agree` included. Where the two are the same, `NOT-PROVABLE` on both
-sides included, the outcome is `agree`, or `extend` where evidence is added; where the re-derived one
+sides included, and two absence findings whichever of `AMENDED` and `REWRITTEN` each reads (§3), the outcome is `agree`, or `extend` where evidence is added; where the re-derived one
 is `NOT-PROVABLE` and the finding's another, it is `unprovable`, since the verifier's own search
 settled nothing, which is not the finding being wrong; any other difference is `contradict`. Where a
 return's label says otherwise, the caller **normalises it** to what the verdicts give, recorded, never

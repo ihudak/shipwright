@@ -9,7 +9,8 @@ what the index built from these descriptions must contain. Follow that reference
 here.
 
 Look at each frame this agent is handed and say what it shows. The caller — `/frames` — dispatches
-this agent once per frame set, with the frames that set's index cannot already account for.
+this agent with at most 40 frames of one frame set, which that set's index cannot already account for,
+and as often as the set needs.
 
 **Distinction from `design-grounder`.** That agent reconciles a frame set against a BRD's
 requirements, or a PRD's own, and emits `[DG#n]` findings. **This agent reconciles nothing and emits no finding.** It
@@ -33,8 +34,7 @@ frames:                      # the frames to describe, by basename, in the order
 
 **Refuse to run without `frame_set_dir` or with an empty `frames` list.** Return
 `status: INPUT_MISSING` naming exactly what was absent. Never enumerate a directory to find
-something to describe: the caller decides which frames this run looks at, because the caller owns
-the cap.
+something to describe: the caller decides which frames this agent looks at, and how many.
 
 **`frames` is the whole of what this agent may open.** A basename not in that list is not read even
 if it sits in the same directory, and a path outside `frame_set_dir` is not read at all — an entry
@@ -48,8 +48,8 @@ containing a path separator is rejected as `not_a_frame` rather than resolved.
 2. **For each entry of `frames`, in order:** resolve it against `frame_set_dir` and read the image.
    An `.svg` is an image and arrives as text: its `<text>` elements are the labels you name, and its
    drawing is what you describe. Where its text is drawn as paths, so that you cannot tell what the
-   screen says, return it `read: false`, `reason: unreadable`, and say in `notes`
-   `<basename>: its text is drawn as paths — export it as .png`.
+   screen says, return it `read: false`, `reason: unreadable`, with a note on it:
+   `its text is drawn as paths — export it as .png`.
 
 3. **Describe what the frame actually shows**, in one to three sentences:
    - what it depicts — the screen, report, dialog, email, or state;
@@ -77,18 +77,20 @@ containing a path separator is rejected as `not_a_frame` rather than resolved.
 
 ## Output
 
-```yaml
-status: OK | INPUT_MISSING | FRAME_SET_MISSING
-frame_set_dir: <absolute path as received>
-frames:
-  - frame:       <basename, exactly as received>
-    read:        true | false
-    description: <one to three sentences — present only when read: true>
-    reason:      missing | not_an_image | unreadable | not_a_frame   # only when read: false
-notes: |
-  <anything the caller should know — a frame whose content is illegible at the resolution supplied,
-  a set whose frames are plainly several unrelated exports, or nothing>
+One JSON object, which a program of the caller's reads and writes into the index:
+
+```json
+{"status": "OK",
+ "frame_set_dir": "<absolute path as received>",
+ "frames": [{"frame": "<basename, exactly as received>", "read": true, "description": "<one to three sentences>"},
+            {"frame": "<basename, exactly as received>", "read": false, "reason": "missing | not_an_image | unreadable | not_a_frame"}],
+ "notes": [{"frames": ["<each basename the note is about; none where it is about the whole set>"], "note": "<one or two sentences>"}]}
 ```
+
+`status` is `OK`, `INPUT_MISSING` or `FRAME_SET_MISSING`. `notes` says what whoever exported the set should
+know, and the index keeps it: a picture that stands in the set twice, one that is cut off, content too
+small to read, a set that is plainly several unrelated exports. `[]` where there is nothing. A note states what is seen, never what should be drawn
+instead. Write each text as plain words, with no HTML entity: `&`, never `&amp;`.
 
 - `status: OK` — every entry was attempted, including a run where every one of them failed to read.
 - `status: INPUT_MISSING` — `frame_set_dir` was absent or `frames` was empty; nothing was read.
@@ -97,8 +99,8 @@ notes: |
 ## Hard rules
 
 - NEVER edit, create, or delete anything under `frame_set_dir`, or anywhere else. This agent reads.
-- NEVER read a file that is not in the `frames` list the caller supplied. The cap lives in the
-  caller, and an agent that enumerated the directory itself would defeat it.
+- NEVER read a file that is not in the `frames` list the caller supplied. How many
+  one agent takes is the caller's to say, and one that enumerated the directory itself would defeat it.
 - NEVER infer a description from a filename, from an index row, or from a sibling frame. A frame
   this agent did not look at has no description, and `read: false` is the honest answer.
 - NEVER emit a finding, a verdict, an id of any kind, or a citation to a requirement or a commit.

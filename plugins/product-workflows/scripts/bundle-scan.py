@@ -108,8 +108,8 @@ home-paths: the home-path tokens of the files the list names, read whole in any 
 link-test: for each path of the list, in its order, whether a link that resolves to it leads to a file. The first is
 the document the walk began from. "file": a regular file that can be read, reached through no symbolic link below the
 deepest folder its path shares with that document's own directory. "link": the file, or a folder on that part of its
-path, is a symbolic link. "none": nothing is there, it is no regular file, it cannot be opened, or the path holds a
-line break. Each name is tested without following it, then opened inside the folder opened before it, so a link put
+path, is a symbolic link. "pointer": the file is a git-lfs pointer, so what it stands for is not in this clone.
+"none": nothing is there, it is no regular file, it cannot be opened, or the path holds a line break. Each name is tested without following it, then opened inside the folder opened before it, so a link put
 there meanwhile is refused too. Prints {"answers": ["1 file", "2 link", ...]}, each entry's place in the list with its word.
 
 data-links: for each file of the list, each data: text in it, with its line and the short form a walk records it in.
@@ -826,7 +826,7 @@ def _list(path):
 
 
 def _leads_to(path, top):
-    """"file", "link" or "none": what a link that resolves to <path> leads to, in a walk begun in the folder <top>."""
+    """"file", "link", "pointer" or "none": what a link that resolves to <path> leads to, in a walk begun in the folder <top>."""
     if "\n" in path or "\0" in path:
         return "none"
     path, top = os.path.abspath(path), os.path.abspath(top)
@@ -842,7 +842,9 @@ def _leads_to(path, top):
             below = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | more, dir_fd=fd)
             os.close(fd)
             fd = below
-        return "file" if parts and stat.S_ISREG(os.fstat(fd).st_mode) else "none"
+        if not parts or not stat.S_ISREG(os.fstat(fd).st_mode):
+            return "none"
+        return "pointer" if _lfs_oid(os.read(fd, 1024)) else "file"
     except (OSError, ValueError):
         return "none"
     finally:
@@ -3803,7 +3805,9 @@ def lists_selftest(check):
         for folder in (sub, out):
             os.makedirs(folder)
         for p, data in ((doc, b"x\n![a](data:image/png;base64,QUJD) and [b](<data:text/plain,a>)\n"), (os.path.join(sub, "a page.md"), b"y"),
-                        (os.path.join(out, "far.md"), b"far"), (os.path.join(sub, "two\nlines.md"), b"z")):
+                        (os.path.join(out, "far.md"), b"far"), (os.path.join(sub, "two\nlines.md"), b"z"),
+                        (os.path.join(sub, "shot.png"), LFS_LINE + b"\noid sha256:" + b"a" * 64 + b"\nsize 9\n"),
+                        (os.path.join(sub, "about.md"), LFS_LINE + b"\nis how such a file opens\n")):
             with open(p, "wb") as f:
                 f.write(data)
         os.symlink(os.path.join(out, "far.md"), os.path.join(sub, "linked.md"))
@@ -3821,10 +3825,11 @@ def lists_selftest(check):
 
         paths = [doc, os.path.join(sub, "a page.md"), os.path.join(sub, "linked.md"), os.path.join(d, "in", "folder", "far.md"),
                  os.path.join(sub, "gone.md"), sub, os.path.join(out, "far.md"), os.path.join(d, "in", "sub", "..", "doc.md"),
-                 os.path.join(sub, "two\nlines.md"), os.path.join(sub, "nul\0.md")]
+                 os.path.join(sub, "two\nlines.md"), os.path.join(sub, "nul\0.md"), os.path.join(sub, "shot.png"), os.path.join(sub, "about.md")]
         code, r, err = call("link-test", paths)
         check("lists: link-test answers for each path of one list, with its place there, the starting document first (%r, %r)" % (r, err),
-              code == 0 and r == {"answers": ["1 file", "2 file", "3 link", "4 link", "5 none", "6 none", "7 file", "8 file", "9 none", "10 none"]})
+              code == 0 and r == {"answers": ["1 file", "2 file", "3 link", "4 link", "5 none", "6 none", "7 file", "8 file", "9 none", "10 none",
+                                               "11 pointer", "12 file"]})
         code, r, _ = call("link-test", [doc])
         check("lists: the starting document alone", code == 0 and r == {"answers": ["1 file"]})
         code, r, _ = call("link-test", [os.path.join(sub, "linked.md"), doc])

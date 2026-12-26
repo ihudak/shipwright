@@ -1,6 +1,6 @@
 # Environment reference
 
-[Getting started](../getting-started.md) says what each variable is *for* and what to export before your first run. This page says what each variable **is** — its default, where that default comes from, what happens when it is unset, what happens when it points somewhere the plugin cannot read or write, and the directory layout it expects underneath it. This page documents seven user-settable variables, each below: the plugin reads four of its own, adds an option to two of your build tools', `$GRADLE_OPTS` and `$MAVEN_OPTS`, and documents `$DOCS_PATH` only because its git finish says it never touches it. One more setting it reads is yours to set, and the companion `workflows-core` plugin documents it on its own environment page, not this one: `WORKFLOWS_FABLE_ESCALATION`, which `/implement` alone reads, to settle whether a `HIGH-RISK` change's code is written on Fable — `ask`, the default, `always` or `never` ([`/implement`](../commands/implement.md#who-writes-the-code)). The run flags' environment defaults, `WORKFLOWS_SKIP_COSTS`, `WORKFLOWS_SKIP_FEEDBACK` and `WORKFLOWS_ENFORCE_MODEL`, are read by `workflows-core`, whose own environment page documents them.
+[Getting started](../getting-started.md) says what each variable is *for* and what to export before your first run. This page says what each variable **is** — its default, where that default comes from, what happens when it is unset, what happens when it points somewhere the plugin cannot read or write, and the directory layout it expects underneath it. This page documents seven user-settable variables, each below: the plugin reads four of its own, adds an option to two of your build tools', `$GRADLE_OPTS` and `$MAVEN_OPTS`, and documents `$DOCS_PATH` only because its git finish says it never touches it. One more setting it reads is yours to set, and the companion `workflows-core` plugin documents it on its own environment page, not this one: `WORKFLOWS_FABLE_ESCALATION`, which `/implement` alone reads, to settle whether a `HIGH-RISK` change's code is written on Fable — `ask`, the default, `always` or `never` ([`/implement`](../commands/implement.md#who-writes-the-code)). The run flags' environment defaults, `WORKFLOWS_SKIP_COSTS`, `WORKFLOWS_SKIP_FEEDBACK`, `WORKFLOWS_ENFORCE_MODEL` and, for `/implement` and `/fix` alone, `WORKFLOWS_CHECKS_FIRST`, are read by `workflows-core`, whose own environment page documents them.
 
 ## `$SPECS_PATH`
 
@@ -51,7 +51,7 @@
 
 - **`$DOCS_PATH`** — your shipped product documentation's clone, read-only in its role as a docs-grounding root; defaults to `/workspace/docs` when unset. (`docs-workflows`' docs commands also use it as a write target for a docs repository — a different role, not a contradiction.) None of this plugin's own commands reads it: what follows is how the companion plugins' grounding commands resolve it.
 
-**Resolution.** Flags first — `--no-docs` forces grounding off regardless of `$DOCS_PATH`; `--docs <path>` overrides it for that run. Otherwise the root is `${DOCS_PATH:-/workspace/docs}`. A validity gate then has to pass for grounding to turn on at all: that root must be non-empty, an existing readable directory, and contain at least one markdown file.
+**Resolution.** Flags first — `--no-docs` forces grounding off regardless of `$DOCS_PATH`; `--docs <path>` overrides it for that run. Otherwise the root is `${DOCS_PATH:-/workspace/docs}`. A validity gate then has to pass for grounding to turn on at all: that root must be non-empty, an existing readable directory, contain at least one markdown file, and, unless `--docs` named it, not be the specs repository or a folder in it.
 
 **When unset.** The `/workspace/docs` default is probed by the validity gate above; on a host where that path does not exist, the gate simply fails.
 
@@ -107,7 +107,7 @@ $SPECS_PATH/                        # shared, team-visible store
     implementation.md               # /implement's record of a PRD implemented as one unit (a keyed /fix adds its own block); each EPIC- folder keeps its own
     attachments/                    # markdown sources /idea vendored into the folder
     design/<frame-set>/             # exported frames + the index.md each set must carry
-    dev-workflows/                  # bookkeeping: feedback, cost, resume/ pointers
+    dev-workflows/                  # bookkeeping: feedback, cost, resume/ pointers, answers/ taken automatically
 
 $REPOS_PATH/                        # code clones, one directory or a colon-separated list (default /workspace)
   <repo>/                           # discovered by directory name; matched by origin slug where the command was handed one

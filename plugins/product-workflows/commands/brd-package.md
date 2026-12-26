@@ -1754,7 +1754,8 @@ and the answer comes back in the review's section 7, as a question's does.
 question as it will be put; its round and position, which the review's section 7 cites it by, as
 the `####` heading it is rendered under, `#### Question <round>/<position>`, both read off its
 entry's heading, `## Round <N>, question <position>`; the
-findings on its `- **Findings:**` line, with their verdicts — an entry written before 3.7.0
+findings on its `- **Findings:**` line, with their verdicts, an absence finding's
+(`workflows-core:grounding-format` §3) followed by `— not in the product yet`, whichever of its two words it reads — an entry written before 3.7.0
 carries no such line, and its findings are read from its prose where they are named there, because
 a `[C]` rendered with none asks the customer in the abstract, which is what pinning the line
 prevents; and, where the entry carries them, the

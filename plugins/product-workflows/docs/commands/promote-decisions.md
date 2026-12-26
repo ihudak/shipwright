@@ -9,9 +9,10 @@ The product architect, after [`/harvest-decisions`](harvest-decisions.md) has bu
 ## Synopsis
 
 ```
-/product-workflows:promote-decisions [--reconsider] [--max <n>] [--skip-feedback] [--enforce-model=<model>]
+/product-workflows:promote-decisions [--outcomes | [--reconsider] [--max <n>]] [--skip-feedback] [--enforce-model=<model>]
 ```
 
+- `--outcomes` only records what became of the ADRs proposed before: which were accepted, rejected or closed. The run compares nothing, asks about no decision and drafts nothing, and its report says so.
 - `--reconsider` proposes records marked `declined` or `rejected` again, and compares those marked `covered` with the architecture repository once more. Where the ADR or standard says only a part of the decision, or contradicts it, the run shows that and takes the mark back, unless you answer its row. A mark you gave yourself on a decision covered in part stays while that ADR or standard is in force and does not contradict the decision.
 - `--max <n>` caps each shortlist (default 10); the rows past it are named beneath the list, and the answer `more` numbers them in the same run. `<n>` is a positive integer written in digits alone: a `--max` with no value, or with any other value — zero, a signed number, a fraction, a word — stops the run with `PROMOTE_BAD_MAX` before anything is written.
 - Run flags: `--skip-feedback` and `--enforce-model`. The command emits no cost entry, so `--skip-costs` does not apply.
@@ -46,7 +47,7 @@ flowchart TD
 
 ## What it needs
 
-- **A writable architecture repository**: the session's own project — one holding an ADR folder and a catalog or radar file — or `$ARCHITECTURE_REPO_PATH` where that clone is writable. Where both are architecture repositories, and different ones, the run asks which. Its checkout must be clean, on its default branch and not ahead of origin; where it is behind, the run asks whether to go on or to stop so that you can pull, since the pull request may otherwise conflict in the catalog and the table of ADRs. A completed run returns it to that branch.
+- **A writable architecture repository**: the session's own project — one holding an ADR folder and a catalog or radar file — or `$ARCHITECTURE_REPO_PATH` where that clone is writable. Where both are architecture repositories, and different ones, the run asks which. Its checkout must be clean, on its default branch and not ahead of origin; where it is behind, the run asks, save with `--outcomes`, whether to go on or to stop so that you can pull, since the pull request may otherwise conflict in the catalog and the table of ADRs. A completed run returns it to that branch.
 - **`$SPECS_PATH`**, on its default branch, with `architecture/index.yaml` there, no uncommitted change under `architecture/`, and no unmerged `kb/` branch.
 - **`python3`** — the signals are product-workflows' bundled script `scripts/promotion-signals.py`, run with `--layout prd`. `uv` is optional: it runs the repository's own decision tests, on your machine, once before anything is proposed and again after the drafts are written, from prebuilt wheels, which needs the network; without it the run says the tests did not run.
 - **A full clone** of both repositories. The bundled script fetches nothing and runs no program the repository's own git configuration names, so in a partial clone, made with `--filter`, it stops where a file or folder it needs was never fetched, and the run stops with it, save where it was only to list the ADRs a review asked to replace, which the run then goes on without. The run's other git calls are plain ones.
@@ -88,7 +89,7 @@ Each of these stops the run before anything is written:
 - `$SPECS_PATH` is unset, or its checkout is off its default branch;
 - the knowledge base is missing;
 - an earlier `kb/` branch is unmerged, a teammate's included, or records under `architecture/` are uncommitted. A branch deleted on `origin` does not count, save as [`/harvest-decisions`](harvest-decisions.md#what-it-needs) says;
-- a session not on Opus, Fable or Mythos, unless you override.
+- a session not on Opus, Fable or Mythos, unless you override; `--outcomes` runs on any.
 
 **A decision test of the repository that fails already**, on the default branch, is named before anything is compared or proposed, and the run asks whether to go on. Stopping is recommended (`ARCHITECTURE_TESTS_FAILING`): such a test cannot check what the run drafts. Where you go on, the report and the pull request name it, and the tests that did not run. Tests that leave files in the clone stop the run too (`ARCHITECTURE_TESTS_WRITE`).
 
@@ -108,10 +109,10 @@ It asks no next-step question. The report ends with the steps that apply, also w
 
 1. Decide the ADRs in their pull request, setting each one's status to accepted or rejected before it merges: in its file, in its catalog entry and in its row of the ADR table, whichever of these the repository keeps. Accepting one that supersedes another also sets that one to superseded in the same places, with `superseded_by:` naming the new one in its file. An ADR that merged while it still said proposed binds nobody: each later run names it until its status is set.
 2. Merge the specs repository's pull request, which holds the marks on the team's decisions.
-3. Run `/promote-decisions` once more: it records on the team's decisions what became of their ADRs.
+3. Run `/promote-decisions --outcomes`: it records on the team's decisions what became of their ADRs.
 4. Run [`/apply-decisions`](apply-decisions.md): it carries what is decided into the chapters.
 
-After you merge either pull request, `/workflows-core:after-merge`, which the run names once it has pushed, checks the merge, brings that checkout back to its default branch and deletes the merged branch. It names what to run next: this command again, where the ADRs are decided, and `/apply-decisions`. Where the ADR pull request was closed without merging, it says so, and that running this command again, once the specs repository's pull request has merged, frees the team's records it had marked.
+After you merge either pull request, `/workflows-core:after-merge`, which the run names once it has pushed, checks the merge, brings that checkout back to its default branch and deletes the merged branch. It names what to run next: this command with `--outcomes`, where the ADRs are decided, and `/apply-decisions`. Where the ADR pull request was closed without merging, it says so, and that running this command with `--outcomes`, once the specs repository's pull request has merged, frees the team's records it had marked.
 
 **Two proposals in review at once** conflict in the catalog and the table of ADRs, where the repository keeps them: keep both lines. They have different numbers, save where the run could not see the other one: in a clone nobody has pushed from, in a fork, or on a branch pushed after the run looked. With origin out of reach it goes by your last fetch, and the report says so. The number of a proposal that was closed, its branch deleted and your clone's reference to it removed, can be given again. If two do meet under one number, whoever merges second gives theirs the next free one, in its file's name and its title as well as in the three places above, and the next run corrects the team's records. Where the repository keeps neither a catalog nor a table, both can merge without a conflict, and the next run reports it, even where it has nothing to promote.
 

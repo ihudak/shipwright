@@ -65,6 +65,10 @@ conformance_applied:   # one per conformance input entry; omitted when no confor
   - entry:  <KEY>/[DD#n]
     action: <left out | left out — the entries disagree | worded as shipped | not claimed>   # per release-note-types.md §8
 
+claims_checked:        # step 8a: one per conditional, quantitative or scope claim of the draft; [] where it makes none
+  - claim:     <the draft's words>
+    criterion: <the artifact and criterion identifier or heading it was held against, or "none states it">
+
 gaps:
   - field:              <prose | change_type | deprecation_eol | effective_version>
     kind:               <acceptance-criteria | source-truth; required for discrepancies from step 8, omitted for other gaps>

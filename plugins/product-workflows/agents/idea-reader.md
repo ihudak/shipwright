@@ -31,7 +31,7 @@ or without `figures` where the walk took an image.
 Distill it into `raw_context`; `source_refs: []`.
 
 **markdown** (`provenance_hint: markdown`) — resolve `argument` to an existing `.md` or `.markdown` file (accept an
-absolute path, or one relative to the caller's working directory). Read it, then read every page the
+absolute path, or one relative to the caller's working directory). Read it to its last line, then read every page the
 `walk` took and every transcription in `figures` (*What the caller hands over*, below). For a
 community post (a markdown file with a thread or comment shape),
 return `provenance: community-post` and additionally extract **demand signals** — requester
@@ -50,7 +50,9 @@ only thing that ever produces `provenance: prd`, and `## Prior art` is written o
 `${CLAUDE_PLUGIN_ROOT}/references/linked-sources.md`'s walk and settled what to take — with the
 operator, where the walk reached past the command's old bounds — and `figure-reader` transcribed
 every taken image. Read every `walk` entry whose `kind` is `markdown` and whose `taken` is true —
-each file once, however many links reach it — and read each image's transcription from `figures`.
+each file once, however many links reach it, and **to its last line**, in consecutive ranges where one
+read does not hold it — and read each image's transcription from `figures`. A page you could not read to
+its end says so in its `salient_summary`, which opens with `Read to line <n> only:`.
 **Never follow a link, never open a path other than the source and the pages the walk took, and
 never open an image**: its transcription is what you have of it.
 
@@ -79,6 +81,9 @@ and lands per link rather than per file:**
 reported, in `wikilinks_not_followed` with reason `excluded`, and a link inside it exists only
 inside something nobody is going to read (`linked-sources.md` §7). Its own `taken` is `false`, as on
 every entry carrying a walk reason, so the `taken` of its `from` page is what decides it.
+
+**A link that has no entry in the record lands in no array**: the caller took that page from another
+PRD's folder without following its links, and names it itself.
 
 The three `wikilinks_*` arrays keep their names because every consumer reads them; they hold links in
 all four forms `linked-sources.md` §1 names, not only `[[…]]` ones.
@@ -198,7 +203,7 @@ collapsed into one entry.
 - NEVER normalise, resolve, complete, or otherwise rewrite a `target`: it is the link exactly as it appears in the file that carried it. A caller that repoints links compares written forms, so a tidied `target` silently points a link at the wrong file. Two entries sharing a `target` with different `from` are two entries, never one.
 - NEVER reach out over HTTPS to any host — operate purely on the inline prompt, the file the caller named, the pages its walk took and the transcriptions it hands over.
 - NEVER fabricate demand signals, requesters, or sources not present in the input.
-- Read the source, exactly the pages the `walk` took, and the transcriptions in `figures` — NEVER follow a link, open a path other than the source and the pages the walk took, or open an image — and read each file once, however many entries reach it.
+- Read the source, exactly the pages the `walk` took, and the transcriptions in `figures` — NEVER follow a link, open a path other than the source and the pages the walk took, or open an image — and read each file once, whole, however many entries reach it.
 - NEVER drop a file the walk reached, or a link it could not resolve in a page that was read: each lands in exactly one array (*What the caller hands over*), so no file the source links, and no link that fails to resolve in a page you read, is left unreported.
 - An unreadable image, a non-image file behind an image extension, and a broken link in a page that was read are all **noted and survived** — none of them ends the run.
 - NEVER open, read, summarise, or describe a `links_other` file. It is enumerated so the caller can report what it did not copy, and enumerating is the whole of the obligation; its content is never inferred from its name or its extension.

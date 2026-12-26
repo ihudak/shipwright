@@ -5,11 +5,54 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [4.90.2] — 2026-12-26
+## [4.91.1] — 2026-12-27
 
 ### Fixed
 
 - **No commit to your code repository names Claude as co-author where you, or a `CLAUDE.md`, say that none does.** The run was not tried.
+
+## [4.91.0] — 2026-12-27
+
+**`/implement` and `/fix` no longer take a test your change itself removes for a regression, and `/conformance` and `/design` no longer ask about what another Epic's own documents settle.** Real runs showed the need. Update `workflows-core` 1.190.0, `product-workflows` 3.129.0, `dev-workflows` 4.91.0, `docs-workflows` 1.73.0 and `security-workflows` 0.16.0 together, then restart Claude Code. The scripts were run, no session was.
+
+### Added
+
+- **`--checks-first`** (or `WORKFLOWS_CHECKS_FIRST=1`) has `/implement` and `/fix` run lint, build, types and tests before the review, and again after it only where the review changed a file. Without it nothing of a change runs before the review has read it.
+
+### Changed
+
+- **`/implement` and `/fix` use the test command you gave before**, from the first run of the tests on, and say where it came from. What worked is kept in this clone's git directory. A suite of more than ten minutes runs in the background.
+- **A push says where your branch no longer merges into its base**, and in which files, in the report and in the pull request (`/implement`, `/fix`, `/upgrade`, `/vuln`).
+- **`/fix` takes an item that lacks only a test**, as `/conformance` queues them, and writes the test alone. It proves the test on a copy in which the guarded line is broken.
+- **`/design` takes a threat that another Epic's merged document is shown to have without a question.** A second reader checks each against that document's own words first. The summary says how many there are, by which Epics and where to read them, and names the few that attack something this design builds: look at those. Threats that rest on a document not merged are one question for that document. The rest are asked about, those with one reason together.
+- **`/design` takes what you type after the address as your first message**, and does not ask what it settles.
+- **`/conformance` on an Epic no longer asks about the Rules that another Epic's own documents take on**, while that Epic is not merged. Two readers have to find the line, and the record lists and counts these Rules apart, with the place. The others are asked about one by one, with a recommended answer where there is one.
+- **`/conformance` asks more in one respect:** a requirement part of which the code lacks, or the check could not read, is put to you or listed as unverified, where it could pass as satisfied.
+- **Run again, `/conformance` passes over what it has found satisfied** where neither the requirement nor the code it rests on has changed, and names it. Requirements on *every*, *all*, *no* or *only* are checked as soon as any file has changed, threat mitigations and open points always. Say *check everything again* when you start it to have everything checked. The first run after this update checks everything once more.
+- `/conformance` shares a list of more than 40 requirements for one repository among up to four agents. Its report and pull request group the threats still to settle by state and reason, with every id. A part on another Epic's component is named by the component, once.
+- `/design` writes a finding left open under its risks. `/design` and `/specify` take a page of a third party's documentation as the source of how that product behaves.
+- The report of `/implement` names the PRD's other Epics only where they are built and not merged, and `/workflows-core:epic-report` for the rest.
+- `/fix` keeps notes in a temporary file and reads them again after a compaction.
+- Agents' plans, reviews and test reports are copied from the session's own transcript, and the test baseline is handed over as a file: less to write in every run.
+
+### Fixed
+
+- **`/implement` and `/fix` no longer take a test that your change itself deletes or renames for a regression.** Such a test went to the fix attempts, where there is nothing to fix. A planned rewrite of snapshots is no longer reported as new test failures either.
+- **The check that a regression test fails without the fix could run the fixed code**, in a JavaScript workspace, a Composer project or a Python project installed in place, and then said that the test proves nothing. The unfixed copy now loads its own packages, and a result that may still come from the fixed code is reported as inconclusive.
+- **`/conformance` no longer passes a requirement as satisfied where the check itself says that something is missing or was not read.** A requirement the checking agent left out is asked for again. A threat mitigation whose tests leave out a case is asked about, where it was listed as unverified on every run.
+- **`/conformance` reads the clone your session stands in**, and no longer the last one by the alphabet, so a branch you have not pushed is found.
+- `/conformance`: a question on a discrepancy says which requirement asks for the code as it is, and the report names the run that changes it before `/fix`. No answer describes a mend that nobody has checked.
+- `/fix`, typed right after `/conformance`, first leaves the merged branch of that run, where it used to stop.
+- `/design`: another design's answer to a threat counts only as far as its Rule reaches, and is looked at again once that design has withdrawn it. The recommended answer to a threat follows what the run has read.
+- `/design` and `/implement` no longer tell you to commit and merge a specification that a stopped `/specify` left unfinished; they name the run that goes on with it.
+- `/implement` with many tests: a test case nobody wrote, or a helper written twice, is found before the review. In a change that deletes many files, the review and the test writer read what is new first.
+- A lint failure in a file git ignores is named and no longer costs a fix attempt. A review finding whose fix also needs a test names the test file.
+
+## [4.90.1] — 2026-12-26
+
+### Fixed
+
+- The overview of the specs repository's folders, on the *Environment* page, shows `dev-workflows/answers/`, where the answers taken automatically are kept.
 
 ## [4.90.0] — 2026-12-26
 
@@ -32,7 +75,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 - A revision of a finished design is reviewed afresh, also where a run folder of the earlier text was left over.
 - Architecture rules that an agent could not open are read by the run and named, never passed over.
 - The read that looks for contradictions before the first summary is handed the draft of the design.
-- `design-reviewer` checks pools of worker processes, signed-in sessions, the outcomes a ratio counts, waits that add up and circular imports. For such a claim it can read the other repositories and the dependency sources that the design cites.
+- `design-reviewer` checks more of what a design says about the running system: its limits, its waits, its release checks and its imports. For such a claim it can read the other repositories and the dependency sources that the design cites.
 
 ## [4.89.2] — 2026-12-26
 

@@ -200,7 +200,7 @@ def _state(item, got=None):
         said = ("closed without merging \u2014 %s%s. If its work is still wanted, reopen it or open a new one, and once that "
                 "has merged delete %s here yourself; if not, delete %s here and on origin" % (url, gone, branch, branch))
         if item["command"] == "/product-workflows:promote-decisions" and item["kind"] == "architecture":
-            said += ("; then, once its kb/ pull request has merged, run /product-workflows:promote-decisions again, which "
+            said += ("; then, once its kb/ pull request has merged, run /product-workflows:promote-decisions --outcomes, which "
                      "unmarks its team records")
         return said
     if item["host_answer"] == "gitlab" and not (item["offline"] and not url):

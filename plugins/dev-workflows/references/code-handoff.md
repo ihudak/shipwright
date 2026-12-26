@@ -143,7 +143,13 @@ There is deliberately no `Cancel`: the commit has already happened, so there is 
 
 ### 2.5 Push
 
-On a GitLab origin, §2.6.1 comes first.
+**First look whether the branch still merges into `<base>`**, which can have moved since the run started, whichever section makes the push. Fetch it, as §2.8.1 step 1 fetches, by `fetch --quiet origin +refs/heads/<base>:refs/remotes/origin/<base>`, then try the merge in memory; no file, ref or object of the repository changes:
+
+    ( d=$(command mktemp -d -t dw-merge-XXXXXX) && trap 'case "$d" in */dw-merge-*) command rm -rf -- "$d" ;; esac' EXIT && GIT_ALTERNATE_OBJECT_DIRECTORIES="$(git -C '<repo>' rev-parse --path-format=absolute --git-path objects)" GIT_OBJECT_DIRECTORY="$d" python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' merge-tree --write-tree --name-only --no-messages refs/remotes/origin/<base> refs/heads/<branch> 2>/dev/null; printf 'merge exit %s\n' "$?" )
+
+`merge exit 1` below a tree's id is a conflict, tried without a merge driver of the user's, and the lines between the two name the files. Then §3.1's line takes the *Conflicts with the base* append, and the body's *Merge danger* names the files (§2.7). Nothing is asked, nothing is merged, and the push goes on. `merge exit 0` after a fetch that succeeded says nothing. Anything else — a fetch that failed, a git too old for the call, a clone that lacks the history or the files it needs — takes the *Merge not checked* append, with a conflict found all the same named as one with `origin/<base>` as last fetched.
+
+On a GitLab origin, §2.6.1 comes next.
 
 **Only where the branch carries a commit this run made** — §2.3's, or an earlier call's (§2.2, §2.12) — and as a command of its own, run once the commit's exit status has been read: never chained after the commit in one command line, and never after a construct that swallows its failure (`rc=$?`, `|| true`, `;`), for the reason `workflows-core:phase-handoff` §2.5 gives. Where this call's commit did not land (§2.2, §2.3) and the branch carries no other commit of this run, the call ends on §3.1's *Commit rejected* row and nothing is pushed — under a §2.4 answer reused from an earlier call too, which would otherwise push a branch holding none of this call's work.
 
@@ -235,6 +241,7 @@ Body: **written to a file** — `<body-path>`, a `command mktemp -t dw-pr-body-X
 2. `## Evidence` — a **Before** and an **After**, each taken only from what the run observed: the caller's baseline against its verification, and on a bug fix the failing reproduction against the passing test. Where the run has no before or no after — tests the operator skipped, a verification that could not run — the section says which, and why. "Tests pass" alone is a claim, not a before and an after. On a bug fix with a confirmed cause (`${CLAUDE_PLUGIN_ROOT}/references/bug-diagnosis.md` step 6), the section also names that cause.
 3. `## Merge danger` — the **door**, with one line of why, and the **blast radius**, with one line of what breaking would look like:
    - **Door: one-way** where the change includes a step that reverting its commit does not undo — a migration that drops or rewrites data, removing a public contract that consumers outside the repository use, writing persisted data in a new format, or anything that ships outward (sends, publishes, deletes); **two-way** otherwise. **Where the run cannot tell, one-way**, with the reason: the door is the run grading its own change, and the uncertain case is the one a reader should slow down on.
+   - **Conflicts** — only where §2.5's look found any: that the branch does not merge into `<base>` as it stands, and the files.
    - **Blast radius** — a short phrase naming what breaks if the change is wrong: an API's consumers, a data store, a screen, the build.
 4. `## Review` — the run's classification; the reviewer verdict and triage summary where the caller has them, or, where no review ran, that none did and why; and every review finding the caller did not apply, with its severity.
 
@@ -349,13 +356,15 @@ Exactly one per **full** call, prefixed `Code repo:`. A caller that finishes sev
 |---|---|
 | Pushed, PR opened | `Code repo: <what> — pushed, PR #<num> open (<url>).` |
 | Pushed, draft PR | `Code repo: <what> — pushed, DRAFT PR #<num> open (<url>) — <blocking facts>.` |
-| Pushed, PR already existed | `Code repo: <what> — pushed to existing PR #<num> (<url>).` |
+| Pushed, PR already existed | `Code repo: <what> — pushed to existing PR #<num> (<url>), its description left as it was.` |
 | Still a draft (§2.6) | append `; it is still a DRAFT, perhaps from an earlier blocked run — once the blocking facts its DO-NOT-MERGE banner names are resolved, mark it ready with gh pr ready <num>.` |
-| Pushed, PR already existed, run blocked (§2.6) | `Code repo: <what> — pushed to existing PR #<num> (<url>) — <blocking facts>.` |
+| Pushed, PR already existed, run blocked (§2.6) | `Code repo: <what> — pushed to existing PR #<num> (<url>), its description left as it was — <blocking facts>.` |
 | A draft (§2.6) | append `; a DRAFT.` |
 | Not turned back into a draft (§2.6) | append `; NOT turned back into a draft (<reason>) — mark it as one by hand.` |
 | Banner comment posted (§2.6) | append `; DO-NOT-MERGE comment posted.` |
 | Banner comment not posted (§2.6) | append `; DO-NOT-MERGE comment NOT posted (<reason>) — post its DO NOT MERGE line on the pull request by hand.` |
+| Conflicts with the base (§2.5) | append `; it conflicts with <base> in <paths>, tried without a merge driver — bring <base> into <branch> before it can merge.` |
+| Merge not checked (§2.5), beside a push that landed | append `; whether it merges into <base> was not checked (<reason>).` |
 | Pushed, no PR requested | `Code repo: <what> — pushed. No pull request opened (not requested).` |
 | Open pull request not checked (§2.5) | append `; whether <branch> has an open pull request was not checked (<reason>) — if it has one, mark it as a draft and post on it: > ⚠ DO NOT MERGE — <blocking facts>.` |
 | Pushed, PR not opened | `Code repo: <what> — pushed, PR NOT opened (<reason>). Open it manually.` |
@@ -533,7 +542,7 @@ A **unit** is §6's — one CVE in `/vuln`, one component in `/upgrade` — and 
 - **its id** — the caller's, `<unit>-a<n>-…`, one per dispatch the unit makes;
 - **its tree** — `<repo>`, the repository's top level (§2.11) — and **no scope**: a unit's build, package manager and tests write where no scope could name in advance;
 - **its agent** — the agent's name and its file, `${CLAUDE_PLUGIN_ROOT}/agents/<agent>.md` — and **the model** the dispatch passes;
-- **its return inline**, recorded with `done <folder> <id> --from -`, the whole return on stdin, before the caller's own next edit, commit or revert in the tree, wherever the caller goes on with it — a `BLOCKED` among them, which ends the unit and is no failure of the dispatch;
+- **its return inline**, recorded as `run-dispatch` step 4 records an inline return, before the caller's own next edit, commit or revert in the tree, wherever the caller goes on with it — a `BLOCKED` among them, which ends the unit and is no failure of the dispatch;
 - **the writer in flight** — where `writer` returns `dispatch`, before the Agent call, `fact <folder> <unit>-inflight --set '<writer id>'`, and after its `done`, `fact <folder> <unit>-inflight --set ''` (`workflows-core:run-folder` §7), so a resumed run finds a writer cut off before it walks the unit's earlier writers, which would read `changed` over its edits (§7.4);
 - **its request, built once per attempt.** The first time the caller builds a writer's request in an attempt, it writes the request's variable block — every value it fills into the request's fixed text, on the lines it fills them into, in their order — with `put <folder> 'scratch/<unit>-a<n>/<writer id>-request.md' --from -`, and builds the input from that file. Every build of that writer's input, the first and every later one, a resumed run's among them, takes the block from that file and fills nothing in again, so all of them reach the same bytes by one path: built again in another session, the values drift — the session's own model lines in `model_routing`, `current_model` among them, the classification, `/vuln`'s `branch:` and `no_address_placeholder:`, the `baseline:` lines re-keyed from the baseline block, and every other. A value a recorded question answered — `command_hint:`, `regression_decision:` — is taken from that question's recorded gate answer (`run-gate`) when the block is first built. `pre_edit_tree` comes from §7.3's fact, and every file a request names is named by its path in the folder and attached: the plan or research file (§7.7), the baseline as `test-baseliner`'s saved result (§7.8), and the triaged survivor list `review-fixer` takes, written with `put` when the triage makes it. A writer whose input comes back one byte different matches no record and is dispatched afresh, over the work it did before.
 
@@ -641,7 +650,7 @@ The files this machinery hands on lie in the run folder (`${CLAUDE_PLUGIN_ROOT}/
 
 ### 7.8 `test-baseliner` and `code-review`
 
-Neither edits the repository — `test-baseliner` runs its tests, `code-review` reads — so each goes through `run-dispatch` (`Skill(skill: "workflows-core:reference", args: "run-folder run-dispatch")`), never `run-writer`: area `main`; the agent's file, `${CLAUDE_PLUGIN_ROOT}/agents/<agent>.md`; the model the dispatch passes; an inline return, recorded with `done <folder> <id> --from -`; and every file the input names attached. **Each input names the tree it ran on**, on a line of its own, `Tree: <tree id>` — the id §6.1's command prints for the tree as it stood just before the dispatch, naming by version the code the agent reads — so a later session reuses the result only for the tree it was taken on. The id is taken once and kept, since by the time a resumed run reaches the dispatch again a later step may have changed the tree:
+Neither edits the repository — `test-baseliner` runs its tests, `code-review` reads — so each goes through `run-dispatch` (`Skill(skill: "workflows-core:reference", args: "run-folder run-dispatch")`), never `run-writer`: area `main`; the agent's file, `${CLAUDE_PLUGIN_ROOT}/agents/<agent>.md`; the model the dispatch passes; an inline return, recorded as that entry point's step 4 says; and every file the input names attached. **Each input names the tree it ran on**, on a line of its own, `Tree: <tree id>` — the id §6.1's command prints for the tree as it stood just before the dispatch, naming by version the code the agent reads — so a later session reuses the result only for the tree it was taken on. The id is taken once and kept, since by the time a resumed run reaches the dispatch again a later step may have changed the tree:
 
 - **`test-baseliner`'s capture**, made once per run before the first unit: the fact `baseline-tree`, taken where its `value` is `null`, and named by every capture dispatch of the run, a re-dispatch carrying `command_hint:` among them.
 - **A unit's `<k>`-th `code-review`**: the file `scratch/<unit>-a<n>/review-<k>.tree`, the id §6.1's command printed written into it with `put` before the review's diff is captured, and attached beside the diff.

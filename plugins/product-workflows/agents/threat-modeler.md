@@ -22,7 +22,7 @@ Scope: prd | epic
 Target: <the Epic's target: id> | none
 Component set: <one line per id: `<id> — <kind> — <paths>`>
 Contracts: <one line per interface row: `<pair> | <producer> -> <consumers> | <kind> | <status>`, an inherited row's pair in the [[<PRD-KEY>]] form> | none
-Decisions: <one line per live decision of this run's ARD files and, on an Epic-level run, each inherited live PRD-level decision: `<pair>: <title> — Binds: <…> — Prevents: <…> — Rule: <…>`>
+Decisions: <one line per live decision of this run's ARD files and, on an Epic-level run, each inherited live PRD-level decision: `<pair>: <title> — Binds: <…> — Prevents: <…> — Rule: <…>`, one the run did not change without its Binds and Prevents>
 Decision bar: <the ARD format's quality rules and its bullet on the architecture-decisions section, verbatim>
 Code scan: <per repository, the as-is lines the run's code scan stored: `<repo>: <file:line> — <what is there>`> | none
 Weakness classes: <one line per class: `<repo> <cwe> <cwe_url> live=<n> top=<severity> in_component=<true|false> recurs=<true|false> prevented_here=<pair|none> not_in_this_ard=<true|false>`> | none
@@ -35,7 +35,7 @@ Cap: 25
 - **`Target`** — on `epic`, the Epic's `target:` component id; `none` on `prd`.
 - **`Component set`** — the run's resolved component set, one line per id with its kind and paths. A Where names only these ids.
 - **`Contracts`** — the interface rows, each named by its decision pair: the ARD file that holds the row's decision and the decision's id, as in `ard.md [AD#3]` or `ard-payments.md [AD#2]`, or `[[<PRD-KEY>]] ard.md [AD#4]` for a row of the PRD-level ARD an Epic inherits. A Where's contract names only these pairs.
-- **`Decisions`** — every live decision of the run's ARD files and, on `epic`, each inherited live PRD-level one, by its pair, with its title, Binds, Prevents and Rule. An `existing` names only these pairs.
+- **`Decisions`** — every live decision of the run's ARD files and, on `epic`, each inherited live PRD-level one, by its pair, with its title and Rule, and, where this run recorded or changed it, its Binds and Prevents. An `existing` names only these pairs.
 - **`Decision bar`** — the ARD format's quality rules and its decision fields, verbatim. Every decision you propose passes all of it. You hold no other copy of it, and need none.
 - **`Code scan`** — per repository, the as-is lines the run's scan stored. Where data enters and crosses, as the code stands today.
 - **`Weakness classes`** — one line per class the security registers show for the run's repositories: its repository, its CWE and the CWE's page, counts and flags, and two values of the run's own — `prevented_here`, the pair of a live decision whose Prevents already names the CWE, or `none`; and `not_in_this_ard`, `true` where the PA answered the class *Not in this ARD* earlier in the run. No finding's text arrives, and none is needed.

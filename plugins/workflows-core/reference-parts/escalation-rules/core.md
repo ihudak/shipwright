@@ -38,42 +38,39 @@ Every rule name in `escalation-rules`, with the part that holds it; `core` comes
 - `Findings a review leaves open — the offer to apply them` → `review`
 - `A decision a finding needs — one question per finding` → `review`
 - `Edits after a verdict that is not BLOCK — the unspent re-review` → `review`
+- `The read after a BLOCK's fix cycle` → `review`
 - `The read after the last review` → `review`
 - `An inline fix is read against what it overlaps` → `review`
-- `A finding left open that needs a decision is recorded in the artifact` → `review`
+- `A finding left open is recorded in the artifact` → `review`
 - `A BLOCK review's other findings — folded into its fix cycle` → `review`
-- `Review verdict BLOCK (unresolved after one fix cycle) — commands that fix inline` → `review`
-- `Manual fix notes — the run drafts them` → `review`
-- `Review verdict BLOCK (unresolved after one fix cycle) — /document` → `review`
-- `Review verdict BLOCK (unresolved after one fix cycle) — /epics` → `review`
 - `The offer to apply what a review leaves open` → `review`
 - ``A verdict that is not `BLOCK` spends neither`` → `review`
+- `A finding left open that needs a decision is recorded in the artifact` → `review`
+- `Review verdict BLOCK (unresolved after one fix cycle) — commands that fix inline` → `blocked`
+- `Manual fix notes — the run drafts them` → `blocked`
+- `Review verdict BLOCK (unresolved after one fix cycle) — /document` → `blocked`
+- `Review verdict BLOCK (unresolved after one fix cycle) — /epics` → `blocked`
 
 ---
 
-Canonical `choices:` arrays for escalation decision points. Command bodies are authoritative; where
-`/document` and `/epics` differ for the same scenario, both variants are listed.
+Canonical `choices:` arrays for escalation decision points, and the rules every question follows: they
+bind every command of this plugin and of every plugin that depends on it, whether or not a rule here
+names it. Command bodies are authoritative; where `/document` and `/epics` differ for the same
+scenario, both variants are listed.
 
 ## §0 — Array shape: two to four options, and the free-text option is the harness's
 
-**Every `choices:` array in this plugin and in every plugin that depends on it carries between two
-and four options, and never authors an "Other" option of its own.** `AskUserQuestion` renders
+**Every `choices:` array carries between two and four options, and never authors an "Other" option of
+its own.** `AskUserQuestion` renders
 `minItems: 2, maxItems: 4` and supplies the free-text escape itself — its own schema says *"There
 should be no 'Other' option, that will be provided automatically."* A five-option array is not a
 long prompt; it is a tool call the harness rejects at validation, so the run cannot present it at
 all.
 
-This replaces the rule that stood here, which said the opposite: that every array ends in
-`"Other… (describe)"` and that adding one where a phase omitted it was a permitted adjustment. That
-rule authored 136 duplicate options across 30 files and pushed 42 arrays past the cap, and it did it
-while the file next to it insisted the arrays be presented verbatim — a rule the harness made
-unfollowable.
-
 **Two consequences, both of which the rest of `escalation-rules` now depends on:**
 
-1. **The free-text option is unconditional.** No array can decline it. A picker that used to protect
-   a closed vocabulary by *omitting* the option cannot do that any more, and must handle the answer
-   instead — see *Closed-vocabulary pickers must normalise the free-text answer*.
+1. **The free-text option is unconditional.** No array can decline it. A picker with a closed vocabulary
+   handles the answer: *Closed-vocabulary pickers must normalise the free-text answer*.
 2. **A fifth option must go somewhere else, not away.** Where an offer has more routes than four,
    `${CLAUDE_PLUGIN_ROOT}/references/next-phase-offer.md`'s *overflow rule* applies: the prose carries
    every route, the array carries the likeliest, and the run says the list is longer than the prompt
@@ -101,28 +98,28 @@ question instead. A plain-text question may still name its own way out in the qu
 (`…, or type cancel`), as the *Branch prefix undetected* identity variant does, and needs no array
 for it.
 
+**A call waits for what it rests on.** A question is the last call of its message, and where a step asks several at once, they are entries of one call: a call sent beside one is dropped, or made before its answer. A question another's answer can make needless, as the handoff's after the re-review offer, and a dispatch that a check can change, as a review's, are sent once that has returned.
+
+**A question that rests on an `[AD#N]` Rule quotes it**, as read again in the ARD for this question: the question first, in one sentence; under it, word for word, each clause that bears on it and what its Binds line says of this case, `[…]` for what is left out, and the place; the limit below never takes this quote away. It names an option that departs from it as an ARD deviation. An option the run words itself that its inputs or an earlier answer exclude is dropped, or put as a challenge that quotes them.
+
+**A command the run names of its own accord while it is still going comes with when to type it**: say first what has to happen before it, a merge or this run's end, and give no copy-ready form until then; then go on with the run, or put its open question again. One that a phase's text or a script gives goes out as it came.
+
 ### A question's own text has a limit
 
-`AskUserQuestion` refuses a question of more than about 2,000 characters, so a rule that puts content in *the question's own text* — a play-back, a list of findings, a conflict quoted whole — is kept by fitting the content, never by asking a question the tool refuses or by moving the content into prose printed before it. Count the text before the call and keep it under 1,900 characters. Where it does not fit, take the first of these that does:
+`AskUserQuestion` refuses a question of more than about 2,000 characters, so a rule that puts content in *the question's own text* — a play-back, a list of findings, a conflict quoted whole — is kept by fitting the content, never by asking a question the tool refuses or by moving the content into prose printed before it. Count the text before the call and keep it under 1,900 characters. **Any count a question gives comes from a command that has returned**, never from memory. Where the text does not fit, take the first of these that does:
 
-1. **Split it at its own items** — a story, a criterion, a finding, a conflict — into up to four questions in one call, each showing its items whole and offering the same options, the first saying how many there are. A gate split this way is passed only where every one of them is answered with the option that passes it; an answer that corrects one part reopens that part alone.
-2. **One line per item, with the whole text in a file.** Write the content to a file where the run keeps its temporary files, or name the artifact where it is already written there, and give in the question the file's absolute path and one line per item: its id and what it says happens. Split those lines by step 1 where they need it, over more than one call where four questions do not hold them.
+1. **One line per item, where the text stands in a file already**, the artifact or a draft — never for words the person is to compare or that the answer freezes, an old text beside its new one or a customer's own answer: those go by 2 —: give the file's absolute path and, for each item, its id and what it says happens, and type none of it again, a word in another language copied as it stands.
+2. **Split it at its own items** — a story, a criterion, a finding, a conflict — into up to four questions in one call, each showing its items whole and offering the same options, the first saying how many there are. A gate split this way is passed only where every one of them is answered with the option that passes it; an answer that corrects one part reopens that part alone.
+3. **Write it to a file** where the run keeps its temporary files, and go on as in 1. Lines too many for one question are split as in 2, over more than one call where four questions do not hold them.
 
 **No item is dropped, and none is replaced by a count.** *"62 test cases"* asks the user to confirm what nothing showed them. Leave out what means nothing to the user, such as the path of a copy the run made for an agent, and say that the text is shortened wherever it is. Where a command records a question's shown text, it records the text as asked, each part of a split as a question of its own.
 
 ## Choice lists are presented verbatim
 
 **A choice list written into a command phase is presented to the user verbatim. Its options, their
-order, their wording, and the `(Recommended)` marker are not the orchestrator's to change. An
-orchestrator that believes a different option is correct for this run says so in prose alongside the
-list — it never edits the list.**
-
-This rule binds every command in the family — this plugin's own and those of every plugin that depends on it — not only the ones `escalation-rules` documents. It exists because a
-`/document` run presented Phase 6.5's `["Run smoke-check (Recommended)", "Skip — use the manual table
-only", "Cancel"]` with the recommendation moved onto Skip, and the render gate was never exercised.
-
-There is no permitted adjustment. Under §0 an array's options are exactly what its phase wrote, and
-the free-text option is the harness's — neither is the orchestrator's to add to or take from.
+order, their wording, and the `(Recommended)` marker are not the orchestrator's to change, add to or
+take from. An orchestrator that believes a different option is correct for this run says so in prose
+alongside the list — it never edits the list.** There is no permitted adjustment.
 
 ## The `(Recommended)` marker is unconditional
 
@@ -139,15 +136,7 @@ A **reason** annotation is not a condition and is fine: `(Recommended — <why>)
 is recommended, unconditionally, and is honoured verbatim like any other marker (`/document`
 Phase 5 and `/epics` Phase 1 both use it).
 
-**A marker the command resolves through a placeholder is not a violation of this rule, and it is not
-an edit to the list.** Where which option is recommended varies per showing, the array may carry a
-placeholder the command substitutes — `/brd-split`'s Phase 4 walk writes `<recommended>` on each of
-its dispositions and resolves it, per row, to `(Recommended — <why>)` on one and to the empty string
-on the rest. That is substitution, exactly as `<BRD-KEY>` and `<merge-clause>` are substituted in
-the same strings (`references/next-phase-offer.md`'s *Resolving this placeholder is not a rewording*), and it is the mechanism this section's first
-bullet asks for: the **command** evaluates the condition and prints a bare, reasoned marker, rather
-than printing the condition for the user to evaluate. What stays forbidden is the orchestrator
-adding a marker to a written list where the command put no placeholder.
+**An array may carry a placeholder, such as `<recommended>`, that the command resolves at each showing**, to `(Recommended — <why>)` on one option and to nothing on the rest, as `<BRD-KEY>` and `<merge-clause>` are filled in (`references/next-phase-offer.md`'s *Resolving this placeholder is not a rewording*): that is no edit to the list. Adding a marker where the command put no placeholder is one.
 
 **A question the run words itself is marked too** — one with no `choices:` list in the command or in a
 reference: a grill's, a decision met on the way. Where the run recommends an answer, the option that
@@ -157,16 +146,26 @@ carries no text*). `/workflows-core:answer-recommended` goes by the label alone,
 that only the question's text names is one it cannot take. **Some of these questions carry no mark, whatever the
 run would answer**, since a marked option can be taken with nobody asked: one on what a customer decided
 or wants, or one that answers a customer; one that throws away work or a requirement; one that accepts a
-risk or lets a finding stand; one that sends something to other people for the first time; and one on a
-fact only the user holds, what they did, saw or were told. A choice the documents or the code speak for
+risk or lets a finding stand; one that confirms a summary of what the run did or is about to write; one
+that sends something to other people for the first time; and one on a fact only the user holds, what they did, saw or were told. A choice the documents or the code speak for
 is none of these, though the user decides it: it is marked. Where no option is marked, the question's
-text may say what the run would answer, and says that the answer is the user's.
+text may say what the run would answer, and says that the answer is the user's. A run adds no gate of its
+own where its command has none.
+
+**What a hook answered is never told as the user's.** Such an answer comes with a note, *These answers were
+given by the answer-recommended hook, not by the user in person*; once a compaction has taken the note,
+`~/.claude/dev-workflows/answer-recommended/<session id>.md` lists them, the id what
+`printenv CLAUDE_CODE_SESSION_ID` prints. A question, a summary, a report or a
+record that names one later says *taken automatically*, never *you confirmed* or *as you decided*, in place of
+a command's own *you chose it* too; and no step that needs the user's own confirmation rests on one.
+
+**A call holds marked questions or unmarked ones, never both**: one unmarked, or marked on an option that
+needs a text, sends the whole call to the user, and the marked ones wait with it. Keep the order, and end
+the call where the kind changes. Questions that a command itself puts into one call stay together.
 
 When no option is safe to recommend across the runs that reach a prompt, omit the marker and say so
 beside the list, in the question's own text, where the dialog shows it — never only in prose printed
 before the prompt (`/document` Phase 5.6 omits it so for its per-occurrence image review).
-
-This rule binds every command in the family — this plugin's own and those of every plugin that depends on it — not only the ones `escalation-rules` documents.
 
 ## When a choice list fires
 
@@ -191,8 +190,8 @@ An inline confirmation is **not** a choice list: it carries no `choices:` array,
 run continues on the stated resolution. It is the correct form wherever a phase would otherwise ask a
 question with one plausible answer.
 
-This rule governs only *whether* a list is presented. Option wording, option order, and the
-`(Recommended)` marker are governed by *Choice lists are presented verbatim* and
-*The `(Recommended)` marker is unconditional*, and are untouched by it.
+**An answer the user has already given is not asked for again.** Where their own words in this run settle a question as it would be shown now, the run does not put it: it prints `Not asked: <the question> — "<their words>": <the answer>`, records and takes that answer, and lists it, with each correction made on the way, in the next summary they confirm, where *Correct it* takes it back, or in the final report where none follows. Each later review is told what is settled.
 
-This rule binds every command in the family — this plugin's own and those of every plugin that depends on it — not only the ones `escalation-rules` documents.
+- **Their own words**: what they typed or picked, and a text they handed over as their answers; no other document (what one settles of the artifact is the grill's own rule), no agent's report, no answer a hook gave, no earlier session's file, save what the command says a resumed run takes up. Of two, the later counts, and one given for one Epic or one handoff is none for the next unless it says so.
+- **They settle it** where they speak of this very point and leave only one of its answers. A wish in general words (*keep it simple*) settles nothing and only speaks for a recommendation. An instruction on a kind of question answers each of that kind.
+- **Asked all the same**: the gate at which a summary is confirmed; what the words could not know and might change them; a `BLOCKER` left standing or a risk accepted; a departure from an `[AD#N]` Rule; a push, a pull request or a move of the checkout they do not name (*finish it by yourself* names none, and *commit only* is an end of its own); what looks like a secret; anything thrown away.

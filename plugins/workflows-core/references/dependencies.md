@@ -31,7 +31,24 @@ A companion outside the family is **convention + runtime-resolve + graceful fall
 
 **`mattpocock-skills` is not a dependency of this family and does not belong in either category above.** `references/grilling-technique.md` and `dev-workflows:bug-diagnosis` are both **adapted from** that author's `grilling` and `diagnosing-bugs`, and both say so. Since those skills now ship in the official marketplace, the distinction is worth stating outright: nothing here resolves them at runtime, nothing degrades when they are absent, and installing them changes no behaviour of any plugin in this family.
 
-**Why they are forks rather than dependencies** is recorded where the fork lives — see `references/grilling-technique.md`'s *Relationship to the upstream technique it was adapted from*, which compares the two on cadence, depth, the no-human-turn case and altitude, and says which way to jump on each. The short version: the technique is invoked mid-run from every command its *Depth* section lists, at two depths, any of which may run unattended, and a mid-run dependency on a plugin outside this family is precisely what the optional-companion rule above forbids.
+**Why they are forks rather than dependencies**: the grilling technique is invoked mid-run from every command `references/grilling-technique.md`'s *Depth* section lists, at two depths, any of which may run unattended, and a mid-run dependency on a plugin outside this family is precisely what the optional-companion rule above forbids. That is a different risk from `/prompt-brainstorm`'s single terminal hand-off to `superpowers:brainstorming`.
+
+### Where the grilling technique and its upstream diverge
+
+Read this before proposing to replace `references/grilling-technique.md` by `mattpocock-skills:grilling`, which is no drop-in replacement for it.
+
+| | Upstream | Here |
+|---|---|---|
+| Question cadence | **Batched**: computes a *frontier* of decisions whose prerequisites are settled and asks the whole frontier in one numbered round | **One at a time**, never batched |
+| Depth | Relentless by construction — done when the frontier is empty | **Two depths, caller-declared**, three callers bounded |
+| No human turn available | Not addressed — the model assumes somebody answering rounds | Recorded as an open question, never self-answered |
+| Altitude | One conversation, one altitude | Gap categories scale to the caller's altitude |
+
+**The three rows below the first are why the fork exists**: they are caller management, which a single-context skill has no reason to carry — a cap, what to write when nobody is there to answer, a product-altitude quality expectation against an engineering NFR.
+
+**The first row is a genuine disagreement, and upstream may well have the better of it** for the relentless callers: numbering the round and attaching a recommended answer to each question answers the "a firehose is bewildering" objection and costs fewer round-trips on a long grill. It is not adopted because `/product-workflows:brd-split`'s ledger walk, a grilling caller whose own rule forbids batching, presents rows one at a time, and because a cadence that differs by caller is worse than one that is merely debatable.
+
+**Read upstream for ideas, not for parity: four have been taken.** Its *frontier* framing, its rendered question format and its rule that a fact is fetched rather than asked were each ported in part, and the half left behind is each time the one that depends on asking a whole round at once: ours supplies the next question, counts against a cap, and blocks on the dispatch that fetches a fact. Its confirmation gate was ported whole, with a play-back beside it adapted from superpowers' brainstorming skill. Port deliberately, record it here, and do not cite upstream at runtime.
 
 ## Marketplace siblings (independent plugins, same marketplace)
 

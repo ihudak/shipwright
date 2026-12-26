@@ -68,7 +68,8 @@ commands so the routing graph and the offer rules live in ONE place (the same sh
 5. **Epic fan-out** — a command operating at **Epic scope** offers TWO branches (and `/dev-workflows:implement` names more before them: each follow-up task its Phase 1 printed, the run answered and its file still holds open, to tick once its change merges, then one for each other code repository it recorded a change for — the run from that repository, addressed to the unit it implemented, the Epic itself where it was one):
    - **Depth** — the next command for the SAME Epic (`/dev-workflows:design <EPIC>` → `/dev-workflows:implement <EPIC>`).
    - **Breadth** — the SAME command for the NEXT Epic under the PRD (`/dev-workflows:design <EPIC-1>` →
-     `/dev-workflows:design <EPIC-2>`).
+     `/dev-workflows:design <EPIC-2>`). For `/dev-workflows:implement` that is the line
+     *The remaining Epics are named* prints for the rest.
 
    So a team can go `/dev-workflows:design E1 → /dev-workflows:design E2 → /dev-workflows:implement E1 → /dev-workflows:implement E2` OR
    `/dev-workflows:design E1 → /dev-workflows:implement E1 → /dev-workflows:design E2 …` — their call. Applies to the per-Epic commands
@@ -237,9 +238,9 @@ array carries every option.
     folder holds such another that `<default-ref>` does not, no test is read and all three are
     dropped, the offering command naming in their place that file, by path, as in the folder and not on the default branch, with its state and its landing, as `${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §4.4's *Naming a landing* names them, a `<new-branch>` under `brd/`; where
     `<default-ref>` holds it and the working copy differs, by `phase-handoff.md` §3.2's *Worktree
-    matches the ref* test — load `phase-handoff` whole for it
-    (`Skill(skill: "workflows-core:reference", args: "phase-handoff")`), as *The landed condition*
-    does — and the tests fail, the offering command prints §5.2's *landing line*
+    matches the ref* test
+    (`Skill(skill: "workflows-core:reference", args: "phase-handoff")`),
+    and the tests fail, the offering command prints §5.2's *landing line*
     after saying why, since the working copy may already hold what the run it names would write. No
     `Landed copy:` line is printed for them. On a specs tree that is no git repository, for a slice
     folder outside the work tree of the repository `$SPECS_PATH` stands in, or where `<default-ref>`
@@ -268,17 +269,16 @@ array carries every option.
     `git -C '<the slice folder>' rev-parse --show-toplevel`
     failing, or printing other than `git -C "$SPECS_PATH" rev-parse --show-toplevel` prints — is read
     as `${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §4.4's *The first missing document* reads
-    one — load `phase-handoff` whole for it (`Skill(skill: "workflows-core:reference", args: "phase-handoff")`),
-    as the case after it does — its own `prd.md` deciding: the condition holds —
+    one (`Skill(skill: "workflows-core:reference", args: "phase-handoff")`),
+    its own `prd.md` deciding: the condition holds —
     `/product-workflows:create-prd` left out where that file is there, as on `<default-ref>` (below)
     — and each command the offer names for that folder is followed, in the prose beside the list, by
     that rule's sentence.
-    Otherwise load `phase-handoff` whole (`Skill(skill: "workflows-core:reference", args: "phase-handoff")`), which
-    the cases below apply, and test the ref first,
+    Otherwise test the ref first,
     `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>"`, `<default-ref>` being the ref
     `workflows-core:specs-repo-git` §3.2 resolves for the default branch; then read the slice's
     `prd.md` by its state, as `phase-handoff.md` §4.4's *The first missing document* reads a
-    document — with `phase-handoff.md` §3.2's read-only primitives and a look in the slice folder,
+    document (`Skill(skill: "workflows-core:reference", args: "phase-handoff")`) — with `phase-handoff.md` §3.2's read-only primitives and a look in the slice folder,
     one that is nowhere being no gap on a slice that passed the tests. Then:
     - **On the default branch, or nowhere** — on `<default-ref>`, or in no folder and on no branch this plugin hands off — the
       condition holds, and all three are named, save `/product-workflows:create-prd` where the file is

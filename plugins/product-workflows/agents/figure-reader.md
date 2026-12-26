@@ -39,8 +39,9 @@ follow a path you find inside an image or beside it, and never read a file that 
 For each entry, in order:
 
 1. **Read the image.** Where it resolves to nothing, return it `read: false`, `reason: missing`; where
-   the file is not an image despite its extension, `not_an_image`; where it will not open or is too
-   large to read, `unreadable`. An `.svg` arrives as text: its `<text>` elements are what you
+   the file is not an image despite its extension, `not_an_image`; where it will not open, is too
+   large to read, or comes at a scale at which most of its text cannot be read, however clear its
+   outline, `unreadable`. An `.svg` arrives as text: its `<text>` elements are what you
    transcribe, and its drawing is what you describe.
 2. **`appearance`** — what the image looks like, and only that: `screenshot`, `wireframe`, `document`,
    `diagram`, `photo`, or `other`. **Never classify its purpose.** You cannot reliably tell a

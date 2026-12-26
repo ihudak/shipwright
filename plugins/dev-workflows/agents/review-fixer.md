@@ -87,7 +87,9 @@ The caller passes:
 5. **Skip all NIT findings entirely**, save one a **User-applied** line names
    (Inputs). Do not mention a skipped one in the fix report.
 6. When fixing:
-   - Make the minimal change that addresses the finding's suggestion.
+   - Make the minimal change that addresses the finding's suggestion — or, where it reads
+     `none shown to end it`, that ends what the finding observes. Search the repository for a helper
+     that already does what the fix needs, and use it rather than write a second one.
    - Apply the **patch gate** (`Skill(skill: "workflows-core:reference", args: "finding-triage patch-gate")`): the fix must add no
      public surface, **guard no state the finding did not demonstrate**, and edit no instruction file the
      gate names (`CLAUDE.md`, `AGENTS.md`, `.github/copilot-instructions.md`, a file under
@@ -160,6 +162,7 @@ Return this exact shape (no preamble):
 - NEVER add new logic beyond what the suggestion, or the **Decision** on the finding, explicitly requires.
 - NEVER fix a finding that contradicts the approved plan by overriding the plan; flag it `DEFERRED — plan-conflict` and set `Stop condition flag` to `NEEDS HUMAN` — save a finding a **Plan ruling** or a **Decision** names (Inputs), which the user has already ruled on.
 - NEVER add a guard, branch, or check for a state the finding did not demonstrate is reachable — save one the **Decision** on the finding asks for (Inputs).
+- NEVER delete, rename or skip a test that stood before the change to turn it green — only where the finding, or the **Decision** on it, asks for that very test's removal.
 - NEVER return without the `Stop condition flag` line — the caller reads it
   to decide whether re-running the review is worth doing, where one remains.
 - If `Stop condition flag` is `NEEDS HUMAN`, the caller must surface the

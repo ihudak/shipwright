@@ -129,7 +129,8 @@ them is.
    singly — with the plain-text question its *Yes* opens; the re-disposition put of a `[CDF#n]`
    already on file; the
    end-of-sitting list's question, with the plain-text question its *Let me name the ones to
-   reopen* opens; the at-budget question, with the plain-text question its *Defer the rest* opens;
+   reopen* opens, and before it the question on what was held for the customer until now, with the
+   plain-text question its second option opens; the at-budget question, with the plain-text question its *Defer the rest* opens;
    the stop-rule choice after a strategic sitting; the will-change resolution picker, with the plain-text question its *Re-base* opens; the picker that offers to close an `unsourced`
    requirement defect a verified finding settles, at the start of *Handoff*, with the plain-text
    question its *Write some of them* opens; the handoff choice; the next-step offer;
@@ -660,7 +661,7 @@ and nothing downstream can tell the difference afterwards.
    design findings as step 6's gate passed them, design findings it found on no branch this plugin hands off read nowhere;
    the inventory and the ledger from step 6a's landed copies; and the rest where they stand: every verified
    `[CG#n]`/`[DG#n]` with its `verdict`, `evidence`, `control` where it carries one, `horizon` and
-   verifier `outcome` (`workflows-core:grounding-format` §2, §2.2, §3, §5); `brd/brd-inventory.md`'s `[BR#n]` rows; `coverage-ledger.md`;
+   verifier `outcome` (`workflows-core:grounding-format` §2, §2.2, §3, §5), its block located with `grep -n` and read where a phase works its row, since a large slice's findings do not fit a session whole (*Round 1 is generated from the grounding*); `brd/brd-inventory.md`'s `[BR#n]` rows; `coverage-ledger.md`;
    `brd-link.md` (its `parent:` and any `depends-on:`); and, when they already exist, `decisions.md`,
    every `interview/round-<N>.md`, and `code-defect-log.md`. **Three more come from the parent's
    folder, one hop** (`brd-format.md` §2.1, §4), because the requirement-defect question source
@@ -1398,7 +1399,23 @@ records, which say what the customer has answered already (*Resolve inputs and g
 grounded BRD*, step 9) — and raise a question wherever they leave something unsettled that a PRD
 would have to state. **No finding raises a question on a row this ledger reads `rejected` or
 `superseded-by`**: nobody builds it, and the bullet on a `rejected` row says when that one is asked
-about. The sources:
+about.
+
+**Work the rows in parts of at most 30, in ledger order, each part's questions written down before the
+next part is read** — a slice of 30 rows or fewer is one part, and a design finding that names no row
+goes into parts of its own after them, 30 findings to each. For each part, locate its rows' findings
+with `grep -n` on their `claim:` lines, read those blocks alone, and raise what the sources below find
+on them. Then hold the part against its rows: each row a source reaches has its question, no question
+rests on another row's finding, and none is raised that no source names. Then
+`put <folder> 'scratch/p3/part-<n>.md' --from -`, `<n>` counted from 1: each question as the held round
+holds one (*Tag every question*), its rows and findings named, and a last line
+`rows worked: <the part's first and last [BR#n]>, on <git hash-object of each grounding file read>` — or, where the run folder is unavailable, a `mktemp`
+file. A resumed run reads the parts whose last line names the grounding files as they now stand, and goes on
+with the next; where one was written on others, it drafts every part again. What joins rows of several
+parts — a requirement defect, a decision put again, what the customer left for us — is raised once,
+after the last part. The round's questions are then the parts', in their order, with those after them.
+The run drafts them itself: no agent is handed rows to draft on, since none carries the rules above and
+below. The sources:
 
 - a `[BR#n]` whose findings are `AMENDED`, `REWRITTEN` or `FALSE-FRIEND` — the premise moved, so what
   the requirement now asks for is open (`workflows-core:grounding-format` §3). **An absence finding
@@ -1408,8 +1425,9 @@ about. The sources:
   records that its repository lacks the surface its premise is about, under
   `workflows-core:grounding-format` §3, *A rule about a surface the commit does not have*: an
   `AMENDED` carrying that rule's correction, `the surface does not exist at <commit>; the rule is a
-  requirement on new work`, or a `REWRITTEN` whose premise asserted a surface its `commit` does not
-  have, as its own `evidence` or `notes` state. It is read off that finding's `evidence` and
+  requirement on new work`, or, on file from an earlier release, a `REWRITTEN` whose premise asserted
+  a surface its `commit` does not have, as its own `evidence` or `notes` state. The two words are one
+  verdict there. It is read off that finding's `evidence` and
   `notes`, never inferred — not from its verdict alone, and not from what a sibling's finding shows.
   A finding is **unsettled** where it reads `NOT-PROVABLE` or carries the outcome `unprovable`; a
   repository's finding on the row, and what settles the row, are the next bullet's; a superseded
@@ -1715,7 +1733,8 @@ that as a test that did not pass.
   **It is reopened unless its successors confirm its premise, by this test and no other**, run
   **per superseded finding**: a superseded finding confirms only where it carries a
   `prior_verdict`, it has a successor, and every successor carries a `verdict` equal to that
-  `prior_verdict`, a `horizon` equal to the finding's own — which superseding leaves as it
+  `prior_verdict` — `AMENDED` and `REWRITTEN` being equal where the finding and the successor are both
+  absence findings (`workflows-core:grounding-format` §3) — a `horizon` equal to the finding's own — which superseding leaves as it
   stood — and, where the finding's own `outcome` is not `unprovable`, an `outcome` that is not
   either: a successor its verifier could not settle confirms nothing. **Where the finding answers a
   reworded requirement, that verdict is `CONFIRMED` besides**: any other states a correction, and the
@@ -2169,7 +2188,9 @@ no question of the input leaves the run with no registry, as on 2.
   superseded finding's successors*, in *Generate the round's question set*); where its record carries a
   `- **Covers:**` line — a strategic question an earlier run planned (*Plan the sittings*) —
   `"strategic": true` and `covers`, the addresses that line names, whatever its state, so that no
-  plan covers them again (*Plan the sittings*); `rank`, its place in the order the
+  plan covers them again (*Plan the sittings*); `"customer_only": true` on a `[C]` whose entry carries, or is to
+  carry, a `- **Requirement defect:**`, `- **Rejected row:**` or `- **Deferred row:**` line (*Hold every `[C]`*),
+  which the registry then never re-tags; `rank`, its place in the order the
   objects are written, from 0, so that `next` returns the open ones in round and position order;
   and, where its last state is a
   terminal disposition, that state as `init` takes one (§12), with `"sitting": 0` so that no
@@ -2300,7 +2321,13 @@ on a command line being the planner's own text, written between single quotes, e
 - **each proposal** — a held `[C]`, carried or not, for which a decision on file determines what
   the delivery team would propose (§8): recorded as *Hold every `[C]`* records one (*A held `[C]` an
   answer reaches*), with `--sitting 1`. One naming a decision the input does not hold is not
-  recorded.
+  recorded;
+- **each re-tag** — a `retags` entry: a held `[C]` that was the delivery team's to decide all along
+  and that a decision on file determines (§8): recorded as *Hold every `[C]`* records a re-tag whose
+  verdict carries `answer` (*A held `[C]` an answer reaches*), with `--sitting 1`, so the first
+  end-of-sitting list shows it, and declined, or turned into a proposal, where that section says so.
+  One naming a decision the input does not hold is not recorded. A result an earlier release's planner
+  wrote has no `retags`, and holds none.
 
 **No merge, drop or applied entry is recorded that names a question putting a record again**
 (above) — or a `[V]` whose `[V]`
@@ -2313,8 +2340,8 @@ whose entry is to carry a `- **Requirement defect:**`, `- **Rejected row:**` or 
 one whose reason is `already asked as <qid> in a sent package`, `<qid>` a
 carried question of the registry that puts no record again. **Nor is that drop, or a merge, recorded between a question
 whose entry carries or is to carry a `- **Deferred row:**` line and one whose does not**: the first ends once its requirement is in scope
-(`decision-register-format.md` §9), and would take the other with it. No proposal is recorded on a question
-putting a record again. An entry naming
+(`decision-register-format.md` §9), and would take the other with it. No proposal and no re-tag is recorded on a question
+putting a record again. A re-tag is recorded where the entry is on file too: its line goes beneath that entry, and no package renders it then. An entry naming
 a question the registry already records closed is skipped — a resumed run's, whose earlier session
 recorded it before it stopped. The final report names each one not recorded, with why. Once every
 one is recorded — or once the run goes on with nothing merged — set fact `p4-merge-done` to `yes`;
@@ -2643,8 +2670,8 @@ in order:
   strategic question, whose own answer closes what it covers (`workflows-core:question-budget` §8),
   nor one naming a question of the **put-singly set** (*The end-of-sitting list*, below), which the
   operator asked to answer; one naming a question the registry already records closed is skipped;
-- **each `proposals` entry** — recorded as *Then merge* records one, with `--sitting <the
-  sitting>`, none on a question that puts a record again;
+- **each `proposals` and `retags` entry** — recorded as *Then merge* records one, with `--sitting <the
+  sitting>`, none on a question that puts a record again, and no re-tag of a question of the put-singly set;
 - **the ranks** — `rank`, its stdin the result's `ranks` less every qid no longer open or now carried (*Tag every question*, *A resumed run's carried check*), numbered again so that a question that answers the customer on a finding stands before each that carries the finding or one that replaced it, so that
   `next` prints the questions left in the plan's order;
 - **the table's rows** — the result's `plan.table` rows that *The tail table*'s test (below)
@@ -2657,7 +2684,7 @@ in order:
   run folder is unavailable.
 
 Then set fact `p6-plan-done-<sitting>` to `done`. **A resumed run that finds it set records no
-applied entry, no proposal and no rank** — each was recorded, and a question open now that the plan closed was
+applied entry, no proposal, no re-tag and no rank** — each was recorded, and a question open now that the plan closed was
 reopened since, at an end-of-sitting list, which must stand — and reads the table's rows from
 `scratch/p6/table-<sitting>.json` and the code-defect entries from
 `scratch/p6/code-defects-<sitting>.json`.
@@ -3106,7 +3133,8 @@ the same read before it is put finds its recorded answer, whatever its shown tex
 run never asks it again. Each tie picker is recorded under gate
 `p6-tie-<round>-<position>`, each re-disposition put under gate `p6-cdf-<n>` (`<n>` the `[CDF#n]`'s
 number), the end-of-sitting list's question under gate `p6-end-<sitting>`, with the plain-text
-question its second option opens under `p6-end-<sitting>.which`, the tail table's question under
+question its second option opens under `p6-end-<sitting>.which`, the question before it on what was held for the
+customer under `p6-held-<sitting>` and `p6-held-<sitting>.which`, the tail table's question under
 gate `p6-table-<sitting>`, with the plain-text question its second option opens under
 `p6-table-<sitting>.which`, and the at-budget question under gate `p6-budget-<n>`, `<n>` the
 sitting that ended at its budget, with the
@@ -3318,10 +3346,29 @@ reaches its spent budget again.
 
 **The end-of-sitting list** (`workflows-core:question-budget` §10), at the end of every sitting
 and before *Write the register and the round record*: `sitting-list --sitting <the sitting>`. Where
-it prints nothing, nothing is shown. Otherwise show it — each qid written as its address and the
+it prints nothing, nothing is shown.
+
+**What it prints under `### Held for the customer until now` is asked about first, by itself**, in a
+call of its own, gate `p6-held-<sitting>`: only a person can say that a question is not the
+customer's. It confirms a summary, so it is put whatever the operator said earlier in the run
+(`workflows-core:escalation-rules`, *When a choice list fires*): their words could not know which
+questions these are. The question's own text names each one — its address, its question, the answer, the
+decision it follows and why the question was the team's, its `retagged/` reason (*A held `[C]` an
+answer reaches*) — says that each was held for the customer and that the customer will not be asked,
+and closes, word for word, on `Your answer is recorded as the team's decision.`, which leaves it to
+the person where answers are taken automatically. Neither option carries a mark:
+
+```
+choices: ["All of these are ours — the customer is not asked them", "Let me name the ones the customer answers (you'll be prompted)"]
+```
+
+The first changes nothing. The second asks in plain text which, gate `p6-held-<sitting>.which`; each is
+reopened with what the list's own question names, as *Let me name the ones to reopen* does.
+
+**Then show the rest** — each qid written as its address and the
 first line of its question's text — and ask once, gate `p6-end-<sitting>`, saying that every
 answer it lists was recorded without being asked singly, each applied one grouped under the
-decision it follows:
+decision it follows; where nothing else is listed, this question is left out:
 
 ```
 choices: ["All correct (Recommended)", "Let me name the ones to reopen (you'll be prompted)"]
@@ -3333,7 +3380,8 @@ choices: ["All correct (Recommended)", "Let me name the ones to reopen (you'll b
   still remains (*At the budget*, above), to *After a strategic sitting* (below) where it was a
   strategic sitting, and otherwise to *Hold every `[C]`*.
 - ***Let me name the ones to reopen*** — ask in plain text which, by address, or a whole group by
-  the decision it follows. **First fix what the answer reopens**: each named question — every one of
+  the decision it follows. What was named here and what was left to the customer above is one list, and is
+  reopened though only one of the two questions named any. **First fix what the answer reopens**: each named question — every one of
   a named group, and the question of each named merge or drop — and, in turn, each question answered,
   applied or deferred since an answer among these narrowed it (`narrowed`, in that answer's `p6-apply-`
   result), since what closed it took that answer as given, each of them named to the operator; with the
@@ -3354,7 +3402,13 @@ choices: ["All correct (Recommended)", "Let me name the ones to reopen (you'll b
   `the answer that re-tagged it was undone`; both only on a question the registry then records open and not
   carried, and the second only on one it records tagged `[V]`. A re-tagged one the operator has
   answered since stands as theirs: name it to them, here and in the final report, and `put`
-  `the operator answered it as the delivery team's` as its `retagged/` reason. Then set
+  `the operator answered it as the delivery team's` as its `retagged/` reason. **A question named at either
+  question that this run re-tagged out of `[C]` goes back to the customer**, unless the operator says that the
+  delivery team answers it: right after its reopen, `record`, event `retagged`, its `tag` `C` and its `reason`
+  `the operator leaves it to the customer`, skipped where the registry already records it `[C]`. It is a held `[C]` again and of the put-singly set, so no later plan
+  re-tags it, and no `[V]` is put for it. One that a planner's result re-tagged — an entry in the `retags` of
+  `p4-planner` or `p6-plan-<sitting>` — from a decision reopened here goes back the same way, its `reason`
+  `the answer that re-tagged it was undone`. Then set
   fact `p6-reopen-<sitting>` to `done`. Each is open in the registry again, and a reopened
   question's answer was never recorded as decided, since the list comes before the write. Then the
   code-defect questions of what the sitting closed without putting it singly and the reopen left
@@ -3632,7 +3686,7 @@ question has stopped applying — or until, where a contract document the custom
 §10) — that command writes the terminal disposition *answered by the customer*, and it is the
 only command that closes a held `[C]` while it is a `[C]`, save that this one ends a question about a
 rejection or a deferral once nothing is left to accept (*Resolve the round*). The one other way out is this command's
-re-tag, and only before any package has carried the question: where an answer shows it was the
+re-tag, and only before any package has carried the question: where an answer, or a decision on file, shows it was the
 delivery team's to decide all along, it becomes a `[V]` and closes as one (*A held `[C]` an answer
 reaches*, below), which corrects a mis-tag and never closes a genuine customer question. Report
 how a held `[C]` reaches its answer as the plain sequence it is: this run holds, `/brd-package`
@@ -3648,7 +3702,7 @@ is **re-tagged `[V]`** where the question was the team's to decide all along, an
 (§1: its round and position in a bundle on file, or a `bundle-*/` directory, or a markdown file in
 one, that cannot be read — marked so as it enters the registry, or by a resumed run's carried
 check, *Tag every question*), is never rewritten. This section says only what this command records and writes for each.
-`question-planner`'s `proposals` reach a held `[C]` from a decision on file (*Tag every question*,
+`question-planner`'s `proposals` and `retags` reach a held `[C]` from a decision on file (*Tag every question*,
 *Then merge*; a sitting's plan in *Put each `[V]` to the operator*), and `answer-applier`'s
 `proposal`, `retag` and `narrowed` verdicts reach one after each answer (*Then the answer is applied
 forward*). None reaches a question that puts a record again, whose tag never moves.
@@ -3664,8 +3718,8 @@ forward*). None reaches a question that puts a record again, whose tag never mov
   one event a carried question takes (`workflows-core:question-budget` §12).
 - **A re-tag** — only on a held `[C]` that is not carried — by the registry's flag, which a
   resumed run's carried check keeps in step with the bundles on file — whose entry carries, or is to carry, no
-  `- **Requirement defect:**` line and no `- **Rejected row:**` line — a requirement defect's
-  question is a `[C]` by rule (`interview-tagging.md` §1), and so is a rejected row's, whose
+  `- **Requirement defect:**` line, no `- **Rejected row:**` line and no `- **Deferred row:**` line — a requirement defect's
+  question is a `[C]` by rule (`interview-tagging.md` §1), and so is a rejected or a deferred row's, whose
   acceptance only the customer can give (*Round 1 is generated from the grounding*) — that no
   question of another round whose last state is *deferred* names on its `- **Blocked-on:**` line,
   since this run writes nothing more under that deferral and `/product-workflows:brd-package`'s
@@ -3682,10 +3736,10 @@ forward*). None reaches a question that puts a record again, whose tag never mov
   `record --sitting <the sitting>`, its stdin `{"qid": …, "event": "retagged", "tag": "V", "reason": <the verdict's reason>}`;
   then, where the verdict carries `answer`, at once `record --sitting <the sitting>`, event
   `applied`, `decision` the next `[VD#n]` (*Tag every question*, *Decision ids*), `applied_from`
-  the answer's `[VD#n]`, `answer` and `reason` the verdict's. Without `answer` the question is an
+  the answer's `[VD#n]` — for the planner, the entry's `applied_from` — `answer` and `reason` the verdict's. Without `answer` the question is an
   open `[V]` of the round this run works, and the queue puts it in its turn (*Put each `[V]` to the
   operator*). A `retag` on any other `[C]` is not recorded as a re-tag: where it carries `answer`,
-  that answer is recorded as a proposal following the answer's `[VD#n]`, as a proposal is (above),
+  that answer is recorded as a proposal following that same decision, as a proposal is (above),
   a carried question taking it too; and the final report names the verdict with its reason.
 - **A narrowing** — `narrowed`, as on a `[V]`, and never on a carried question, which the registry
   refuses it, nor on a strategic one, whose options, coverage and proposed answer were planned for
@@ -4359,7 +4413,7 @@ grounded BRD* phase read, never off prose:
    defines: a sibling has the surface, and the lacking repository's finding records only where it
    lives. At least one finding settles the row,
    and **each** finding the test reads passes: its `horizon` is `current`, and all of them carry the
-   same verdict. A finding that settles nothing — `NOT-PROVABLE`, or carrying the outcome
+   same verdict, `AMENDED` and `REWRITTEN` being the same between two absence findings. A finding that settles nothing — `NOT-PROVABLE`, or carrying the outcome
    `unprovable` — takes no part, and nor does an absence finding the test leaves out, so neither
    keeps a sibling's finding from settling the row; every other finding that settles it is read, a
    genuine amendment among them, and one whose verdict differs keeps the defect from being a
@@ -4900,7 +4954,7 @@ before `close-run`, never a stop's. Step 1 — `impl-maintenance`, or under `--s
 `defect-reporter` — is effect `tail-maintenance`
 (`Skill(skill: "workflows-core:reference", args: "run-folder run-effect")`), its dispatch unsaved
 (`run-dispatch`): the agent's whole return is written with
-`put <folder> 'scratch/tail-maintenance/report.md' --from -` as it returns, the file `emit-auto`
+`put <folder> 'scratch/tail-maintenance/report.md' --from-agent <its id>` as it returns, the file `emit-auto`
 and `emit-bugs` read (`workflows-core:feedback-emission`, `emit-auto`, *Guarded*), and its kind
 recorded — `fact <folder> tail-maintenance-kind --set lessons`, or `--set defects` for
 `defect-reporter`'s — before `done`. Found `started`, it is dispatched again where that file does
