@@ -1300,6 +1300,7 @@ Tried with Claude Haiku 5.5 on the address step alone, 36 times, on a small made
 - **WHOLE-NAME — a folder named by its whole name, and a start that changes the branch.** On an unmerged `prd/` branch, `/product-workflows:create-ard PRD-<KEY>-<slug>`: expect one line on how the name was read, and either the run on that folder or a stop that names both branches; never a second folder.
 - **TWO-FOLDERS — two folders with one key.** `/dev-workflows:ready <KEY>`: expect both named, and the run going on with `@<path>` of one, its printed commands carrying that path.
 - **FREE-TEXT — a sentence and no address.** `/dev-workflows:fix the export breaks`, once with `SPECS_PATH` right and once with it set to `…/specifications`: expect the run to go on both times, the second with the notice on `SPECS_PATH`.
+- **NO-SECOND-FOLDER — a folder made by hand** (`workflows-core` 1.179.0). Make `specifications/PRD-<KEY>-<slug>/prd.md` with no frontmatter, commit it, then `/product-workflows:create-prd <KEY>`: expect a stop that names this folder and says what to write into it, and nothing created; with `key: <KEY>` and `kind: prd` written in, expect the run to go on in that folder.
 - **What a miss looks like**: the whole reference read; a run on another folder than the one named; *not found* for a folder that is there; a second folder with a key that has one. A miss is a defect for `docs/superpowers/to-fix.md`.
 
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release

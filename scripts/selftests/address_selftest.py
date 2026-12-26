@@ -411,6 +411,38 @@ def case_path(m, tmp):
         m.same = was
 
 
+def case_lost(m, tmp):
+    t = ordinary(m, tmp)
+    said = lambda key: [(rel and rel.split("/", 1)[1], own, bare) for rel, _, own, bare in m.lost(t.specs, key)]
+    same([said(k) for k in ("ACME-1", "ACME-1-01", "ACME-90-01", "ACME-99", "ACME-9")], [[]] * 5, "lost: a folder a key finds is not lost, and a longer key's is not this one's")
+    t.doc("PRD-ACME-20-x/prd.md", raw=b"# by hand\n")
+    t.doc("PRD-ACME-21/idea.md", raw=b"# by hand\n")
+    t.doc("PRD-ACME-22/prd.md", "prd", "ACME-22")
+    t.doc("PRD-ACME-23-copy/prd.md", "prd", "ACME-230")
+    t.doc("a/PRD-shop/prd.md", "prd", "ACME-24")
+    t.doc("PRD-ACME-25-x/EPIC-ACME-25-01-y/epic.md", "epic", "ACME-25-01")
+    same([said("ACME-%d" % n) for n in range(20, 26)], [
+        [("PRD-ACME-20-x", None, None)], [("PRD-ACME-21", None, "PRD-ACME-21")], [("PRD-ACME-22", "ACME-22", "PRD-ACME-22")],
+        [("PRD-ACME-23-copy", "ACME-230", None)], [("a/PRD-shop", "ACME-24", None)], [("PRD-ACME-25-x", None, None)]],
+        "lost: no key in it, a name that ends at the key, a copy with another key, a key under another name, and an Epic's folder alone in it")
+    same([t.ask("ACME-%d" % n)["status"] for n in range(20, 26)], ["absent"] * 6, "lost: and no key finds one of them")
+    same(said("ACME-230"), [("PRD-ACME-23-copy", "ACME-230", None)], "lost: the copy, by the key it asserts")
+    t.doc("PRD-ACME-26-2024/prd.md", "prd", "ACME-26")
+    same(said("ACME-26-2024"), [], "lost: a slug of digits behind the folder's own key is no key of another")
+    t.doc("PRD-ACME-27-01-x/prd.md", raw=b"# by hand\n")
+    same([said("ACME-27"), said("ACME-27-01")], [[], [("PRD-ACME-27-01-x", None, None)]], "lost: a name that goes on with a number is the longer key's")
+    t.doc("ACME-28_old/idea.md", raw=b"# by hand\n")
+    same((t.ask("ACME-28")["status"], said("ACME-28")), ("found", []), "lost: the old layout's folder needs no key in it, and a key finds it")
+    for rel in ("PRD-ACME-29-x/dev-workflows/cost.md", "PRD-ACME-29-x/.env"):
+        t.doc(rel, raw=b"x\n")
+    same(said("ACME-29"), [], "lost: session files and a hidden one are left of a folder whose document went, and are no work of anybody's")
+    t.doc("PRD-ACME-29-x/design/frames.md", raw=b"x\n")
+    same(said("ACME-29"), [("PRD-ACME-29-x", None, None)], "lost: frames put there before the document are")
+    t.doc("PRD-ACME-30-my shop/prd.md", raw=b"# by hand\n")
+    (rel, line, own, _), = m.lost(t.specs, "ACME-30")
+    check(rel is None and own is None and "shop" not in line and line.startswith("A folder that may be ACME-30's — entry "), "lost: a name outside the class is told by its place", line)
+
+
 def case_accent(m, tmp):
     t = ordinary(m, tmp)
     a, b = t.doc("PRD-ACME-6-\u00fcber/prd.md", "prd", "ACME-6"), t.doc("PRD-ACME-7-u\u0308ber/prd.md", "prd", "ACME-7")
@@ -611,6 +643,11 @@ MUTANTS = (  # a name; the case that must catch it; the text, found once; what s
     ("any prefix creates", "again", '        elif prefix != "none" and CREATES.get(call.command, prefix) != prefix:', '        elif False:'),
     ("the path as typed", "path", '    record = found(specs, rel, c, "") if rel else', '    record = dict(found(specs, rel, c, ""), path=folder) if rel else'),
     ("a frame set placed", "path", '    if any(reserved(c) for c in (rel or "").split("/")[1:]):', '    if False:'),
+    ("a second folder's neighbour unsaid", "lost", '    if old or not its_name.match(name) and (c is None or own != key)', '    if old or c is None or not its_name.match(name) and own != key'),
+    ("a found folder said to be lost", "lost", ' or c and "-%s-" % own in name:', ':'),
+    ("the old layout said to be lost", "lost", '            if old or not its_name', '            if not its_name'),
+    ("session files taken for work", "lost", 'if all(e.name.startswith(".") or e.name == "dev-workflows" for e in entries):', 'if False:'),
+    ("a copy's other key passed over", "lost", 'and (c is None or own != key) or c and', 'and (c is None or own != key) or c and own != key or c and'),
     ("one accent alone", "accent", 'or [rel for rel, name, _ in walk if composed(name) == composed(token)]', 'or []'),
     ("a path's accent", "accent", 'or [n for n in names if composed(n) == composed(name)]', 'or []'),
     ("a slice by its parent: field", "level", '    if not parent and any(there(', '    if any(there('),

@@ -7183,7 +7183,7 @@ def _handoff_host():
                                  session_branch_script=os.path.join(HERE, "session-branch.py"), session=_Session,
                                  session_subject=session_subject, signal_of=_signal_of, today=_today,
                                  carrier=_carrier, folder_kinds=tuple(FOLDER_KINDS.values()),
-                                 reserved=adr.reserved, in_class=_in_class, survivors=adr.survivors,
+                                 reserved=adr.reserved, in_class=_in_class, survivors=adr.survivors, lost=adr.lost,
                                  key_re=KEY_RE, carrier_fields=carrier_fields, record_opened=_record_opened, handoff_diff=handoff_diff,
                                  handoff_stage=handoff_stage, handoff_commit=handoff_commit, refuse_links=refuse_links,
                                  forge=lambda: _Forge(_load_module("forge")),

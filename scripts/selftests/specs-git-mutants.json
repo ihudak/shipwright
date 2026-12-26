@@ -9512,6 +9512,38 @@
     "fails": "ask_origin_record: a question that got no answer"
   },
   {
+    "id": "loc_here_unsaid",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        out.update(where=\"here\", folder=next((rel for rel, *_ in found if rel), None))",
+    "new": "        out.update(folder=next((rel for rel, *_ in found if rel), None))",
+    "fails": "loc_here_creates:"
+  },
+  {
+    "id": "loc_here_wrong_line",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "\"loc.here.keyless\" if own is None else \"loc.here.named\"",
+    "new": "\"loc.here.keyless\"",
+    "fails": "loc_here_named:"
+  },
+  {
+    "id": "loc_here_over_a_branch",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if out[\"where\"] == \"none\" and not out[\"unread\"] and path is None:",
+    "new": "    if not out[\"unread\"] and path is None:",
+    "fails": "loc_here_branch:"
+  },
+  {
+    "id": "loc_here_no_git",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "return _loc_here(host, root, key, out) if g[\"state\"] == \"not-a-repo\" and path is None else out",
+    "new": "return out",
+    "fails": "loc_here_no_git:"
+  },
+  {
     "id": "names_as_given",
     "group": "names",
     "file": "plugins/workflows-core/scripts/session-branch.py",

@@ -245,7 +245,7 @@ holds no `prd.md` (`kind: prd`), `epic.md` (`kind: epic`), a slice's `brd-link.m
 `brd/brd-inventory.md` (`kind: brd`). Keeping a candidate that asserts nothing is this fallback's
 exception alone: renamed without a carrier, the folder is found by §3.3's glob and dropped by its step
 2 filter, which keeps only a folder asserting the key, while this fallback no longer matches its name
-— so no key resolves it, and only an `@<path>` reaches it.
+— so no key resolves it, and only an `@<path>` reaches it; a run that would create a folder for its key stops on it and says what it lacks (§3.6).
 
 **The fallback covers the folder name and nothing inside it, which is a narrowing of what this
 paragraph used to claim.** It said the fallback meant a user need never rename, unqualified — and that

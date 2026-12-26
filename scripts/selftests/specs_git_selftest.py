@@ -4039,7 +4039,7 @@ def selftest(groups=None):
         # l_loc_ids, l_loc_pins: every line locate and ask-origin print is a PH_T template pinned to addressing.md, not to
         # phase-handoff.md; a word of loc.default changed in addressing.md fails that template alone, and so does a
         # missing addressing text fail every loc. one
-        loc_ids = ["loc." + i for i in ("head", "default", "default.switch", "default.merge", "default.here",
+        loc_ids = ["loc." + i for i in ("head", "here.keyless", "here.named", "default", "default.switch", "default.merge", "default.here",
                                         "default.removed", "default.found", "default.here.found",
                                         "default.removed.found", "none.unasked.found", "misrooted.create",
                                         "unread.found", "ignored.unread", "move.unread", "lift", "misrooted", "branch",
@@ -24986,6 +24986,39 @@ exec '%s' "$@"
                 is_loc(got, "none", fetched=False, printed=[ren("loc.none.no-origin", V(r, **{"<kind>": "prd"}))]))
 
         case("loc_none", none)
+
+        # loc_here: a folder of this checkout that may be the key's though no key finds it, beside which a run would make a
+        # second one: named, whether the run creates or stops, only where every ref was read and none holds the folder, and
+        # in a tree that is no git repository too
+        def lost():
+            r, env = lworld("lost")
+            r.write(PRD_MD, "# a PRD written by hand\n")
+            r.write("specifications/PRD-ACME-2/prd.md", PRD_BODY.replace("ACME-1", "ACME-2"))
+            r.commit_all("two folders no key finds")
+            r.git("push", "-q", "origin", "main")
+            bare = {"<name>": None, "<slug>": "<slug>"}
+            keyless = ren("loc.here.keyless", dict(V(r, **bare), **{"<KEY>": "ACME-1"}))
+            for name, flags, before in (("creates", ("--create",), []), ("stops", (), [ren("loc.none", V(r))])):
+                say("loc_here_%s: a folder with the key's name and no key in it is named" % name,
+                    is_loc(loc(env, "--key", "ACME-1", *flags), "here", PRD_DIR, printed=before + [keyless]))
+            two = "specifications/PRD-ACME-2"
+            named = ren("loc.here.named", dict(V(r, **{"<slug>": "<slug>"}), **{
+                "<folder>": lines.Shown(two), "<KEY>": "ACME-2", "<key>": "ACME-2"}))
+            say("loc_here_named: a folder that asserts the key under a name without a slug is named",
+                is_loc(loc(env, "--key", "ACME-2", "--create"), "here", two, printed=[named]))
+            say("loc_here_none: a key no folder bears is found nowhere, and nothing is said of the others",
+                is_loc(loc(env, "--key", "ACME-3", "--create"), "none", printed=[]))
+            say("loc_here_path: a look for a file names no folder",
+                is_loc(loc(env, "--path=" + PRD_DIR + "/ard.md", "--create"), "none", printed=[]))
+            elsewhere(r, "lost", {PRD_DIR + "-new/prd.md": PRD_BODY}, branch="prd/ACME-1-x")
+            got = loc(env, "--key", "ACME-1", "--create")
+            say("loc_here_branch: a branch that holds the key's folder comes first",
+                (got.get("where") == "branch" and got.get("folder") == PRD_DIR + "-new" and keyless not in got.get("print", []), repr(got)))
+            shutil.rmtree(os.path.join(r.path, ".git"))
+            say("loc_here_no_git: a tree that is no git repository is looked over too",
+                is_loc(loc(env, "--key", "ACME-1", "--create"), "here", PRD_DIR, fetched=False, printed=[keyless]))
+
+        case("loc_here", lost)
 
         # loc_legacy: §5's unprefixed folder on a branch, with no carrier at all and with one asserting the key: found
         def legacy():

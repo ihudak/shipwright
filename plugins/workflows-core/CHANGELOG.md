@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.179.0] — 2026-12-26
+
+**A run no longer makes a second folder for a key beside one that may be that key's.** Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, whole commands were not.
+
+### Fixed
+
+- **`/idea`, `/create-prd` and `/brd-intake` stop where a folder of your checkout may be the key's and no key finds it**, and name the folder and what it lacks. Until now they took it for absent and made another one, and every later command read the new one alone, without a word. Such a folder was mostly made or copied by hand:
+  - its name holds the key, and no document in it has a `key:` field, a `prd.md` written by hand say;
+  - its name ends at the key, `PRD-ACME-7`, with no words behind it;
+  - it is a copy whose document still has the key of the folder it was copied from;
+  - its document has the key, and its name does not.
+
+  A folder that holds only what the plugins keep about their runs (`dev-workflows/`) stops nothing.
+- Every other command that stops because it finds no folder for a key names such a folder too, in place of the command that would write a new one.
+
 ## [1.178.0] — 2026-12-26
 
 **A command finds the folder you name with far less reading.** Until now a run read 150,000 characters of rules, about 60,000 tokens, to find one folder of your specs repository, and carried them to its end. A script finds the folder now, and the run reads about 11,000 characters for it, or 19,000 where it needs a rare rule. For a `/design` that is about $1 to $3 less, worked out from token counts and not measured in a whole run. Update `workflows-core` alone, then restart Claude Code: the commands of every other plugin gain at once, and nothing breaks beside an older one. The address step was run 36 times with Claude Haiku 5.5 on a small made-up repository: it found the right folder or stopped rightly each time. No whole command was run.
