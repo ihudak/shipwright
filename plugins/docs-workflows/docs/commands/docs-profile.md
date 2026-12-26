@@ -54,6 +54,8 @@ flowchart TD
 
 Before the commit, the repository's formatter and linter run on the written files, where they take file names. One that names files of its own, as `prettier --write .` does, is not run, and the report says so.
 
+What looks like a password or a token is taken out of the commit message and the pull request before they go out, `[left out: looks like a password]` in its place; [what that does not see](document.md#what-is-taken-out-of-a-text-before-it-goes-out).
+
 ### What it detects
 
 A Sonnet-tier scan reads the repository, and an Opus-tier synthesis turns its report into a draft. The scan looks for:

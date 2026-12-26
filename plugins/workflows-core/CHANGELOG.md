@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.182.0] — 2026-12-26
+
+**A run takes what looks like a password or a token out of the merge requests it sends to a host such as GitLab before it goes out. It finds about two of three.** So go on reading a pull request before you share it. The script was run, no session was.
+
+### Added
+
+- **What looks like a password or a token is taken out of the title and the text of a merge request that `forge.py push` sends with a branch.** `[left out: looks like a password]` stands in its place, and a line tells you what kind of thing went and what to do if it was none. Nobody is asked, and a run that finds nothing says nothing.
+  - **It is a net with holes, not a check to rely on.** It knows a secret by its shape alone: of 494 invented passwords and tokens it took out 66 in 100, and in less common places fewer than half. Of 419 harmless lines it changed fewer than 3 in 100. What it does not find: a password made of plain words, a short one in the middle of a sentence, one with nothing beside it that says what it is, and one in the name of a file or a folder.
+  - Where the look cannot be made, the text goes out as it is, and a line says so.
+  - The specifications repository's own commit messages and pull requests are not looked through yet.
+
+### Fixed
+
+- **The map of the family** shows that `/brd-reconcile` and `/brd-interview` lead to `/update-prd` where the PRD is merged already, as the text below it says.
+- **The self-test of `scripts/git-read.py`** holds in whatever order a disk lists a folder. One case failed on some disks. What the script does for a command is unchanged.
+
 ## [1.181.0] — 2026-12-26
 
 Update `workflows-core`, `dev-workflows`, `docs-workflows` and `product-workflows` together, then restart Claude Code. The scripts were run, no session was.

@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.89.0] — 2026-12-26
+
+**A run takes what looks like a password or a token out of a commit message and a pull request before it goes out. It finds about two of three.** So go on reading a pull request before you share it. The script was run, no session was.
+
+### Added
+
+- **What looks like a password or a token is taken out of a commit message, and of the title, the text and a comment of a pull request, that `/implement`, `/fix`, `/upgrade` and `/vuln` send for a code repository.** `[left out: looks like a password]` stands in its place, and a line tells you what kind of thing went and what to do if it was none. Nobody is asked, and a run that finds nothing says nothing.
+  - **It is a net with holes, not a check to rely on.** It knows a secret by its shape alone: of 494 invented passwords and tokens it took out 66 in 100, and in less common places fewer than half. Of 419 harmless lines it changed fewer than 3 in 100. What it does not find: a password made of plain words, a short one in the middle of a sentence, one with nothing beside it that says what it is, and one in the name of a file or a folder.
+  - Where the look cannot be made, the text goes out as it is, and a line says so.
+
+### Changed
+
+- **More of the ends of a run are in the diagrams on the pages.** `/conformance`'s and `/design`'s show the question about a newer version that waits on a branch. `/design`'s shows the question about a repository that is not mounted, where it drew a hard stop. `/ready`'s and `/vuln`'s show what *Cancel* does.
+- `scripts/git-read.py`, the same as `workflows-core`'s.
+
 ## [4.88.0] — 2026-12-26
 
 Update `workflows-core` with it, then restart Claude Code. The scripts were run, no session was.

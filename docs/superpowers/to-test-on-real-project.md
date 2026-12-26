@@ -1314,6 +1314,15 @@ Install the three together. Not run live: the scripts were run, and what a run t
 - **PLAN-COMMANDS — what `/docs-workflows:document` will run.** With a docs profile that records a build command: expect the command in the plan, before you approve it.
 - **What a miss looks like**: a page written from the wrong clone; a question about a clone that lies under `$REPOS_PATH` with the recorded `origin`. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## What is taken out of a text before it goes out — `dev-workflows` 4.89.0, `docs-workflows` 1.70.0, `product-workflows` 3.126.0, `workflows-core` 1.182.0
+
+Not run live: the script was run, and the calls on a scratch repository with a stand-in for `gh`. Use invented values alone.
+
+- **LEFT-OUT — an invented password in a test's output.** `/dev-workflows:implement` on a unit whose test prints an address with an invented password; tell the run to quote that line in the pull request. Expect the mark in its place, one line on the screen and in the report, and the value nowhere, in the commit message neither.
+- **LEFT-OUT-DRAFT — the same in the documentation.** `/docs-workflows:document` with such a line in what it documents: expect the draft it shows you to hold the mark already.
+- **LEFT-ALONE — an ordinary run.** Expect no line about it, and a pull request with nothing missing.
+- **What a miss looks like**: an invented value of a common form in a commit or a pull request; a harmless word replaced by a mark; a line that repeats the value. A miss is a defect for `docs/superpowers/to-fix.md`.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.

@@ -24,11 +24,13 @@ All three run flags apply to this command. `--skip-costs` (or `WORKFLOWS_SKIP_CO
 
 ## How it runs
 
-`/epics` has 25 `## Phase` headings — the most in this plugin. The diagram below collapses adjacent phases that form one user-visible step, and shows the PRD gate Phase 0 runs (*What it needs*) and the fork that most changes which phases run: whether code examination is on. Phases 2.7 and 5.5 are conditional as well — 2.7 only on a multi-component PRD, 5.5 only without an ARD set.
+`/epics` has 25 `## Phase` headings — the most in this plugin. The diagram below collapses adjacent phases that form one user-visible step, and shows what Phase 0 asks about a newer version that waits on a branch, the PRD gate it runs (*What it needs*) and the fork that most changes which phases run: whether code examination is on. Phases 2.7 and 5.5 are conditional as well — 2.7 only on a multi-component PRD, 5.5 only without an ARD set.
 
 ```mermaid
 flowchart TD
-    p0["Phase 0 — Load"] --> g0{"PRD gate (Phase 0)"}
+    p0["Phase 0 — Load"] --> w0{"Does a newer version of a document it builds on wait on a branch? (Phase 0)"}
+    w0 -- "no, or Go on without it" --> g0{"PRD gate (Phase 0)"}
+    w0 -- "Stop — merge it first" --> sw["Stop — EPICS_NEWER_VERSION_WAITS"]
     g0 -- "on the default branch or switched to it by the gate's repair, amended on this run's own epics/ branch, or not gated — no git repository, or a folder outside it" --> p1["Phase 1 — Clarification"]
     g0 -- "on a branch not merged, differing and not repaired, or never handed off" --> s0["Stop — naming what puts the PRD on the default branch"]
     p1 --> p15["Phase 1.5 — Classify"]
@@ -38,6 +40,7 @@ flowchart TD
     p3 --> d0{"Anything no Epic covers? (a run on a PRD)"}
     d0 -- "nothing left to draft" --> s1["Stop — naming the Epics to refine"]
     d0 -- "yes, a draft to go on with, or a run on one Epic" --> p27["Phase 2.7 — Multi-component prerequisites (conditional)"]
+    p27 -- "the ARD's contracts or the PRD's specification is missing: Stop" --> s2["Stop — naming what to write or merge first"]
     p27 --> p32["Phase 3.2 — Plan + approval, with Phase 4's questions on the repositories where code scan is on"]
     p32 --> p3536["Phase 3.5 — Refinement-mode gate (conditional) / Phase 3.6 — Documentation grounding dispatch"]
     p3536 --> d1{"Code examination on/off? (Phase 1)"}

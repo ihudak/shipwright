@@ -40,7 +40,7 @@ flowchart TD
     p5 --> p5a["Phase 5 step 2a — Pre-handoff maintenance: documentation and instructions agents"]
     p5a --> d1{"Hand off _readiness.md? (consent choice)"}
     d1 -->|"Branch + commit + push + PR"| p678["Phase 6 — Post-run maintenance & feedback / Phase 7 — Emit follow-up tasks / Phase 8 — Session cost"]
-    d1 -->|"Write only — no commit"| p678
+    d1 -->|"Write only, or Cancel — no commit"| p678
 ```
 
 Two named subagents are dispatched: `readiness-reviewer` (Phase 4, the sole judgment-heavy delegate — Opus, frontmatter-pinned, dispatched regardless of classification (unless `--enforce-model` overrides it)), and `workflows-core:impl-maintenance` (Phase 6, session lessons-learned). Three general-purpose agents run beside them on the same Sonnet chain: a documentation review and an instructions review in Phase 5 step 2a, before the handoff, and a knowledge-base review in Phase 6, beside `impl-maintenance`. `/ready` has **no delegated writer or implementation subagent** — Phase 3's coverage map, status-expectation checklist, and repo-availability check are built mechanically, orchestrator-inline, from Phase 2's folder read and Phase 1's artifact inventory. `impl-maintenance` and the three general-purpose agents run on the Sonnet fallback chain; `readiness-reviewer` keeps its frontmatter Opus pin regardless of classification (unless `--enforce-model` overrides it), falling to the Sonnet floor (recorded as a degradation) only when no Opus is available at all. Classification is typically `MODERATE` — bounded scope, a single PRD or Epic, read-only, no code changes — escalating to `SIGNIFICANT` only for an unusually large multi-Epic PRD whose coverage chain spans many Epics and repos.

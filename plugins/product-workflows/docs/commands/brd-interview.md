@@ -231,13 +231,16 @@ All three run flags apply to this command. `--skip-costs` (or `WORKFLOWS_SKIP_CO
 
 ```mermaid
 flowchart TD
-    p0["Phase 0 — Resolve inputs and gate the grounded BRD"] --> p1["Phase 1 — Classify + model routing"]
+    p0["Phase 0 — Resolve inputs and gate the grounded BRD"] --> w0{"Phase 0, before its gates: does a newer version of a document it builds on wait on a branch?"}
+    w0 -->|"no, or Go on without it"| p1["Phase 1 — Classify + model routing"]
+    w0 -->|"Stop — merge it first"| stopw(["Run ends — BRD_INTERVIEW_NEWER_VERSION_WAITS"])
     p1 --> p2["Phase 2 — Resolve the round"]
     p2 --> p3["Phase 3 — Generate the round's question set"]
     p3 --> p4["Phase 4 — Tag every question, before anything is asked"]
     p4 --> p5["Phase 5 — Answer every [G] from the findings"]
     p5 --> p55["Phase 5.5 — Plan the sittings"]
     p55 --> p6["Phase 6 — Put each [V] to the operator"]
+    p6 -->|"Stop here and continue later"| later(["Run ends — typed again, it goes on at the next question"])
     p6 --> p7["Phase 7 — Hold every [C]"]
     p7 --> p8["Phase 8 — The will-change rule"]
     p8 --> p9["Phase 9 — Write the register and the round record"]

@@ -32,7 +32,9 @@ All three run flags apply to this command. `--skip-costs` (or `WORKFLOWS_SKIP_CO
 flowchart TD
     p0["Phase 0 — Resolve the address, preflight, and refuse a slice"] --> p1["Phase 1 — Classify + model routing"]
     p1 --> p2["Phase 2 — Enumerate the slices"]
+    p2 -.->|"Stop — the umbrella is current"| p13
     p2 --> p3["Phase 3 — The readiness walk"]
+    p3 -.->|"a slice has to be priced, landed or finished first"| p13
     p3 --> p4["Phase 4 — Gate the included slices"]
     p4 --> p5["Phase 5 — The proposal profile"]
     p5 --> p6["Phase 6 — The roll-up"]

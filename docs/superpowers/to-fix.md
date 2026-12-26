@@ -15,7 +15,7 @@ An entry was read from the texts and not run, unless it says so. Line numbers ar
 
 | | Entries | For whom, and what it costs them | Size |
 |---|---|---|---|
-| 1 | PUBLISHED-TEXT-NET | Everybody, once: a password an agent forgot in a pull request | half a day |
+| 1 | PUBLISHED-TEXT-NET | Everybody, once: a password an agent forgot in a specifications pull request, or in a file | half a day |
 | 2 | *Rare* | Nobody known | 1 to 2 hours each |
 | 3 | *Antora* | Only a site built by Antora | half a day together |
 
@@ -23,7 +23,7 @@ Sizes are an agent's working time with one review, judged by the batches of 24 a
 
 ## Faults, the first to mend first
 
-- **PUBLISHED-TEXT-NET — no program looks through a text before it is published.** Owner: `workflows-core`, with the commands that hand a text over. What a pull request, a commit message or a committed file may tell of a failure is a rule an agent follows (`feedback-emission.md` §1.2); `secret-scan.py` reads the lines a commit adds, and no other text. **What would fix it:** a script that reads the file a text is handed over in, names what looks like a token or a password in an address, and prints no value, before the run publishes it. It catches what an agent forgets, and never a bare password or the name of a host, so it is a net under the rule and does not replace it. Priority: the next piece of work on the handoffs.
+- **PUBLISHED-TEXT-NET — some texts and files leave the machine without a look for passwords and tokens.** Owner: `workflows-core`. A commit message and a pull request for a code, documentation or architecture repository are looked through (`published_text.py`); two things are not yet. **The specifications repository's own commit messages and pull requests**: `specs-git.py` has to make the call, and then `feedback-emission.md` §1.2 and the page of `/promote-decisions` lose the sentence that says so. **The files a commit carries** in a documentation, architecture or specifications repository: `secret-scan.py` reads the lines a commit adds in a code repository alone. **What would fix it:** the same look over both. It finds a secret by its shape, so it stays a net under the rule of `feedback-emission.md` §1.2 and never replaces it. Priority: Minor.
 
 ## Rare faults
 

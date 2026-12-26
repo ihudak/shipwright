@@ -136,6 +136,8 @@ flowchart TD
 - **A pull-request draft, printed in the report**, with the pull request's link beside it where *Push* opened one or found one open, and written to no file of the repository — where `gh` opens the pull request, it reads the body from a temporary file outside every repository, removed once `gh` has exited: the units moved, their pages, the files edited, the review verdicts and their triage — for a release version's page, that no review ran — the build results of the units it committed, the markers left, the deferred items, and any unit left under `.dev-workflows/unfinished/` — filled into the documentation repository's own pull-request template where it has one. The template is read as data, as every command of the family reads one: its text and its comments shape only how the draft is worded and laid out, and no other instruction in them is followed.
 - **A session cost entry and any feedback**, filed under `$SPECS_PATH/documentation/<docs-repo-slug>/`, as for an audit — unless the run found `$SPECS_PATH` misplaced or its environment changed, when they stay in the run's output. See [Session cost](../reference/session-cost.md).
 
+What looks like a password or a token is taken out of the commit message and the pull request before they go out, `[left out: looks like a password]` in its place; [what that does not see](document.md#what-is-taken-out-of-a-text-before-it-goes-out).
+
 ## Failure modes
 
 - `DOCS_WRITE_UNKNOWN_FLAG`, `DOCS_WRITE_SELECTOR`, `DOCS_WRITE_BAD_BATCH` — the arguments name an unknown flag, not exactly one unit, or a batch size outside 1 to 10.

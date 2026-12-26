@@ -15,7 +15,9 @@ which: {"forge": "github" | "gitlab" | "other", "host", "slug", "sure"}. gitlab 
   gitlab.com, its ssh greeting opens "Welcome to GitLab", or, over https, where nothing greets, origin holds a
   refs/merge-requests/ ref -- then sure is false, since such refs can be carried over, until a push is answered. A host's name proves nothing. Read-only and capped.
 push: pushes <branch> with a merge request asked for into <target>, for a gitlab origin alone:
-  {"pushed", "why", "request": {"number", "url", "existed", "open"} | null, "draft", "note", "new": <url>, "forge"}.
+  {"pushed", "why", "request": {"number", "url", "existed", "open"} | null, "draft", "note", "new": <url>, "forge"}, and
+  "left_out", the person's lines, where what looks like a password or a token went out of the title or the text before the
+  push, or where they could not be looked through (published_text.py).
   why: git's or the server's first line where nothing was pushed. note: why no request came, or what to know of the one that
   did. new: the page that opens one, its title filled in. existed: null where origin's requests could not be read before the
   push. open: true; or, of a request the push did not touch, what find's state says, null where that is null. forge: other where the answer was no GitLab's: the branch is pushed, and
@@ -437,12 +439,41 @@ def answer(root, plan, said, at=None):
 NO_OPTIONS = "does not support push options"
 
 
+def _looked(title, body):
+    """(<title>, <body>, the person's lines): each without what looks like a password or a token (published_text.py), or as it is
+    where that could not look, which its line then says."""
+    try:
+        spec = importlib.util.spec_from_file_location("dw_published_text", os.path.join(HERE, "published_text.py"))
+        net = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(net)
+    except Exception as e:
+        return title, body, ["Not looked through for passwords (%s): the pull request's title and text. Read it before you share it." % type(e).__name__]
+    out, lines = [], []
+    for what, text in (("title", title), ("pull-request", body)):
+        try:
+            text, found = net.take_out(text)
+            lines.append(net.said(what, found))
+        except net.CouldNotLook as e:
+            lines.append(net.not_said(what, e))
+        out.append(text)
+    return out[0], out[1], [x for x in lines if x]
+
+
 def push_request(root, branch, target, title, body_file, draft=False):
     at = _which(root)
     if at["forge"] != "gitlab":
         raise Stop("origin is no GitLab")
-    p, core = plan(root, branch, target, title, read(body_file), draft), _core()
-    out = {"pushed": False, "why": None, "request": None, "draft": False, "note": None, "new": None, "forge": "gitlab"}
+    title, body, lines = _looked(title, read(body_file))
+    p, core = plan(root, branch, target, title, body, draft), _core()
+    out = _pushed(root, branch, target, draft, at, p, core)
+    # A line speaks of a text that went out: none does where a request was open already, or where the server took no options.
+    sent = out.pop("sent") and any(o.startswith("merge_request.description=") for o in p["options"])
+    return dict(out, left_out=lines) if lines and sent else out
+
+
+def _pushed(root, branch, target, draft, at, p, core):
+    """The push itself; sent says whether the options went with it."""
+    out = {"pushed": False, "why": None, "request": None, "draft": False, "note": None, "new": None, "forge": "gitlab", "sent": True}
 
     def go(options):
         """(git's exit status, or None where the call was ended; what it said, to be read; the call)"""
@@ -463,7 +494,7 @@ def push_request(root, branch, target, title, body_file, draft=False):
             note = got["note"] if got["request"] or got["forge"] == "other" else "origin takes no push options"
             if draft and got["request"]:
                 note = "; ".join(x for x in (note, "origin takes no push options, so it was not marked a draft") if x)
-            return dict(out, pushed=True, **dict(got, note=note))
+            return dict(out, pushed=True, **dict(got, note=note, sent=False))
     if code is None:  # ended, not refused: origin may have taken it
         seen = held(root, branch)
         if seen is None:
@@ -656,6 +687,22 @@ def selftest():
         check(said[:3] == ["design/ACME-1-x open", "main", title] and said[3] == text.rstrip("\n").replace("\\n", "\\\u2060n") and "\\new" not in said[3], "its target, title and text arrive whole: %r" % said)
         check(sh(w, "rev-parse", "--abbrev-ref", "design/ACME-1-x@{upstream}", env=env) == "origin/design/ACME-1-x", "the branch follows origin's")
         commit(w, "design/ACME-1-x")
+        # what looks like a password goes out of a title and a text before the push, and a line for each says so
+        secret = "Zx" + "7" + "q" * 3 + "W9" + "k" * 4  # made up, in parts, and never in a row's name
+        leaky = os.path.join(tmp, "leaky.md")
+        with open(leaky, "w", encoding="utf-8") as fh:
+            fh.write("Evidence\n\nclone of https://jane:%s@git.example.org/x refused\n\nThe last line" % secret)
+        lw, lbare = world("look")
+        commit(lw, "design/ACME-9-x")
+        got = run("push", "--repo", lw, "--branch", "design/ACME-9-x", "--target", "main", "--title", "ACME-9 https://jane:%s@h/x" % secret, "--body-file", leaky)
+        kept = open(os.path.join(lbare, "requests", "1"), encoding="utf-8").read()
+        check(secret not in kept and secret not in json.dumps(got) and kept.count("[left out: looks like a password]") == 2 and kept.endswith("\n\nThe last line"),
+              "a password in a title and in a text goes out of both, and the rest stands")
+        check([x.split(":")[0] for x in got.get("left_out", [])] == ["Left out of the pull request's title", "Left out of the pull request's text"], "and a line for each says so")
+        check(secret in open(leaky, encoding="utf-8").read(), "the caller's file is not touched")
+        commit(lw, "design/ACME-9-x")
+        got = run("push", "--repo", lw, "--branch", "design/ACME-9-x", "--target", "main", "--title", "ACME-9 https://jane:%s@h/x" % secret, "--body-file", leaky)
+        check(got.get("pushed") is True and "left_out" not in got, "no line where the push sends neither, since a request is open")
         # a person has given it another title, text and target since
         with open(os.path.join(bare, "requests", "1"), "w", encoding="utf-8") as fh:
             fh.write("design/ACME-1-x open\nrelease\nA person's title\nA person's text")

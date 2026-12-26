@@ -208,6 +208,8 @@ The consent comes before any scan, any branch and any write — save what git wr
 
 The next step is `/docs-write <unit-id>`, which drafts the page from the walkthrough.
 
+What looks like a password or a token is taken out of the commit message and the pull request before they go out, `[left out: looks like a password]` in its place; [what that does not see](document.md#what-is-taken-out-of-a-text-before-it-goes-out).
+
 ## Failure modes
 
 - `DOCS_CAPTURE_UNKNOWN_FLAG`, `DOCS_CAPTURE_SELECTOR` — an unknown flag, `--batch` among them; or not exactly one of a unit id and `--next`, `--next` given twice or with a unit id or a folder beside it, `--discard` given twice, beside `--next` or with a folder, a folder given twice or more, or a folder written `~/…`, holding a space, or holding a character outside ASCII. Nothing is read or recorded.
