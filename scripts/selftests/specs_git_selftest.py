@@ -42510,6 +42510,63 @@ exit 3
                 in_index(r), r.git("ls-files", "-v", "b.md")))
         case("mw_staged", staged)
 
+        def away():
+            """A file that is gone for a moment as a run commits it, as an editor's own save can have it, is committed as it stands
+            again, never as removed: gone ahead of the look at the tree's state, as it is staged, or as git reads it for the commit."""
+            message, keep = os.path.join(base, "away-message"), AWAY
+            with open(message, "w", encoding="utf-8") as fh:
+                fh.write("m\n")
+            FIRST = {"looked for": lambda a, k: a[1:3] == ("ls-files", "-s"), "staged": lambda a, k: a[1:3] == ("update-index", "--add"),
+                     "committed": lambda a, k: a[1] == "commit"}
+            ON_TOP = "rm -f \"$0\"\ngit commit -q --allow-empty -m theirs\n"
+            WAYS = {"session": lambda r, some: commit_session_files(r.path, "m"),
+                    "by hand": lambda r, some: handoff_stage(r.path, some) and handoff_commit(r.path, some, message),
+                    "handoff": lambda r, some: handoff_stage(r.path, some) and handoff_commit(
+                        r.path, some, message, staged_entries(r.path, some), lambda got: seen.append(dict(got)) or True)}
+            for how, call in WAYS.items():
+                for when in FIRST:
+                    for new, body in ((False, ""), (True, ""), (False, ON_TOP)):
+                        if how != "session" and when == "looked for" or body and when != "committed":
+                            continue
+                        r, seen, timers = repo({"b.md": "b\n", **({} if new else {COST: "one\n"})}), [], []
+                        if body:
+                            hook(os.path.join(r.path, ".git", "hooks", "post-commit"), body)
+                        was, some = head(r), [COST, FU]
+                        for p in some:
+                            r.write(p, "two\n")
+                        full = os.path.join(r.path, COST)
+
+                        def go():
+                            os.rename(full, full + "~")
+                            timers.append(threading.Timer(.15, os.rename, (full + "~", full)))
+                            timers[-1].start()
+                        with between(sb, "git", go, FIRST[when], before=True, times=1):
+                            got = call(r, some)
+                        for x in timers:
+                            x.join()
+                        there = r.git("show", "HEAD:" + COST, check=False), r.git("show", "HEAD:" + FU, check=False)
+                        made = r.git("log", "--format=%s", was + "..HEAD").split("\n")
+                        check(timers and got["status"] == "committed" and there == ("two", "two") and made == (["m", "theirs", "m"] if body else ["m"]) and set(got["paths"]) >= {COST}
+                              and r.git("diff", "--cached", "--name-only") == "", "mw_away: %s, gone as it is %s, %s%s (%r, %r, %r)" % (
+                                  how, when, "new" if new else "changed", ", a commit on top" if body else "", got, there, made))
+                        if how == "handoff" and when == "committed":
+                            check(seen and set(seen[-1]) >= {COST} and seen[-1][COST] is not None, "mw_away_looked: what is committed again is looked through first (%r)" % seen)
+            # one that was removed is committed so: in no time where its removal is staged, and at the end of the wait where not
+            for how, call in WAYS.items():
+                for staged_ in (True, False):
+                    globals()["AWAY"], seen = 60 if staged_ else .05, []
+                    r = repo({COST: "one\n", "b.md": "b\n"})
+                    r.git("rm", "-q", *([] if staged_ else ["--cached"]), COST)
+                    if not staged_:
+                        r.git("reset", "-q")
+                        os.remove(os.path.join(r.path, COST))
+                    began = time.monotonic()
+                    got = call(r, [COST])
+                    check(got["status"] == "committed" and got["paths"] == [COST] and r.git("ls-tree", "-r", "--name-only", "HEAD") == "README.md\nb.md" and time.monotonic() - began < 30,
+                          "mw_away_removed: %s, %s (%r)" % (how, "staged" if staged_ else "not staged", got))
+            globals()["AWAY"] = keep
+        case("mw_away", away)
+
         def staged_here():
             """The same at the here form's last step, whose commit moves the branch alone."""
             for what, act, when, want in (("nobody stages", None, None, {}), ("staged since the move", 1, "at once", {COST: MINE}),

@@ -43,7 +43,8 @@ loop: a **run-start** flush and branch disposition (`specs-preflight`, §3) and 
    **§4 step 1's here form is the named exception to that `moves no ref`.** For a run typed mid-run that holds no stay (§3.5), it moves HEAD's own branch by `update-ref` from the tip it read onto a commit of the run's own change, made with no checkout, then runs that `read-tree -m -i` over the paths the commit carried whose index entry nobody has staged anew since (§4 step 1), so the index follows HEAD there; it writes no working-tree file, and the held record (rule 8) journals both steps before the ref moves.
    **A commit taken back is another.** Where a commit that `specs-git.py` has
    just made carries a file somebody saved after it was looked through for
-   passwords (step 4 of §4; `phase-handoff.md` §2.4), it moves HEAD's branch
+   passwords, or has one as removed that was gone for a moment only (step 4 of
+   §4; `phase-handoff.md` §2.4), it moves HEAD's branch
    back by `update-ref` from that commit to its parent, before anything of it
    is pushed, and only while the branch still names it; it touches no
    working-tree file, and what the commit held stays staged, save a session
@@ -1060,6 +1061,15 @@ before a docs repository is resolved, and `/docs-workflows:document` for a direc
    all; a file that is saved so each time stays out of the last one alone. A
    version that a hook made of what git read is the hook's, and is not looked
    at.
+
+   **A file that is gone for a moment is not committed as removed.** An
+   editor's own save can have it so, just as the script stages it, or as git
+   reads it for the commit. So the script looks for such a file again, for
+   half a second in all, and stages it once it is back; one whose removal
+   somebody has staged is not looked for. A commit that has it as removed all
+   the same is taken back by `update-ref` as above and made again with it,
+   three times in all, or, where the branch cannot go back, followed by one
+   that brings the file in, under the same message.
 
    Nothing in this commit-and-restore form is particular to the specs
    repository: `phase-handoff.md` §2.4 runs it against its own, and the

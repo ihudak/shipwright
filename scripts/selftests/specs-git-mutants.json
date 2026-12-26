@@ -267,7 +267,7 @@
     "id": "end_e_staged_removal",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        r = sb.git(root, \"update-index\", \"--add\", \"--remove\", \"--replace\", \"--\", *some, check=False)  # literal paths",
+    "old": "        r = _stage(root, some, [p for p in some if p in stood])",
     "new": "        r = sb.git(root, \"add\", \"-A\", \"--\", *_literal(some), check=False)",
     "fails": "e_staged_removal:"
   },
@@ -275,7 +275,7 @@
     "id": "handoff_staged_removal",
     "group": "handoff",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        r = sb.git(root, \"update-index\", \"--add\", \"--remove\", \"--replace\", \"--\", *staged, check=False)  # literal",
+    "old": "        r = _stage(root, staged, stood)",
     "new": "        r = sb.git(root, \"add\", \"-A\", \"--\", *_literal(staged), check=False)",
     "fails": "handoff-stage: a declared path whose removal is already staged"
   },
@@ -283,16 +283,16 @@
     "id": "handoff_swap",
     "group": "handoff",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        r = sb.git(root, \"update-index\", \"--add\", \"--remove\", \"--replace\", \"--\", *staged, check=False)  # literal",
-    "new": "        r = sb.git(root, \"update-index\", \"--add\", \"--remove\", \"--\", *staged, check=False)",
+    "old": "\"update-index\", \"--add\", \"--remove\", \"--replace\", \"--\", *paths, check=False)",
+    "new": "\"update-index\", \"--add\", \"--remove\", \"--\", *paths, check=False)",
     "fails": "handoff-stage: a folder and a file that swapped places"
   },
   {
     "id": "end_e_staged_swap",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        r = sb.git(root, \"update-index\", \"--add\", \"--remove\", \"--replace\", \"--\", *some, check=False)  # literal paths",
-    "new": "        r = sb.git(root, \"update-index\", \"--add\", \"--remove\", \"--\", *some, check=False)",
+    "old": "\"update-index\", \"--add\", \"--remove\", \"--replace\", \"--\", *paths, check=False)",
+    "new": "\"update-index\", \"--add\", \"--remove\", \"--\", *paths, check=False)",
     "fails": "e_staged_swap:"
   },
   {
@@ -7731,8 +7731,8 @@
     "id": "look_message_unsaid",
     "group": "handoff",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "left_out=[line] if line else [], **_after",
-    "new": "left_out=[], **_after",
+    "old": "    return dict(out, status=\"committed\", left_out=[line] if line else [], **done)",
+    "new": "    return dict(out, status=\"committed\", left_out=[], **done)",
     "fails": "handoff-commit: a token goes out of the message"
   },
   {
@@ -11038,6 +11038,54 @@
     "old": "            if to != before.to:",
     "new": "            if False:",
     "fails": "undo_moved:"
+  },
+  {
+    "id": "away_read",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if more and _came_back(root, entries, sha):",
+    "new": "        if False:",
+    "fails": "mw_away: session, gone as it is committed"
+  },
+  {
+    "id": "away_read_doc",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        again = more and _came_back(",
+    "new": "        again = False and _came_back(",
+    "fails": "mw_away: by hand, gone as it is committed"
+  },
+  {
+    "id": "away_staged",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        paths = _back(root, gone) if gone else []",
+    "new": "        paths = []",
+    "fails": "mw_away: by hand, gone as it is staged"
+  },
+  {
+    "id": "away_looked_for",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        stood += _back(root, [p for p in gone if had[p] or at[p] is None])",
+    "new": "        pass",
+    "fails": "mw_away: session, gone as it is looked for"
+  },
+  {
+    "id": "away_unlooked",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if entries is not None and not passes(now):",
+    "new": "        if False:",
+    "fails": "mw_away_looked:"
+  },
+  {
+    "id": "away_waits_for_all",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        stood += _back(root, [p for p in gone if had[p] or at[p] is None])",
+    "new": "        stood += _back(root, gone)",
+    "fails": "mw_away_removed: session, staged"
   },
   {
     "id": "own_named_remote",

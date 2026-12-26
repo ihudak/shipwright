@@ -601,6 +601,9 @@ def handoff_stage(root, declared, hidden=None, only_look=False):
     reported, unreadable = {r.path for r in records if not r.bad}, [r.raw for r in records if r.bad]
     staged = [p for p in declared if p in reported]
     left = [p for p in declared if p not in reported]
+    stood = [p for p in staged if p in {r.path for r in records if r.xy[1:] != "D" and r.xy != "D "}]
+    if not only_look:  # one whose removal is staged was removed by somebody
+        stood += _back(root, [r.path for r in records if r.path in staged and r.xy[1:] == "D"])
     held = set()
     if left and sb.rev(root, "HEAD") is not None:  # an unborn HEAD holds nothing
         for p in left:
@@ -614,7 +617,7 @@ def handoff_stage(root, declared, hidden=None, only_look=False):
     out = {"staged": staged, "unaccounted": [], "unreadable": unreadable, "ignored": [], "ignored_error": None,
            "error": None}
     if staged and not only_look:
-        r = sb.git(root, "update-index", "--add", "--remove", "--replace", "--", *staged, check=False)  # literal
+        r = _stage(root, staged, stood)
         if r.returncode != 0:
             return dict(out, staged=[], error=_first_line(r, error=True))
     inside = [p for p in left if not _outside(p)]
@@ -725,7 +728,7 @@ def _entries_of(root, sha, paths):
     return {p: held[p] if p in held and held[p][0] != "040000" else None for p in paths}
 
 
-def _take_back(root, before, sha, last):
+def _take_back(root, before, sha, last, why="a file was saved after it was looked through"):
     """Whether <sha>, the commit that this call has just made on <before> and nobody has seen, is off HEAD's branch, the index and
     the files as they stand. Where another commit stands on it (<last> False), or git, or a hook, does not let the branch go
     back, it stays, kept from every push until it has been looked through (sb.keep_from_push)."""
@@ -737,6 +740,50 @@ def _take_back(root, before, sha, last):
     return False
 
 
+GONE = "a file was gone for a moment as git read it"  # _take_back's other reason
+AWAY = .5  # how many seconds a file that is gone as a run reads it for a commit is looked for again
+
+
+def _there(root, path):
+    """Whether a file, or a link, stands at <path>, with nothing but folders on the way to it."""
+    stood = sb._stands(root, path)
+    try:
+        return stood is not None and not isinstance(stood, int) and sb._folder_link(root, path) is None
+    except OSError:  # a folder that cannot be looked into
+        return False
+
+
+def _back(root, paths):
+    """Those of <paths> that stand (_there), once each of them does, or AWAY seconds have gone by: an editor's own save can have a
+    file gone for a moment, and a commit made then takes it for removed."""
+    until = time.monotonic() + AWAY
+    while True:
+        there = [p for p in paths if _there(root, p)]
+        if len(there) == len(paths) or time.monotonic() >= until:
+            return there
+        time.sleep(.01)
+
+
+def _stage(root, paths, stood):
+    """The call that stages <paths>, each passed literally, removals among them: update-index, made again for those of <stood>, the
+    paths a file was seen at in this call, that it found gone and that stand again (_back). Its CompletedProcess."""
+    for more in range(sb.TRIES - 1, -1, -1):
+        r = sb.git(root, "update-index", "--add", "--remove", "--replace", "--", *paths, check=False)
+        gone = [p for p, e in _index_entries(root, stood).items() if e is None] if more and r.returncode == 0 else []
+        paths = _back(root, gone) if gone else []
+        if not paths:
+            return r
+
+
+def _came_back(root, handed, sha):
+    """Those of <handed>, {path: its entry in the index ahead of the commit <sha>}, that <sha>, just made of them by pathspec, has
+    as removed though they stand: git, which reads the files anew, found them gone for a moment (_back), or they were gone as
+    they were staged. One that a hook took out of the commit git had read, as the index says, and it is not named."""
+    made, read = _entries_of(root, sha, handed), _index_entries(root, handed)
+    gone = [p for p in handed if made[p] is None and read[p] is None]
+    return _back(root, [p for p in gone if handed[p] is not None or _there(root, p)]) if gone else []
+
+
 def handoff_commit(root, declared, message_file, entries=None, passes=None):
     """phase-handoff §2.4's commit, by pathspec, never the index: the paths §2.3 staged (step 3, and step 4's add -f)
     that git still lists as staged -- each declared path equal, whole, to a path the index lists as staged, so a declared directory matches
@@ -746,6 +793,8 @@ def handoff_commit(root, declared, message_file, entries=None, passes=None):
     then the index restore specs-repo-git §4 step 4 gives (_after_commit). With <entries>, staged_entries' map that the caller has
     had looked through, a commit that git made of files saved since (_astray) is taken back, and <passes>, given the entries that
     commit has, says whether nothing is to be found in them: it is put back then, and stays off otherwise.
+    A commit that has a document as removed which was gone for a moment only (_came_back) is made again with it, sb.TRIES times
+    in all: in its place, or, where git does not let the branch go back, on top of it, both under the one message.
     status: committed, nothing, unlooked (taken back, the paths staged), or failed with git's or the hook's first line; left_out,
     on a commit, the person's line for what was taken out of its message, or for a message that could not be looked through."""
     if not declared:
@@ -764,21 +813,39 @@ def handoff_commit(root, declared, message_file, entries=None, passes=None):
         raise NotRun("the commit message's file cannot be read: %s" % type(e).__name__)
     message, found, why = _Look.through(given)
     asis = message == given  # git reads the run's file then, as ever
-    on = sb.rev(root, "HEAD")
-    r = sb.git(root, "commit", "-q", "-F", message_file if asis else "-", "--", *_literal(listed), check=False,
-               data=None if asis else message.encode("utf-8", "surrogateescape"))
-    if r.returncode != 0:
-        return dict(out, status="failed", error=_first_line(r))
-    if entries is not None:
+    earlier = []
+    for more in range(sb.TRIES - 1, -1, -1):
+        on = sb.rev(root, "HEAD")
+        r = sb.git(root, "commit", "-q", "-F", message_file if asis else "-", "--", *_literal(listed), check=False,
+                   data=None if asis else message.encode("utf-8", "surrogateescape"))
+        if r.returncode != 0:
+            return dict(out, status="failed", error=_first_line(r))
         sha, last = _made_on(root, on)
+        again = more and _came_back(root, {p: entries[p] if entries is not None else before[p][1] for p in listed}, sha)
+        if not again:
+            break
+        if not _take_back(root, on, sha, last, GONE):
+            earlier += sb.both_sides(sb.git(root, "diff-tree", "--no-commit-id", "-r", "--root", *sb.RAW, sha))
+        r = _stage(root, again, again)
+        if r.returncode != 0:
+            return dict(out, status="failed", error=_first_line(r, error=True))
+        now = staged_entries(root, declared)
+        if entries is not None and not passes(now):
+            return dict(out, status="unlooked")
+        entries, before = now if entries is not None else None, sb.both_sides(sb.git(root, "diff", "--cached", *sb.RAW))
+        listed = list(now)
+        if not listed:
+            return dict(out, status="nothing")
+    if entries is not None:
         others = [p for p in declared if p not in entries]
         due = {**(_entries_of(root, on, others) if on else dict.fromkeys(others)), **entries}
     if entries is not None and _astray(root, due, sha) and _take_back(root, on, sha, last):
         if not passes(_entries_of(root, sha, due)):
             return dict(out, status="unlooked")
         sb.git(root, "update-ref", "-m", "commit: looked through", "HEAD", sha, on or "")
-    line = _Look.line("message", found, why)
-    return dict(out, status="committed", left_out=[line] if line else [], **_after_commit(root, listed, before))
+    line, done = _Look.line("message", found, why), _after_commit(root, listed, before)
+    done["paths"] += [p for p in dict.fromkeys(earlier) if p not in done["paths"]]
+    return dict(out, status="committed", left_out=[line] if line else [], **done)
 
 
 def _after_commit(root, listed, before):
@@ -2208,7 +2275,8 @@ def commit_session_files(root, message, on_write=None, on_staged=None, exclude=(
     NotRun, nothing staged, where one is git-lfs's pointer with an entry after it (sb.refuse_pointer).
     Each of them has what looks like a password taken out of the lines the commit adds, just before, and what is staged of it is
     what a look has passed (sb.Look); a commit that git made of a file saved since (_astray), with a find in it, is taken back, and
-    made again once that is out, sb.TRIES times in all. One it was found in and could not be taken out of is left out, its entry
+    made again once that is out, sb.TRIES times in all, and so is one that has a file as removed which was gone for a moment only
+    (_came_back), or, where git does not let the branch go back, with that file in a commit on top. One it was found in and could not be taken out of is left out, its entry
     HEAD's again.
     <on_write> is called just before that look, the call's first write; <on_staged>, just before `git commit`, with
     {path: the blob the index holds for it, or None for a staged removal} over the paths the commit is about to name."""
@@ -2229,12 +2297,18 @@ def commit_session_files(root, message, on_write=None, on_staged=None, exclude=(
                 sb.refuse_pointer(p, fh.read())
     if on_write:
         on_write()
+    stood = [p for p in paths if _there(root, p)]
+    gone = [p for p in paths if p not in stood]
+    if gone:  # one whose removal is staged was removed by somebody
+        had, on = _index_entries(root, gone), sb.rev(root, "HEAD")
+        at = _entries_of(root, on, gone) if on else dict.fromkeys(gone)
+        stood += _back(root, [p for p in gone if had[p] or at[p] is None])
     look, held = sb.Look(root, paths, [sb.rev(root, "HEAD")]), {}
     back = look.through()
     refused = []
 
     def store(some):
-        r = sb.git(root, "update-index", "--add", "--remove", "--replace", "--", *some, check=False)  # literal paths
+        r = _stage(root, some, [p for p in some if p in stood])
         if r.returncode != 0:
             refused.append(r)
             return {}
@@ -2259,6 +2333,9 @@ def commit_session_files(root, message, on_write=None, on_staged=None, exclude=(
         if r.returncode != 0:
             return dict(out, status="failed", error=_first_line(r))
         sha, last = _made_on(root, on)
+        if more and _came_back(root, entries, sha):
+            _take_back(root, on, sha, last, GONE)
+            continue
         astray = [p for p, e in _astray(root, entries, sha).items() if e and not look.passes(p, e[1])]
         if not astray:
             return dict(out, status="committed", **_after_commit(root, list(entries), before))
@@ -6465,9 +6542,6 @@ def _copy_is(root, path, blob):
 
 def _changed(root, a, b):
     return sorted(sb.nul_list(sb.git(root, "diff-tree", "-r", "-z", "--no-renames", "--name-only", a, b)))
-
-
-AWAY = .5  # how many seconds _own_commits looks again for the session files that are gone as it reads them
 
 
 def _own_commits(root, snap, message):
