@@ -411,6 +411,62 @@ def case_path(m, tmp):
         m.same = was
 
 
+def case_lost(m, tmp):
+    t = ordinary(m, tmp)
+    said = lambda key: [(rel and rel.split("/", 1)[1], own, fits) for rel, _, own, fits in m.lost(t.specs, key)]
+    hand = lambda rel: t.doc(rel, raw=b"# by hand\n")
+    same([said(k) for k in ("ACME-1", "ACME-1-01", "ACME-90-01", "ACME-99", "ACME-9")], [[]] * 5, "lost: a folder a key finds is not lost, and a longer key's is not this one's")
+    hand("PRD-ACME-20-x/prd.md")
+    hand("PRD-ACME-21/idea.md")
+    t.doc("PRD-ACME-22/prd.md", "prd", "ACME-22")
+    t.doc("PRD-ACME-23-copy/prd.md", "prd", "ACME-230")
+    t.doc("a/PRD-shop/prd.md", "prd", "ACME-24")
+    t.doc("PRD-ACME-25-x/EPIC-ACME-25-01-y/epic.md", "epic", "ACME-25-01")
+    t.doc("PRD-ACME-26-x/ard.md", "ard", "ACME-26")
+    t.doc("ACME-27-x/prd.md", "prd", "ACME-270")
+    t.doc("a/b/ACME-28-x/prd.md", "prd", "ACME-28")
+    hand("a/b/ACME-29-x/prd.md")
+    same([said("ACME-%d" % n) for n in range(20, 30)], [
+        [("PRD-ACME-20-x", None, True)], [("PRD-ACME-21", None, False)], [("PRD-ACME-22", "ACME-22", False)], [("PRD-ACME-23-copy", "ACME-230", True)],
+        [("a/PRD-shop", "ACME-24", False)], [("PRD-ACME-25-x", None, True)], [("PRD-ACME-26-x", None, True)], [("ACME-27-x", "ACME-270", False)],
+        [("a/b/ACME-28-x", "ACME-28", False)], [("a/b/ACME-29-x", None, False)]],
+        "lost: no key in it, a name that ends at the key, a copy with another key, a key under another name, an Epic's folder alone in it, a document of another kind, and the old layout with another key or too deep")
+    same([t.ask("ACME-%d" % n)["status"] for n in range(20, 30)], ["absent"] * 10, "lost: and no key finds one of them")
+    same(said("ACME-230"), [("PRD-ACME-23-copy", "ACME-230", False)], "lost: the copy, by the key it asserts")
+    for n, (name, fits) in enumerate((("FEATURE-ACME-%d-x", True), ("prd-acme-%d-x", False), ("PRD-ACME-%d_shop", False), ("PRD-ACME-%d.old", False), ("PRD-ACME-%d-2nd", True)), 30):
+        hand(name % n + "/prd.md")
+        same(said("ACME-%d" % n), [(name % n, None, fits)], "lost: the key written another way, %s" % name)
+    t.doc("PRD-ACME-35-2024/prd.md", "prd", "ACME-35")
+    same(said("ACME-35-2024"), [], "lost: a slug of digits behind the folder's own key is no key of another")
+    for name in ("PRD-ACME-36-01-x", "PRD-ACME-360-x", "PRD-MY_ACME-36-x"):
+        hand(name + "/prd.md")
+    same([said("ACME-36"), said("ACME-36-01")], [[], [("PRD-ACME-36-01-x", None, True)]], "lost: a name that goes on with a number, and one that begins earlier, is another key's")
+    hand("ACME-37_old/idea.md")
+    same((t.ask("ACME-37")["status"], said("ACME-37")), ("found", []), "lost: the old layout's folder needs no key in it, and a key finds it")
+    for rel in ("dev-workflows/cost.md", ".env", "design/.DS_Store", "EPIC-ACME-38-01-y/dev-workflows/cost.md"):
+        t.doc("PRD-ACME-38-x/" + rel, raw=b"x\n")
+    os.makedirs(t.at("PRD-ACME-38-x/brd"))
+    same(said("ACME-38"), [], "lost: session files, hidden ones and empty folders, at any depth, are no work of anybody's")
+    t.doc("PRD-ACME-38-x/design/list/frame.png", raw=b"x\n")
+    same(said("ACME-38"), [("PRD-ACME-38-x", None, True)], "lost: frames put there before the document are")
+    hand("PRD-ACME-39-copy of ACME-39/prd.md")
+    (rel, line, own, fits), = m.lost(t.specs, "ACME-39")
+    check((rel, own, fits) == (None, None, False) and "copy" not in line and line.startswith("A folder that may be ACME-39's — entry "), "lost: a name outside the class is told by its place", line)
+    if AS_ROOT:
+        SKIPPED.append("lost: root reads a file whatever its mode")
+    else:
+        for name in ("PRD-ACME-40", "PRD-other"):
+            hand(name + "/prd.md")
+        with closed(t.at("PRD-ACME-40/prd.md")), closed(t.at("PRD-other/prd.md")):
+            same((t.ask("ACME-40")["status"], said("ACME-40")), ("absent", [("PRD-ACME-40", False, False)]), "lost: a document nobody may read is told, in a folder that bears the key")
+        os.makedirs(t.at("PRD-ACME-41-x/design/sub"))
+        with closed(t.at("PRD-ACME-41-x/design/sub")):
+            same(said("ACME-41"), [("PRD-ACME-41-x", None, True)], "lost: a folder that cannot be listed is not taken for an empty one")
+    away = Tree(m, tmp, "linked", git=False)
+    os.symlink(t.at(), away.at())
+    same(m.lost(away.specs, "ACME-20"), [], "lost: nothing is read through a specifications/ that is a link")
+
+
 def case_accent(m, tmp):
     t = ordinary(m, tmp)
     a, b = t.doc("PRD-ACME-6-\u00fcber/prd.md", "prd", "ACME-6"), t.doc("PRD-ACME-7-u\u0308ber/prd.md", "prd", "ACME-7")
@@ -583,6 +639,7 @@ def case_one_place(m, tmp):
     same(re.search(r"`(\^\[A-Z\][^`]*\$)`", skill).group(1), "^%s$" % m.KEY.pattern, "one place: the skill's grammar is the script's")
 
 
+ACCENT = "a path's accent"  # caught only where the file system keeps the two ways to write an accent apart
 MUTANTS = (  # a name; the case that must catch it; the text, found once; what stands in its place
     ("a longer key taken", "absent", 'elif c and c[1] == key and (not kind or c[0] == kind):', 'elif c and (not kind or c[0] == kind):'),
     ("the kind left out", "found", 'elif c and c[1] == key and (not kind or c[0] == kind):', 'elif c and c[1] == key:'),
@@ -611,8 +668,22 @@ MUTANTS = (  # a name; the case that must catch it; the text, found once; what s
     ("any prefix creates", "again", '        elif prefix != "none" and CREATES.get(call.command, prefix) != prefix:', '        elif False:'),
     ("the path as typed", "path", '    record = found(specs, rel, c, "") if rel else', '    record = dict(found(specs, rel, c, ""), path=folder) if rel else'),
     ("a frame set placed", "path", '    if any(reserved(c) for c in (rel or "").split("/")[1:]):', '    if False:'),
+    ("a found folder said to be lost", "lost", ' or finds(c[1]) or old(c[1]):', ' or old(c[1]):'),
+    ("the old layout said to be lost", "lost", 'c is None and (old(key) or not worked(folder))', 'c is None and not worked(folder)'),
+    ("the old layout at any depth", "lost", 'old = lambda k: depth < 3 and ', 'old = lambda k: '),
+    ("the old layout by the key asked for", "lost", ' or finds(c[1]) or old(c[1]):', ' or finds(c[1]) or old(key):'),
+    ("a copy's other key passed over", "lost", '            if not bearing and c[1] != key or', '            if c[1] != key or'),
+    ("a key under another name passed over", "lost", '            if not bearing and c[1] != key or', '            if not bearing or'),
+    ("session files taken for work", "lost", ' and d != "dev-workflows"]', ']'),
+    ("a hidden file taken for work", "lost", 'if any(not f.startswith(".") for f in files)', 'if files'),
+    ("an unlisted folder taken for empty", "lost", '    return bool(blind)', '    return False'),
+    ("an unread document unsaid", "lost", '            c = False\n', '            continue\n'),
+    ("the key in capitals alone", "lost", ' % re.escape(key), re.I)', ' % re.escape(key))'),
+    ("a longer key's folder", "lost", '(?!-[0-9]+(?![^\\W_]))" % re.escape(key), re.I)', '" % re.escape(key), re.I)'),
+    ("a name said to fit", "lost", 'c and c[1], finds(key) and in_class(name)))', 'c and c[1], True))'),
+    ("a link for the tree", "lost", ' if not os.path.islink(os.path.join(specs, TREE)) else []:', ':'),
     ("one accent alone", "accent", 'or [rel for rel, name, _ in walk if composed(name) == composed(token)]', 'or []'),
-    ("a path's accent", "accent", 'or [n for n in names if composed(n) == composed(name)]', 'or []'),
+    (ACCENT, "accent", 'or [n for n in names if composed(n) == composed(name)]', 'or []'),
     ("a slice by its parent: field", "level", '    if not parent and any(there(', '    if any(there('),
     ("a refused folder named", "children", '            if not in_class(name):', '            if False:'),
     ("a mark first in a name", "names", '(n[0] == "_" or n[0].isalnum())', '(n[0] != "-")'),
@@ -620,6 +691,14 @@ MUTANTS = (  # a name; the case that must catch it; the text, found once; what s
     ("the highest by its text", "key_summary", 'numbers > best[token][0]', 'c[1] > best[token][1]'),
     ("a token printed raw", "tokens", '    return lines().shown_path(value) if isinstance(value, str) and not printable(value) else value', '    return value'),
 )
+
+
+def folds():
+    """Whether this file system finds a name by the other way to write its accent, as macOS does: the script's own look for it
+    is then never needed."""
+    with tempfile.TemporaryDirectory() as tmp:
+        os.mkdir(os.path.join(tmp, "\u00fc"))
+        return os.path.exists(os.path.join(tmp, "u\u0308"))
 
 
 def main(argv):
@@ -647,6 +726,9 @@ def main(argv):
     killed, lived = 0, []
     for what, name, old, new in () if "--no-mutants" in argv else MUTANTS:
         if name not in cases:
+            continue
+        if what == ACCENT and folds():
+            print("skipped, the mutant %s: this file system finds a name by either way to write an accent" % what)
             continue
         if text.count(old) != 1:
             lived.append("%s: its text stands %d times in the script" % (what, text.count(old)))

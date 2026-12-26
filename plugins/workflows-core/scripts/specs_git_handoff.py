@@ -2847,6 +2847,21 @@ def _loc_none(ctx, out, unread):
     return out
 
 
+def _loc_here(host, root, key, out):
+    """<out>, a look that found no folder for <key> on any ref and could read them all, with each folder of this checkout that
+    may be <key>'s though no key finds it (address.py's lost): where here, folder the first, its line behind what <out>
+    prints: loc.here.keyless, its bracket where the name fails too, loc.here.name, loc.here.key or loc.here.unread. A run that made <key>'s folder would else put a second one beside it."""
+    lines = host.lines
+    found = host.lost(root, key)
+    for _, said, own, fits in found:
+        tid = "loc.here." + ("unread" if own is False else "keyless" if own is None else "name" if own == key else "key")
+        out["print"].append(lines.fill(tid, {"<folder>": lines.Shown(said), "<KEY>": key, "<key>": own or None,
+                                             "<slug>": None if fits else "<slug>"}))  # the slug is the person's to put in
+    if found:
+        out.update(where="here", folder=next((rel for rel, *_ in found if rel), None))
+    return out
+
+
 def _loc_linked(lines, out, path, link, ref=None):
     """locate's answer for a <path> a symbolic link, <link>, stands on in this checkout, or, given <ref>, is the entry of there."""
     shown = {k: lines.Shown(lines.shown_path(v)) for k, v in (("<folder>", path), ("<link>", link), ("<ref>", ref or ""))}
@@ -2990,8 +3005,8 @@ def locate(host, root, command, key, kind=None, fetch=True, started=None, misroo
            create=False):
     """workflows-core:addressing §3's *A not-found stop looks on the refs first*, for the not-found stop of <command> on
     the key <key>, of the kind <kind> where the stop knows one: where the folder is, on the refs of the specs tree at
-    <root> (SPECS_PATH as set, "" meaning unset), and the one line to print. A tree that is no git repository, or an
-    unset SPECS_PATH, reads nothing and prints nothing. With <path>, a file relative to that root, it is that file it looks
+    <root> (SPECS_PATH as set, "" meaning unset), and the one line to print. In a tree that is no git repository it
+    reads that tree alone (_loc_here), and with SPECS_PATH unset nothing. With <path>, a file relative to that root, it is that file it looks
     for, in place of a key's folder; <create> says that the run creates what is not found, and leaves a look that read
     everything and found nothing unprinted (_loc_none). A <path> a symbolic link stands on in this checkout is looked for
     nowhere, and origin is not asked (loc.link): what a commit holds there, restored, is that link again, and a run that
@@ -3002,18 +3017,19 @@ def locate(host, root, command, key, kind=None, fetch=True, started=None, misroo
     fetch is all it writes; then every read runs with GIT_NO_LAZY_FETCH=1 (_locate), and none ends the call: a read that
     fails is reported in what it prints (_locate's unread refs, _loc_move's lines), and a git failure no read names,
     past the fetch, is unread as "this clone's refs" -- so a call that has fetched never exits 2, save where a signal
-    ends it. The record <started> names, where it is given and a session id is set, is the run's own: read for its
+    ends it. Where no ref holds a key's folder and each could be read, this checkout is looked over for one that may be it though
+    no key finds it (_loc_here), also in a tree that is no git repository. The record <started> names, where it is given and a session id is set, is the run's own: read for its
     misrooted flag, its Environment: line and its session-branch mode, and left out of the open-run test; none is read
     without it -- nor where it names none, the call then reading as one given none, loc.started-none opening its print
     (addressing §3's *What it reads*). Returns {where, folder, branch, pr, fetched, unread, print}: where head, default,
-    branch, link or none; folder the folder relative to SPECS_PATH; branch HEAD's on head, the branch's on branch; pr the pull
+    branch, link, here or none; folder the folder relative to SPECS_PATH; branch HEAD's on head, the branch's on branch; pr the pull
     request gh found open from it; fetched whether origin answered and this clone holds all its branches named; unread
     the refs it could not read, a branch it could not fetch among them; print
     the lines to print, in order."""
     out = {"where": "none", "folder": None, "branch": None, "pr": None, "fetched": False, "unread": [], "print": []}
     g = host.gate(root, notices=False)
     if g["state"] in ("unset", "not-a-repo"):
-        return out
+        return _loc_here(host, root, key, out) if g["state"] == "not-a-repo" and path is None else out
     link = host.sb.link_on(root, path) if path is not None else None
     if link is not None:
         return _loc_linked(host.lines, out, path, link)
@@ -3052,6 +3068,8 @@ def locate(host, root, command, key, kind=None, fetch=True, started=None, misroo
             first = next((x.strip() for x in host.redact_text(str(e)).splitlines() if x.strip()), type(e).__name__)
             out.update(where="none", folder=None, branch=None, pr=None)
             out = _loc_none(ctx, out, [("this clone's refs", first)])
+    if out["where"] == "none" and not out["unread"] and path is None:
+        out = _loc_here(host, root, key, out)
     if session and started and rec is None:  # GATE-STARTED-NONE's class: read as with no record, and said
         _note_unrecorded(out, host.lines.fill("loc.started-none", {"<stamp>": started, "<command>": command}))
     return out

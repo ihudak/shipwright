@@ -315,14 +315,58 @@ def by_key(specs, key, kind=""):
         return misnamed(specs, blind[0], ("A folder the search for %s had to look inside" % key,
                                           "A folder above one the search for %s had to look inside" % key), "unreadable")
     # a link in the folder's place, by its name alone, or, in a folder of that name, in the place of the document that would
-    # assert the key: a longer key's, PRD-<key>-01-x, is another folder's
-    its_name = re.compile(r"(?:(?:BRD|PRD|EPIC)-)?%s(?!-[0-9]+(?:[-_]|$))(?:[-_]|$)" % re.escape(key))
+    # assert the key
+    its_name = named_for(key)
     hop = next((rel for rel, name in links if its_name.match(name)), None)
     if hop:
         return at_link(specs, hop, named)
     hop = next((rel + "/" + name for rel, folder, _ in walk if "-%s-" % key in folder and its_name.match(folder)
                 for name in links_in(os.path.join(specs, rel))), None)
     return at_link(specs, hop, ("The document of a folder the search for %s matched" % key, named[1])) if hop else {"status": "absent"}
+
+
+def named_for(key):
+    """What a folder's name opens as where it is <key>'s: a longer key's, PRD-<key>-01-x, is another folder's."""
+    return re.compile(r"(?:(?:BRD|PRD|EPIC)-)?%s(?!-[0-9]+(?:[-_]|$))(?:[-_]|$)" % re.escape(key))
+
+
+def lost(specs, key):
+    """The folders of the working tree that may be <key>'s though no key finds them, each as (its path below <specs>, None where
+    a name on it is outside the class; how a line names it; the key its carrier asserts, None where it has none, False where that
+    could not be read; whether <key> would find its name). One is a folder whose name bears <key> -- in any case, behind any
+    word and before any sign, but for a longer key's -- and whose carrier is none, cannot be read, or asserts a key its name does
+    not hold as section 3.3 looks for it; or one that asserts <key> under such a name. A folder no file in which is anybody's
+    work is none. One that cannot be read and does not bear <key> is not told: nothing says that it is <key>'s."""
+    out, bears = [], re.compile(r"(?<!\w)%s(?![^\W_])(?!-[0-9]+(?![^\W_]))" % re.escape(key), re.I)
+    for rel, name, depth in tree_of(specs)[0] if not os.path.islink(os.path.join(specs, TREE)) else []:
+        folder, bearing = os.path.join(specs, rel), bears.search(name) is not None
+        finds = lambda k: "-%s-" % k in name
+        old = lambda k: depth < 3 and re.match(re.escape(k) + "[-_]+.", name)  # section 5's form, which needs no carrier
+        try:
+            c = carrier(folder)
+        except OSError:
+            c = False
+        if c:
+            if not bearing and c[1] != key or finds(c[1]) or old(c[1]):
+                continue
+        elif not bearing or c is None and (old(key) or not worked(folder)):
+            continue
+        said = rel
+        if outside(rel):
+            said = whereabouts(misnamed(specs, rel, ("A folder that may be %s's" % key, "A folder above one that may be %s's" % key), "name"), specs)
+        out.append((None if outside(rel) else rel, said, c and c[1], finds(key) and in_class(name)))
+    return out
+
+
+def worked(folder):
+    """Whether <folder> holds a file, at any depth, that is neither hidden nor a session file, below a dev-workflows/: such a
+    folder is left where a document went with its branch. A folder in it that cannot be listed counts as one that does."""
+    blind = []
+    for at, below_, files in os.walk(folder, onerror=blind.append):
+        below_[:] = [d for d in below_ if not d.startswith(".") and d != "dev-workflows"]
+        if any(not f.startswith(".") for f in files) or any(os.path.islink(os.path.join(at, d)) for d in below_):
+            return True
+    return bool(blind)
 
 
 def at_link(specs, hop, subjects):
@@ -520,6 +564,13 @@ def as_address(path):
     return '@"%s"' % path if re.search(r"\s", path) else "@" + path
 
 
+def whereabouts(record, specs):
+    """How a line names the folder of a misnamed record: by its place in a listing, never by its name."""
+    if "parent" not in record:
+        return record["subject"]
+    return fill("addr.at" if record["entry"] else "addr.below", subject=record["subject"], n=record["entry"], P=record["parent"], d=record["depth"], SPECS_PATH=specs)
+
+
 def stop_of(record, specs, searched, key, token):
     """The hard stop of a record, as section 3.1 and section 3.3 word each; None where its status is none."""
     if record["status"] == "misnamed":
@@ -529,10 +580,7 @@ def stop_of(record, specs, searched, key, token):
         if why == "link":
             whole = "root" if record["link"] == TREE else "search" if searched else "path"
             return fill("addr.link", subject=record["subject"], link=record["link"], SPECS_PATH=specs, remedy=fill("addr.link." + whole))
-        where = record["subject"]
-        if "parent" in record:
-            where = fill("addr.at" if record["entry"] else "addr.below", subject=where, n=record["entry"], P=record["parent"], d=record["depth"], SPECS_PATH=specs)
-        return fill("addr." + why, where=where, P=record.get("parent"))
+        return fill("addr." + why, where=whereabouts(record, specs), P=record.get("parent"))
     if record["status"] == "ambiguous":
         folders, paths = ", ".join(record["matches"]), " or ".join("'%s'" % as_address(m) for m in record["matches"])
         if record.get("bare"):

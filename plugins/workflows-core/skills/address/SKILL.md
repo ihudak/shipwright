@@ -41,7 +41,7 @@ The answer is one JSON object. Act on it in this order:
 | `key` | `read-key` alone: `key` is the key read. |
 | `absent` | No folder of this checkout has the key: what your text says of `absent`, its `locate` first. |
 | `invalid` | The token is no address: your command's own stop, naming `token`. |
-| `needs-tree` | `$SPECS_PATH` is unset or no directory: your command's stop on that. Where it has none, a `key` is kept and goes on as your text says of `absent`, with no `locate`; without a `key`, the token is no address. |
+| `needs-tree` | `$SPECS_PATH` is unset or no directory. Where your command takes a sentence in the address's place too, a token without a `key` is no address: go on with the sentence and stop nothing. Else your command's stop on that; where it has none, the `key` is kept and goes on as your text says of `absent`, with no `locate`, and a token without one is no address. |
 
 **What `found` gives:**
 

@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.179.0] — 2026-12-26
+## [1.180.0] — 2026-12-26
 
 **On GitLab, `/workflows-core:after-merge` now asks GitLab itself what became of your merge requests**, through `glab`, GitLab's own client, as it asks GitHub through `gh`. Until now it went by git alone there, which shows what has reached the default branch and nothing else. What you need is `glab`, logged in to your host: `glab auth login --hostname <your GitLab>`. Without it nothing changes, save that the report says what would bring GitLab's word. On GitHub nothing changes. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The script was run against a public project on gitlab.com, without a login; the command itself was not run, nor the script on a self-managed GitLab.
 
@@ -21,6 +21,23 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 - Where `glab` gives no answer, the report's note says so, and how to look into it: `glab auth status`. Where it is not installed, hangs or cannot read the project, it is called for that repository no more in that run.
 - **A token in `GITLAB_TOKEN` goes to one server**: the one `GITLAB_HOST` names, or gitlab.com. Older versions of `glab`, 1.138.0 for one, send it to any GitLab they are asked about, and newer ones no longer do. This is so for every command that asks through `glab`. Where your token is for a GitLab of your own, set `GITLAB_HOST` beside it, or log in with `glab auth login --hostname <your GitLab>`.
+
+## [1.179.0] — 2026-12-26
+
+**A run no longer makes a second folder for a key beside one that may be that key's.** Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, whole commands were not.
+
+### Fixed
+
+- **`/idea`, `/create-prd` and `/brd-intake` stop where a folder of your checkout may be the key's and no key finds it**, and name the folder and what it lacks. Until now they took it for absent and made another one, and every later command read the new one alone, without a word. Such a folder was mostly made or copied by hand:
+  - its name holds the key, and no document in it has the fields `key:` and `kind:`, a `prd.md` written by hand say;
+  - its name ends at the key, `PRD-ACME-7`, with no words behind it;
+  - a document in it cannot be read;
+  - it is a copy whose document still has the key of the folder it was copied from;
+  - its document has the key, and its name does not.
+
+  A folder that holds only hidden files and what the plugins keep about their runs (`dev-workflows/`) stops nothing.
+- Every other command that stops because it finds no folder for a key names such a folder too, in place of the command that would write a new one. The stops of `product-workflows` still say behind that line that the folder is not in this checkout; do what the line says.
+- A command that takes a sentence as well as a key, `/implement` or `/document` say, goes on with the sentence where `SPECS_PATH` is not set. Since 1.178.0 its instructions could be read as a stop there.
 
 ## [1.178.0] — 2026-12-26
 
