@@ -20,10 +20,11 @@ The caller passes:
 - **Detected maturity** — normally `test` (full spec). Review only the stages present; never flag a
   stage that legitimately does not exist yet.
 
-- **`applicable_ard`** (optional) — the resolved ARD `AD#N` invariants when `/specify` resolved an ARD (Phase 2.5); absent when no ARD exists. Enables the conditional ARD-conformance check below.
+- **`ard_paths`** and **`applicable_ard`** (optional, together) — the absolute path of each ARD file that applies and, under each, the ids of the `[AD#N]` decisions in it that bind this specification; absent when the run resolved no ARD. Read each of those decisions in its file, at its heading (an older file has a dash in place of the `#`), its Binds, Prevents and Rule word for word; one the list does not name binds nothing here, and one you cannot read there is named in the Rules line of your output. Enables the conditional ARD-conformance check below.
+- **`prd_path`** (optional) — the absolute path of the PRD the specification is built on. Enables the conditional check of dates and figures below, and is read for nothing else.
 - **`contracts`** (optional) — the PRD-level ARD's `## Contracts` rows and its `components`, passed on a PRD-level spec of a multi-component PRD only. Enables the conditional contract-citation check below.
 - **`covers`** (optional) — on an Epic's specification, each requirement the Epic covers, its id and its text, then the Epic's `### In scope` and `### Out of scope` lists, as `specification-format.md` § What an Epic covers gives the list. Absent on a PRD-level specification, and where the Epic has no such list. Enables the conditional covered-requirements check below.
-- **`Base`** and **`Change list`** (optional, together — `/update-spec` only) — the absolute path to the archived copy of the specification the run revised, and the run's confirmed change list: each item with its ID, its kind (`wording`, `meaning`, `withdrawn` or `new`) and its source (`upstream <input>`, `correction`, `note` or `review`). Enables the conditional revision check below. Absent on a `/specify` run.
+- **`Base`** and **`Change list`** (optional, together — `/update-spec` only) — the absolute path to the archived copy of the specification the run revised, and the run's confirmed change list, as text or as the absolute path of a file that holds it: each item with its ID, its kind (`wording`, `meaning`, `withdrawn` or `new`) and its source (`upstream <input>`, `correction`, `note` or `review`). Enables the conditional revision check below. Absent on a `/specify` run.
 
 ## Review method
 
@@ -34,7 +35,12 @@ The caller passes:
    `/specify` stamps the record after this review); a legacy `inputs_at`, where present, is 40 lowercase
    hexadecimal characters.
 3. For each stage present, apply every validation rule for that stage from
-   `${CLAUDE_PLUGIN_ROOT}/references/specification-format.md`.
+   `${CLAUDE_PLUGIN_ROOT}/references/specification-format.md`. On a revision, these are held only
+   against what the change list's items add or change, and a gap the base already had is no finding,
+   since the base can be older than they are: Stage 4's *Nothing is left out*, save an in-scope line
+   nothing delivers, a story that serves none, the values of a field a criterion leaves out and a state
+   with no way back; when a mark, message or highlight clears; Stage 2's *ways in*; and Stage 5's
+   *Checks what its parent AC states* and *Can fail*.
 4. Apply the cross-stage checks (below) — these are what a whole-spec reader alone can catch.
 5. Record each finding in the shared severity schema; never fabricate a fix — route gaps needing
    product knowledge to **needs product input**.
@@ -43,19 +49,19 @@ The caller passes:
 
 - **Structure:** `## User stories` uses `### [Uxx]: <title>` + `As a … I want … so that …`. Any
   `## Requirements`/`[Rxx]`/embedded `**User Story:**` label → `BLOCKER` (must convert).
-- **Traceability:** every in-scope item delivered by ≥ 1 user story (missing → `BLOCKER`); every story
-  traces to the problem statement + a scope item (orphan/contradiction → `BLOCKER`).
+- **Traceability and coverage:** run the Stage-2 coverage scan across the whole spec, and hold it
+  against each list of Stage 4's *Nothing is left out* (on a revision, both as far as step 3 says). An
+  entry of those lists with no criterion, no stated exclusion and no open question → `BLOCKER`, save, of
+  a trigger that changes data, somebody else's change, a failure part-way and what is recorded →
+  `MAJOR`. Its Fix is the criterion itself, an edit, and `needs product input` only where the entry is
+  the person's choice by that rule's own test. A story that serves no in-scope line, or contradicts the
+  problem statement or the scope → `BLOCKER`. Every story's core benefit verified by ≥ 1 AC, every AC by
+  ≥ 1 TC → missing = `BLOCKER`.
 - **Contradictions:** an AC/TC delivering out-of-scope behaviour, or conflicting with another story's
   AC (same condition, different outcome) → `BLOCKER`.
-- **Coverage:** run the Stage-2 coverage-scan categories across the whole spec; a paired-state
-  transition with a direction but no inverse/recovery and no explicit exclusion → `BLOCKER`. Every
-  story's core benefit verified by ≥ 1 AC; every AC verified by ≥ 1 TC → missing = `BLOCKER`.
 - **NFR coverage:** when the feature plainly implies a non-functional criterion (performance,
   scalability, reliability, observability, security/compliance) and no AC/TC addresses it → `MAJOR`
   (or `MINOR` if arguably out of scope but unstated).
-- **Implicit enum branch:** when an AC/TC special-cases some values of an N-ary field
-  (status/mode/type) and leaves the remaining value(s) unmentioned with no explicit exclusion →
-  `BLOCKER` (generalizes the paired-state-transition check from binary to N-ary).
 - **Orphaned/misplaced content, duplicates:** ambiguous ownership → `BLOCKER`; otherwise `MINOR`.
 - **Identifier integrity:** `[Uxx]` unique+contiguous doc-wide; `[ACxx]` per story; `[TCxx]` per AC,
   superseded and withdrawn items counted; any cross-reference points at an existing ID, save one after
@@ -80,13 +86,15 @@ The caller passes:
   the test of `specification-format.md` § Identifier conventions: name the case the two texts decide
   differently; a live item of the base one of whose own cases (that section's *An item's own cases*, which says
   when a story's meaning changes) the result decides otherwise with
-  its own text untouched — a new or changed item overrides, narrows or widens it, an exception to it
+  its own text untouched — a new or changed item or line overrides, narrows or widens it, an exception to it
   was made or taken away, an ID it cites changed or was withdrawn, a term it uses was redefined —
-  still live under its own ID → `BLOCKER`, save where its own text already states exactly what now holds, as when an exception to it is withdrawn; an
+  still live under its own ID → `BLOCKER`, save where its own text stands by that section's rule; an
   ID renumbered or reused, or a superseded or withdrawn item's text changed → `BLOCKER` — save its open-question and `ARD deviation:` lines, which an update ticks (`specification-format.md` § Notes other commands write); `Version`
   not one above the base's, or `Created`, `Author` or `Published` changed → `MAJOR`.
 
 - **Covered requirements (conditional — only when `covers` is provided; otherwise skip silently):** hold each entry against the live stories, criteria and scope lines, by `specification-format.md` § What an Epic covers, which says what counts as left out and what accounts for it. Each requirement left out, whole or in part → `MAJOR`, one finding each, at the section `Scope`; two entries that state one behaviour take one finding, which names both ids. Its Violation gives the id and, in the requirement's own words, what nothing here delivers. Its Fix: `needs product input — deliver it here, or name it under Out of scope with the reason. Named there, this Epic does not build it: check that another Epic covers it, and where none does, '/product-workflows:epics <KEY>' takes it out of this one and offers a new Epic for it`, `<KEY>` the specification's own `key:`. On a revision this check reads the whole list too: a requirement the base left out is reported like any other.
+
+- **Dates and figures (conditional — only when `prd_path` is provided; otherwise skip silently):** look up in the PRD, by search and never by reading it whole, each date and figure of the Problem statement and the Scope, on a revision those it left alone too. One the PRD's live text gives otherwise for the same thing → `MAJOR`, quoting both, its Fix the PRD's; no finding where the specification says why it departs, or where the PRD gives none.
 
 - **Contract citation (conditional — only when `contracts` is provided; otherwise skip silently):** an acceptance criterion or test case whose behaviour spans two components names, in its own text, the `[AD#N]` interface row it crosses, so `/epics` can split it per side (`/specify` Phase 5) → a crossing criterion naming none → `MAJOR`; one naming an `[AD#N]` that is no row of `contracts` → `MAJOR`.
 
@@ -99,6 +107,8 @@ Return only findings, no preamble, ordered `BLOCKER` → `MAJOR` → `MINOR` →
 Violation: <what rule is broken and where>
 Fix: <concrete recommendation, or "needs product input">
 ```
+
+Then, where `applicable_ard` was given, one line: `[AD#N] Rules read: <each id, under its file>; not found: <ids | none>`.
 
 Then a final line — the verdict:
 - `PASS` — no findings at all.

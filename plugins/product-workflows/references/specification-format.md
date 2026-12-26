@@ -67,11 +67,13 @@ insufficient; why solving it matters now (business/user impact). Validation:
   (no SDK classes/internal APIs/DB tables/code paths unless the problem statement requires them as
   constraints); ordered by contribution to the problem.
 - Out of scope: only meaningful, confusable exclusions; ordered by confusability. Don't invent
-  exclusions to fill the list. A requirement its Epic covers and this specification does not deliver is
+  exclusions to fill the list; one line may exclude an outcome for several triggers. A requirement its Epic covers and this specification does not deliver is
   one, named with its reason (*What an Epic covers*, below).
 - Coverage scan (drafting aid): configuration lifecycle; runtime lifecycle; failure states;
   paired-state transitions (every state-changing behaviour needs an inverse/recovery, an explicit
-  exclusion, or an open question); cardinality; sensitive data; customer visibility.
+  exclusion, or an open question); ways in (each way a page or screen is reached, for each state of
+  who reaches it: signed out, session ended, role refused); cardinality; sensitive data; customer
+  visibility.
 - `### Open questions` only for unclear include/exclude boundaries; omit if none.
 
 ## Stage 3 — User stories
@@ -111,7 +113,27 @@ Validation:
   order the faults are checked in, so a test can tell which message wins when two apply.
 - A loading, empty or waiting state states how a bounded wait ends it (the result arriving, a timeout
   and what it shows); a control's state (disabled, hidden, read-only) states its inverse — when it is
-  enabled, shown or editable again.
+  enabled, shown or editable again; a mark, message or highlight states when it clears.
+- **Nothing is left out.** Before the stage closes, list each of these, and for one that nothing
+  carries write a criterion, a stated exclusion or, where a choice stays open, an open question:
+  - each in-scope line, with the story and the criterion that deliver it, and each behaviour a story's
+    sentence promises; a story that serves no in-scope line, or not the problem, does not belong here;
+  - what each trigger can get, begun from the trigger and never from what a criterion already gives it:
+    success, each refusal, any other refusal, no answer, its input absent or not recognised, an option
+    given and left out; and, where it changes data, somebody else's change meanwhile, a failure
+    part-way, and which outcomes are recorded;
+  - where a criterion names some values of a field (a status, a mode, a type, a role), of an answer or
+    of a platform's way of doing a thing, the other values;
+  - the way back from each state a criterion brings about (Stage 2's paired-state transitions).
+
+  **Ask only what is the person's choice**: where more than one answer would make a sound product, and
+  nothing read prefers one. A choice several triggers share is one question. Where the documents, the
+  code, an answer already given or a criterion for a like trigger settles it, or one answer alone is
+  sensible — *any other refusal*, *no answer*, an ended session, a list still empty, when a message
+  clears — write that answer, in one criterion for all the triggers that answer alike, and list it in
+  the play-back, together with the others and before the rest, as the run's assumption. A mechanism,
+  such as two requests at once or a failure part-way, is never put as such: say what each person then
+  sees or finds, and hold that to the same test (two renewals at once: is the date moved once or twice?).
 - AC-level `##### Open questions` under the criterion; story-level `#### Open questions` after the last AC.
 
 ## Stage 5 — Test cases
@@ -124,8 +146,14 @@ outcome asserting the *parent* AC's behaviour, reusing the AC's exact terms). Va
 - ≥ 1 happy-path AND ≥ 1 negative/boundary per AC; add state/lifecycle, security/privacy,
   audit/observability where the criterion warrants.
 - Self-contained (own preconditions/data; never depends on another test's outcome).
-- Asserts only what its parent AC states: an expected result that checks a behaviour the criterion
-  does not name needs that behaviour added to the criterion (or a criterion of its own) first.
+- Checks what its parent AC states, no less and no more: each trigger, response, figure and state the
+  criterion gives is checked by some case's expected result, and an expected result that checks a behaviour the
+  criterion does not name needs that behaviour added to the criterion (or a criterion of its own) first.
+  An edit to a criterion, one split in two among them, is held against each of its cases in the same pass.
+- Can fail: for each case name, in the run's working, a wrong build it would catch, and change the data
+  or the expected result where there is none. Nothing earlier on the path — a limiter, a lock, a check —
+  answers before what the case tests; a wait is timed from the event that opens its window; and test
+  data the case looks for, or says is absent, occurs in no fixed text the specification quotes there.
 - Ordered within an AC by criticality (primary success first).
 - `###### Open questions` after the criterion's last test case, each item a `- [ ]` naming the `[TCxx]`
   it is about, where it is about one; omit if none. Never between two test cases: the lineage check
@@ -162,18 +190,20 @@ requirement applies to a PRD's requirements, applied here to `[Uxx]`, `[ACxx]` a
   other decides the same way, so that a test written for one passes and fails on the same
   implementations as a test written for the other. A condition, exception, actor, value, limit or
   outcome added, dropped or changed is a change of meaning, however close the words — an exception for
-  a case that "cannot happen", a limit that "was always meant" and an open list ("among them") closed
-  to the members it names included.
-- **A change elsewhere can change an item's meaning with its own text untouched**: another item that
-  overrides, narrows or widens it, or makes an exception to it or takes one away; an ID it cites that
-  changed or was withdrawn; a term it uses. The test is the same, one of its cases decided otherwise.
-  Saying which of two items wins settles the conflict between them, but the item narrowed does not
-  keep its ID for it: it is superseded by one that states its exception itself. Where an item's own
-  text already states exactly what now holds, as when an exception to it is withdrawn, it stands.
-- **An item's own cases.** An item that fires on another's outcome decides only what follows once that
-  occurs: a change to when it occurs is the other item's, and naming the new ID is wording. One that
-  takes over another's set, condition or value ("each returning customer", as that one defines them)
-  changes with it. **A story** changes its meaning only where its own role, capability or benefit has to read
+  a case that "cannot happen" or that another item already makes, a limit that "was always meant" and
+  an open list ("among them") closed to the members it names included.
+- **A change elsewhere can change an item's meaning with its own text untouched**: another item, or a
+  line with no ID — a scope line, a definition — that overrides, narrows or widens it, or makes an
+  exception to it or takes one away; an ID it cites that changed or was withdrawn; a term it uses. The
+  test is the same, one of its cases decided otherwise. Saying which of two items wins settles the
+  conflict between them, but the item narrowed does not keep its ID for it: it is superseded by one
+  that states its exception itself. Where an item's own text, each term in it read as before, already
+  states exactly what now holds, as when an exception to it is withdrawn, it stands.
+- **An item's own cases.** One that takes over another's set, condition, value or outcome ("each
+  returning customer", as that one defines them; "refuses it as that one does") changes with it,
+  whatever else ties the two. One that only fires on another's outcome decides no more than what
+  follows once that occurs: a change to when it occurs is the other item's, and naming the new ID is
+  wording. **A story** changes its meaning only where its own role, capability or benefit has to read
   differently, never because a criterion under it changed or a term was redefined. An item nested
   under one that takes a new ID or is withdrawn goes with it. One that fires only on the outcome of an
   item now withdrawn can never fire again, and is withdrawn too.

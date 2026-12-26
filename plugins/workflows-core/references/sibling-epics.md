@@ -39,17 +39,17 @@ The run's feature folder is an `EPIC-` folder under a `PRD-` folder. A PRD-level
 
 ## 4. `compare-siblings` — once the design stands
 
-Run by `/design` once `design.md` holds the whole design, before the overlap read that precedes the next gate; and again in its Phase 7, before the handoff is offered, for what siblings merged or pushed meanwhile.
+Run by `/design` once `design.md` holds the whole design, before the overlap read that precedes the next gate; again before each review; and once more in its Phase 7, when the handoff is agreed to and before anything is pushed, for what siblings merged or pushed meanwhile.
 
-1. Call the skill with `--draft` naming the design as written. **`--since` is for the second read alone, and only where this Epic's first, made in this session, ended in an answer**: its call printed an index, and its agent, where one was dispatched, returned `status: OK`. That index, and never Phase 4's, which held no design to compare, is what `--since` names. Everywhere else — the first failed, or ran in an earlier session — leave `--since` out, and everything is compared again. A read made again after the second — the design went back to its review — names the latest index in the same way.
+1. Call the skill with `--draft` naming the design as written. **`--since` is for a later read alone, and only where this Epic's read before it, made in this session, ended in an answer**: its call printed an index, and its agent, where one was dispatched, returned `status: OK`. That index, and never Phase 4's, which held no design to compare, is what `--since` names. Everywhere else — the read before failed, or ran in an earlier session — leave `--since` out, and everything is compared again.
 2. Where `documents` is empty, go to the line. Otherwise dispatch as in §3, with `mode: draft`, and `own` naming `design.md` first.
-3. Ask about each finding: §5. **On the first read**, an answer that changes the design is one of the changes the overlap read after it takes and the gate plays back. **On the second**, no gate and no overlap read follows: it is an edit after the last review, read first against what it overlaps as `workflows-core:escalation-rules` *An inline fix is read against what it overlaps* says, and named beside the verdict as every such edit is.
+3. Ask about each finding: §5. **On the first read**, an answer that changes the design is one of the changes the overlap read after it takes and the gate plays back. **On a later one**, no gate follows: it is an edit read against what it overlaps as `workflows-core:escalation-rules` *An inline fix is read against what it overlaps* says, which the review after it reads, or, where none follows, is named beside the verdict as every such edit is.
 
-An edit made after the first read is compared with the documents that come after it, and not again with those already read.
+An edit made after a read is compared with the documents that come after it, and not again with those already read.
 
 ## 5. Asking, and the line
 
-**All `assigned` entries are one question together**, one line each — the work, who says so, and where; **each `claim` and each `clash` is one of its own**, its text quoting both sides with the document and the line. For a `branch`, each says `not merged: <branch>`, and `, in this clone only` where `local` is true. All are fitted by `workflows-core:escalation-rules` *A question's own text has a limit*. None has a recommended option: a sibling's document can be wrong, old or abandoned, and which of the two gives way is the user's to say.
+**All `assigned` entries are one question together**, one line each — the work, who says so, and where; **each `claim` and each `clash` is one of its own**, its text quoting both sides with the document and the line. For a `branch`, each says `not merged: <branch>`, and `, in this clone only` where `local` is true. All are fitted by `workflows-core:escalation-rules` *A question's own text has a limit*. None has a recommended option: a sibling's document can be wrong, old or abandoned, and which of the two gives way is the user's to say. The question's text gives the run's own view, with its reason, or says that it has none.
 
 | Finding | Choices |
 |---|---|
@@ -65,9 +65,9 @@ What the answer writes, in this Epic's documents alone:
 - *Keep it* and *Keep this design* → a line under the design's Risks & mitigations, or the specification's Scope, naming the sibling's document and what has to change there; the final report names it as work for that Epic.
 - Everything else is the change or the reason the user gives, recorded where the run records its decisions.
 
-Each answer is recorded where the run records its decisions, with the sibling's key, the document and the opening words of what it quoted. **A finding the run has asked about, or its session file records as answered, is not asked about again** — on the second read, and on a run that resumed.
+Each answer is recorded where the run records its decisions, with the sibling's key, the document and the opening words of what it quoted. **A finding the run has asked about, or its session file records as answered, is not asked about again** — on a later read, and on a run that resumed.
 
-**The line**, once per read, printed and carried to the final report, is the first of these that fits:
+**The line**, once per read, printed and, save one that says *nothing new*, carried to the final report, is the first of these that fits:
 
 - `Sibling Epics: not compared — <the skill's line, or the agent's error>`
 - `Sibling Epics: nothing new since the last comparison` — `documents` empty, on a call that passed `--since`

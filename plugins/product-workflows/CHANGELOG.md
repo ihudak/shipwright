@@ -5,6 +5,33 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.128.0] — 2026-12-26
+
+**`/specify`, `/update-spec` and `/update-prd` settle, while they write, what their reviews used to find.** Real runs showed the need. **If your team has marked decisions as `covered`, run `/product-workflows:promote-decisions --reconsider` once, when everybody has updated**: earlier versions could mark one of which the ADR or standard says only a part.
+
+Update `workflows-core` 1.188.0, `product-workflows` 3.128.0 and `dev-workflows` 4.90.0 together, then restart Claude Code. No session was run with it.
+
+### Changed
+
+- **`/specify` asks earlier about cases that no requirement mentions**, such as whether a thing that is done can be taken back. It asks only what is your choice. What has one sensible answer, such as what a page shows where no answer comes, it writes down itself and lists first in the summary you confirm, as its assumptions: read that list.
+- **`/specify` lists everything that still uses what the item removes or renames**, tests, scripts and CI included, and asks about each.
+- **`/update-prd` asks about a requirement that takes its value or its answer over from a changed one**, or that a changed scope line narrows. Before, such a requirement kept its number, and the run said nothing.
+- **`/update-spec` shows, in its question on rewordings, what a changed ID or term said and what it says now.** Beside each document built on the specification it names the items it added under what that document cites, and it marks a grounding finding that replaced one the specification rests on.
+- **`/promote-decisions --reconsider` also compares decisions marked `covered` again**, and takes back a mark that does not hold, unless you answer its row. A mark you give on a decision that a standard covers only in part is kept as your choice. The decisions it frees come up in the next `/apply-decisions` run.
+- **`/brd-interview`: you answer each decision of your team yourself**, also in a session where `/workflows-core:answer-recommended` is on, since the decisions go to your customer. The changelog of `workflows-core` says how to find what was decided without you.
+- The review of a specification reads the architecture document's Rules in their files. One that could not read a Rule counts as none and is made again. It also reports a date or a figure in the problem statement or the scope that the PRD gives otherwise.
+- An ARD's entry for a departure from the organisation's architecture gives the reason, and the decision's Rule says what holds until the review is decided.
+
+### Fixed
+
+- **`/update-spec` finds the items a change reaches**: one that takes its answer over from a changed item, one that a scope line or a redefined term narrows, a test case that another answer now cuts short. Before, such an item kept its ID as a mere rewording, and the review blocked.
+- **A repair made after a review of `/update-spec` is searched for what it reaches**, so that it does not cause the next finding.
+- `/update-spec` on an Epic checks its changes against what the PRD and the PRD-level specification promise, before the review. A gap that the merged specification had already is no finding, so an older one is not reviewed anew for each small change.
+- Each thing a criterion states has a test case, and each test case can fail.
+- `/update-spec` ticks the line of an ARD deviation that ends, and no longer rewrites it in place.
+- `/create-ard`: the threats proposed and your answers stand in a temporary file, so a conversation compacted halfway loses none.
+- `/create-ard`: a claim that something is the only one, or that every one does something, is searched for counter-examples in the draft too, not only after a review.
+
 ## [3.127.0] — 2026-12-26
 
 **`/promote-decisions`, `/apply-decisions` and `/init-architecture` now ask before they commit what looks like a password or a token to your architecture repository.** Update it together with `workflows-core` 1.184.0, then restart Claude Code. The script was run, no session was.

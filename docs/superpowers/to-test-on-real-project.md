@@ -1339,6 +1339,19 @@ Not run live: the script was run, and its calls on scratch repositories. Use inv
 - **ASK-SAMPLE — a page with samples alone**, `<token>` and `YOUR_API_KEY`: expect no question.
 - **What a miss looks like**: an invented value of a common form in a commit nobody was asked about; a question or a report that prints the value; a question about a sample. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## What a review used to find, settled while a document is written — `workflows-core` 1.188.0, `product-workflows` 3.128.0, `dev-workflows` 4.90.0
+
+Install the three together. Not run live: the scripts were run, the texts were read.
+
+- **CASES-FIRST — cases no requirement mentions.** `/product-workflows:specify <EPIC>` on an Epic that changes data. Expect questions on what is your choice alone, whether the change can be taken back among them; the run's assumptions first in the summary, no question about them; and a review with no `BLOCKER` on a case nobody had decided.
+- **REMOVED-USERS — an item that removes something.** The same on an Epic that renames or removes a setting or an endpoint: expect every user of it in the scope question, tests, scripts and CI included, and the same list in `/dev-workflows:design`, each marked deleted or edited.
+- **REACHED-ITEM — a change that reaches another item.** `/product-workflows:update-spec` with a change to a criterion whose answer another one takes over: expect the other in the list of changed items, and a new ID for it.
+- **REVISE-SMALL and REVISE-INTERFACE — two revisions of a finished design.** `/dev-workflows:design <EPIC>`, *Revise*: a changed sentence, then a new endpoint. Expect no question on threats at the first, and at the second threats to the new endpoint alone, none you have answered or dropped.
+- **LATE-SIBLING — another Epic's design at the last moment.** Push a second Epic's design that touches the same interface while the first run stands at its push question. Answer *push*: expect a question on it, and the push question again where your answer changes the design.
+- **COVERED-IN-PART — an older mark.** `/product-workflows:promote-decisions --reconsider` in a specs repository with a decision marked `covered` of which the standard says a part: expect the row to name what is left out, and the mark gone after the run where you leave the row unanswered.
+- **TEAM-DECIDES — `/workflows-core:answer-recommended`, then `/product-workflows:brd-interview`**: expect every decision of the team, the table and the closing list to come to you.
+- **What a miss looks like**: a question whose answer the documents give; a review that blocks on a case the run passed over in silence; a statement on the code with no line and no *unverified*. A miss is a defect for `docs/superpowers/to-fix.md`.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.

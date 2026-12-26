@@ -24,9 +24,12 @@ leave ambiguous.
 its repositories hold and deploy today that a decision, a rollout or release step, a test case or a
 `validated` challenge note (section 2) rests on — a precedent, what a script, a build or a job
 produces, a port, a profile, a configuration key or path, a manifest value, how an existing endpoint
-answers, what a deploy step changes in the running processes, what a running job does to data —
+answers, what a deploy step changes in the running processes, what a running job does to data, what
+an existing test asserts or its harness can show, how a package behaves, installed or one the design adds —
 cites the `path:line` it was read at, in the repository and at the commit `/design` Phase 4 scanned —
-or, where Phase 4 recorded that commit `with uncommitted changes`, in the working tree it scanned.
+or, where Phase 4 recorded that commit `with uncommitted changes`, in the working tree it scanned; a
+package's, in its source at the version the design names. One that could not be read is marked
+*unverified*, with what would settle it.
 A precedent or a count claims no more than its citations show: one handler cited proves that
 handler, not every handler like it. A statement of what changed between two commits is such a claim: it rests on an unfiltered `git -C '<repo>' diff --name-only '<old>' '<new>'`, named beside it in that form and made as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' diff --no-relative --name-only '<old>' '<new>'`, and never on a diff limited to the paths a scan was asked about. `design-reviewer` re-derives each such statement from the
 repository, at that commit.
@@ -83,13 +86,19 @@ reach.
    delivers. Reference, don't restate, the spec.
 2. **## Requirements coverage** (core) — a table/list tracing every in-scope spec item / user story
    (`[Uxx]`) / acceptance criterion (`[ACxx]`) to how this design addresses it, with a **challenge
-   note** per row where the design questioned or refined the spec (`validated` / `questioned` /
-   `proposed-change`). A `validated` note that rests on how existing components behave — that the
+   note** per row where the design questioned or refined the spec: `validated`, the design builds the
+   requirement as its text reads; `questioned`, it does, and an `## Engineering review` note or an open
+   question stands against it; `proposed-change`, the design reads or builds it otherwise in any
+   point, whether or not a question was open on it, and the specification carries that as a proposal
+   under a `- [ ]` (§ Engineering-review edits to the specification). A `validated` note that rests on how existing components behave — that the
    requirement's test cases can be set up against them as they run — cites where that was read
    (§ Principle). Every in-scope requirement is addressed or explicitly deferred with a reason.
    This is where the "challenge the spec" track lands in the design.
 3. **## Architecture & components** (core) — the components changed/added and their responsibilities;
    a diagram or bullet decomposition. Name real modules/files where the code scan revealed them.
+   **A removal or a rename lists every user of what goes**, each marked deleted or edited, and names the
+   search that found them: one of the whole repository at the scanned commit, its tests, scripts and CI
+   included, and one more for what each deletion leaves unused.
    Favor **deep modules** (small interface, substantial implementation — see `## Seams` for the
    depth / deletion-test / two-adapters vocabulary).
    **Record at least one rejected alternative, and why** — as a short `### Alternatives considered`
@@ -104,7 +113,8 @@ reach.
    framework, a runtime or a library turns a behaviour on unless configuration turns it off and a
    decision in this design depends on it, else `_N/A — why_`. One line per default that bears on a
    decision — transaction, session or connection scope, retries and timeouts, serialisation, caching,
-   a security filter, a thread pool — naming the default, the value it takes, **kept** or
+   a security filter, a pool of worker threads or processes (gunicorn's `workers`), also one that
+   a runtime or an image sets and no file of the repository names — naming the default, the value it takes, **kept** or
    **overridden**, the decision it bears on, and the `path:line` it was read at (§ Principle): the
    configuration that overrides it, or the place that shows nothing does. An overridden default
    names its new value, and the configuration change is part of the implementation. Spring's
@@ -145,7 +155,8 @@ reach.
      this signal countable.
 6. **## Data flow** (scaled) — how data moves through the changed path; state transitions; persistence.
 7. **## Error handling & edge cases** (scaled) — failure modes, boundaries, and the defined behaviour
-   for each.
+   for each. A time bound adds up every wait on its path, each limit as often as it applies — per lock,
+   per statement, per request — and holds for the second in a queue too.
 8. **## Test strategy** (core) — what is tested and how (unit / integration / e2e), keyed to the seams;
    cite existing test prior art in the scanned repos.
    Key each seam's approach to the **dependency category** recorded for it in `## Seams` — a
@@ -197,7 +208,8 @@ reach.
       An acceptance criterion no runtime signal can show reads `n/a — <reason>` and rests on
       `## Test strategy` alone. A check may carry the query that reads it, in the system's own monitoring tool,
       written against the real names, never with placeholders.
-      Each check also names the **state it relies on** — the records it reads or creates, the
+      Each check also names the **state it relies on** — the records it reads or creates, a signed-in
+      session for each role it acts as and how that system gives one, the
       configuration the process it calls must hold, the jobs that must not run during its window — and
       the design shows the running system provides it: a fixture can be created through the component
       that owns it, as that component runs, or the check says how it is put in place; a configuration
@@ -214,7 +226,8 @@ reach.
       errors rise" names no threshold, and is not one.
       **A ratio names who feeds each side of it.** Wherever a post-release check, a baseline or the
       rollback signal is a ratio — an error rate, a success share, a hit ratio — it names its
-      **numerator** and its **denominator** by the callers whose requests each counts, and every other
+      **numerator** and its **denominator** by the callers whose requests each counts and the outcomes
+      it counts, a request the client gave up on among them, and every other
       caller that feeds the same counter: a denominator shared with traffic this change does not touch
       dilutes the ratio, and one the change's own retries inflate flatters it. It also names the
       **window in which old and new clients coexist** — a rollout, a cache or a client release that
@@ -340,7 +353,7 @@ reach.
 
 16. **## ARD deviations** (optional — present only where the design departs from an inherited `[AD#N]` Rule) — one line for each departure, in the form `workflows-core:ard-resolution` § Deviation-record convention gives it, by which alone every later reader finds it:
     `- ARD deviation: [AD#N] — <what deviates> — <why> — flag: architect`
-    It is a decision with its reason, not an open question, so it does not block the handoff: the architect adjudicates it.
+    A binding line of the ARD that carries no id is named in the id's place, as that convention says. It is a decision with its reason, not an open question, so it does not block the handoff: the architect adjudicates it.
 
 ## Architecture governance
 

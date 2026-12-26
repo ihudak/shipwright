@@ -5,6 +5,33 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.188.0] — 2026-12-26
+
+**With `/workflows-core:answer-recommended` on, each decision of your team in `/brd-interview` comes to you, and so does the question in `/brd-intake` whether two requirements of your customer are one.** Versions 1.164.0 to 1.187.0 took the recommended answer to them. If you had it switched on, look at what was decided so:
+
+```bash
+grep -rnsE '^  - \*\*(Accept all as recommended|All correct|Same requirement as)|^- Listed by: .*brd-interview' ~/.claude/dev-workflows/answer-recommended "$SPECS_PATH"
+```
+
+It finds the table, the closing list and the joined requirements by their words. A single decision has other words each time: read the answers of each list that a line `Listed by:` names.
+
+Update `workflows-core` 1.188.0, `product-workflows` 3.128.0 and `dev-workflows` 4.90.0 together, then restart Claude Code. No session was run with it.
+
+### Changed
+
+- **`/promote-decisions` names the rows `--max` leaves out**, and the answer `more` numbers them in the same run.
+- `/promote-decisions` reads one section of the handoff reference for the repository's name, not all of it.
+
+### Fixed
+
+- **`/promote-decisions` called a team decision *covered* where an ADR or a standard said only a part of it.** *Covered* now needs one that says all of it or more. Where the decision allows what an ADR or a standard forbids, it is a conflict. Otherwise the row names what is left out. The changelog of `product-workflows` says what to do about older marks.
+- **`/promote-decisions`: a failed `gh` call no longer counts as "no pull request found"**, which under `--reconsider` could free a decision whose pull request is still open. The list of conflicts names the ADR or standard on the other side.
+- `/apply-decisions`, above 60 decisions: a conflict is not asked twice, and one text is not edited in two plans. Decisions that break one rule in the same way share a question; where they come from several PRDs, you can answer them one by one.
+- Architecture grounding raises no challenge that the ARD has recorded as an open review already, or that the decision a standard cites excludes.
+- A question about another Epic's document gives the run's own view, with no option marked (`/design`, `/specify`).
+- A departure from a line of the architecture document that has no number is recorded by its section and opening words.
+- A requirement of a PRD that takes its outcome over from another one, or that a changed scope line narrows, gets a new number when that one changes (`/update-prd`).
+
 ## [1.187.0] — 2026-12-26
 
 **With `/workflows-core:answer-recommended` on, a run no longer goes on by itself past a review that said `BLOCK`, and no longer confirms your customer's answers.** Both come to you now, and so do the other questions listed below. Versions 1.164.0 to 1.186.0 took the recommended answer to each of them, with nobody asked. **If you had it switched on, look at what was decided so.** This finds the answers:
