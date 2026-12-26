@@ -36964,6 +36964,244 @@ exit 3
         check(sorted(found) == ["x/hooks/a.sh", "x/skills/s/SKILL.md"],
               "k_no_dollar_session: both written forms found, the plain name and a scripts/ file not (%r)" % found)
 
+    def scenarios_answers(tmp):
+        """The automatic answers of a session (answer-recommended.py's notes) that a run's end lists in the specs
+        repository (specs-repo-git §4, *The automatic answers*): in the PRD folder of the run's key, an Epic's in the
+        folder above it; a documentation or a scan run's beside its cost entry; each once; those of a session that was
+        killed with the next run on the same PRD; nothing where the run writes nothing there; and never a reason for
+        the end to fail."""
+        ar = _load_module("answer-recommended")
+        EPIC = "specifications/PRD-ACME-1-x/EPIC-ACME-1-01-y"
+        AREA = "specifications/PRD-ACME-1-x/dev-workflows/answers"
+        NAME = re.compile(r"[0-9]{8}T[0-9]{6}Z-([a-z0-9]{8})\.md")
+
+        def case(name, fn):
+            try:
+                fn()
+            except Exception as e:  # one case that crashes must not hide the others
+                check(False, "%s crashed: %s: %s" % (name, type(e).__name__, str(e).strip()[:400]))
+
+        def told(got):
+            return [p for p in got.get("print") or [] if p.startswith("Automatic answers: ")]
+
+        def take(env, *questions, session=None):
+            """Each of <questions> answered by the hook in <session>, the run's own where none is named."""
+            session = session or env["CLAUDE_CODE_SESSION_ID"]
+            ar.switch("on", session, env["HOME"])
+            for q in questions:
+                said = ar.answer({"session_id": session, "tool_name": "AskUserQuestion", "tool_input": {"questions": [
+                    {"question": q, "multiSelect": False, "options": [{"label": "Yes (Recommended)"}, {"label": "No"}]}]}}, env["HOME"])
+                if not said:
+                    raise AssertionError("the hook did not answer %r" % q)
+
+        def held(r, area=AREA):
+            """{file name: its text} of <area> in <r>'s working tree."""
+            full = os.path.join(r.path, area)
+            return {n: open(os.path.join(full, n), encoding="utf-8").read() for n in sorted(os.listdir(full))} if os.path.isdir(full) else {}
+
+        def waits(env, session=None):
+            return len(ar.waiting(env["HOME"], session or env["CLAUDE_CODE_SESSION_ID"])[1])
+
+        def epic_world(name):
+            r, env = world(tmp, name)
+            r.write(EPIC + "/epic.md", "---\nkind: epic\nkey: ACME-1-01\n---\n")
+            r.commit_all("ACME-1-01 Add the Epic")
+            r.git("push", "-q")
+            return r, env
+
+        def own():
+            r, env = epic_world("answers1-own")
+            take(env, "Which store?", "Which limit?")
+            seed(env, "/design", keys=["ACME-1-01"])
+            got = run_end(env, "/design", "--commit-key", "ACME-1-01")
+            files = held(r)
+            name = next(iter(files), "")
+            text = files.get(name, "")
+            check(len(files) == 1 and NAME.fullmatch(name) and NAME.fullmatch(name).group(1) == "answers1",
+                  "an_own: one file, in the PRD folder above the Epic, named by the time and the session (%r)" % (got,))
+            check(all(q in text for q in ("Which store?", "Which limit?")) and text.count("**Yes (Recommended)**") == 2
+                  and "/design ACME-1-01" in text and "not answer them in person" in text,
+                  "an_own: it holds each question with the answer taken, whose run listed them and what they are (%r)" % text)
+            printed = got.get("print") or []
+            check(told(got) == ["Automatic answers: 2 taken for you in session answers1, listed in %s/%s" % (AREA, name)]
+                  and printed and printed[-1].startswith("Specs repo: committed") and got.get("files") == 1,
+                  "an_own: one line says so ahead of the Specs repo: line, and the file is committed (%r)" % got)
+            check(r.git("status", "--porcelain") == "" and on_origin(r) == head(r), "an_own: and pushed")
+            check(waits(env) == 0, "an_own: the notes know that they are listed")
+            seed(env, "/design", keys=["ACME-1-01"])
+            got = run_end(env, "/design", "--commit-key", "ACME-1-01")
+            check(got.get("row") == "nothing" and told(got) == [] and held(r) == files, "an_once: no answer is listed twice (%r)" % got)
+            take(env, "Which colour?")
+            seed(env, "/implement", keys=["ACME-1-01"])
+            time.sleep(1.1)  # the name goes by the second
+            got = run_end(env, "/implement", "--commit-key", "ACME-1-01")
+            more = {n: t for n, t in held(r).items() if n not in files}
+            check(len(more) == 1 and "Which colour?" in next(iter(more.values())) and "Which store?" not in next(iter(more.values()))
+                  and all(held(r).get(n) == t for n, t in files.items()),
+                  "an_once: a later run lists the later answers in a file of its own (%r)" % more)
+
+        def places():
+            r, env = world(tmp, "answers2-places")
+            r.write("specifications/BRD-ACME-2-z/coverage-ledger.md", "x\n")
+            r.write("specifications/BRD-ACME-2-z/brd-link.md", "---\nkind: brd\nkey: ACME-2\n---\n")
+            r.write("specifications/EPIC-ACME-3-01-alone/epic.md", "---\nkind: epic\nkey: ACME-3-01\n---\n")
+            r.commit_all("ACME-2 Add")
+            r.git("push", "-q")
+            for key, area in (("ACME-1", AREA), ("ACME-2", "specifications/BRD-ACME-2-z/dev-workflows/answers"),
+                              ("ACME-3-01", "specifications/EPIC-ACME-3-01-alone/dev-workflows/answers")):
+                take(env, "Q of %s?" % key)
+                seed(env, "/x", keys=[key])
+                got = run_end(env, "/x")  # no commit key: the run's own key set names the folder
+                check(["Q of %s?" % key in t and "- Answers: 1\n" in t for t in held(r, area).values()] == [True],
+                      "an_places: %s in %s, and no answer an earlier list holds (%r)" % (key, area, got))
+            for area, command in (("documentation/acme-docs", "/docs-write"), ("security/acme-api", "/scan")):
+                take(env, "Q of %s?" % command)
+                r.write(area + "/dev-workflows/cost/answers2.md", "cost\n")
+                seed(env, command)
+                got = run_end(env, command)
+                check(any("Q of %s?" % command in t for t in held(r, area + "/dev-workflows/answers").values()) and got.get("files") == 2,
+                      "an_places: a run with no key lists them beside its cost entry (%r)" % got)
+
+        def nowhere():
+            r, env = world(tmp, "answers3-nowhere")
+            take(env, "Which fix?")
+            notes = "%s/.claude/dev-workflows/answer-recommended/answers3-nowhere.md" % env["HOME"]
+            want = ["Automatic answers: 1 of session answers3 not in the specs repository (this run has no folder there); listed in %s, "
+                    "and the next run of this session that has a folder there adds what is missing" % notes]
+            for args, seeded in (((), True), (("--commit-key", "ACME-77"), True), (("--no-preflight",), False)):
+                if seeded:
+                    seed(env, "/vuln")
+                got = run_end(env, "/vuln", *args)
+                check(got.get("row") == "nothing" and told(got) == want and waits(env) == 1,
+                      "an_nowhere: with %r the run says where they stand, and they wait (%r)" % (args, got))
+            seed(env, "/fix", keys=["ACME-1"])
+            got = run_end(env, "/fix", "--commit-key", "ACME-1")
+            check(len(held(r)) == 1 and "Which fix?" in next(iter(held(r).values())) and waits(env) == 0,
+                  "an_nowhere: the next run of the session with a folder takes them along (%r)" % got)
+
+        def killed():
+            r, env = epic_world("answers4-next")
+            other, _env = world(tmp, "answers4-other")
+            for session, key, specs in (("deadbee1-a", "ACME-1-01", r.path), ("deadbee2-b", "ACME-9", r.path),
+                                        ("deadbee3-c", "ACME-1", other.path), ("deadbee4-d", None, r.path)):
+                take(env, "Q in %s?" % session, session=session)
+                if session != "deadbee4-d":
+                    seed(dict(env, CLAUDE_CODE_SESSION_ID=session), "/design", keys=[key] if key else [], specs=specs, stage="start")
+            seed(env, "/design", keys=["ACME-1-01"])
+            got = run_end(env, "/design", "--commit-key", "ACME-1-01")
+            files = held(r)
+            check(["Q in deadbee1-a?" in t and "deadbee1" in n for n, t in files.items()] == [True] and len(told(got)) == 1
+                  and "session deadbee1" in told(got)[0],
+                  "an_killed: the answers of a session whose run on this PRD never ended are listed with the next run's (%r, %r)" % (files, got))
+            check([waits(env, s) for s in ("deadbee1-a", "deadbee2-b", "deadbee3-c", "deadbee4-d")] == [0, 1, 1, 1],
+                  "an_killed: those of another PRD, of another specs repository and of no run wait")
+
+        def nothing_written():
+            for name, args, fields in (("superseded", ("--superseded",), {}), ("misrooted", (), {"specs_git": "misrooted", "misrooted_notice": ["n"]}),
+                                       ("blocked", (), {"specs_git": "blocked"})):
+                r, env = world(tmp, "answers5-" + name)
+                take(env, "Q?")
+                seed(env, "/x", keys=["ACME-1"], **fields)
+                got = run_end(env, "/x", *args)
+                check(got.get("row") == name and held(r) == {} and waits(env) == 1 and r.git("status", "--porcelain") == "",
+                      "an_nothing_written: %s writes nothing in the tree, and the answers wait (%r)" % (name, got))
+            r, env = world(tmp, "answers5-open")
+            take(env, "Q?")
+            seed(env, "/design", keys=["ACME-1"])
+            got = run_end(env, "/feedback", "--no-preflight", "--commit-key", "ACME-1")
+            check(got.get("row") == "midrun-kept" and held(r) == {} and waits(env) == 1,
+                  "an_nothing_written: an end with no start beside an open run leaves them to that run (%r)" % got)
+
+        def never_fatal():
+            r, env = world(tmp, "answers6-fatal")
+            away = os.path.join(tmp, "answers6-away")
+            os.mkdir(away)
+            os.makedirs(os.path.join(r.path, os.path.dirname(AREA)))
+            os.symlink(away, os.path.join(r.path, AREA))
+            take(env, "Q?")
+            seed(env, "/x", keys=["ACME-1"])
+            r.write(RESUME, "r\n")
+            got = run_end(env, "/x", "--commit-key", "ACME-1")
+            check(got.get("error") is None and got.get("sha7") and len(told(got)) == 1 and "not in the specs repository (not under " in told(got)[0]
+                  and os.listdir(away) == [] and waits(env) == 1,
+                  "an_never_fatal: a list that cannot be written is said, the run's other files are committed (%r)" % got)
+            r, env = world(tmp, "answers6-notes")
+            seed(env, "/x", keys=["ACME-1"])
+            os.makedirs(os.path.join(env["HOME"], ".claude", "dev-workflows", "answer-recommended", "answers6-notes.md"))
+            r.write(RESUME, "r\n")
+            got = run_end(env, "/x", "--commit-key", "ACME-1")
+            check(got.get("error") is None and got.get("sha7"), "an_never_fatal: nor do notes that cannot be read stop it (%r)" % got)
+            r, env = world(tmp, "answers6-mark")
+            take(env, "Q?")
+            seed(env, "/x", keys=["ACME-1"])
+            real = ar.listed
+
+            def full(*_a):
+                raise OSError(28, "No space left on device")
+            ar.listed = full
+            try:
+                with in_env(env):
+                    got = end(r.path, "/x", commit_key="ACME-1")
+            finally:
+                ar.listed = real
+            check(len(told(got)) == 1 and "listed in " + AREA in told(got)[0] and got.get("sha7") and len(held(r)) == 1,
+                  "an_never_fatal: a list whose mark fails is told as what it is, written (%r)" % got)
+
+        def stopped():
+            r, env = world(tmp, "answers9-stopped")
+            take(env, "Q?")
+            seed(env, "/x", keys=["ACME-1"])
+            r.write(RESUME, "r\n")
+            g, before = globals(), head(r)
+            real = g["_answers_folder"]
+
+            def signalled(*_a):
+                raise NotRun("stopped") from sb._Signalled(signal.SIGTERM)
+            g["_answers_folder"] = signalled
+            try:
+                with in_env(env):
+                    end(r.path, "/x", commit_key="ACME-1")
+                got = "went on"
+            except NotRun:
+                got = "stopped"
+            finally:
+                g["_answers_folder"] = real
+            check(got == "stopped" and head(r) == before, "an_stopped: a signal ends the call there too, nothing done (%r)" % got)
+
+        def redacted():
+            r, env = world(tmp, "answers7-secret")
+            take(env, "Clone https://joe:hunter2@git.example.com/x now?", "And mail joe@example.com?")
+            seed(env, "/x", keys=["ACME-1"])
+            run_end(env, "/x", "--commit-key", "ACME-1")
+            text = "".join(held(r).values())
+            check("git.example.com/x now?" in text and "hunter2" not in text and text.count("**Yes (Recommended)**") == 2,
+                  "an_redacted: a credential in a question does not reach the repository (%r)" % text)
+
+        def branches():
+            r, env = world(tmp, "answers8-mode")
+            r.git("config", "workflows.sessionBranch", "true")
+            env["GIT_USER_INITIALS"] = "tt"
+            take(env, "Q?")
+            got = cli("--specs", r.path, "start", "--command", "/x", "--key", "ACME-1", env=env)
+            got = run_end(env, "/x", "--commit-key", "ACME-1", "--started", got["started"])
+            branch = got.get("branch") or ""
+            check(branch.startswith("session/") and AREA in r.git("ls-tree", "-r", "--name-only", branch),
+                  "an_branches: in session-branch mode they are on the session branch (%r)" % got)
+            r, env = world(tmp, "answers8-stay")
+            other_key(r)
+            take(env, "Q?")
+            seed(env, "/x", keys=["ACME-1"], branch="prd/B-2-y", start_dirty={},
+                 stay={"branch": "prd/B-2-y", "kind": "unkeyed", "reason": "g1", "merged": False, "command": None})
+            got = run_end(env, "/x", "--commit-key", "ACME-1")
+            check(AREA in r.git("ls-tree", "-r", "--name-only", "main") and AREA not in r.git("ls-tree", "-r", "--name-only", "prd/B-2-y")
+                  and r.git("status", "--porcelain") == "",
+                  "an_branches: a run that stayed on another's branch lands them on the default branch (%r)" % got)
+
+        for name, fn in (("an_own", own), ("an_places", places), ("an_nowhere", nowhere), ("an_killed", killed),
+                         ("an_nothing_written", nothing_written), ("an_never_fatal", never_fatal), ("an_redacted", redacted),
+                         ("an_stopped", stopped), ("an_branches", branches)):
+            case(name, fn)
+
     def scenarios_tail_end(tmp):
         """TAIL-G1's end --profile (specs-repo-git §6): the members the stop's profile runs, that SCRIPTED lists for the
         command and that the run's record holds no call for, each named by one line before the Specs repo: line, in
@@ -41240,7 +41478,7 @@ exit 3
               ("hprep", scenarios_hprep), ("hact", scenarios_hact), ("hpr", scenarios_hpr),
               ("tail", scenarios_tail), ("tail_feedback", scenarios_tail_feedback),
               ("tail_followups", scenarios_tail_followups), ("tail_cost", scenarios_tail_cost),
-              ("tail_resume", scenarios_tail_resume), ("tail_end", scenarios_tail_end), ("skill", scenarios_skill),
+              ("tail_resume", scenarios_tail_resume), ("tail_end", scenarios_tail_end), ("answers", scenarios_answers), ("skill", scenarios_skill),
               ("inert", scenarios_inert), ("undo", scenarios_undo), ("meanwhile", scenarios_meanwhile),
               ("leak", scenarios_leak),
               ("leak_table", lambda tmp: scenarios_leak(tmp, True)), ("selftest", scenarios_selftest))

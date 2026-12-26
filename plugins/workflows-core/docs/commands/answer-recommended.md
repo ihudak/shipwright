@@ -43,8 +43,22 @@ It works on every question Claude asks in that session, also outside the command
 
 ## What you see
 
-Claude Code shows a line for each answer taken, `answer-recommended took: <the option>`. All of them, with their questions, stand in `~/.claude/dev-workflows/answer-recommended/<session>.md` on this machine. `status` names the file. Such files go after 30 days, when a session next switches this on.
+Claude Code shows a line for each answer taken, `answer-recommended took: <the option>`.
+
+## Where the answers are kept
+
+**In your specs repository, in Git.** When a run ends, also when it stops early, it writes the questions with the answers taken to a new file, `dev-workflows/answers/<time>-<session>.md` in the folder of the PRD, and commits it with the run's cost and feedback files. For an Epic that is the folder of the PRD above it. The end of the run names the file:
+
+```
+Automatic answers: 48 taken for you in session a7a0c745, listed in specifications/PRD-ACME-7-checkout/dev-workflows/answers/20261226T102653Z-a7a0c745.md
+```
+
+- **A session that was killed**, with its container for instance: the next run on the same PRD, on the same machine or with the same container home, lists its answers too.
+- **A run with no folder in the specs repository**, as `/vuln` without a key: its answers stay on the machine, in `~/.claude/dev-workflows/answer-recommended/<session>.md`, and the end of the run says so. The next run of that session that has a folder lists them.
+- **Where the run keeps a record of its decisions**, as `/specify` and `/design` do in their session files, Claude is told to write `(auto)` behind each decision that rests on such an answer.
+
+That file under `~/.claude` holds each answer from the moment it is taken; `status` names it. It goes after 30 days, when a session next switches this on, and only if each answer in it is in the specs repository.
 
 ## What it needs
 
-`python3` on your `PATH`, and a Claude Code that tells its commands the session's id. Without that id, the command says so and switches nothing. It takes no [run flag](../reference/environment.md#run-flags) and writes nothing in any repository. The hook behind it is described on the [Hooks](../reference/hooks.md#answer-recommended-hooksanswer-recommendedsh) page.
+`python3` on your `PATH`, and a Claude Code that tells its commands the session's id. Without that id, the command says so and switches nothing. It takes no [run flag](../reference/environment.md#run-flags) and the command itself writes nothing in any repository. The hook behind it is described on the [Hooks](../reference/hooks.md#answer-recommended-hooksanswer-recommendedsh) page.

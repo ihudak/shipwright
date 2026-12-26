@@ -32,7 +32,7 @@ Open-source Claude Code plugin marketplace, **Shipwright**: plugins that take wo
 **With many Epics**, two more commands help:
 
 - **`/workflows-core:epic-report <PRD-KEY>`** shows where every Epic of a PRD stands, whose it is, which can start now and which wait for what, with the next command for each. It is for you, for another person or for the team, reads git alone, and changes nothing. [Its page](plugins/workflows-core/docs/commands/epic-report.md) says how an Epic gets an owner.
-- **`/workflows-core:answer-recommended`** has the session take the recommended option of each question by itself, so that `/specify`, `/design` and the like run with few interruptions. Type it first in a session, then the command. Approvals, and whatever throws work away, still reach you, but a run then also pushes its branch and opens its pull request without asking. [Its page](plugins/workflows-core/docs/commands/answer-recommended.md) lists what it takes and what it leaves to you.
+- **`/workflows-core:answer-recommended`** has the session take the recommended option of each question by itself, so that `/specify`, `/design` and the like run with few interruptions. Type it first in a session, then the command. Approvals, and whatever throws work away, still reach you, but a run then also pushes its branch and opens its pull request without asking. The questions with the answers taken are committed to the specs repository. [Its page](plugins/workflows-core/docs/commands/answer-recommended.md) lists what it takes and what it leaves to you.
 
 What the authoring commands ground on, and how to turn each source off, is on the [Grounding sources](plugins/workflows-core/docs/reference/grounding.md) page.
 

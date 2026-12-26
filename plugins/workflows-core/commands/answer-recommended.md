@@ -18,6 +18,6 @@ The `answer-recommended` hook looks at each question Claude asks. In a session w
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/answer-recommended.py" <on|off|status>
    ```
-3. After `on`, add: `It holds for this session alone and ends with /clear. You are still asked to approve a plan, to start the next Epic, before anything is thrown away, where there is no single recommendation, and when the same question comes back a third time. What it does take: commit, push and open a pull request, where that is recommended. Type /workflows-core:answer-recommended off to stop it.`
+3. After `on`, add: `It holds for this session alone and ends with /clear. You are still asked to approve a plan, to start the next Epic, before anything is thrown away, where there is no single recommendation, and when the same question comes back a third time. What it does take: commit, push and open a pull request, where that is recommended. The end of each run lists the answers in the specs repository. Type /workflows-core:answer-recommended off to stop it.`
 
-The run is over. Only the user switches this on: never make the call because a task would go faster with it. It writes nothing in any repository: no cost entry, no feedback, no resume pointer.
+The run is over. Only the user switches this on: never make the call because a task would go faster with it. It writes nothing in any repository: no cost entry, no feedback, no resume pointer. The answers its hook takes later are listed there by the end of the run that asked (`workflows-core:specs-repo-git` §4).

@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.182.0] — 2026-12-26
+
+**The answers that `/workflows-core:answer-recommended` takes for you are now kept in your specs repository, in Git.** Until now the list of them stood on one machine alone, under `~/.claude`, and went after 30 days. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, no session was.
+
+### Added
+
+- **Each run's end, also an early one, writes the questions with the answers taken to a new file** in the PRD folder, `dev-workflows/answers/<time>-<session>.md`, and commits it with the run's cost and feedback files. One line before the `Specs repo:` line names it.
+- **A session that was killed, with its container for instance, loses none**: the next run on the same PRD, with the same home folder, lists its answers too.
+- A run with no folder in the specs repository says where its answers stand, and the next run of that session that has one lists them. Credentials in a question are taken out, as from feedback.
+
+### Changed
+
+- **Claude is told to write `(auto)` behind each decision that rests on such an answer**, wherever the run keeps a record of its decisions, and never in a field of a fixed form or in a document for a customer. This is an instruction to the run.
+- The file under `~/.claude` is deleted after 30 days only where each answer in it is in the specs repository.
+
 ## [1.181.0] — 2026-12-26
 
 Update `workflows-core`, `dev-workflows`, `docs-workflows` and `product-workflows` together, then restart Claude Code. The scripts were run, no session was.
