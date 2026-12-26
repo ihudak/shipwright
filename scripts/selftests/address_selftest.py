@@ -413,34 +413,58 @@ def case_path(m, tmp):
 
 def case_lost(m, tmp):
     t = ordinary(m, tmp)
-    said = lambda key: [(rel and rel.split("/", 1)[1], own, bare) for rel, _, own, bare in m.lost(t.specs, key)]
+    said = lambda key: [(rel and rel.split("/", 1)[1], own, fits) for rel, _, own, fits in m.lost(t.specs, key)]
+    hand = lambda rel: t.doc(rel, raw=b"# by hand\n")
     same([said(k) for k in ("ACME-1", "ACME-1-01", "ACME-90-01", "ACME-99", "ACME-9")], [[]] * 5, "lost: a folder a key finds is not lost, and a longer key's is not this one's")
-    t.doc("PRD-ACME-20-x/prd.md", raw=b"# by hand\n")
-    t.doc("PRD-ACME-21/idea.md", raw=b"# by hand\n")
+    hand("PRD-ACME-20-x/prd.md")
+    hand("PRD-ACME-21/idea.md")
     t.doc("PRD-ACME-22/prd.md", "prd", "ACME-22")
     t.doc("PRD-ACME-23-copy/prd.md", "prd", "ACME-230")
     t.doc("a/PRD-shop/prd.md", "prd", "ACME-24")
     t.doc("PRD-ACME-25-x/EPIC-ACME-25-01-y/epic.md", "epic", "ACME-25-01")
-    same([said("ACME-%d" % n) for n in range(20, 26)], [
-        [("PRD-ACME-20-x", None, None)], [("PRD-ACME-21", None, "PRD-ACME-21")], [("PRD-ACME-22", "ACME-22", "PRD-ACME-22")],
-        [("PRD-ACME-23-copy", "ACME-230", None)], [("a/PRD-shop", "ACME-24", None)], [("PRD-ACME-25-x", None, None)]],
-        "lost: no key in it, a name that ends at the key, a copy with another key, a key under another name, and an Epic's folder alone in it")
-    same([t.ask("ACME-%d" % n)["status"] for n in range(20, 26)], ["absent"] * 6, "lost: and no key finds one of them")
-    same(said("ACME-230"), [("PRD-ACME-23-copy", "ACME-230", None)], "lost: the copy, by the key it asserts")
-    t.doc("PRD-ACME-26-2024/prd.md", "prd", "ACME-26")
-    same(said("ACME-26-2024"), [], "lost: a slug of digits behind the folder's own key is no key of another")
-    t.doc("PRD-ACME-27-01-x/prd.md", raw=b"# by hand\n")
-    same([said("ACME-27"), said("ACME-27-01")], [[], [("PRD-ACME-27-01-x", None, None)]], "lost: a name that goes on with a number is the longer key's")
-    t.doc("ACME-28_old/idea.md", raw=b"# by hand\n")
-    same((t.ask("ACME-28")["status"], said("ACME-28")), ("found", []), "lost: the old layout's folder needs no key in it, and a key finds it")
-    for rel in ("PRD-ACME-29-x/dev-workflows/cost.md", "PRD-ACME-29-x/.env"):
-        t.doc(rel, raw=b"x\n")
-    same(said("ACME-29"), [], "lost: session files and a hidden one are left of a folder whose document went, and are no work of anybody's")
-    t.doc("PRD-ACME-29-x/design/frames.md", raw=b"x\n")
-    same(said("ACME-29"), [("PRD-ACME-29-x", None, None)], "lost: frames put there before the document are")
-    t.doc("PRD-ACME-30-my shop/prd.md", raw=b"# by hand\n")
-    (rel, line, own, _), = m.lost(t.specs, "ACME-30")
-    check(rel is None and own is None and "shop" not in line and line.startswith("A folder that may be ACME-30's — entry "), "lost: a name outside the class is told by its place", line)
+    t.doc("PRD-ACME-26-x/ard.md", "ard", "ACME-26")
+    t.doc("ACME-27-x/prd.md", "prd", "ACME-270")
+    t.doc("a/b/ACME-28-x/prd.md", "prd", "ACME-28")
+    hand("a/b/ACME-29-x/prd.md")
+    same([said("ACME-%d" % n) for n in range(20, 30)], [
+        [("PRD-ACME-20-x", None, True)], [("PRD-ACME-21", None, False)], [("PRD-ACME-22", "ACME-22", False)], [("PRD-ACME-23-copy", "ACME-230", True)],
+        [("a/PRD-shop", "ACME-24", False)], [("PRD-ACME-25-x", None, True)], [("PRD-ACME-26-x", None, True)], [("ACME-27-x", "ACME-270", False)],
+        [("a/b/ACME-28-x", "ACME-28", False)], [("a/b/ACME-29-x", None, False)]],
+        "lost: no key in it, a name that ends at the key, a copy with another key, a key under another name, an Epic's folder alone in it, a document of another kind, and the old layout with another key or too deep")
+    same([t.ask("ACME-%d" % n)["status"] for n in range(20, 30)], ["absent"] * 10, "lost: and no key finds one of them")
+    same(said("ACME-230"), [("PRD-ACME-23-copy", "ACME-230", False)], "lost: the copy, by the key it asserts")
+    for n, (name, fits) in enumerate((("FEATURE-ACME-%d-x", True), ("prd-acme-%d-x", False), ("PRD-ACME-%d_shop", False), ("PRD-ACME-%d.old", False), ("PRD-ACME-%d-2nd", True)), 30):
+        hand(name % n + "/prd.md")
+        same(said("ACME-%d" % n), [(name % n, None, fits)], "lost: the key written another way, %s" % name)
+    t.doc("PRD-ACME-35-2024/prd.md", "prd", "ACME-35")
+    same(said("ACME-35-2024"), [], "lost: a slug of digits behind the folder's own key is no key of another")
+    for name in ("PRD-ACME-36-01-x", "PRD-ACME-360-x", "PRD-MY_ACME-36-x"):
+        hand(name + "/prd.md")
+    same([said("ACME-36"), said("ACME-36-01")], [[], [("PRD-ACME-36-01-x", None, True)]], "lost: a name that goes on with a number, and one that begins earlier, is another key's")
+    hand("ACME-37_old/idea.md")
+    same((t.ask("ACME-37")["status"], said("ACME-37")), ("found", []), "lost: the old layout's folder needs no key in it, and a key finds it")
+    for rel in ("dev-workflows/cost.md", ".env", "design/.DS_Store", "EPIC-ACME-38-01-y/dev-workflows/cost.md"):
+        t.doc("PRD-ACME-38-x/" + rel, raw=b"x\n")
+    os.makedirs(t.at("PRD-ACME-38-x/brd"))
+    same(said("ACME-38"), [], "lost: session files, hidden ones and empty folders, at any depth, are no work of anybody's")
+    t.doc("PRD-ACME-38-x/design/list/frame.png", raw=b"x\n")
+    same(said("ACME-38"), [("PRD-ACME-38-x", None, True)], "lost: frames put there before the document are")
+    hand("PRD-ACME-39-copy of ACME-39/prd.md")
+    (rel, line, own, fits), = m.lost(t.specs, "ACME-39")
+    check((rel, own, fits) == (None, None, False) and "copy" not in line and line.startswith("A folder that may be ACME-39's — entry "), "lost: a name outside the class is told by its place", line)
+    if AS_ROOT:
+        SKIPPED.append("lost: root reads a file whatever its mode")
+    else:
+        for name in ("PRD-ACME-40", "PRD-other"):
+            hand(name + "/prd.md")
+        with closed(t.at("PRD-ACME-40/prd.md")), closed(t.at("PRD-other/prd.md")):
+            same((t.ask("ACME-40")["status"], said("ACME-40")), ("absent", [("PRD-ACME-40", False, False)]), "lost: a document nobody may read is told, in a folder that bears the key")
+        os.makedirs(t.at("PRD-ACME-41-x/design/sub"))
+        with closed(t.at("PRD-ACME-41-x/design/sub")):
+            same(said("ACME-41"), [("PRD-ACME-41-x", None, True)], "lost: a folder that cannot be listed is not taken for an empty one")
+    away = Tree(m, tmp, "linked", git=False)
+    os.symlink(t.at(), away.at())
+    same(m.lost(away.specs, "ACME-20"), [], "lost: nothing is read through a specifications/ that is a link")
 
 
 def case_accent(m, tmp):
@@ -643,11 +667,20 @@ MUTANTS = (  # a name; the case that must catch it; the text, found once; what s
     ("any prefix creates", "again", '        elif prefix != "none" and CREATES.get(call.command, prefix) != prefix:', '        elif False:'),
     ("the path as typed", "path", '    record = found(specs, rel, c, "") if rel else', '    record = dict(found(specs, rel, c, ""), path=folder) if rel else'),
     ("a frame set placed", "path", '    if any(reserved(c) for c in (rel or "").split("/")[1:]):', '    if False:'),
-    ("a second folder's neighbour unsaid", "lost", '    if old or not its_name.match(name) and (c is None or own != key)', '    if old or c is None or not its_name.match(name) and own != key'),
-    ("a found folder said to be lost", "lost", ' or c and "-%s-" % own in name:', ':'),
-    ("the old layout said to be lost", "lost", '            if old or not its_name', '            if not its_name'),
-    ("session files taken for work", "lost", 'if all(e.name.startswith(".") or e.name == "dev-workflows" for e in entries):', 'if False:'),
-    ("a copy's other key passed over", "lost", 'and (c is None or own != key) or c and', 'and (c is None or own != key) or c and own != key or c and'),
+    ("a found folder said to be lost", "lost", ' or finds(c[1]) or old(c[1]):', ' or old(c[1]):'),
+    ("the old layout said to be lost", "lost", 'c is None and (old(key) or not worked(folder))', 'c is None and not worked(folder)'),
+    ("the old layout at any depth", "lost", 'old = lambda k: depth < 3 and ', 'old = lambda k: '),
+    ("the old layout by the key asked for", "lost", ' or finds(c[1]) or old(c[1]):', ' or finds(c[1]) or old(key):'),
+    ("a copy's other key passed over", "lost", '            if not bearing and c[1] != key or', '            if c[1] != key or'),
+    ("a key under another name passed over", "lost", '            if not bearing and c[1] != key or', '            if not bearing or'),
+    ("session files taken for work", "lost", ' and d != "dev-workflows"]', ']'),
+    ("a hidden file taken for work", "lost", 'if any(not f.startswith(".") for f in files)', 'if files'),
+    ("an unlisted folder taken for empty", "lost", '    return bool(blind)', '    return False'),
+    ("an unread document unsaid", "lost", '            c = False\n', '            continue\n'),
+    ("the key in capitals alone", "lost", ' % re.escape(key), re.I)', ' % re.escape(key))'),
+    ("a longer key's folder", "lost", '(?!-[0-9]+(?![^\\W_]))" % re.escape(key), re.I)', '" % re.escape(key), re.I)'),
+    ("a name said to fit", "lost", 'c and c[1], finds(key) and in_class(name)))', 'c and c[1], True))'),
+    ("a link for the tree", "lost", ' if not os.path.islink(os.path.join(specs, TREE)) else []:', ':'),
     ("one accent alone", "accent", 'or [rel for rel, name, _ in walk if composed(name) == composed(token)]', 'or []'),
     ("a path's accent", "accent", 'or [n for n in names if composed(n) == composed(name)]', 'or []'),
     ("a slice by its parent: field", "level", '    if not parent and any(there(', '    if any(there('),

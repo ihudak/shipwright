@@ -2850,12 +2850,13 @@ def _loc_none(ctx, out, unread):
 def _loc_here(host, root, key, out):
     """<out>, a look that found no folder for <key> on any ref and could read them all, with each folder of this checkout that
     may be <key>'s though no key finds it (address.py's lost): where here, folder the first, its line behind what <out>
-    prints (loc.here.keyless, loc.here.named). A run that made <key>'s folder would else put a second one beside it."""
+    prints: loc.here.keyless, its bracket where the name fails too, loc.here.name, loc.here.key or loc.here.unread. A run that made <key>'s folder would else put a second one beside it."""
     lines = host.lines
     found = host.lost(root, key)
-    for _, said, own, bare in found:
-        v = {"<folder>": lines.Shown(said), "<KEY>": key, "<key>": own, "<name>": bare, "<slug>": "<slug>"}  # the slug is the person's
-        out["print"].append(lines.fill("loc.here.keyless" if own is None else "loc.here.named", v))
+    for _, said, own, fits in found:
+        tid = "loc.here." + ("unread" if own is False else "keyless" if own is None else "name" if own == key else "key")
+        out["print"].append(lines.fill(tid, {"<folder>": lines.Shown(said), "<KEY>": key, "<key>": own or None,
+                                             "<slug>": None if fits else "<slug>"}))  # the slug is the person's to put in
     if found:
         out.update(where="here", folder=next((rel for rel, *_ in found if rel), None))
     return out

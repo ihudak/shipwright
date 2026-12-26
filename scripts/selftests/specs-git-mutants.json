@@ -9523,9 +9523,9 @@
     "id": "loc_here_wrong_line",
     "group": "locate",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "\"loc.here.keyless\" if own is None else \"loc.here.named\"",
-    "new": "\"loc.here.keyless\"",
-    "fails": "loc_here_named:"
+    "old": "\"name\" if own == key else \"key\")",
+    "new": "\"key\")",
+    "fails": "loc_here_name:"
   },
   {
     "id": "loc_here_over_a_branch",
@@ -9542,6 +9542,30 @@
     "old": "return _loc_here(host, root, key, out) if g[\"state\"] == \"not-a-repo\" and path is None else out",
     "new": "return out",
     "fails": "loc_here_no_git:"
+  },
+  {
+    "id": "loc_here_unread",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "\"unread\" if own is False else ",
+    "new": "",
+    "fails": "loc_here_unread:"
+  },
+  {
+    "id": "loc_here_slug",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "\"<slug>\": None if fits else \"<slug>\"}))",
+    "new": "\"<slug>\": None if fits or own is None else \"<slug>\"}))",
+    "fails": "loc_here_bare:"
+  },
+  {
+    "id": "loc_here_over_the_unread",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if out[\"where\"] == \"none\" and not out[\"unread\"] and path is None:",
+    "new": "    if out[\"where\"] == \"none\" and path is None:",
+    "fails": "loc_unfetched:"
   },
   {
     "id": "names_as_given",

@@ -12,13 +12,14 @@ A section headed `— Unreleased` has not been published yet; where more than on
 ### Fixed
 
 - **`/idea`, `/create-prd` and `/brd-intake` stop where a folder of your checkout may be the key's and no key finds it**, and name the folder and what it lacks. Until now they took it for absent and made another one, and every later command read the new one alone, without a word. Such a folder was mostly made or copied by hand:
-  - its name holds the key, and no document in it has a `key:` field, a `prd.md` written by hand say;
+  - its name holds the key, and no document in it has the fields `key:` and `kind:`, a `prd.md` written by hand say;
   - its name ends at the key, `PRD-ACME-7`, with no words behind it;
+  - a document in it cannot be read;
   - it is a copy whose document still has the key of the folder it was copied from;
   - its document has the key, and its name does not.
 
-  A folder that holds only what the plugins keep about their runs (`dev-workflows/`) stops nothing.
-- Every other command that stops because it finds no folder for a key names such a folder too, in place of the command that would write a new one.
+  A folder that holds only hidden files and what the plugins keep about their runs (`dev-workflows/`) stops nothing.
+- Every other command that stops because it finds no folder for a key names such a folder too, in place of the command that would write a new one. The stops of `product-workflows` still say behind that line that the folder is not in this checkout; do what the line says.
 
 ## [1.178.0] — 2026-12-26
 

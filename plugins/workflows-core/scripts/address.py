@@ -332,28 +332,41 @@ def named_for(key):
 
 def lost(specs, key):
     """The folders of the working tree that may be <key>'s though no key finds them, each as (its path below <specs>, None where
-    a name on it is outside the class; how a line names it; the key its carrier asserts, None where it has none; its name, where
-    that ends at <key>, else None): one that bears <key>'s name and has no carrier, and one that bears that name or asserts <key>,
-    and whose own key its name does not hold as section 3.3 looks for it. A folder that holds nothing but session files is none,
-    nor is one that cannot be read, on which resolve stops where it could be the key's."""
-    out, its_name = [], named_for(key)
-    for rel, name, depth in tree_of(specs)[0]:
+    a name on it is outside the class; how a line names it; the key its carrier asserts, None where it has none, False where that
+    could not be read; whether <key> would find its name). One is a folder whose name bears <key> -- in any case, behind any
+    word and before any sign, but for a longer key's -- and whose carrier is none, cannot be read, or asserts a key its name does
+    not hold as section 3.3 looks for it; or one that asserts <key> under such a name. A folder no file in which is anybody's
+    work is none. One that cannot be read and does not bear <key> is not told: nothing says that it is <key>'s."""
+    out, bears = [], re.compile(r"(?<!\w)%s(?![^\W_])(?!-[0-9]+(?![^\W_]))" % re.escape(key), re.I)
+    for rel, name, depth in tree_of(specs)[0] if not os.path.islink(os.path.join(specs, TREE)) else []:
+        folder, bearing = os.path.join(specs, rel), bears.search(name) is not None
+        finds = lambda k: "-%s-" % k in name
+        old = lambda k: depth < 3 and re.match(re.escape(k) + "[-_]+.", name)  # section 5's form, which needs no carrier
         try:
-            c = carrier(os.path.join(specs, rel))
-            own = c[1] if c else key
-            old = depth < 3 and re.match(re.escape(own) + "[-_]+.", name)  # section 5's form, which needs no carrier
-            if old or not its_name.match(name) and (c is None or own != key) or c and "-%s-" % own in name:
-                continue
-            with os.scandir(os.path.join(specs, rel)) as entries:
-                if all(e.name.startswith(".") or e.name == "dev-workflows" for e in entries):
-                    continue
+            c = carrier(folder)
         except OSError:
+            c = False
+        if c:
+            if not bearing and c[1] != key or finds(c[1]) or old(c[1]):
+                continue
+        elif not bearing or c is None and (old(key) or not worked(folder)):
             continue
         said = rel
         if outside(rel):
             said = whereabouts(misnamed(specs, rel, ("A folder that may be %s's" % key, "A folder above one that may be %s's" % key), "name"), specs)
-        out.append((None if outside(rel) else rel, said, c and own, name if its_name.match(name) and name.endswith(key) else None))
+        out.append((None if outside(rel) else rel, said, c and c[1], finds(key) and in_class(name)))
     return out
+
+
+def worked(folder):
+    """Whether <folder> holds a file, at any depth, that is neither hidden nor a session file, below a dev-workflows/: such a
+    folder is left where a document went with its branch. A folder in it that cannot be listed counts as one that does."""
+    blind = []
+    for at, below_, files in os.walk(folder, onerror=blind.append):
+        below_[:] = [d for d in below_ if not d.startswith(".") and d != "dev-workflows"]
+        if any(not f.startswith(".") for f in files) or any(os.path.islink(os.path.join(at, d)) for d in below_):
+            return True
+    return bool(blind)
 
 
 def at_link(specs, hop, subjects):
