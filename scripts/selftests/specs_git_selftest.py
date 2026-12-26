@@ -899,8 +899,8 @@ def selftest(groups=None):
               "login_end: an end's first question alone, its line after the outcome's (%r)" % got)
 
         # login_answered: where the program answers from its own login, each call asks as ever, and all is pushed; a stored
-        # login asks nothing; neither says a word or keeps anything
-        for name, env_of, stores, want in (("silent", dict(GIT_ASKPASS=silent), None, [1, 1, 0, 1, 0, 2, 2]), ("stored", {}, "u:p", [0] * 7)):
+        # login asks nothing; neither says a word or keeps anything. act asks for the branch's name, fetches and pushes
+        for name, env_of, stores, want in (("silent", dict(GIT_ASKPASS=silent), None, [1, 1, 0, 1, 0, 3, 2]), ("stored", {}, "u:p", [0] * 7)):
             r, env = lworld(name, **env_of)
             if stores:
                 stored(r, stores)
