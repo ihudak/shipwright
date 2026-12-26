@@ -31584,11 +31584,12 @@ exit 3
         """A line the scan of a commit and the look through a run's own words both find <value> on."""
         return '%s%s = "%s"\n' % (indent, LOGIN, value)
 
-    def scenarios_secret_docs(tmp):
+    def scenarios_secret_docs(tmp, later=False):
         """phase-handoff §2.4's scan as handoff act makes it: before anything has moved and right before the commit, each find a
         question whose text is secret-scan.py's, its two options and the call that looks again; what an answer is kept in; Stop,
         and the commands its line gives, each run as it is printed; and what the lines on a commit say. Every line expected here
-        is read out of phase-handoff.md."""
+        is read out of phase-handoff.md. Two groups, so that a mutant's run is short: secret_docs has the first look's cases, and
+        <later>, secret_late, the second's and those of what stands open between the calls."""
         state, lines = _flow()
         D = "specifications/PRD-ACME-1-x"
         OWN, SPEC, TERMS, NOTES = "spec/ACME-1-x", D + "/specification.md", D + "/_glossary.md", D + "/notes.ign.md"
@@ -32239,12 +32240,15 @@ exit 3
             done = shell(act()["ask"]["on"]["1"]["run"], env)
             check(done["print"] == [stop_line(r, ((SPEC + ", line 1", 11),), switch=CUT, push=False)], "sd_no_remote: with no origin the line names no push (%r)" % done["print"])
 
-        for name, fn in (("sd_ask", question), ("sd_commit", commits), ("sd_changed_meanwhile", changed_meanwhile), ("sd_stop", stops), ("sd_stop_gone", gone_and_stopped),
-                         ("sd_stop_switch", way_onto_its_branch), ("sd_stop_title", titled), ("sd_late_copies", late_copies), ("sd_late_unsaved", late_unsaved),
-                         ("sd_unkept_full", unkept_by_a_full_disk), ("sd_choice_again", choice_again),
-                         ("sd_old_lines", kinds_of_change), ("sd_ignored", hidden_and_named), ("sd_late", before_the_commit), ("sd_open", open_question), ("sd_late_clauses", late_clauses),
-                         ("sd_anew", called_anew), ("sd_stood", staged_while_it_stood), ("sd_late_stop", late_stop), ("sd_late_nothing_left", late_and_undone), ("sd_no_answer", no_answer), ("sd_staged", as_staged), ("sd_read", read_by_git), ("sd_key", file_of_secrets), ("sd_unkept", unkept), ("sd_unread", unread),
-                         ("sd_label", by_label), ("sd_session", session_mode), ("sd_moving", beside_a_run), ("sd_usage", misbuilt), ("sd_no_remote", no_remote)):
+        first = (("sd_ask", question), ("sd_commit", commits), ("sd_changed_meanwhile", changed_meanwhile), ("sd_stop", stops), ("sd_stop_gone", gone_and_stopped),
+                  ("sd_stop_switch", way_onto_its_branch), ("sd_stop_title", titled), ("sd_unkept_full", unkept_by_a_full_disk), ("sd_choice_again", choice_again),
+                  ("sd_old_lines", kinds_of_change), ("sd_ignored", hidden_and_named), ("sd_unkept", unkept), ("sd_label", by_label), ("sd_session", session_mode),
+                  ("sd_moving", beside_a_run), ("sd_usage", misbuilt), ("sd_no_remote", no_remote))
+        second = (("sd_late_copies", late_copies), ("sd_late_unsaved", late_unsaved), ("sd_late", before_the_commit), ("sd_open", open_question),
+                  ("sd_late_clauses", late_clauses), ("sd_anew", called_anew), ("sd_stood", staged_while_it_stood), ("sd_late_stop", late_stop),
+                  ("sd_late_nothing_left", late_and_undone), ("sd_no_answer", no_answer), ("sd_staged", as_staged), ("sd_read", read_by_git),
+                  ("sd_key", file_of_secrets), ("sd_unread", unread))
+        for name, fn in second if later else first:
             case(name, fn)
 
     def scenarios_secret_files(tmp):
@@ -43036,7 +43040,7 @@ exit 3
               ("rom_repair", scenarios_rom_repair), ("bcheck", scenarios_bcheck), ("locate", scenarios_locate),
               ("links", scenarios_links), ("names", scenarios_names), ("ahead", scenarios_ahead),
               ("hprep", scenarios_hprep), ("hact", scenarios_hact), ("hpr", scenarios_hpr),
-              ("secret_docs", scenarios_secret_docs), ("secret_files", scenarios_secret_files),
+              ("secret_docs", scenarios_secret_docs), ("secret_late", lambda tmp: scenarios_secret_docs(tmp, True)), ("secret_files", scenarios_secret_files),
               ("tail", scenarios_tail), ("tail_feedback", scenarios_tail_feedback),
               ("tail_followups", scenarios_tail_followups), ("tail_cost", scenarios_tail_cost),
               ("tail_resume", scenarios_tail_resume), ("tail_end", scenarios_tail_end), ("answers", scenarios_answers), ("skill", scenarios_skill),

@@ -10033,7 +10033,7 @@
   },
   {
     "id": "docs_second_look",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "        found[:] = ctx.scan.look(root, list(some), host.index_of(root, some), some)",
     "new": "        found[:] = []",
@@ -10121,7 +10121,7 @@
   },
   {
     "id": "docs_folder_left_by_end",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs-git.py",
     "old": "            _load_module(\"specs_git_handoff\").forget_answers_of(entry)",
     "new": "            pass",
@@ -10137,7 +10137,7 @@
   },
   {
     "id": "docs_open_question_acted",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "                                        **({\"acted\": False} if held else {}))",
     "new": "                                        **{})",
@@ -10145,7 +10145,7 @@
   },
   {
     "id": "docs_not_resumed",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "            if isinstance(held.get(\"done\"), dict) and held[\"done\"].get(\"branch\") == head:  # the answer to the question before the commit",
     "new": "            if False:",
@@ -10153,7 +10153,7 @@
   },
   {
     "id": "docs_rule_forgotten",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "    hidden = [dict(e, staged=err is None) for e in st.get(\"ignored\") or []] + list(hidden)  # one that is staged by now is hidden no more",
     "new": "    hidden = [dict(e, staged=err is None) for e in st.get(\"ignored\") or []]",
@@ -10161,7 +10161,7 @@
   },
   {
     "id": "docs_cut_forgotten",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "        error = _ha_asked(ctx, done=dict(done), created=created, refused=refused, hidden=hidden, free=ctx.free)",
     "new": "        error = _ha_asked(ctx, done=dict(done), created=False, refused=refused, hidden=hidden, free=ctx.free)",
@@ -10169,7 +10169,7 @@
   },
   {
     "id": "docs_refusal_forgotten",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "        error = _ha_asked(ctx, done=dict(done), created=created, refused=refused, hidden=hidden, free=ctx.free)",
     "new": "        error = _ha_asked(ctx, done=dict(done), created=created, refused=False, hidden=hidden, free=ctx.free)",
@@ -10177,7 +10177,7 @@
   },
   {
     "id": "docs_asked_unsaved",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "        return _ha_stopped(ctx, dict(done, error=error), st[\"staged\"], found, staged=True)  # the answer would find nothing to go on from",
     "new": "        return _ha_out(**dict(done, ask=_ha_ask(ctx, found)))",
@@ -10257,7 +10257,7 @@
   },
   {
     "id": "docs_unread_unsaid",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "    if scan.unread:",
     "new": "    if False:",
@@ -10265,7 +10265,7 @@
   },
   {
     "id": "docs_unread_named",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "        shown = ([lines.fill(\"hand.scan.file\", {\"<path>\": d[\"path\"], \"<why>\": why}) for d, why in zip(scan.unread, whys)] if len(whys) < 4 else",
     "new": "        shown = ([lines.fill(\"hand.scan.file\", {\"<path>\": d[\"path\"], \"<why>\": why}) for d, why in zip(scan.unread, whys)] if len(whys) < 5 else",
@@ -10273,7 +10273,7 @@
   },
   {
     "id": "docs_not_run_unsaid",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "            self.why = _hr_printable(self.host.lines, said or type(e).__name__)",
     "new": "            self.why = None",
@@ -10465,7 +10465,7 @@
   },
   {
     "id": "docs_open_first",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "            if scan.said == \"stop\" or scan.open:",
     "new": "            if scan.said == \"stop\":",
@@ -10473,7 +10473,7 @@
   },
   {
     "id": "docs_open_late",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "        if ctx.scan.open:  # as before the move",
     "new": "        if False:",
@@ -10489,7 +10489,7 @@
   },
   {
     "id": "docs_open_unread",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "            self.open = bool(blind)",
     "new": "            self.open = False",
@@ -10497,7 +10497,7 @@
   },
   {
     "id": "docs_open_filtered",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "    return doubt[\"reason\"] == host.scan().UNFILTERED or doubt[\"reason\"].startswith(\"whether a filter driver\")",
     "new": "    return False",
@@ -10545,7 +10545,7 @@
   },
   {
     "id": "docs_seen_forgotten",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "            self.open = self.open or bool(seen) and hits is None  # found by a look that then failed, so nobody can be asked about it",
     "new": "            pass",
@@ -10553,7 +10553,7 @@
   },
   {
     "id": "docs_named_replaced",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "            self.named = sorted({h[\"path\"] for h in hits} | {d[\"path\"] for d in blind}) or self.named",
     "new": "            self.named = sorted({h[\"path\"] for h in hits}) or self.named",
@@ -10649,7 +10649,7 @@
   },
   {
     "id": "docs_staged_read",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "            found = scan.scan(root, paths if stored is None else [], key)",
     "new": "            found = scan.scan(root, paths, key)",
@@ -10657,7 +10657,7 @@
   },
   {
     "id": "docs_staged_theirs",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "        found[:] = ctx.scan.look(root, list(some), host.index_of(root, some), some)",
     "new": "        found[:] = ctx.scan.look(root, list(some), None, some)",
@@ -10665,7 +10665,7 @@
   },
   {
     "id": "docs_staged_apart",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "            if apart:",
     "new": "            if False:",
@@ -10673,7 +10673,7 @@
   },
   {
     "id": "docs_key_copied",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "                h[\"key\"] = self._as_copied(scan, root, h, stored)",
     "new": "                pass",
@@ -10681,7 +10681,7 @@
   },
   {
     "id": "docs_key_other",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "            same = sb.text(sb.git(root, \"hash-object\", \"--stdin\", \"--path\", hit[\"path\"], data=held)) == entry[1]  # as git stores these bytes",
     "new": "            same = True",
@@ -10737,7 +10737,7 @@
   },
   {
     "id": "docs_read",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "        if commit[\"status\"] == \"unlooked\":",
     "new": "        if False:",
@@ -10745,7 +10745,7 @@
   },
   {
     "id": "docs_anew",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "            if held and scan.said is None and not (scan.folder or scan.digest):  # act called anew, as after a compaction: the question stands",
     "new": "            if False:",
@@ -10753,7 +10753,7 @@
   },
   {
     "id": "docs_anew_answers",
-    "group": "secret_docs",
+    "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "                scan.open, scan.folder = True, held.get(\"answers\")",
     "new": "                scan.open = True",
