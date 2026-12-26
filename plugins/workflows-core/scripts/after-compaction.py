@@ -1003,24 +1003,29 @@ def selftest():
                           ["\nIts last commit is made. Where it still goes on, it does so in %s (%d-%d), " % (title, a, b) in got for a, b, t, _, _ in parts if t == title] == [True] and len(got) < 4000, (title, len(got)))
             check("one shipped command goes on after its last commit", goes == 1 or not ours, goes)
 
-            # the hook, as Claude Code runs it
-            plugin = os.path.dirname(HERE)
+            # the hook, as Claude Code runs it, out of a copy: other self-tests write bytecode beside the scripts here meanwhile
+            plugin, uses = os.path.join(tmp, "plugin"), re.findall(r'\bload\("([^"]+)"\)', read(os.path.abspath(__file__)))
+            for name in ["hooks/after-compaction.sh"] + ["scripts/" + n for n in ["after-compaction.py", "command-namespaces.json"] + uses]:
+                put(os.path.join(plugin, name), read(os.path.join(os.path.dirname(HERE), name)))
             env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "PYTHON"))}
-            env.update(HOME=plain, CLAUDE_PLUGIN_ROOT=plugin)
+            env.update(HOME=plain, CLAUDE_PLUGIN_ROOT=plugin, TMPDIR=tmp)
             event = {"hook_event_name": "SessionStart", "source": "compact", "session_id": "s-1", "transcript_path": transcript(design + talk)}
 
-            def tree():
-                return sorted((os.path.join(d, n), os.stat(os.path.join(d, n)).st_mtime_ns) for top in (plain, plugin) for d, ds, fs in os.walk(top) for n in ds + fs)
+            def tree():  # each folder's own time too, by which a file made and removed again shows
+                return sorted((p, os.lstat(p).st_mtime_ns) for d, _, fs in os.walk(tmp) for p in [d] + [os.path.join(d, f) for f in fs])
+
+            over = json.dumps(dict(event, transcript_path=transcript(design + end("design"))))
             before = tree()
-            for name, given, speaks in (("speaks", json.dumps(event), True), ("holds its tongue in a subagent", json.dumps(dict(event, agent_id="a")), False), ("takes no input", "", False), ("takes another input", "x", False)):
-                r = subprocess.run(["bash", os.path.join(plugin, "hooks", "after-compaction.sh")], input=given.encode(), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            for name, given, speaks in (("speaks", json.dumps(event), True), ("says nothing of a run that ended", over, False), ("holds its tongue in a subagent", json.dumps(dict(event, agent_id="a")), False), ("takes no input", "", False), ("takes another input", "x", False)):
+                r = subprocess.run(["bash", os.path.join(plugin, "hooks", "after-compaction.sh")], input=given.encode(), env=env, cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 try:
                     out = json.loads(r.stdout) if r.stdout else None
                 except ValueError:
                     out = r.stdout
                 want = {"systemMessage": line, "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": said}} if speaks else None
                 check("the hook " + name, out == want and r.returncode == 0 and r.stderr == b"", (r.returncode, r.stdout, r.stderr))
-            check("and writes nothing", tree() == before)
+            after = tree()
+            check("and writes nothing", after == before, sorted(set(after) ^ set(before))[:4])
             r = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "notes"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             check("a usage error", r.returncode == 2 and r.stdout == b"" and r.stderr.startswith(b"usage: "), r)
         finally:

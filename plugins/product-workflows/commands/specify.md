@@ -257,7 +257,7 @@ nothing in the checkout — its `locate` call asks `origin` for its branches its
        (`<eslug>` = kebab of the Epic title). Apply the same honor-an-existing-dir tolerance to the
        `EPIC-<EPIC>-<eslug>` segment. **This folder is never created here.** An `EPIC-` folder is
        minted by `/product-workflows:epics` and by nothing else, so one that does not exist is a stop,
-       not a directory to make. First call `locate` — `Skill(skill: "workflows-core:specs-git", args: "")` for `locate`, with `--key <EPIC>`, `--kind epic` and `--started`, as that skill's *The call* gives them — and print every line of its `print` (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*). Where it found the folder, or could not tell — its `where` is not `none`, or its `unread` is not empty — stop with `SPECIFY_EPIC_NOT_FOUND: <EPIC>'s folder is not in this checkout, and the line above says where it is, or what could not be read to tell — do what that line says, then re-run this command; create no folder for <EPIC> meanwhile.`, that line's action standing in place of `/product-workflows:epics`. Where it found none, stop:
+       not a directory to make. First call `locate` — `Skill(skill: "workflows-core:specs-git", args: "")` for `locate`, with `--key <EPIC>`, `--kind epic` and `--started`, as that skill's *The call* gives them — and print every line of its `print` (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*). Where it found the folder, or could not tell — its `where` is not `none`, or its `unread` is not empty — stop with `SPECIFY_EPIC_NOT_FOUND: no folder of this checkout is found by <EPIC>, and the line above says why, or where it is — do what that line says, then re-run this command; create no folder for <EPIC> meanwhile.`, that line's action standing in place of `/product-workflows:epics`. Where it found none, stop:
        `SPECIFY_EPIC_NOT_FOUND: no Epic folder for <EPIC> under <the resolved PRD dir> — an EPIC- folder is created by /product-workflows:epics and by no other command. Run '/product-workflows:epics <PRD>' to draft this PRD's Epics, then re-run '/product-workflows:specify <EPIC>'.`
        That remedy gates no file this run has written: `/product-workflows:epics` takes the PRD address
        this step already resolved, and its gates are that PRD's `prd.md` (its Phase 0, *Gate the
@@ -306,7 +306,7 @@ nothing in the checkout — its `locate` call asks `origin` for its branches its
    command that creates a folder this one accepts, the same three `/dev-workflows:ready`,
    `/docs-workflows:release-notes`, `/product-workflows:epics` and `/product-workflows:create-ard` each name
    in their own `absent` stops — and step 0 refuses the `BRD-` container a `/product-workflows:brd-intake` run
-   would leave behind. On a key address, first call `locate` — `Skill(skill: "workflows-core:specs-git", args: "")` for `locate`, with `--key <KEY>`, the key `read-key` reads off `<ADDRESS>`, and `--started` only where the preflight has run — and print every line of its `print` (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*). Where it found the folder, or could not tell — its `where` is not `none`, or its `unread` is not empty — stop with `SPECIFY_BRD_NOT_FOUND: <ADDRESS>'s folder is not in this checkout, and the line above says where it is, or what could not be read to tell — do what that line says, then re-run this command; create no folder for <ADDRESS> meanwhile.`, that line's action standing in place of the runs the stop below names and of its clause on a `/product-workflows:create-prd <KEY>` run's pull request. Where it found none, or on an `@<path>` address, stop:
+   would leave behind. On a key address, first call `locate` — `Skill(skill: "workflows-core:specs-git", args: "")` for `locate`, with `--key <KEY>`, the key `read-key` reads off `<ADDRESS>`, and `--started` only where the preflight has run — and print every line of its `print` (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*). Where it found the folder, or could not tell — its `where` is not `none`, or its `unread` is not empty — stop with `SPECIFY_BRD_NOT_FOUND: no folder of this checkout is found by <ADDRESS>, and the line above says why, or where it is — do what that line says, then re-run this command; create no folder for <ADDRESS> meanwhile.`, that line's action standing in place of the runs the stop below names and of its clause on a `/product-workflows:create-prd <KEY>` run's pull request. Where it found none, or on an `@<path>` address, stop:
    `SPECIFY_BRD_NOT_FOUND: no folder found for <ADDRESS> under $SPECS_PATH/specifications/ (every level addressing.md §3 bounds, plus §5's legacy fallback) — check the address. /specify specifies an existing PRD or Epic folder and creates neither. On the idea route the folder this command needs is the one /product-workflows:create-prd <KEY> writes a PRD into (after /product-workflows:idea <KEY>, where an idea comes first), and this command runs once that PRD is on the default branch — or, on a specs tree that is no git repository, in the folder: where a /product-workflows:create-prd <KEY> run created the folder and that run's pull request is still open, or is merged and this checkout does not stand on a default branch pulled since, the folder is not in this checkout, so merge that pull request — or, where it is merged already, bring this checkout's default branch up to date (pull it, with this checkout standing on it) — rather than run /product-workflows:create-prd again. A PRD- folder is created by /product-workflows:brd-split on its parent BRD on the BRD route — /specify writes into that folder, never into the BRD- container above it, and a parent BRD is created by /product-workflows:brd-intake <BRD-KEY> @<brd-file> and then split before any slice exists — each slice is ground after it is carved. An EPIC- folder is created by /product-workflows:epics <PRD-ADDRESS> and by no other command.`
    On the idea route the stop names `/create-prd` as the run this command follows, and `/idea` only
    before it, since a folder holding only `/idea`'s output stops this command with `SPECIFY_NEEDS_PRD`
@@ -631,7 +631,26 @@ Use `choices` arrays; 2–4 options, and never author an "Other" option — the 
 3. **Repo refresh policy** (governs Phase 4's `code-scanner` dispatches) — asked **after** step 4 below
    has settled `$REPOS_PATH`, as the last of this phase's questions, so that it does not come alone, minutes
    later, to a person who has left. Execute `refresh-question` (`Skill(skill: "workflows-core:reference", args: "scan-refresh refresh-question")`) with `session_repo` as that reference's §1 finds it, `asks: true` and `scan_list: unknown` — Phase 3 derives the repositories after this question, and its gate can add one. Where the session's own repository stands on a branch other than its default, it asks the four-option question, which recommends reading that repository at its default branch by ref, its checkout left where it stands, wherever the run can tell its default branch.
-   **It is not asked** where step 4 took *Proceed without code scan*, nor where there is no clone to refresh: `session_repo` is `none`, and no directory directly under an entry of `$REPOS_PATH` passes the `.git` test Phase 3 step 2 makes. **Phase 3 asks no second one**, whatever it finds. Where none was asked and Phase 3 is given a clone after all, the policy is *fetch only*, which moves no checkout, and the run says so beside that clone.
+   **It is not asked** where step 4 took *Proceed without code scan*, nor where there is no clone to refresh: neither under `$REPOS_PATH` nor the session's own. The repositories that hold `$SPECS_PATH`, the documentation (`$DOCS_PATH`, and `--docs` where it was given) and `$ARCHITECTURE_REPO_PATH` do not count: they are what this run reads besides the code. This prints each clone that counts, each value in single quotes, a `'` inside one written `'\''`, the second being `session_repo`'s top level, empty where it is `none`:
+   ```bash
+   python3 -I -X utf8 -c '
+   import os, sys
+   def top(path):
+       path = os.path.realpath(path)
+       while not os.path.exists(os.path.join(path, ".git")):
+           if os.path.dirname(path) == path:
+               return None
+           path = os.path.dirname(path)
+       return path
+   base, session, *own = sys.argv[1:]
+   own = [t for t in (top(p) for p in own if os.path.isdir(p)) if t]
+   found = [session] + [os.path.join(e, d) for e in base.split(":") if os.path.isdir(e) for d in sorted(os.listdir(e))]
+   for d in found:
+       if d and os.path.exists(os.path.join(d, ".git")) and not any(os.path.samefile(d, t) for t in own):
+           print(ascii(d))
+   ' '<$REPOS_PATH>' '<session_repo>' '<$SPECS_PATH>' "${DOCS_PATH:-/workspace/docs}" "${ARCHITECTURE_REPO_PATH-}" '<the --docs path, empty where none was given>'
+   ```
+   Where it exits 0 and prints nothing, nothing is asked. **Phase 3 asks no second one**, whatever it finds. Where none was asked and Phase 3 settles on a clone after all, the policy is *fetch only*, which moves no checkout, and the run says so beside that clone.
 
 4. **Repos search base (`$REPOS_PATH`) — resolved, never asked.** Resolve `${REPOS_PATH:-/workspace}`
    (a single directory or a colon-separated list) and carry it as `$REPOS_PATH`; it is shown on the
@@ -746,39 +765,41 @@ as `workflows-core:components` §3's `epics_at` lists them —
 `<P>` here relative to `$SPECS_PATH`, a line counting only where it is, whole, `<P>/` followed by one
 path component, that component held to the same class before it is used. **A folder that listing
 holds and the working tree does not stops the run**, before the branch below, every such folder
-named with its cause and the command that brings it into this checkout:
+named with its cause and what brings it into this checkout:
 
 ```
 SPECIFY_EPICS_NOT_CHECKED_OUT: <P> holds <n> Epic folder(s) on the default branch that this checkout does not, so <this run offered no Epic and specified nothing | this run offers no further Epic — each Epic it specified before this listing, and that Epic's handoff, stands as reported above>:
-  <folder> — <cause>: <command>
+  <folder> — <cause>: <what to do>
+<each command that names, on a line of its own, in its order>
 Then re-run '/product-workflows:specify <ADDRESS>'.
 ```
 
-One line per such folder. Each folder's `<cause>` and `<command>` are the first of these that holds, a case whose read git did not make passed over, the cause then ending `, as far as git could read here`:
-- **HEAD holds it** — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- './<P>/<folder>' 2>/dev/null` prints it → `removed in the working tree and not committed`, and `restore it (git -C "$SPECS_PATH" restore --source=HEAD --staged --worktree -- './<P>/<folder>'), or commit its removal and land it`;
+One line per such folder. Each folder's `<cause>` and `<what to do>` are the first of these that holds, a case whose read git did not make passed over, the cause then ending `, as far as git could read here`:
+- **HEAD holds it** — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- './<P>/<folder>' 2>/dev/null` prints it → `removed in the working tree and not committed`, and `restore it with the command beneath, or commit its removal and land it`, its command `git -C "$SPECS_PATH" restore --source=HEAD --staged --worktree -- './<P>/<folder>'`;
 - **HEAD is detached, or on a branch whose name is outside `workflows-core:specs-repo-git` §3.2's
   safe class** — the states its G0 blocks, `git -C "$SPECS_PATH" branch --show-current` printing
   nothing or a name outside that class → `not in the commit this checkout stands on, which no branch
-  the run can name holds`, and `<keep>switch to <default> (<switch>), whose preflight brings it up to date`,
-  `<keep>` reading `keep this HEAD's commits on a branch first ('git -C "$SPECS_PATH" switch -c <rescue>'), then `
+  the run can name holds`, and `<keep>switch to <default>, whose preflight brings it up to date, with the command beneath`, its command `<switch>`, or `with the last command beneath` where `<keep>` stands,
+  `<keep>` reading `keep this HEAD's commits on a branch first, with the first command beneath, then `, its command `git -C "$SPECS_PATH" switch -c <rescue>`,
   where HEAD is detached and `git -C "$SPECS_PATH" for-each-ref --contains HEAD refs/heads refs/remotes`
   prints nothing — commits a switch would leave reachable from no ref — and nothing otherwise, the
   recipe and the order `workflows-core:phase-handoff` §4.4's row I gives;
 - **the commit HEAD forked from the default branch at holds it** —
   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "$(git -C "$SPECS_PATH" merge-base HEAD "<default-ref>")" -- './<P>/<folder>' 2>/dev/null` prints it → `removed on <branch> and not landed`, and `land that removal, or <undo>`, `<undo>`
-  reading `switch to <default> (<switch>)`, or, where `<branch>` is `<default>`, `restore it (git -C "$SPECS_PATH" restore --source=<default-ref> --staged --worktree -- './<P>/<folder>')`;
+  reading `switch to <default> with the command beneath`, its command `<switch>`, or, where `<branch>` is `<default>`, `restore it with the command beneath`, its command `git -C "$SPECS_PATH" restore --source=<default-ref> --staged --worktree -- './<P>/<folder>'`;
 - **HEAD is `<default>`** → `added on the default branch since this checkout's <default> was last brought up to date`,
   and, where `git -C "$SPECS_PATH" merge-base --is-ancestor HEAD "<default-ref>"` exits 0,
-  `bring it up to date ('git -C "$SPECS_PATH" fetch origin "+refs/heads/<default>:refs/remotes/origin/<default>" && git -C "$SPECS_PATH" merge --ff-only --no-overwrite-ignore refs/remotes/origin/<default>')`, the
+  `bring it up to date with the command beneath`, its command `git -C "$SPECS_PATH" fetch origin "+refs/heads/<default>:refs/remotes/origin/<default>" && git -C "$SPECS_PATH" merge --ff-only --no-overwrite-ignore refs/remotes/origin/<default>`, the
   catch-up `workflows-core:specs-repo-git` §3.4 names; where it does not, `<default>` holds commits
   a fast-forward cannot carry, and the pull would fail, so the cause goes on `, and <n> commit(s)
   committed on your local <default> and not pushed`, `<n>` what
-  `git -C "$SPECS_PATH" rev-list --count "<default-ref>..HEAD"` prints, and the command is
-  `move them onto a branch of their own, then put <default> where the default branch is ('git -C "$SPECS_PATH" switch -c <rescue>', then 'git -C "$SPECS_PATH" branch -f <default> <default-ref>', then 'git -C "$SPECS_PATH" switch --no-overwrite-ignore <default>'), and land <rescue> as any branch is landed`
+  `git -C "$SPECS_PATH" rev-list --count "<default-ref>..HEAD"` prints, and what to do is
+  `move them onto a branch of their own, then put <default> where the default branch is, with the three commands beneath, one after the other, and land <rescue> as any branch is landed`,
+  its commands `git -C "$SPECS_PATH" switch -c <rescue>`, `git -C "$SPECS_PATH" branch -f <default> <default-ref>` and `git -C "$SPECS_PATH" switch --no-overwrite-ignore <default>`
   — never the rebase git's own hint on the failed pull offers, which would rewrite those commits
   under a run that never saw them. With no `origin`, `<default-ref>` is that local `<default>` itself (its
   §3.2), so the first case has already taken every such folder;
-- **otherwise** → `added on the default branch after <branch> was cut`, and `switch to <default> (<switch>), whose preflight brings it up to date`,
+- **otherwise** → `added on the default branch after <branch> was cut`, and `switch to <default>, whose preflight brings it up to date, with the command beneath`, its command `<switch>`,
   as `workflows-core:phase-handoff` §6.1 words its stop for a branch a run builds nothing on.
 
 `<P>` here is the PRD folder's path relative to `$SPECS_PATH`; `<branch>` is what
@@ -788,7 +809,7 @@ neither `refs/heads/rescue/<YYYY-MM-DD>` nor `refs/remotes/origin/rescue/<YYYY-M
 `git -C "$SPECS_PATH" show-ref --verify --quiet`, and otherwise `rescue/<YYYY-MM-DD>-<m>`, `<m>` the lowest from 2 for
 which the same two reads find neither — reads the stop makes before it prints, since a push of a name `origin` holds could
 land on a colleague's branch, and `switch -c` refuses a name already taken here, and the
-commands after it, on that refusal, have nothing to run on; `<switch>` is `'git -C "$SPECS_PATH" switch --no-overwrite-ignore <default>'` in the form
+commands after it, on that refusal, have nothing to run on; `<switch>` is `git -C "$SPECS_PATH" switch --no-overwrite-ignore <default>` in the form
 `workflows-core:phase-handoff` §3.3's *A switch onto `<default>` that a stop names* selects; and
 `<ADDRESS>` is the address as typed. The opening's first form is for the run's first rendering, and
 its second for Phase 7's *Next Epic*, where Epics this run specified earlier have already

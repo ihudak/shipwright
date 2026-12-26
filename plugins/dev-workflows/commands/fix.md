@@ -168,7 +168,9 @@ Each stop from here until the run's first edit takes back a branch Phase 3 cut, 
 ( i=$(command mktemp -t dw-index-XXXXXX) && trap 'command rm -f -- "$i"' EXIT && { command cp -p -- "$(git -C '<repo>' rev-parse --absolute-git-dir)/index" "$i" 2>/dev/null || command rm -f -- "$i"; } && export GIT_INDEX_FILE="$i" && git -C '<repo>' add -A -- ':/' && git -C '<repo>' write-tree )
 ```
 
-Record its output as `pre_edit_tree`, passed to no agent: each review-diff capture reads against it (Phase 6), and the revert puts the tree back to it (*When a fix is not small*). Where it prints no tree id, stop before any edit.
+**In that call, on a line behind it, list the links that lead out of the repository**: `s=$?; python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' links-out 2>/dev/null || echo 'links not looked for'; (exit $s)`. It hands the snapshot's own exit status on, and nothing that holds it up can take the snapshot with it. It prints nothing on nearly every repository; a line `leads out: `, or `links not looked for`, is met as `${CLAUDE_PLUGIN_ROOT}/references/context-management.md`'s *A link that leads out of the repository* says.
+
+Record the tree id the snapshot prints as `pre_edit_tree`, passed to no agent: each review-diff capture reads against it (Phase 6), and the revert puts the tree back to it (*When a fix is not small*). Where it prints no tree id, stop before any edit.
 
 **Write the regression tests, before any fix.** Write the run's `bugs` file: one entry per item, carrying its number, symptom, located cause, seam and expected behaviour. Dispatch `test-writer` once, in regression mode:
 

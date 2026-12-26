@@ -46,30 +46,35 @@ counts once. It prints one of:
    "formatter": <bool>}                                  formatter: that line is in a form a formatter leaves
   {"shape": "ok", "schema_version": "<digits>"|null, "duplicates": [<id>...], "duplicates_outside_class": <n>,
    "finished": <n>, "drafted_release": <n>, "stale": <n>, "unknown": [<id>...], "other_status": {<id>: <status>},
-   "sources": [{"source": <k>, "repo": <text>, "path": <text>|null, "code": <bool>}...],
-   "specs_paths": [<path>|null...], "specs": <bool>}
+   "sources": [{"source": <k>, "repo": <text>, "path": <text>|null, "origin": <slug>|null, "ref": <id>|null,
+                "specs": <bool>, "code": <bool>}...],
+   "specs_entries": [{"repo": <text>|null, "path": <text>|null, "ref": <id>|null}|null...], "specs": <bool>}
 
 schema_version, duplicates and duplicates_outside_class are backlog-lines.py check's, over the whole backlog. finished,
 drafted_release and stale count the units asked for that are at a finished page's status, those at drafted whose page is
 a What's new page, and those at stale. unknown holds each --id no unit has. other_status holds each --id whose unit is
 neither finished nor counted in drafted_release, with the status the backlog gives it, stale among them; it is empty
 where no --id was given. sources holds the entries of the backlog's sources[] that the code evidence of a page looked at
-names, in the backlog's order: source the entry's index there, from 0, every entry counted, one out of form too; and
-repo and path its own. A name that two entries hold names no one repository, so neither is listed, and neither is a name
-no entry holds. specs is true where a page looked at rests on an ard.md, or is a What's new page. A page the program
-does not take (below) adds nothing to sources or specs, and stays in its count. A backlog that is no regular file, or
-stands behind a link, exits 2; no page ends a run.
+names, in the backlog's order: source the entry's index there, from 0, every entry counted, one out of form too; repo
+and path its own, path null where it records none; origin the slug of the URL it records, as docs-profile-schema.md
+makes one, and so never the URL, which can hold a credential: "" where that URL gives none, null where the entry records
+none; ref the commit it records, null where that is no full id; and specs whether the entry says specs: true, which marks the specs repository's. A name that two entries hold
+names no one repository, so neither is listed, and neither is a name no entry holds. specs, beside sources, is true
+where a page looked at rests on an ard.md, or is a What's new page. A page the program does not take (below) adds
+nothing to sources or specs, and stays in its count. A backlog that is no regular file, or stands behind a link, exits
+2; no page ends a run.
 
-code and specs_paths are what docs-workflows' backlog-run reference tests in section 5, steps 2 and 5, for a run whose
+code and specs_entries are what docs-workflows' backlog-run reference tests in section 5, steps 2 and 5, for a run whose
 $SPECS_PATH is unset or empty; a run that has one tests a clone against it, and neither of these decides anything
-there. code is true where a surface of kind role, task, concept, reference or service names that repo in its evidence
-and no decision or release surface does: what such a surface names is the specs repository's; where it is false, a run
-with no $SPECS_PATH does not admit the repository. specs_paths holds, over the whole backlog, the path of each
-sources[] entry a decision or release surface's evidence names, each path once, and null after them where one could not
-be read: a caller with no specs path of its own then admits no clone. The null stands there where the surfaces, or the
-kind of one, cannot be read, or that kind is none of the seven; where the evidence of a decision or release surface
-cannot be read; where an entry one names has no path; and where one names a repo no entry holds while an entry of
-sources[] has no repo, being out of form or lacking the key.
+there. code is true where a surface of kind role, task, concept, reference or service names that repo in its evidence,
+no decision or release surface does, and the entry is not marked: what such a surface names is the specs repository's;
+where it is false, a run with no $SPECS_PATH does not admit the repository. specs_entries holds, over the whole backlog,
+each sources[] entry that is marked, or that a decision or release surface's evidence names, each once, and null after
+them where one could not be told: a caller with no specs path of its own then admits no clone. The null stands there
+where the surfaces, or the kind of one, cannot be read, or that kind is none of the seven; where the evidence of a
+decision or release surface cannot be read; where such an entry has nothing to know its clone by, neither a path nor a
+commit; and where one names a repo no entry holds while an entry
+of sources[] has no repo, being out of form or lacking the key.
 
 compare looks at the pages that pages looks at, for the same --id's; one that is unknown or not looked at adds nothing.
 A What's new page is compared as told further down. For each entry of a page's evidence it compares what the path holds
@@ -811,11 +816,28 @@ def _top_level(texts, key):
     return out
 
 
+def _slug(url):
+    """The slug docs-profile-schema.md gives `url`, <owner>/<repo>, by the steps of its one command: "" where it has
+    none, and never what stands before an `@`."""
+    if "\n" in url:
+        return ""
+    if re.match(r"[^/]*[Tt][Pp][Ss]?://", url):
+        if re.search(r"[?#].*@", url):
+            return ""
+        url = re.sub(r"[?#].*", "", url)
+    for part in (r"/+\Z", r"\.git\Z", r"\A[A-Za-z][A-Za-z0-9+.-]*://", r"\A.*@", r"\A[^/:]*([:/]|\Z)"):
+        url = re.sub(part, "", url, count=1)
+    return "/".join(url.split("/")[-2:])
+
+
 def _sources(texts):
-    """[{repo, path}] of sources[], an entry in another form keeping its place, both None."""
+    """[{repo, path, origin, ref, specs}] of sources[]: origin the recorded URL's slug, ref the commit, None where it is no
+    full id, specs whether the entry is marked as the specs repository's. An entry in another form keeps its place, with nothing in it."""
     got = _top_level(texts, "sources")
     entries = [_mapping(item) or {} for item in _items(got[0][1])] if len(got) == 1 else []
-    return [{"repo": e.get("repo"), "path": e.get("path")} for e in entries]
+    return [{"repo": e.get("repo"), "path": e.get("path"), "specs": e.get("specs") == "true",
+             "ref": e.get("ref") if BL.OBJECT_ID_RE.fullmatch(e.get("ref") or "") else None,
+             "origin": None if e.get("origin") is None else _slug(e["origin"])} for e in entries]
 
 
 def _surfaces(texts, shape):
@@ -1141,17 +1163,19 @@ def _named(surfaces, kinds):
     return {e["repo"] for s in surfaces or () if s["kind"] in kinds for e in s["evidence"] or ()} - {None}
 
 
-def _specs_paths(held):
-    """The path of each sources[] entry a decision or release surface names, each once; and None after them where one
-    could not be told: the surfaces, or a surface's kind, or such a surface's evidence, cannot be read; an entry named
-    has no path; or a name is no entry's while an entry has no repo, and so may be the one it means."""
+def _specs_entries(held):
+    """{repo, path, ref} of each sources[] entry that is the specs repository's, marked so or named by a decision or
+    release surface, each once; and None after them where one could not be told: the surfaces, or a surface's kind, or
+    such a surface's evidence, cannot be read; an entry has neither a path nor a commit; or a name is no entry's while an
+    entry has no repo, and so may be the one it means."""
     surfaces, sources, named = held["surfaces"], held["sources"], _named(held["surfaces"], SPECS_KINDS)
-    paths = [s["path"] for s in sources if s["repo"] in named]
+    rows = [{key: s[key] for key in ("repo", "path", "ref")} for s in sources if s["specs"] or s["repo"] in named]
+    told = [row for row in rows if row["path"] is not None or row["ref"] is not None]
     repos = {s["repo"] for s in sources}
     untold = (surfaces is None or any(s["kind"] not in CODE_KINDS + SPECS_KINDS for s in surfaces)
               or any(s["kind"] in SPECS_KINDS and s["evidence"] is None for s in surfaces)
-              or None in paths or (None in repos and not named <= repos))
-    return list(dict.fromkeys(p for p in paths if p is not None)) + [None] * untold
+              or len(told) < len(rows) or (None in repos and not named <= repos))
+    return [row for k, row in enumerate(told) if row not in told[:k]] + [None] * untold
 
 
 def _is_document(entry, name):
@@ -1187,9 +1211,9 @@ def cmd_pages(top, ids):
                "duplicates_outside_class": sum(1 for i in twice if not BL._unit_id(i)),
                "finished": len(got["finished"]), "drafted_release": len(got["drafted_release"]), "stale": len(got["stale"]),
                "unknown": got["unknown"], "other_status": got["other_status"],
-               "sources": [{"source": k, "repo": s["repo"], "path": s["path"], "code": s["repo"] in code}
+               "sources": [dict(s, source=k, code=s["repo"] in code and not s["specs"])
                            for k, s in enumerate(held["sources"]) if s["repo"] in wanted and holds[s["repo"]] == 1],
-               "specs_paths": _specs_paths(held), "specs": release or any(map(is_ard, evidence))}
+               "specs_entries": _specs_entries(held), "specs": release or any(map(is_ard, evidence))}
 
 
 def _quoted(text):
@@ -2739,7 +2763,7 @@ SAYS = {
     "unlisted": "evidence entry {entry} rests on a repository this run did not look for: run again",
     "no-clone": "{repo}: no clone of it was found",
     "bad-path": "{repo}: the recorded path is no clone's top level, or holds a character a run does not take",
-    "specs-clone": "{repo}: the clone found is the specs repository",
+    "specs-clone": "{repo}: it is the specs repository, which holds no code",
     "left-out": "{repo}: left out, as you chose",
     "specs-unknown": "{repo}: it cannot be told from the specs repository while $SPECS_PATH is unset: set it, then run "
                      "again",
@@ -2887,10 +2911,15 @@ def _pages(top, *ids):
     return json.loads(out)
 
 
+def _source(repo, path, origin=None, specs=False, ref=None):
+    """An entry of sources[] as backlog() gives it."""
+    return {"repo": repo, "path": path, "origin": origin, "specs": specs, "ref": ref}
+
+
 def _ok(**keys):
     """What `pages` prints of a backlog in shape with nothing to report, less what `keys` says."""
     return dict({"shape": "ok", "schema_version": "1", "duplicates": [], "duplicates_outside_class": 0, "finished": 0,
-                 "drafted_release": 0, "stale": 0, "unknown": [], "other_status": {}, "sources": [], "specs_paths": [], "specs": False},
+                 "drafted_release": 0, "stale": 0, "unknown": [], "other_status": {}, "sources": [], "specs_entries": [], "specs": False},
                 **keys)
 
 
@@ -3005,14 +3034,17 @@ def case_backlog_blocks(tmp):
   - { repo: null, path: /w/null }
   - { repo: "bad\\q", path: /w/q }
   - { repo: last }
-""")["sources"], [
-        {"repo": "example-webapp", "path": "/w/web app"}, {"repo": "example-api", "path": "/w/it's"},
-        {"repo": None, "path": None}, {"repo": None, "path": "/w/nameless"}, {"repo": None, "path": None},
-        {"repo": None, "path": None}, {"repo": None, "path": None}, {"repo": None, "path": None},
-        {"repo": None, "path": "/w/null"}, {"repo": None, "path": None}, {"repo": "last", "path": None}], "sources")
+  - { repo: named, origin: "git@github.com:acme/named.git", ref: '%s' }
+  - { repo: specs, path: /w/specs, specs: true, origin: null }
+  - { repo: marks, origin: file:///, specs: "True" }
+""" % OID_A)["sources"], [
+        _source("example-webapp", "/w/web app"), _source("example-api", "/w/it's"), _source(None, None),
+        _source(None, "/w/nameless"), *[_source(None, None)] * 4, _source(None, "/w/null"), _source(None, None),
+        _source("last", None), _source("named", None, "acme/named", ref=OID_A), _source("specs", "/w/specs", specs=True),
+        _source("marks", None, "")], "sources")
     for text in ("[]", "[{ repo: a, path: /w/a }]", "null", "\n  repo: a\n  path: /w/a"):
         _put(top, BL.BACKLOG_PATH, _backlog(_unit("U-1")).replace("sources: []", "sources: " + text))
-        _eq(backlog(top)["sources"], [] if text[0] in "[n" else [{"repo": None, "path": None}], "sources: %s" % text)
+        _eq(backlog(top)["sources"], [] if text[0] in "[n" else [_source(None, None)], "sources: %s" % text)
     _eq(held(surfaces="""
   - id: flow
     kind: task                        # role|task
@@ -3372,8 +3404,8 @@ def case_page_filtered(tmp):
 
 def case_pages_needs(tmp):
     """What a run needs of the source repositories and the specs repository: the sources[] entries a chosen page's code
-    evidence names, each by its index in the whole list, with whether its repository is a code one; the path of each
-    entry a decision or release surface names; and whether a chosen page rests on an ard.md. A page not taken, or not
+    evidence names, each by its index in the whole list, with whether its repository is a code one; what the file holds of
+    each entry that is the specs repository's, marked so or named by a decision or release surface; and whether a chosen page rests on an ard.md. A page not taken, or not
     chosen, needs nothing, and neither does a name that two entries hold, or none."""
     def ev(repo, path="x.py"):
         return "\n  - { kind: code, repo: %s, path: %s, ref: %s }" % (repo, path, OID_A)
@@ -3384,7 +3416,9 @@ def case_pages_needs(tmp):
     sources = "  - out of form\n" + rows(
         ("web", "/w/web"), ("api", "/w/api"), ("twice", "/w/t1"), ("specs", "/w/specs"), ("twice", "/w/t2"),
         ("unused", "/w/unused"), ("only-decision", "/w/od"), ("no-path", "null"), ("specs-too", "/w/specs"),
-        ("caf\u00e9", "/w/caf\u00e9"))
+        ("caf\u00e9", "/w/caf\u00e9")) + (
+            "  - { repo: far, origin: \"https://user:%s@github.com/acme/far.git\", ref: %s }\n"
+            "  - { repo: marked, specs: true, ref: %s }\n" % (TOKEN, OID_A, OID_B))
 
     def surface(uid, kind, *repos):
         return "  - id: %s\n%s    evidence:%s\n" % (uid, "    kind: %s\n" % kind if kind else "", "".join(
@@ -3392,38 +3426,90 @@ def case_pages_needs(tmp):
     surfaces = (surface("s1", "task", "web", "unused", "api")
                 + surface("s2", "decision", "specs", "api", "only-decision")
                 + surface("s3", "release", "specs", "specs-too")
-                + "  - id: s4\n    kind: concept\n    evidence: no-path\n" + surface("s5", "service", "caf\u00e9"))
+                + "  - id: s4\n    kind: concept\n    evidence: no-path\n" + surface("s5", "service", "caf\u00e9", "far", "marked"))
     pages = {"both": ev("web") + ev("api") + ev("web", "y.py"), "ard": doc % "ard.md",
              "notes": doc % "release-notes.md",
              "names": ev("twice") + ev("nowhere") + ev("null") + ev("only-decision") + ev("no-path"),
-             "accent": ev("caf\u00e9"), "dashboard": doc % "dashboard.md", "code-ard": ev("web", "x/ard.md"),
+             "accent": ev("caf\u00e9"), "far": ev("far") + ev("marked"), "dashboard": doc % "dashboard.md", "code-ard": ev("web", "x/ard.md"),
              "not-taken": ev("unused") + doc % "ard.md", "drafted": ev("unused") + doc % "ard.md", "none": " []",
              "bad": "\n  - { kind: artifact, repo: unused, path: x/ard.md, path: y }\n  - " + FLOW_CODE.replace(
                  "example-webapp", "web").replace(OID_A, "main")}
     files = {"docs/%s.md" % k: _page(text, unit="U-x" if k == "not-taken" else k) for k, text in pages.items()}
     units = [_unit(k, "drafted" if k == "drafted" else "published", "docs/%s.md" % k) for k in pages]
     top = _docs(tmp, dict(files, **{BL.BACKLOG_PATH: _backlog(*units, sources=sources, surfaces=surfaces)}))
-    specs = ["/w/api", "/w/specs", "/w/od"]
-    web, api = ({"source": 1, "repo": "web", "path": "/w/web", "code": True},
-                {"source": 2, "repo": "api", "path": "/w/api", "code": False})
-    odd = [{"source": 7, "repo": "only-decision", "path": "/w/od", "code": False},
-           {"source": 8, "repo": "no-path", "path": None, "code": False}]
-    accent = {"source": 10, "repo": "caf\u00e9", "path": "/w/caf\u00e9", "code": True}
-    for ids, want in (([], _ok(finished=10, sources=[web, api] + odd + [accent], specs_paths=specs, specs=True)),
-                      (["accent"], _ok(finished=1, sources=[accent], specs_paths=specs)),
-                      (["dashboard"], _ok(finished=1, specs_paths=specs)),
-                      (["code-ard"], _ok(finished=1, sources=[web], specs_paths=specs)),
-                      (["both"], _ok(finished=1, sources=[web, api], specs_paths=specs)),
-                      (["ard"], _ok(finished=1, specs_paths=specs, specs=True)),
-                      (["notes", "none", "not-taken"], _ok(finished=3, specs_paths=specs)),
-                      (["names"], _ok(finished=1, sources=odd, specs_paths=specs)),
-                      (["bad"], _ok(finished=1, sources=[web], specs_paths=specs)),
-                      (["drafted"], _ok(specs_paths=specs, other_status={"drafted": "drafted"}))):
+    specs = [_place("api", "/w/api"), _place("specs", "/w/specs"), _place("only-decision", "/w/od"),
+             _place("specs-too", "/w/specs"), _place("marked", None, OID_B)]
+
+    def row(source, repo, path, code, *more):
+        return dict(_source(repo, path, *more), source=source, code=code)
+    web, api = row(1, "web", "/w/web", True), row(2, "api", "/w/api", False)
+    odd = [row(7, "only-decision", "/w/od", False), row(8, "no-path", None, False)]
+    accent = row(10, "caf\u00e9", "/w/caf\u00e9", True)
+    far = [row(11, "far", None, True, "acme/far", False, OID_A), row(12, "marked", None, False, None, True, OID_B)]
+    for ids, want in (([], _ok(finished=11, sources=[web, api] + odd + [accent] + far, specs_entries=specs, specs=True)),
+                      (["accent"], _ok(finished=1, sources=[accent], specs_entries=specs)),
+                      (["far"], _ok(finished=1, sources=far, specs_entries=specs)),
+                      (["dashboard"], _ok(finished=1, specs_entries=specs)),
+                      (["code-ard"], _ok(finished=1, sources=[web], specs_entries=specs)),
+                      (["both"], _ok(finished=1, sources=[web, api], specs_entries=specs)),
+                      (["ard"], _ok(finished=1, specs_entries=specs, specs=True)),
+                      (["notes", "none", "not-taken"], _ok(finished=3, specs_entries=specs)),
+                      (["names"], _ok(finished=1, sources=odd, specs_entries=specs)),
+                      (["bad"], _ok(finished=1, sources=[web], specs_entries=specs)),
+                      (["drafted"], _ok(specs_entries=specs, other_status={"drafted": "drafted"}))):
         _eq(_pages(top, *ids), want, "pages of %s" % (ids or "every unit"))
 
 
+def _place(repo, path, ref=None):
+    """A row of specs_entries."""
+    return {"repo": repo, "path": path, "ref": ref}
+
+
+def case_sources_example_reads(tmp):
+    """The example of backlog-format.md section 1 reads as that section says: each source by its name and its origin,
+    the specs repository's marked."""
+    with open(os.path.join(HERE, "..", "references", "docs-audit", "backlog-format.md"), encoding="utf-8") as fh:
+        block = re.search(r"(?s)```yaml\n(schema_version: 1\n.*?)```", fh.read()).group(1)
+    got = backlog(_docs(tmp, {BL.BACKLOG_PATH: block}))
+    _eq([(s["repo"], s["origin"], s["specs"]) for s in got["sources"]], [
+        ("example-webapp", "acme/example-webapp", False), ("example-api", "acme/example-api", False),
+        ("specs", None, True)], "the example's sources")
+
+
+def case_command_takes_pages_keys(tmp):
+    """docs-drift.md names, of what `pages` prints of the source repositories, every key, and none it does not print."""
+    with open(os.path.join(HERE, "..", "commands", "docs-drift.md"), encoding="utf-8") as fh:
+        text = fh.read()
+    kept = re.search(r"Keep its (.*?) for Phase 2\.", text).group(1)
+    _eq(re.findall(r"`(\w+)`", kept), ["sources", "specs_entries", "specs"], "what Phase 1 keeps of the answer")
+    taken = re.search(r"What those steps take from the backlog is `pages`' answer \u2014 (.*?) \u2014 and the backlog is not", text)
+    top = _docs(tmp, {"docs/a.md": _page("\n  - { kind: code, repo: web, path: x, ref: %s }" % OID_A), BL.BACKLOG_PATH: _backlog(
+        _unit("U-1", page="docs/a.md"), sources="  - { repo: web, path: /w/web }\n",
+        surfaces="  - id: d\n    kind: decision\n    evidence:\n      - { repo: web, path: x }\n")})
+    got = _pages(top)
+    printed = (set(got["sources"][0]) - {"source"}) | set(got["specs_entries"][0]) | {"specs_entries"}
+    _eq(set(re.findall(r"`([a-z_]+)`", taken.group(1))) - {"decision", "release", "null"}, printed, "the keys Phase 2 names")
+
+
+def case_slug_is_the_schemas(tmp):
+    """The slug `pages` prints of a recorded origin is the one docs-profile-schema.md's command prints of a clone's, so
+    that the two compare; and it never holds the text before an `@`."""
+    with open(os.path.join(HERE, "..", "references", "docs-profiles", "docs-profile-schema.md"), encoding="utf-8") as fh:
+        script = re.search(r"remote get-url origin 2>/dev/null \| (sed -E -n '[^']+')`", fh.read()).group(1)
+    for url, want in (("git@github.com:acme/api.git", "acme/api"), ("https://github.com/acme/api", "acme/api"),
+                      ("https://user:%s@github.com/acme/api.git/" % TOKEN, "acme/api"), ("git@server:api.git", "api"),
+                      ("ssh://git@host:22/team/sub/api.git", "sub/api"), ("https://h/acme/api.git?x=1#y", "acme/api"),
+                      ("https://h/acme/api?t=a@b", ""), ("https://github.com", ""), ("file:///", ""), ("", ""),
+                      ("/srv/git/acme/api.git", "acme/api"), ("file:///home/jane/git/acme/api.git", "acme/api"),
+                      ("file:///acme/api", "acme/api"), ("file:///api", "api"), ("../api.git", "api"),
+                      ("https://h/a/b\nc", ""), ("HTTPS://h/a/b#c", "a/b"),
+                      ("git@h:caf\u00e9/api.git", "caf\u00e9/api")):
+        ran = subprocess.run(["sh", "-c", script], input=url + "\n", capture_output=True, encoding="utf-8")
+        _eq((_slug(url), ran.stdout.rstrip("\n")), (want, want), "the slug of %r" % url)
+
+
 def case_pages_specs_untold(tmp):
-    """specs_paths holds null, once and last, wherever the path of the specs repository's entry could not be told, so
+    """specs_entries holds null, once and last, wherever the entry of the specs repository could not be told, so
     that a caller with no specs path of its own admits no clone; and code is true for a repository the five code kinds
     name and no decision or release surface does (backlog-run.md section 5, steps 2 and 5)."""
     text = _page("".join("\n  - { kind: code, repo: %s, path: x, ref: %s }" % (r, OID_A) for r in ("web", "api")))
@@ -3435,19 +3521,31 @@ def case_pages_specs_untold(tmp):
         _put(top, BL.BACKLOG_PATH, _backlog(_unit("U-1", page="docs/a.md"), sources=sources,
                                             surfaces="".join(surfaces)))
         got = _pages(top)
-        return got["specs_paths"], [s["repo"] for s in got["sources"] if s["code"]]
+        return got["specs_entries"], [s["repo"] for s in got["sources"] if s["code"]]
+    whole = [_place("specs", "/w/specs")]
 
     def surface(kind, evidence="\n      - { repo: specs, path: x }"):
         return "  - id: d\n%s    evidence:%s\n" % (kind and "    kind: %s\n" % kind, evidence)
     nowhere = "\n      - { repo: nowhere, path: x }"
     for what, got, want in (
-            ("nothing amiss", told(base, task, surface("decision")), (["/w/specs"], ["web"])),
+            ("nothing amiss", told(base, task, surface("decision")), (whole, ["web"])),
             ("no specs surface", told(base, task), ([], ["web"])),
             ("a named entry with no path", told(base.replace(", path: /w/specs", ""), task, surface("release")),
              ([None], ["web"])),
-            ("one path told and one not", told(base.replace("/w/api", "null"), surface(
+            ("its commit in place of the path", told(base.replace("path: /w/specs", "ref: " + OID_A), task, surface("release")),
+             ([_place("specs", None, OID_A)], ["web"])),
+            ("a commit's name, and no path", told(base.replace("path: /w/specs", "ref: main"), task, surface("release")),
+             ([None], ["web"])),
+            ("a mark, and no surface that names it", told(base.replace(" }\n  - { repo: api", ", specs: true }\n  - { repo: api"), ""),
+             ([_place("web", "/w/web")], [])),
+            ("a mark on an entry with no name", told(base.replace("repo: specs, path", "specs: true, path"), task),
+             ([_place(None, "/w/specs")], ["web"])),
+            ("a mark with neither", told(base.replace("path: /w/specs", "specs: true"), task), ([None], ["web"])),
+            ("a mark on what a task names", told(base.replace("path: /w/web", "specs: true, ref: " + OID_A), task),
+             ([_place("web", None, OID_A)], [])),
+            ("two entries, one with neither", told(base.replace("/w/api", "null"), surface(
                 "decision", "\n      - { repo: api, path: x }\n      - { repo: specs, path: x }")),
-             (["/w/specs", None], [])),
+             (whole + [None], [])),
             ("evidence in another form", told(base, task, surface("decision", " [{ repo: specs, path: x }]")),
              ([None], ["web"])),
             ("an entry of it in another form", told(base, task, surface(
@@ -3462,10 +3560,10 @@ def case_pages_specs_untold(tmp):
             ("the same, an entry with no repo", told(base + "  - { path: /w/x }\n", task, surface("decision", nowhere)),
              ([None], ["web"])),
             ("an entry out of form, each name held", told(base + "  - x\n", task, surface("decision")),
-             (["/w/specs"], ["web"])),
+             (whole, ["web"])),
             ("surfaces that cannot be read", told(base, task, "  - s\n"), ([None], [])),
             ("a repository of both", told(base, task, surface("decision", "\n      - { repo: web, path: x }")),
-             (["/w/web"], [])),
+             ([_place("web", "/w/web")], [])),
             ("a kind of no code", told(base, task.replace("task", "tutorial")), ([None], []))):
         _eq(got, want, what)
     for kind in ("role", "task", "concept", "reference", "service"):
@@ -3634,7 +3732,7 @@ def case_no_clone(tmp):
     then = _now(top)
     words = {"no-clone": "%s: no clone of it was found",
              "bad-path": "%s: the recorded path is no clone's top level, or holds a character a run does not take",
-             "specs-clone": "%s: the clone found is the specs repository", "left-out": "%s: left out, as you chose",
+             "specs-clone": "%s: it is the specs repository, which holds no code", "left-out": "%s: left out, as you chose",
              "specs-unknown": "%s: it cannot be told from the specs repository while $SPECS_PATH is unset: set it, then "
                               "run again"}
     got = _compare(tmp, {w: _ev(w, SRC, then) for w in words}, {w: w for w in words})
@@ -7393,8 +7491,8 @@ def case_writes_nothing(tmp):
     ran = subprocess.run([sys.executable, os.path.join(here, "drift-compare.py"), "pages", "--repo", top], cwd=tmp,
                          env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=120)
     _eq((ran.returncode, ran.stderr), (0, b""), "run as a command runs it")
-    _eq(json.loads(ran.stdout), _ok(finished=1, sources=[{"source": 0, "repo": "example-webapp", "path": "/w/a",
-                                                          "code": False}]), "its answer")
+    _eq(json.loads(ran.stdout), _ok(finished=1, sources=[dict(_source("example-webapp", "/w/a"), source=0, code=False)]),
+        "its answer")
     after = _tree(tmp)
     _eq(sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k)), [], "what the run changed")
     for name in ("git-read.py", "backlog-lines.py"):
@@ -7557,7 +7655,7 @@ def case_runs_no_program(tmp):
                 os.environ[name] = value
 
 
-TOKEN = "TOKEN123"  # the credential in an origin's address, in the two cases below
+TOKEN = "TOKEN123"  # the credential in an origin's address, in each case that has one
 
 
 @contextlib.contextmanager
@@ -7714,7 +7812,9 @@ def case_started_in_utf8(tmp):
 
 
 CASES = (case_pages_finished_only, case_pages_stale_counted, case_pages_named, case_pages_order, case_pages_needs,
-         case_pages_specs_untold, case_pages_shape_and_schema, case_backlog_blocks, case_front_forms,
+         case_sources_example_reads, case_command_takes_pages_keys,
+         case_slug_is_the_schemas, case_pages_specs_untold, case_pages_shape_and_schema, case_backlog_blocks,
+         case_front_forms,
          case_front_out_of_form,
          case_front_same_as_verify, case_page_states, case_page_filtered, case_bad_args, case_writes_nothing, case_git_asks_nothing,
          case_runs_no_program, case_origin_token_never_shown, case_specs_token_never_shown, case_started_in_utf8, case_no_clone,

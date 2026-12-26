@@ -183,6 +183,34 @@ the file's folder, or, where that does not stand yet, on the nearest folder abov
 file is written, staged and named at that folder's own path; where it does not let the run go on, a file to write is not written, as above, and a file to read counts as one that could
 not be read, never as one that is absent, and is named so.
 
+**A folder of one of these repositories that the run names to an agent is looked through as well, the
+repository's top among them**, since the agent opens what it finds in it, and no tool tells it that a file is a
+link. The look is one line more in the Bash call that makes the test above, or, for a top, in another the run
+makes there before the dispatch, behind all that call does; it is never a call of its own:
+
+```bash
+d=$(builtin cd -- '<folder>' >/dev/null 2>&1 && builtin pwd -P) && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$d" links-out 2>/dev/null || echo 'links not looked for'
+```
+
+Where what stands ahead of it is read by its exit status, `s=$?; ` opens that line and `; (exit $s)` ends it.
+**The folder is given by its real path**, since a link at or above `<top>` is the user's own, as the test above has it, and
+that test has stopped the run for one below. `${CLAUDE_PLUGIN_ROOT}` is `workflows-core`'s here, as in §5.
+
+It prints nothing where no symbolic link below the folder leads out of the repository, as nearly always: then nothing
+more is done and nothing is said. It goes by the disk, so one that git ignores, or that stands in a submodule or another
+clone inside the folder, counts as one git tracks does; in a tree that is no git repository it prints nothing. Each line
+`leads out: "<path>"` is one, its path below the folder a JSON string, and an escape in it stays one wherever the name is
+written on; one that leads to another folder of the repository is named where a link there leads out. Past twenty, one line
+counts the rest, `leads out: and <n> more, …`, and `leads out: perhaps more, …` says that the look is not complete, or ran
+out of its time, 20 seconds, as on a slow disk: the run goes on. Where there is any, the brief of each agent
+handed that folder ends with this line, each link by its whole path: `Not part of this repository, though it looks so: <path>[, <path>…] — symbolic links that lead out of it. Open none of them, nor anything below one: take each as a file that could not be read.`
+After either of those two lines, this one stands behind it, or alone where no link is named: `Nobody has looked through all of <folder>, or named all that was found, so follow no symbolic link at all below it.`
+One look serves every agent handed the folder until the run moves the checkout. A run that no longer holds the answer,
+after a compaction or on a resume, makes the look again, in the next Bash call it makes there. `links not looked for` says
+that the folder could not be looked through: the brief then ends with `Nobody has looked for links that lead out of <folder>, so follow no symbolic link at all below it.`, and the run's
+report says so once. Where the call ends with no answer of the look at all, as when the harness stops it, that is
+`links not looked for` too: make the rest of the call again without the look.
+
 **A file that a process outliving the session goes on writing is not this run's temporary file**,
 and keeps the system's temporary directory: the scratchpad is the session's own, and the file must
 still be there for the run that ends that process. A server's log is the case — the call that

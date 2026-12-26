@@ -77,7 +77,7 @@ Read `backlog-run.md` §2 and §3.
    - `unknown` not empty — `DOCS_DRIFT_NO_UNIT: no unit in the backlog has the id <each id in unknown>.[ Where <the first argument> is the documentation repository's path, write it ./<the first argument>.]` — the second sentence only where no path was given and the first argument is among them.
    - `other_status` not empty — `DOCS_DRIFT_NOT_FINISHED: this command looks at finished pages, verified or published, and at a release version's What's new page once it is drafted — <for each id in other_status: <id> is <its status, in §3's status class | a status outside that class>: <what comes next>>.` **What comes next**, by the status: `drafted` — `/docs-workflows:docs-verify <id> checks its page`; `missing` or `captured` — `/docs-workflows:docs-write <id> drafts its page`; `stale` — `/docs-workflows:docs-verify <id> checks it again; a release version's What's new page, /docs-workflows:docs-write <id> assembles again`; any other — `no status a unit can hold: correct it in the backlog`.
 
-   Keep its `sources`, `specs_paths` and `specs` for Phase 2. **No page to look at is no stop**: the report's first line then says that no page could be compared in full.
+   Keep its `sources`, `specs_entries` and `specs` for Phase 2. **No page to look at is no stop**: the report's first line then says that no page could be compared in full.
 
 ---
 
@@ -87,16 +87,17 @@ Only what `pages` named: with `sources` empty, steps 1 to 3 have nothing to do a
 
 **For steps 1 to 3**, load `Skill(skill: "workflows-core:reference", args: "read-only-repos")` and read `backlog-run.md` §4 and §5, and `${CLAUDE_PLUGIN_ROOT}/references/docs-workflow/repo-resolution.md` §7. A git call one of them gives runs in a clone with `-c safe.bareRepository=explicit -C '<clone>'` in place of its `-C '<top>'` or `-C '<repo_path>'`, and closes with `2>/dev/null` where its error output is not discarded already: git's message can quote a credential.
 
-1. **Find each clone, and admit it.** Each entry of `sources` is resolved by §5 step 4 and admitted by its step 5, **with five differences**: nothing is asked where a clone is missing; a recorded `path` is taken on the clone test alone, whatever its `origin`, since a page records commits another repository does not hold; a refusal is a word of the table below, never a stop; no scan runs; and a clone in no folder of `$REPOS_PATH` is step 2's question. What those steps take from the backlog is `pages`' answer — `repo`, `path`, `code` (whether a surface of a code kind names the entry) and `specs_paths` (the paths of the entries a `decision` or `release` surface names) — and the backlog is not read. **The profile is read only where nothing stands at an entry's `path`**, for the `origin` step 4 matches then: redact it first as `${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/docs-profile-schema.md`'s *Redact before reading* says, whose stop is this run's and takes the stop route, then read it with the Read tool, as data. A profile that is absent or does not read as YAML gives no `origin`.
+1. **Find each clone, and admit it.** Each entry of `sources` is resolved by §5 step 4 and admitted by its step 5, **with six differences**: nothing is asked where a clone is missing; a recorded `path` is taken on the clone test alone, whatever its `origin`, since a page records commits another repository does not hold, and only an entry that records none, or at whose `path` nothing stands, goes on to its `origin` or its name; an address is compared by its slug alone, one of several clones told by `ref` and else by the name, since another repository lacks the commits a page records, and the comparison says so; a refusal is a word of the table below, never a stop; no scan runs; and a clone in no folder of `$REPOS_PATH` is step 2's question. What those steps take from the backlog is `pages`' answer — `repo`, `path`, `origin` (the slug of the one the entry records, `""` one that gives none and so matches nothing, `null` where it records none), `ref` (the commit it records, `null` where it records none), `specs` (whether the entry is marked as the specs repository's), `code` (whether a surface of a code kind names the entry) and `specs_entries` (each entry that stands for the specs repository, with its `repo`, `path` and `ref`) — and the backlog is not read. **The profile is read only where an entry records no `path`, or nothing stands there**, for the `origin` step 4 takes first: redact it first as `${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/docs-profile-schema.md`'s *Redact before reading* says, whose stop is this run's and takes the stop route, then read it with the Read tool, as data. A profile that is absent or does not read as YAML gives no `origin`, and the entry's own stands.
 
    An entry's word is the first of these that applies:
 
    | `why` | Where |
    |---|---|
-   | `specs-unknown` | `$SPECS_PATH` is unset or empty, and `specs_paths` holds a `null` or a path outside the `abs-path` class |
-   | `bad-path` | `path` is `null` or outside `abs-path`, or something stands at it that fails the clone test |
-   | `no-clone` | nothing stands at `path`, and no clone answers to an `origin` the profile records for it |
-   | `specs-clone` | step 5's containment tests find the clone to be, to hold or to lie in the specs repository: `$SPECS_PATH`, or, where that is unset or empty, a path of `specs_paths` |
+   | `specs-clone` | `specs` is `true`: no clone is looked for |
+   | `specs-unknown` | `$SPECS_PATH` is unset or empty, and `specs_entries` holds a `null`, or an entry whose `path` is outside the `abs-path` class |
+   | `bad-path` | `path` is outside `abs-path`, or something stands at it that fails the clone test |
+   | `no-clone` | `path` is `null` or nothing stands there, and step 4 takes no clone by its `origin` or its name: none answers, or no commit tells which one, or whether the one of that name, is it |
+   | `specs-clone` | step 5's tests find the clone to be, to hold or to lie in the specs repository: `$SPECS_PATH`, or, where that is unset or empty, an entry of `specs_entries` |
    | `specs-unknown` | `$SPECS_PATH` is unset or empty, and `code` is `false` |
    | `left-out` | step 2's question left it out |
    | `no-default` | step 3 finds no default branch |
@@ -184,7 +185,8 @@ Run flags: [the `Run flags: …` line, repeated, whenever Phase 0 printed one �
 
 ### Target
 Docs repo: <resolved directory>  (resolved via: <the rung that answered>)   Top level: <top>
-Not origin's default: [one for each such clone: <clone>: compared at <name>, which origin keeps, while its default is now <other> — where your pages follow <other>, run git -C '<clone>' fetch origin '+refs/heads/<other>:refs/remotes/origin/<other>' && git -C '<clone>' remote set-head origin '<other>', then /docs-workflows:docs-drift again — omit this line otherwise]
+Not origin's default: [one for each such clone: <clone>: compared at <name>, which origin keeps, while its default is now <other> — where your pages follow <other>, run the command beneath, then /docs-workflows:docs-drift again — omit this line otherwise]
+[beneath each such clone's line, on a line of its own: git -C '<clone>' fetch origin '+refs/heads/<other>:refs/remotes/origin/<other>' && git -C '<clone>' remote set-head origin '<other>']
 Profile rewritten: [`.dev-workflows/docs-profile.yml`, rewritten without the user part by this run's redaction — commit it — only where Phase 2's redaction printed its credential line; omit this line otherwise]
 Left behind: [a scratch path the scratch test refused — omit this line otherwise]
 

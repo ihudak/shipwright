@@ -91,6 +91,24 @@ It takes those arguments and no others, and its standard output is the capture, 
 
 **Exit `0` alone is a capture.** With any other, whatever the file it was sent to holds is none: it is empty, which is never *no change*, or holds part of a diff where the write was cut short. A message on standard error says why, git's own, or one opening `git-read:` or `review-diff:`. Dispatch nothing on that file, and act as on that agent's `Diff: unreadable at <path>`, with the error as the reason — save for `code-writer`'s `diff_so_far` and the diff in `risk-planner`'s `Work so far`, both context inputs (below), either of which is then left out of the dispatch and named as left out.
 
+## A link that leads out of the repository
+
+Symbolic links between a code repository's own folders are ordinary, and are followed. One whose real path lies outside the repository is not part of it: a file an agent writes through it lands wherever that link leads, and is in no diff and in no commit. An agent is not told that a folder is a link, so `/implement`, `/fix`, `/vuln` and `/upgrade` look before the first dispatch of an agent that writes code, each in a Bash call it makes there anyway:
+
+```
+s=$?; python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' links-out 2>/dev/null || echo 'links not looked for'; (exit $s)
+```
+
+It stands behind the snapshot that call takes, never ahead of it, and hands the snapshot's own exit status on. It ends after 20 seconds, so nothing that holds it up, as a slow disk, takes the snapshot with it.
+
+It prints nothing where there is no such link, as nearly always: then nothing more is done and nothing is said. It goes by the disk, so one that git ignores, or that stands in a submodule or another clone inside `<repo>`, counts as one git tracks does. Each line `leads out: "<path>"` is one, its path below `<repo>` a JSON string, and an escape in it stays one wherever the name is written on; past twenty, one line counts the rest, `leads out: and <n> more, …`, and `leads out: perhaps more, …` says that the look is not complete, or ran out of its time: the run goes on. Where there is any, every later brief of the run to `code-writer`, `test-writer`, `review-fixer`, `vuln-fixer`, `upgrade-executor` or one of `/implement`'s Phase 4 Agents 1 to 3 ends with this line, each link by its whole path:
+
+> Not part of this repository, though it looks so: <path>[, <path>…] — symbolic links that lead out of it. Write, edit and delete nothing at one of them, below it, or at the file it points to, whatever a tool proposes. Work that needs that is work you could not do: say so as your return says of any other.
+
+After either of those two lines, this one stands behind it, or alone where no link is named: `Nobody has looked through all of <repo>, or named all that was found, so write through no symbolic link at all below it.` The run's final report names a link only where an agent left work undone for it. `links not looked for` says that the repository could not be looked through: every such brief then ends with `Nobody has looked for links that lead out of <repo>, so write through no symbolic link at all below it.`, and the report says so once. Where the call ends with no answer of the look at all, as when the harness stops it, that is `links not looked for` too: make the rest of the call again without the look. A run that no longer holds the answer, after a compaction or on a resume, makes the look again, in the next Bash call it makes there.
+
+**Where the run folder is open, what the look adds to a brief is the last of the request's saved variable block** (`${CLAUDE_PLUGIN_ROOT}/references/code-handoff.md` §7.2), written when that block is first built; a later build takes it from there, whatever a later look prints.
+
 ## The read-failure contract
 
 A handed-over path is only useful if it can be read. Every agent that accepts an input "inline or as an

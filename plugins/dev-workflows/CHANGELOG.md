@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.88.0] — 2026-12-26
+
+Update `workflows-core` with it, then restart Claude Code. The scripts were run, no session was.
+
+### Security
+
+- **`/implement`, `/fix`, `/vuln` and `/upgrade` tell each agent that writes code which symbolic links lead out of the repository, and that nothing is written through them.** This is an instruction to the run.
+- Before an install, a link that somebody committed and that leads out of the repository stops it where the install would write through it, at a workspace member's own folder and in submodules too.
+
+### Changed
+
+- A test suite whose folder, workspace, scheme or project file has an unusual character in its name, such as `'` or `$`, is not run and is reported as failed. Type its test command to run it.
+- A command that a message asks you to run stands on a line of its own beneath the message.
+- `/implement` and `/fix` find a follow-up for a repository with no `origin` by its folder's name too.
+
 ## [4.87.0] — 2026-12-26
 
 **`/design` and `/implement` say when a newer PRD waits, and `/design` looks for your code clones before it asks about them.** Update `workflows-core`, `product-workflows` and `dev-workflows` together, then restart Claude Code. No session was run.

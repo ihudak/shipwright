@@ -30,6 +30,20 @@ The module. Nothing runs at import; a script loads it by path (importlib.util.sp
   inside(read, paths, untracked=None, timeout=None)  {path: id} for each path changes() lists that is a submodule, under the
       same `untracked`: another id is another state of what it holds uncommitted, which its one record does not tell. It
       ends in "?" where FILTERED is true of a file in it. Raises NotRun.
+  links_out(folder, within=20.0, index=False)  ([the symbolic links below the folder that lead out of the repository it is in, or
+      into a .git, by their paths from it], why there may be more, or "", whether those are links git does not track). The
+      real path of each decides, so one that stays inside is not among them, whatever it is reached through, save one that
+      leads to another folder of the repository where a link leads out; one that cannot be resolved counts as leading out.
+      "." is the folder itself, where it is given through a link that leads out of a repository. The disk is asked and not
+      git, so one git tracks, ignores or does not know, and one in a submodule or in another clone there, counts alike. Left
+      out are those a Python environment holds to its interpreter, and all of them where the folder is in no repository. It
+      ends after `within` seconds. With `index`, for a caller to whom links git tracks alone matter, it takes the whole
+      repository, a path beside the folder opening with ../, and names of those that lead out the ones git tracks, here, in a
+      submodule or in another clone, with each link by which one is met; the index of this repository and of its submodules
+      it reads after that time all the same. Raises NotRun where the folder itself cannot be listed.
+  past_end(read, wanted, ref=None, timeout=None)  of `wanted`, {path: [line number]}, {path: (how many lines it has, those numbers
+      that are none of its lines)}, a path left out where each is one, and (None, them) where no file could be counted. The
+      files are read in the work tree, or at `ref`. Raises NotRun where `ref` names nothing here.
   FIXED, ENV                           what every read carries
   NotRun                               no inert read can be made; str() is the reason, one printable line
 A script's own arguments and settings are not checked. --ext-diff, --textconv and the others the command refuses run the
@@ -57,6 +71,27 @@ One more read is the module's changes(), as a list to read:
         XY "<old>" -> "<new>"       in UTF-8, so that no name reads as two; a renamed or copied file has both
       and after the path, on a line that is in doubt:  (in doubt: <what FILTERED says>)
       Without --untracked-files, status.showUntrackedFiles decides, as for a plain status. Exit 0 where it was read.
+
+Two more answer a question a caller has about names it did not choose:
+  git-read.py -C <folder> links-out [--within=<seconds>]
+      links_out(): `leads out: "<path>"`, a line for each, its path below <folder> as a JSON string, a name outside the class
+      of addressing section 2 with each character that could carry a text escaped; the nearest first, those in a node_modules
+      last. After twenty, `leads out: and <n> more, so follow no symbolic link at all below this folder`; and where the look
+      is not complete, or ran out of its time, 20 seconds, `leads out: perhaps more, since the look <is not complete | ran out
+      of time>, so follow ...`. With --within, for a caller to whom a link git tracks alone matters, the look takes the whole
+      repository, a path beside <folder> opening with ../, names only those that git tracks, and each link too that leads to
+      a folder where one of them does, and goes by the index of this repository and of each submodule where it is not
+      complete; in that line's place stands `not all looked at, since the look <...>: links git does not track. ...`, save
+      where an index could not be read. Nothing where there is none, as nearly always, so it can stand in any call beside
+      another read.
+  git-read.py -C <repo> past-end [<ref>] < <list>
+      past_end(), of a list on standard input, `<number>[,<number>...] <path>` a line, the path as it stands, from <repo>, and
+      a range `<number>-<number>` read as its two ends. So no name in it is ever part of a command. A line for each path with
+      a number that is none of its lines, and nothing where there is none:
+        "<path>": <number>, ... of <count> lines
+        "<path>": not counted            no file there, or one this clone has not fetched
+        "<line>": not understood         not of that form
+      Both exit 0 where they were read.
 
 Exit codes: git's own where the read is made; 125 where nothing is read, with a line on stderr for each reason:
   git-read: usage: <why>
@@ -106,18 +141,24 @@ Standard library only, Python 3.11 or newer. `python3 git-read.py --selftest` bu
 directory and checks that each program runs under plain git and not under the inert read.
 """
 import ast
+import collections
 import contextlib
+import errno
 import hashlib
+import io
+import itertools
 import json
 import os
 import pty
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Callable, NamedTuple
@@ -410,15 +451,21 @@ def _submodules(read, top, pathspecs, untracked, timeout):
     return {path for path in paths if ignore.get(path, ignore.get(None)) == "all"}, inside
 
 
+def _of_its_own(read, timeout):
+    """The environment of `read` for one of a repository by its own .git: none of what names another repository, all of the
+    settings."""
+    local = set(_answer(read, "rev-parse", "--local-env-vars", timeout=timeout).split())
+    env = {k: v for k, v in read.env.items() if k not in local or k in ("GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT")}
+    return {**env, "GIT_DIR": ".git"}
+
+
 def _asked(top, paths, untracked, ignore, shown, timeout):
     """Of the submodules at these paths, each whose own status git's looks at: (path, where it stands, the environment a
     read of it takes, whether its untracked files count)."""
     without = (untracked or shown).lower() in ("", "no", "false", "off", "0")
     # As git runs its own status there: none of what names this repository, all of the settings, and no search for the
     # repository, which could end at another one or ask who owns it.
-    local = set(_answer(top, "rev-parse", "--local-env-vars", timeout=timeout).split())
-    env = {k: v for k, v in top.env.items() if k not in local or k in ("GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT")}
-    env["GIT_DIR"] = ".git"
+    env = _of_its_own(top, timeout)
     for path in paths:
         sub, setting = os.path.join(top.repo, path), ignore.get(path, ignore.get(None))
         # Through a symbolic link it is no submodule, and could be this repository again.
@@ -463,6 +510,308 @@ def inside(read: Inert, paths: Sequence[str], untracked: "str | None" = None, ti
         told = [head, index, [(xy, [(p, below.get(p) or _held(os.path.join(base, p))) for p in both]) for xy, both in records]]
         out[path] = hashlib.sha256(ascii(told).encode()).hexdigest() + "?" * bool(doubt or any(v.endswith("?") for v in below.values()))
     return out
+
+
+_LOOK = 20.0  # the seconds one look takes, unless its caller gives it others: it must not outlast the call it stands in
+_INDEX = 40.0  # and the seconds the index has after it
+
+
+def links_out(folder: str, within: float = _LOOK, index: bool = False) -> "tuple[list[str], str, bool]":
+    """(the symbolic links below `folder` that lead out of the repository it is in, or into a .git, by their paths from it,
+    why there may be more: "" where the look is complete, whether those are links git does not track). The nearest come
+    first, and last those in a node_modules, which a package manager made. One that leads to another folder of the repository
+    is among them where a link there leads out, and so is one that cannot be resolved. ["."] where a link inside a repository,
+    on the way to the folder as it is given, leads out of that one. The look is not complete where a folder cannot be listed
+    for another reason than that it is gone or that this user may not, and where it took `within` seconds, as on a slow disk:
+    the nearest folders are listed first. NotRun where `folder` itself cannot be listed. It asks the disk and not git, so that
+    what git does not track, ignores or holds as a submodule counts as the rest does. With `index`, for a caller to whom a
+    tracked link alone matters, the look takes the whole repository, what lies beside the folder under ../. It names a link
+    that leads out where git tracks it, or cannot say, and each link by which such a one is met. Each link this repository and
+    its submodules track is looked at even where the look is not complete, and the last is True then."""
+    if not folder:
+        raise NotRun("no folder is named")  # the working folder is ".", and an empty name is a caller's mistake
+    here = top = os.path.realpath(folder)
+    if not os.path.isdir(here):
+        raise NotRun(_line("%s is no folder" % folder))
+    known = {}
+    if _given_through_a_link_out(folder, known):
+        return ["."], "", False
+    while not os.path.lexists(os.path.join(top, ".git")):
+        if top == os.path.dirname(top):
+            return [], "", False  # in no repository, so every link is the user's own
+        top = os.path.dirname(top)
+    missed, until = [], time.monotonic() + within
+    if index:  # an install fills a workspace member's folder too, which can lie, and be reached, anywhere in the repository
+        clones, unread, lost = [top], [], []
+        walked = [*_links(here, missed, until, clones), *(_links(top, missed, until, clones, here) if top != here else ())]
+        until = time.monotonic() + _INDEX
+        tracked = _tracked(clones, unread, until)
+        # Those git tracks come first: where the time ends behind them, only links that nobody committed are left out.
+        links = itertools.chain(_in_time(tracked, lost, until), _in_time(sorted({*walked}.difference(tracked)), missed, until))
+        held = {*tracked}
+        out = _reaching_out(links, here, top, known, lambda path: path in held or any(_below(path, repo) for repo in unread))
+        index = not lost and not unread
+        missed += lost
+    else:
+        out = _leading_out(here, top, known, lambda below: _links(below, missed, until))
+    if here in missed and not out:
+        raise NotRun(_line("%s cannot be listed" % here))
+    why = "the look ran out of time" if None in missed else "the look is not complete" if missed else ""
+    out = sorted(out, key=lambda path: ("node_modules" in path.split(os.sep)[:-1], path.count(os.sep), os.fsencode(path)))
+    return out, why, bool(why) and index
+
+
+def _reaching_out(links, here, top, known, counts):
+    """{the path from `here` of each of these links of the repository at `top` that leads out of it, and `counts(link)` is true
+    of, or that leads to a folder of it where one such does}: whoever goes on by that link meets that one."""
+    leads_to, met, seen, left = {}, set(), set(), []
+    for path in links:
+        target = _leads_to(path, known)
+        if target and _inside(target, top):
+            leads_to.setdefault(_id(target), []).append(path)
+        elif not (target and _interpreter(path, target)) and counts(path):
+            left.append(path)
+    while left:
+        path = left.pop()
+        met.add(path)
+        folder = os.path.dirname(path)
+        while folder not in seen and _below(folder, top):  # above a folder seen, each was
+            seen.add(folder)
+            left += leads_to.get(_id(folder), ())
+            folder = os.path.dirname(folder)
+    return {os.path.relpath(path, here) for path in met}
+
+
+def _id(path):
+    """What the disk knows the file by, since some file systems take one name in two spellings; its path where nothing is there."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return path
+    return st.st_dev, st.st_ino
+
+
+def _leading_out(here, top, known, links_below):
+    """{the path from `here` of each link below it that leads out of `top`}; `links_below(folder)` gives the links below one."""
+    # {a folder: [(each link below it, where it leads, or None where that is out)]}: of `here`, and of each folder of the
+    # repository that its links, and theirs, lead on to.
+    held, left = {}, [here]
+    while left:
+        below = left.pop()
+        if below in held:
+            continue
+        held[below] = links = []
+        for path in links_below(below) if os.path.isdir(below) else ():
+            target = _leads_to(path, known)
+            if target and _inside(target, top):
+                links.append((path, target))
+                if not _below(target, below):
+                    left.append(target)
+            elif not (target and _interpreter(path, target)):
+                links.append((path, None))
+    # Whoever goes on by a link that stays in the repository meets the links of the folder it leads to, so it leads out as
+    # they do. Told from the far end, each folder once: a chain of links is looked through as fast as a row of them.
+    met_from = {}
+    for below, links in held.items():
+        for _, target in links:
+            met_from.setdefault(target, []).append(below)
+    leads_out, left = {None}, [None]
+    while left:
+        for below in met_from.get(left.pop(), ()):
+            if below not in leads_out:
+                leads_out.add(below)
+                left.append(below)
+    return {os.path.relpath(path, here) for path, target in held[here]
+            if target in leads_out and not (target and _below(target, here))}
+
+
+def _tracked(repos, lost, until):
+    """Each symbolic link the index of one of the repositories holds, or that of a submodule checked out in one, a real path but
+    for its last name. `lost` gets each repository whose index could not be read before the clock reached `until`."""
+    out, left, seen = [], list(repos), set()
+    while left:
+        repo = left.pop()
+        if repo in seen:
+            continue
+        seen.add(repo)
+        try:
+            limit = max(until - time.monotonic(), 0.01)
+            read = inert(repo, _of_its_own(Inert(repo, {**os.environ, **ENV}, frozenset()), limit), limit)
+            entries = _answer(read, "ls-files", "-s", "-z", timeout=limit).split("\0")
+        except NotRun:
+            lost.append(repo)
+            continue
+        for mode, path in ((entry[:7], os.path.join(repo, entry.partition("\t")[2])) for entry in entries if entry):
+            if mode == "120000 ":
+                out.append(path)
+            # Reached through a link it is no submodule, and one that is not checked out holds nothing.
+            elif mode == "160000 " and os.path.lexists(os.path.join(path, ".git")) and os.path.realpath(path) == path:
+                left.append(path)
+    return sorted(set(out))
+
+
+def _in_time(paths, lost, until):
+    """The paths in turn, till the clock reaches `until`: `lost` then gets None."""
+    for path in paths:
+        if time.monotonic() >= until:
+            lost.append(None)
+            return
+        yield path
+
+
+def _given_through_a_link_out(folder, known):
+    """Whether a part of the path, as it is given, is a link that stands in a repository and leads out of it. One that stands
+    in none is the user's own way to the folder."""
+    at = os.sep
+    for name in os.path.join(os.getcwd(), folder).split(os.sep):
+        if name == "..":
+            at = os.path.dirname(at)
+        elif name not in ("", "."):
+            step = os.path.join(at, name)
+            if os.path.islink(step):
+                top = at
+                while not os.path.lexists(os.path.join(top, ".git")) and top != os.path.dirname(top):
+                    top = os.path.dirname(top)
+                target = _leads_to(step, known)
+                if os.path.lexists(os.path.join(top, ".git")) and not (target and _inside(target, top)):
+                    return True
+                step = os.path.realpath(step)
+            at = step
+    return False
+
+
+def _below(path, folder):
+    """Whether the real path is the folder or one below it, by its text."""
+    return (path + os.sep).startswith(folder.rstrip(os.sep) + os.sep)
+
+
+def _leads_to(path, known):
+    """os.path.realpath(path), or None where the system would not go that way to its end: more links than it follows, a name or
+    a path longer than it takes, a folder closed to this user. What is not there ends no way. The folder the link stands in is
+    real. `known` keeps what stands at each step, since a package manager's folder holds thousands of links, and most of them
+    lead through the same few folders."""
+    at, left, followed = os.path.dirname(path), [os.path.basename(path)], 0
+    while left:
+        name = left.pop()
+        if name == "..":
+            at = os.path.dirname(at)
+        elif name not in ("", "."):
+            step = os.path.join(at, name)
+            if step not in known:
+                try:
+                    known[step] = os.readlink(step) if stat.S_ISLNK(os.lstat(step).st_mode) else ""
+                except (FileNotFoundError, NotADirectoryError):
+                    known[step] = ""
+                except OSError:
+                    known[step] = None
+            text = known[step]
+            if text:
+                followed += 1
+                at = os.sep if text.startswith(os.sep) else at
+                left += reversed(text.split(os.sep))
+            else:
+                at = step
+            if text is None or followed > _FOLLOWED:
+                return None
+    return at
+
+
+_FOLLOWED = 40  # the links Linux goes through on one path; macOS stops at 32
+
+
+_PYTHON = re.compile(r"(?:python|pypy|\U0001d70bthon)\d*(?:\.\d+)*t?")  # the last is one more name Python 3.14 gives its link
+
+
+def _interpreter(path, target):
+    """Whether the link is one a Python environment holds to the interpreter that made it: most Python projects have three of
+    them, and nobody loses by reading an interpreter. Its name, its folder, the environment's own file above and the file it
+    leads to all have to say so."""
+    folder, name = os.path.split(path)
+    return bool(_PYTHON.fullmatch(name) and _PYTHON.fullmatch(os.path.basename(target)) and os.path.basename(folder) in ("bin", "Scripts")
+                and os.path.isfile(os.path.join(os.path.dirname(folder), "pyvenv.cfg")) and os.path.isfile(target))
+
+
+def _links(top, missed, until, clones=None, but=None):
+    """Each symbolic link below `top`, none followed, the nearest folders first. What a .git holds is left out: git tracks
+    nothing of that name. `missed` gets each folder that could not be listed, save one below `top` that is gone or that this
+    user may not list: no agent and no program of theirs can list it either. It gets None where the clock reached `until`.
+    `clones` gets each folder that holds a .git, and the folder `but` is passed over."""
+    left = collections.deque([top])
+    while left:
+        folder = left.popleft()
+        if time.monotonic() >= until:  # before it is opened, too: a caller asks for the links of many folders, one by one
+            missed.append(None)
+            return
+        try:
+            with os.scandir(folder) as entries:
+                for entry in entries:
+                    if time.monotonic() >= until:  # at each entry: some file systems are asked about each by itself
+                        missed.append(None)
+                        return
+                    if entry.name == ".git":
+                        if clones is not None:
+                            clones.append(folder)
+                        continue
+                    if entry.is_symlink():
+                        yield entry.path
+                    elif entry.is_dir(follow_symlinks=False) and entry.path != but:
+                        left.append(entry.path)
+        except OSError as e:
+            if folder == top or e.errno not in (errno.EACCES, errno.EPERM, errno.ENOENT, errno.ENOTDIR):
+                missed.append(folder)
+
+
+def _inside(target, top):
+    """Whether `target`, a real path, is in the folder `top` and in no .git. Folders are compared as files, since a file system
+    can take one name in two spellings. The text settles it alone where each part below `top` is one no file system does that
+    with but by its case: plain ASCII, without the ~ of a short name."""
+    below = target[len(top):] if (target + os.sep).startswith(top.rstrip(os.sep) + os.sep) else "~"
+    if below.isascii() and "~" not in below and ".git" not in below.lower().split(os.sep):
+        return True
+    while True:
+        above = os.path.dirname(target)
+        try:
+            if os.path.samefile(target, os.path.join(above, ".git")):
+                return False
+        except (FileNotFoundError, NotADirectoryError):  # nothing stands there
+            pass
+        except OSError:
+            return False
+        with contextlib.suppress(OSError):
+            if os.path.samefile(target, top):
+                return True
+        if target == above:
+            return False
+        target = above
+
+
+def past_end(read: Inert, wanted: "Mapping[str, Sequence[int]]", ref: "str | None" = None,
+             timeout: "float | None" = None) -> "dict[str, tuple[int | None, list[int]]]":
+    """Which of the line numbers lie outside their file, and how many lines it has: {path: (count, numbers)}, the count None and
+    each number given where no file was read. NotRun where `ref` names no commit or tree here."""
+    held = {}
+    if ref is None:
+        for path in wanted:
+            with contextlib.suppress(OSError):
+                full = os.path.join(read.repo, path)
+                if os.path.isfile(full):  # a FIFO would be waited on
+                    with open(full, "rb") as fh:
+                        held[path] = fh.read()
+    else:
+        if ref.startswith("-") or not re.fullmatch(r"[^\s\0:]+", ref):
+            raise NotRun("%s is no ref" % _line(ref))
+        tree = _answer(read, "rev-parse", "--verify", ref + "^{tree}", timeout=timeout).removesuffix("\n")
+        asked = [path for path in wanted if "\n" not in path]
+        out = io.BytesIO(run(read, "cat-file", "--batch", input=b"".join(b"%s:./%s\n" % (tree.encode(), os.fsencode(path))
+                                                                        for path in asked), capture_output=True, timeout=timeout).stdout)
+        for path in asked:  # git answers in the order asked, and ends early where it cannot go on
+            kind = re.fullmatch(rb"[0-9a-f]+ (\w+) (\d+)\n", out.readline())
+            data = out.read(int(kind[2]) + 1)[:-1] if kind else b""
+            if kind and kind[1] == b"blob":
+                held[path] = data
+    counts = {path: data.count(b"\n") + (data[-1:] not in (b"", b"\n")) for path, data in held.items()}
+    outside = {path: [n for n in numbers if path not in counts or not 1 <= n <= counts[path]] for path, numbers in wanted.items()}
+    return {path: (counts.get(path), numbers) for path, numbers in outside.items() if numbers}
 
 
 def _held(path):
@@ -617,8 +966,13 @@ def _print_changes(repo, args):
     listed, doubt = changes(inert(repo), *pathspecs, untracked=untracked)
     # git's order: changes() has a submodule changed inside after the untracked files.
     listed.sort(key=lambda entry: (entry[0] == "??", os.fsencode(entry[1][0])))
-    left = "".join("%s %s%s\n" % (xy, " -> ".join(map(_quoted, reversed(paths))),
-                                              " (in doubt: %s)" % FILTERED if paths[0] in doubt else "") for xy, paths in listed).encode()
+    return _print("%s %s%s\n" % (xy, " -> ".join(map(_quoted, reversed(paths))), " (in doubt: %s)" % FILTERED if paths[0] in doubt else "")
+                  for xy, paths in listed)
+
+
+def _print(lines):
+    """The lines on standard output, and 0; NotRun where they cannot all be written."""
+    left = "".join(lines).encode()
     try:
         while left:
             left = left[os.write(1, left):]
@@ -627,15 +981,68 @@ def _print_changes(repo, args):
     return 0
 
 
+def _print_links_out(folder, args):
+    """The command's `links-out`."""
+    given = re.fullmatch(r"--within=(\d{1,6})", args[0], re.ASCII) if len(args) == 1 else None
+    if args and not given:
+        raise _Usage("links-out takes --within=<seconds> and nothing else after it: name the folder with -C")
+    found, why, untracked = links_out(folder, float(given[1]), index=True) if given else links_out(folder)
+    follow = "so follow no symbolic link at all below this folder\n"
+    last = ("not all looked at, since %s: links git does not track. Each one that this repository or a submodule of it tracks was.\n"
+            if untracked else "leads out: perhaps more, since %s, " + follow)
+    return _print(['leads out: "%s"\n' % "/".join(map(_shown, path.split(os.sep))) for path in found[:_MOST]]
+                  + ["leads out: and %d more, %s" % (len(found) - _MOST, follow)] * (len(found) > _MOST) + [last % why] * bool(why))
+
+
+_MOST = 20  # the links one links-out names
+
+
+def _shown(name):
+    """The name where it is in the class of workflows-core's addressing, section 2, a dot in front of it or not. Any other could
+    carry a text to whoever reads the list: of it, all but ASCII letters, digits and . _ @ + - is escaped, as JSON escapes it."""
+    rest = name[1:] if name.startswith(".") else name
+    held = (rest and ".." not in name and (rest[0] == "_" or rest[0].isalnum())
+            and all(c.isalnum() or c in "._@+-" or unicodedata.category(c).startswith("M") for c in rest))
+    return name if held else "".join(c if c.isascii() and (c.isalnum() or c in "._@+-") else "".join(
+        "\\u%04x" % int.from_bytes(pair, "big") for pair in _pairs(c)) for c in name)
+
+
+def _pairs(c):
+    """The character's UTF-16 units, two bytes each; a byte that was no UTF-8 is the lone surrogate Python gives it."""
+    units = c.encode("utf-16-be", "surrogatepass")
+    return [units[i:i + 2] for i in range(0, len(units), 2)]
+
+
+def _print_past_end(repo, args):
+    """The command's `past-end`, its list read from standard input."""
+    if len(args) > 1 or args and args[0].startswith("-"):
+        raise _Usage("past-end takes one ref at most, and its list on standard input")
+    wanted, other = {}, []
+    for line in os.fsdecode(sys.stdin.buffer.read()).split("\n"):
+        given = re.fullmatch(r"[ \t]*(\d{1,9}(?:(?:, ?|-)\d{1,9})*) (.+)", line, re.ASCII)
+        if given:
+            wanted.setdefault(given[2], []).extend(map(int, re.split(", ?|-", given[1])))
+        elif line.strip():
+            other.append(line)
+    found = past_end(inert(repo), wanted, *args)
+    return _print(["%s: not counted\n" % _quoted(path) if count is None else "%s: %s of %d line%s\n" % (
+        _quoted(path), ", ".join(map(str, numbers)), count, "" if count == 1 else "s") for path, (count, numbers) in found.items()]
+        + ["%s: not understood\n" % _quoted(line) for line in other])
+
+
 def main(args: list[str]) -> int:
-    """The command: becomes the git read, or prints what `changes` asks for; NOT_READ, its reasons on stderr, where it does
-    neither."""
+    """The command: becomes the git read, or prints what `changes`, `links-out` or `past-end` asks for; NOT_READ, its
+    reasons on stderr, where it does neither."""
     try:
         if len(args) < 3 or args[0] != "-C":
             raise _Usage("git-read.py -C <repo> <subcommand> [<arg>...]")
         repo, sub, rest = args[1], args[2], args[3:]
         if sub == "changes":
             return _print_changes(repo, rest)
+        if sub == "links-out":
+            return _print_links_out(repo, rest)
+        if sub == "past-end":
+            return _print_past_end(repo, rest)
         if sub not in _READS:
             raise _Usage("%s is not a read this command makes" % _line(sub))
         _check(sub, rest)
@@ -1504,13 +1911,22 @@ def _other_cases(lab):
         then = changes(read, untracked="all"), filtered(inert(lab.path("sparse"), lab.env), ["d/a.bin"])
         return _problem(elsewhere == (([], set()), []) and all(isinstance(s, str) for s in said) and then == (([("??", ["d/keep.log"])], set()), ["d/a.bin"]), elsewhere, said, then)
 
+    @contextlib.contextmanager
+    def standing_in(folder):  # contextlib.chdir, which Python 3.9 has not
+        was = os.getcwd()
+        os.chdir(folder)
+        try:
+            yield
+        finally:
+            os.chdir(was)
+
     def repo_held_absolute():
         """A read made from another directory, where the relative name it was built with leads to the hostile clone; and
         a name that goes through a link's `..`, which git follows and a path folded by its spelling does not."""
         os.makedirs(lab.path("elsewhere/deep"))
         os.symlink(r, lab.path("elsewhere/clean"))
         os.symlink(lab.path("elsewhere/deep"), lab.path("way"))
-        with contextlib.chdir(lab.tmp):
+        with standing_in(lab.tmp):
             reads = inert("clean", lab.env), inert("way/../clean", lab.env)
         lab.before("r")
         tops = []
@@ -1519,7 +1935,7 @@ def _other_cases(lab):
             top = run(read, "rev-parse", "--show-toplevel", cwd=lab.path("elsewhere"), capture_output=True)
             tops.append(os.fsdecode(top.stdout).strip())
         os.mkdir(lab.path("gone"))
-        with contextlib.chdir(lab.path("gone")):
+        with standing_in(lab.path("gone")):
             os.rmdir(lab.path("gone"))
             reasons = _raises("clean", lab.env), _raises(clean, lab.env)
         return _problem(tops == [clean, r] and not lab.marks() and reasons[0] and reasons[1] is None,
@@ -1677,6 +2093,367 @@ def _other_cases(lab):
         return _problem(not wrong and (quiet.returncode, quiet.stdout, quiet.stderr) == (0, b"", b"") and below[0].stdout == below[1].stdout != b""
                         and full in ([], [125]), wrong, quiet, below, full)
 
+    def cli_links_out():
+        """`led`: each symbolic link on the disk that leads out of the repository, whether git tracks it, ignores it or knows
+        nothing of it, and none that stays inside, by whatever way it is reached. A name that could carry a text is shown escaped."""
+        lab.git(lab.tmp, "init", "-q", "led")
+        os.symlink(lab.path("led"), lab.path("led-way"))
+        lab.put("led/in/f.txt", b"one\n")
+        lab.put("led/.gitignore", b"ignored/\n")
+        lab.put("beside/f.txt", b"one\n")
+        lab.put("beside/python3.11", b"#!/bin/sh\n")
+        os.makedirs(lab.path("beside/python3"))
+        os.symlink("/", lab.path("beside/mine"))
+        links = {"in/ok": "f.txt", "ok": "in", "whole": lab.path("led/in"), "by-way": lab.path("led-way/in/f.txt"),
+                 "gone-in": "in/none", "up-and-back": "in/../in/f.txt", "through": "ok/f.txt", "slash": "in/", "here": ".",
+                 "ignored/env/bin/python3": lab.path("beside/python3.11"), "ignored/env/bin/python": "python3",
+                 "ignored/env/bin/\U0001d70bthon": "python"}
+        out = {"file": "../beside/f.txt", "in/folder": "../../beside", "gone": "/no/such/file", "over": "in/folder/f.txt", "own": ".git/config",
+               "climbs": "in/folder/../led.txt", "sub/\u00e9": "/", "ignored/x": lab.path("beside"), "untracked": "../beside", "top": "..",
+               "ignored/python3": lab.path("beside/python3"), "ignored/env/bin/python3.9": "/", "ignored/env/bin/other": lab.path("beside/python3.11"),
+               "ignored/env/python3": lab.path("beside/python3.11"), "ignored/env/lib/python3": lab.path("beside/python3.11"), "ignored/bin/python3": lab.path("beside/python3.11"),
+               "ignored/env/bin/python3.10": lab.path("beside/f.txt")}
+        lab.put("led/ignored/env/pyvenv.cfg", b"home = /usr/bin\n")
+        for name, to in {**links, **out, "in/a 'b\n\u202e": "../../beside", "sub/-x": "/", "sub/a..b": "/"}.items():
+            os.makedirs(os.path.dirname(lab.path("led", name)), exist_ok=True)
+            os.symlink(to, lab.path("led", name))
+        lab.git("led", "add", "-A", "--", ".gitignore", "in", "file", "over", "ok", "sub")
+        os.makedirs(lab.path("led/closed/in"))
+        os.chmod(lab.path("led/closed"), 0)
+        utf8, odd = {**lab.env, "PYTHONUTF8": "1"}, "a\\u0020\\u0027b\\u000a\\u202e"
+        want = [*out, "in/" + odd, "sub/-x", "sub/a..b"]
+        other = {**utf8, "GIT_DIR": lab.path("clean/.git"), "GIT_WORK_TREE": clean, "GIT_INDEX_FILE": lab.path("clean/.git/index"), "GIT_CEILING_DIRECTORIES": lab.tmp}
+        got, by_way, moved = (lab.cli("-C", at, "links-out", env=env) for at, env in ((lab.path("led"), utf8), (lab.path("led-way"), utf8), (lab.path("led"), other)))
+        below = lab.cli("-C", lab.path("led/in"), "links-out", env=utf8)
+        ascii_ = lab.cli("-C", lab.path("led"), "links-out", env={**lab.env, "LC_ALL": "C", "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"})
+        os.chmod(lab.path("led/closed"), 0o700)
+        # No repository holds it, so whatever links stand there are the user's own.
+        none = [lab.cli("-C", at, "links-out") for at in (clean, lab.path("beside"))]
+        for i in range(30):
+            os.symlink("/", lab.path("led/in/many%02d" % i))
+        lab.put("led/in/node_modules/f.txt", b"")
+        os.symlink("/", lab.path("led/in/node_modules/dep"))
+        lab.put("led/in/d/e/f.txt", b"")
+        os.symlink("/", lab.path("led/in/d/e/node_modules"))
+        last = links_out(lab.path("led/in"))[0][-2:]
+        many = lab.cli("-C", lab.path("led/in"), "links-out").stdout.decode().split("\n")
+        bad = [lab.cli("-C", *args) for args in (("", "links-out"), (lab.path("led"), "links-out", "-z"), (lab.path("led"), "links-out", "in"), (lab.path("absent"), "links-out"),
+                                                 (lab.path("led/in/f.txt"), "links-out"))]
+        return _problem(sorted(got.stdout.decode().split("\n")) == sorted(['leads out: "%s"' % name for name in want] + [""])
+                        and by_way.stdout == ascii_.stdout == moved.stdout == got.stdout and below.stdout.decode() == 'leads out: "%s"\nleads out: "folder"\n' % odd and json.loads('"%s"' % odd) == "a 'b\n\u202e"
+                        and all((g.returncode, g.stdout, g.stderr) == (0, b"", b"") for g in none) and not any(g.returncode for g in (got, by_way, below, ascii_, moved))
+                        and len(many) == 22 and many[19:] == ['leads out: "many17"', "leads out: and 14 more, so follow no symbolic link at all below this folder", ""] and last == ["d/e/node_modules", "node_modules/dep"]
+                        and all(g.returncode == 125 and not g.stdout and g.stderr.startswith(b"git-read: ") for g in bad), got, by_way, below, moved, none, many, last, bad)
+
+    def links_of_a_repository_inside():
+        """`outer`: the links of each repository that stands in the folder, a submodule, one under node_modules, one its index
+        holds as a commit alone, one git does not track, one it ignores, one inside another and one git cannot read, each
+        judged by the outer repository. No git runs in any of them."""
+        lab.git(lab.tmp, "init", "-q", "inner")
+        lab.put("inner/f.txt", b"one\n")
+        lab.put("away/f.txt", b"one\n")
+        for name, to in {"in": "f.txt", "up": lab.path("outer/f.txt"), "out": lab.path("away"), "own": lab.path("outer/.git/config"),
+                         "its-own": ".git"}.items():
+            os.symlink(to, lab.path("inner", name))
+        lab.commit("inner", "all")
+        lab.git(lab.tmp, "init", "-q", "outer")
+        lab.put("outer/f.txt", b"one\n")
+        lab.put("outer/.gitignore", b"ignored/\n")
+        for name in ("sub", "lib/node_modules/sub"):
+            lab.git("outer", "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", "-f", lab.path("inner"), name)
+        names = ("alone", "d/untracked", "ignored/one", "sub/deeper", "lost")
+        for name in names:
+            lab.git(lab.tmp, "clone", "-q", lab.path("inner"), lab.path("outer", name))
+        lab.git("outer", "add", "--", "f.txt", ".gitignore", "alone")
+        lab.git("outer", "commit", "-q", "-m", "all")
+        for name in ("alone", "sub"):
+            lab.git("outer/" + name, "config", "core.fsmonitor", "mark-fsmonitor")
+        os.rename(lab.path("outer/lost/.git"), lab.path("outer/lost/was"))
+        lab.put("outer/lost/.git", b"gitdir: nowhere\n")
+        lab.before("outer")
+        want = sorted("%s/%s" % (name, link) for name in (*names, "sub", "lib/node_modules/sub") for link in ("its-own", "out", "own"))
+        read, why, _ = links_out(lab.path("outer"))
+        lab.put("inner/in-folder/f.txt", b"one\n")
+        deep = "in-folder/../" * 300 + "f.txt"  # as many steps as a link's text holds
+        for name, to in {"deep": deep, "deep-out": "../" * 1000 + "etc/hosts", "a": "b/x", "b": "a/x", "none": "gone/../../away/f.txt"}.items():
+            os.symlink(to, lab.path("inner", name))
+        steps = links_out(lab.path("inner"))[0]
+        got = lab.cli("-C", lab.path("outer"), "links-out")
+        below = lab.cli("-C", lab.path("outer/d"), "links-out")
+        return _problem(sorted(read) == want and not why and steps == ["a", "b", "deep-out", "its-own", "none", "out", "own", "up"] and got.stdout.count(b"\n") == 21 and got.stdout.endswith(b"and 1 more, so follow no symbolic link at all below this folder\n") and not lab.marks()
+                        and below.stdout == b'leads out: "untracked/its-own"\nleads out: "untracked/out"\nleads out: "untracked/own"\n', read, steps, got, below, lab.marks(), want)
+
+    def a_link_that_leads_out_in_two_steps():
+        """`steps`: a link that stays in the repository and leaves the folder is named where a link at the place it leads to
+        leads out, by however many more; one whose places all stay inside is not."""
+        def linked(links):
+            for name, to in links.items():
+                os.makedirs(os.path.dirname(lab.path("steps", name)), exist_ok=True)
+                os.symlink(to, lab.path("steps", name))
+
+        def looked(at, **kw):
+            return lab.cli("-C", lab.path("steps", at), "links-out", **kw).stdout.decode().replace("leads out: ", "")
+
+        lab.git(lab.tmp, "init", "-q", "steps")
+        lab.put("off/f.txt", b"one\n")
+        for name in ("docs/f.txt", "stuff/f.txt", "calm/f.txt", "one/f.txt", "two/f.txt", "far/f.txt", "still/f.txt"):
+            lab.put("steps/" + name, b"one\n")
+        linked({"docs/more": "../stuff", "stuff/page.txt": lab.path("off/f.txt"), "docs/calm": "../calm", "calm/f": "f.txt",
+                "docs/file": "../calm/f.txt", "calm/round": "../calm", "calm/still": "../still", "still/back": "../calm"})
+        # Each of two folders leads to the other, and one of them out.
+        linked({"both/a": "../one", "both/b": "../two", "one/other": "../two", "two/other": "../one", "two/out": lab.path("off")})
+        front, top, both = looked("docs"), looked("."), looked("both")
+        # The folder is such a link itself, stands behind one, or is reached by a link of the user's own, above the repository.
+        linked({"itself": lab.path("off"), "far/itself": lab.path("off")})
+        lab.put("off/below/f.txt", b"one\n")
+        os.symlink(lab.path("steps"), lab.path("steps-way"))
+        itself, behind = looked("itself"), looked("far/itself/below")
+        by_way = lab.cli("-C", lab.path("steps-way/calm"), "links-out")
+        # What such a link leads to can be a repository itself, and what stands there one of its folders. A link that stays in
+        # its own repository is gone through, and a path that climbs back out of a link was still reached through it.
+        lab.git(lab.tmp, "init", "-q", "other")
+        lab.put("other/sub/f.txt", b"one\n")
+        linked({"to-other": lab.path("other"), "to-both": "both"})
+        given = [looked(at) for at in ("to-other", "to-other/sub", "far/itself/..", "to-both/a")]
+        given.append(lab.cli("-C", "steps-way/to-other/sub", "links-out", cwd=lab.tmp).stdout.decode().replace("leads out: ", ""))
+        # A look that begins anew at each link of a chain takes minutes here.
+        linked({"chain/%d/on" % i: "../%d" % (i + 1) for i in range(3000)})
+        linked({"chain/3000/out": lab.path("off"), "start/on": "../chain/0"})
+        chain = looked("start", timeout=30)
+        return _problem(given == ['"."\n', '"."\n', '"."\n', '"other"\n', '"."\n'] and (front, top, both) == ('"more"\n', '"stuff/page.txt"\n"two/out"\n', '"a"\n"b"\n') and itself == behind == '"."\n'
+                        and (by_way.returncode, by_way.stdout) == (0, b"") and chain == '"on"\n', given, front, top, both, itself, behind, by_way, chain)
+
+    def a_look_that_is_not_complete():
+        """A folder the system does not list for the length of its path is no folder without links: what was found is named all
+        the same, and the list says that there may be more."""
+        lab.git(lab.tmp, "init", "-q", "long")
+        os.symlink("/", lab.path("long/found"))
+        lab.put("long/z/f.txt", b"one\n")
+        os.symlink("/", lab.path("long/z/found-too"))
+        at, name = os.open(lab.path("long"), os.O_RDONLY), "d" * 200
+        try:
+            for _ in range(25):
+                os.mkdir(name, dir_fd=at)
+                at, was = os.open(name, os.O_RDONLY, dir_fd=at), at
+                os.close(was)
+            os.symlink("/", "out", dir_fd=at)
+        finally:
+            os.close(at)
+        got = lab.cli("-C", lab.path("long"), "links-out")
+        whole = lab.cli("-C", lab.path("long/z"), "links-out")
+        return _problem((got.returncode, got.stdout, got.stderr) == (0, b'leads out: "found"\nleads out: "z/found-too"\nleads out: perhaps more, since'
+                                                                    b' the look is not complete, so follow no symbolic link at all below this folder\n', b"")
+                        and whole.stdout == b'leads out: "found-too"\n', got, whole)
+
+    def a_look_that_runs_out_of_time():
+        """A tree a slow disk gives folder by folder: the look ends at its limit, names what it found, the nearest folders
+        having come first, and says why there may be more. The limit is the caller's to set."""
+        lab.git(lab.tmp, "init", "-q", "slow")
+        for i in range(30):
+            lab.put("slow/a%02d/b/c/f.txt" % i, b"one\n")
+        os.symlink("/", lab.path("slow/a00/b/c/far"))
+        os.symlink("/", lab.path("slow/a29/near"))
+        for i in range(30):
+            os.makedirs(lab.path("slow/links"), exist_ok=True)
+            os.symlink("../a%02d" % i, lab.path("slow/links/on%02d" % i))
+        lab.git("slow", "add", "-A")
+        named = '"a29/near"\n"links/on00"\n"links/on29"\n"a00/b/c/far"\n'
+        at, late = lab.path("slow"), (b"not all looked at, since the look ran out of time: links git does not track. Each one that this"
+                                      b" repository or a submodule of it tracks was.\n")
+        none, all_ = lab.cli("-C", at, "links-out", "--within=0"), lab.cli("-C", at, "links-out", "--within=600")
+        clock, ticks = time.monotonic, iter(range(10**6))
+        time.monotonic = lambda: next(ticks) / 5  # each look at the clock is a fifth of a second
+        try:
+            part, whole = links_out(at, 14), links_out(at, 10**5)
+            default, both = links_out(at), links_out(at, 14, index=True)
+            # Time is up once the links are read: none of the folders they lead on to is opened any more.
+            opened, listing = [], os.scandir
+            os.scandir = lambda folder: opened.append(folder) or listing(folder)
+            try:
+                on = links_out(lab.path("slow/links"), 6.5)
+            finally:
+                os.scandir = listing
+        finally:
+            time.monotonic = clock
+        bad = [lab.cli("-C", at, "links-out", option) for option in ("--within", "--within=", "--within=x", "--within=-1", "--within=1e3", "--in=3")]
+        return _problem((none.returncode, none.stdout.decode().replace("leads out: ", ""), none.stderr) == (0, named + late.decode(), b"")
+                        and all_.stdout.decode().replace("leads out: ", "") == named
+                        and part == (["a29/near"], "the look ran out of time", False) and whole == (["a29/near", "a00/b/c/far"], "", False)
+                        and default == part and both == (["a29/near", "links/on00", "links/on29", "a00/b/c/far"], part[1], True)
+                        and on[1] and len(opened) < 3
+                        and all(g.returncode == 125 and not g.stdout for g in bad), none, all_, part, whole, default, both, on, opened, bad)
+
+    def a_look_that_goes_on_by_the_index():
+        """A caller that gives a limit has the whole repository looked at, what lies beside its folder under ../. Where the limit
+        runs out, each link this repository and its submodules track is looked at all the same, whatever repository the environment names, and the list says that the others were not. Where no index can be
+        read, the look is not complete."""
+        lab.git(lab.tmp, "init", "-q", "part")
+        lab.put("part/f.txt", b"one\n")
+        os.symlink("/", lab.path("part/tracked"))
+        os.symlink("f.txt", lab.path("part/stays"))
+        lab.commit("part", "all")
+        lab.git(lab.tmp, "init", "-q", "whole")
+        lab.put("whole/front/f.txt", b"one\n")
+        lab.put("whole/lib/a/f.txt", b"one\n")
+        os.symlink("../front", lab.path("whole/lib/stays"))
+        lab.commit("whole", "all")
+        os.symlink("/", lab.path("whole/untracked"))
+        other = {**lab.env, "GIT_DIR": lab.path("clean/.git"), "GIT_WORK_TREE": clean, "GIT_INDEX_FILE": lab.path("clean/.git/index")}
+
+        def late(at="whole"):
+            got = lab.cli("-C", lab.path(at), "links-out", "--within=0", env=other)
+            return got.stdout.decode().replace("leads out: ", "") if (got.returncode, got.stderr) == (0, b"") else got
+
+        said = ("not all looked at, since the look ran out of time: links git does not track. Each one that this repository or a"
+                " submodule of it tracks was.\n")
+        lab.before("whole")
+        none = late()  # the untracked one is named by nobody, and the line says so
+        lab.git("whole", "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", lab.path("part"), "lib/part")
+        lab.git("whole/lib/part", "config", "core.fsmonitor", "mark-fsmonitor")
+        inner, front = late(), late("whole/front")
+        os.symlink("../lib/part", lab.path("whole/front/by-two"))
+        os.symlink("/", lab.path("whole/lib/a/own"))
+        lab.git("whole", "add", "--", "front", "lib/a")
+        own, two = late(), late("whole/front")
+        disk = lab.cli("-C", lab.path("whole/front"), "links-out", "--within=600").stdout.decode().replace("leads out: ", "")
+        alone = lab.cli("-C", lab.path("whole/front"), "links-out").stdout.decode().replace("leads out: ", "")
+        os.rename(lab.path("whole/lib/part/.git"), lab.path("whole/lib/part/was"))
+        lab.put("whole/lib/part/.git", b"gitdir: nowhere\n")
+        lost = late()
+        return _problem(none == said and inner == '"lib/part/tracked"\n' + said and front == '"../lib/part/tracked"\n' + said
+                        and disk == '"by-two"\n"../lib/stays"\n"../lib/a/own"\n"../lib/part/tracked"\n' and alone == '"by-two"\n' and own == '"front/by-two"\n"lib/stays"\n"lib/a/own"\n"lib/part/tracked"\n' + said
+                        and two == '"by-two"\n"../lib/stays"\n"../lib/a/own"\n"../lib/part/tracked"\n' + said and not lab.marks() and lost == '"lib/a/own"\n' + "perhaps more, since the look ran out of time, so follow no"
+                        " symbolic link at all below this folder\n", none, inner, front, disk, alone, own, two, lost, lab.marks())
+
+    def a_link_before_an_install():
+        """A workspace member can be reached by any link of the repository. So with a limit each link is named that leads out,
+        and each by which one that does is met, however many links lie between, on the disk and by the index alike; one
+        whose folder holds none that leads out is not."""
+        def linked(links):
+            for name, to in links.items():
+                os.makedirs(os.path.dirname(lab.path("mono", name)), exist_ok=True)
+                os.symlink(to, lab.path("mono", name))
+
+        lab.git(lab.tmp, "init", "-q", "mono")
+        for name in ("front/f.txt", "real/a/f.txt", "real/b/f.txt", "far/deep/f.txt", "calm/f.txt"):
+            lab.put("mono/" + name, b"one\n")
+        linked({"real/a/node_modules": "/", "pkgs/a": "../real/a", "pkgs/b": "../real/b", "ways": "pkgs", "front/lib": "../calm",
+                "far/deep/on": "../../ways", "front/in/far": "../../far", "calm/round": "../calm"})
+        want = ["../ways", "in/far", "../pkgs/a", "../far/deep/on", "../real/a/node_modules"]
+        lab.git("mono", "add", "-A")
+        said = "not all looked at, since the look ran out of time: links git does not track. Each one that this repository or a submodule of it tracks was."
+        disk, late = (lab.cli("-C", lab.path("mono/front"), "links-out", "--within=%d" % n).stdout.decode().replace("leads out: ", "").splitlines() for n in (600, 0))
+        return _problem(disk == ['"%s"' % name for name in want] and late == [*disk, said], disk, late)
+
+    def a_link_nobody_committed_before_an_install():
+        """A link that leads out and that git does not track, as `npm link` leaves one, is the user's own: before an install neither
+        it is named nor a tracked link that leads to its folder. One that a clone in the repository tracks is named, and so is an
+        untracked one where no index can say."""
+        lab.git(lab.tmp, "init", "-q", "own")
+        lab.put("own/shared/f.txt", b"one\n")
+        for name, to in {"packages/shared": "../shared", "packages/app/node_modules": "../../node_modules"}.items():
+            os.makedirs(os.path.dirname(lab.path("own", name)), exist_ok=True)
+            os.symlink(to, lab.path("own", name))
+        lab.git("own", "add", "-A")
+        for name in ("shared/node_modules/tool", "shared/result", "node_modules/tool"):
+            os.makedirs(os.path.dirname(lab.path("own", name)), exist_ok=True)
+            os.symlink("/", lab.path("own", name))
+
+        def named():
+            return links_out(lab.path("own"), 600, index=True)
+
+        none = named()
+        lab.git(lab.tmp, "init", "-q", "own/clones/c")
+        os.symlink("/", lab.path("own/clones/c/node_modules"))
+        lab.git("own/clones/c", "add", "-A")
+        os.symlink("/", lab.path("own/clones/c/own"))
+        clone = named()
+        os.rename(lab.path("own/.git/index"), lab.path("own/.git/was"))
+        os.mkdir(lab.path("own/.git/index"))
+        unread = named()
+        return _problem(none == ([], "", False) and clone == (["clones/c/node_modules"], "", False)
+                        and unread == (["packages/shared", "shared/result", "clones/c/node_modules", "clones/c/own",
+                                        "packages/app/node_modules", "node_modules/tool", "shared/node_modules/tool"], "", False), none, clone, unread)
+
+    def a_target_in_another_case():
+        """On a file system that ignores case a link can spell the folder it leads to otherwise than the disk does. It leads
+        there all the same, and is named for the link out that is met there."""
+        lab.git(lab.tmp, "init", "-q", "cases")
+        for name in ("front/f.txt", "real/a/f.txt", "calm/f.txt", "pkgs/f.txt"):
+            lab.put("cases/" + name, b"one\n")
+        for name, to in {"real/a/node_modules": "/", "pkgs/a": "../REAL/A", "pkgs/b": "../Calm", "ways": "PKGS"}.items():
+            os.symlink(to, lab.path("cases", name))
+        lab.git("cases", "add", "-A")
+        top, stat_, lstat_ = os.path.realpath(lab.path("cases")), os.stat, os.lstat
+
+        def there(call):  # as if the disk took each name below the repository in any case
+            return lambda path, *a, **k: call(top + path[len(top):].lower() if isinstance(path, str) and path.startswith(top) else path, *a, **k)
+
+        os.stat, os.lstat = there(stat_), there(lstat_)
+        try:
+            named = links_out(os.path.join(top, "front"), 600, index=True)
+        finally:
+            os.stat, os.lstat = stat_, lstat_
+        return _problem(named == (["../ways", "../pkgs/a", "../real/a/node_modules"], "", False), named)
+
+    def a_link_that_cannot_be_resolved():
+        """A link whose way the system does not go to its end, for its length or its number of links, counts as one that leads
+        out; one that leads to nothing, or through many plain folders, does not."""
+        lab.git(lab.tmp, "init", "-q", "knots")
+        lab.put("knots/d/f.txt", b"one\n")
+        links = {"itself": "itself", "a": "b/x", "b": "a/x", "name": "d/" + "n" * 300, "name-2": "n" * 300 + "/../d", "gone": "d/none/f.txt",
+                 "file": "d/f.txt/x", "many": "d/../" * 700 + "d/f.txt", "c0": "d", **{"c%d" % i: "c%d" % (i - 1) for i in range(1, 45)}}
+        for name, to in links.items():
+            os.symlink(to, lab.path("knots", name))
+        got = {json.loads(line[11:]) for line in lab.cli("-C", lab.path("knots"), "links-out").stdout.decode().splitlines() if '"' in line}
+        ends = {name for name in links if name[0] == "c" and int(name[1:]) < 35}
+        return _problem({"itself", "a", "b", "name", "name-2"} <= got and not got & (ends | {"gone", "file", "many"}) and any(name[0] == "c" for name in got), got)
+
+    def a_name_a_file_system_takes_for_another():
+        """Text alone settles that a path stays inside only where each part of it below the top is plain ASCII without a ~: a
+        file system can take GIT~1, or a .git with a sign nobody sees in it, for .git. Any other is compared as a file."""
+        same, asked = os.path.samefile, []
+
+        def as_there(one, other):
+            asked.append(one)
+            return os.path.dirname(one) == os.path.dirname(other) and other.endswith("/.git") and os.path.basename(one) in odd or same(one, other)
+
+        top, odd = os.path.realpath(clean), ("GIT~1", ".g\u200cit", ".GIT")
+        os.path.samefile = as_there
+        try:
+            into = [_inside("%s/%s/config" % (top, name), top) for name in odd] + [_inside("%s/%s" % (top, name), top) for name in odd]
+            compared, stays = bool(asked), [_inside(os.path.join(top, name), top) for name in ("\u00e9/f.txt", "a~b/f.txt", "none/f.txt")]
+            asked.clear()
+            plain = _inside(top + "/d/plain.txt", top)
+        finally:
+            os.path.samefile = same
+        return _problem(not any(into) and compared and all(stays) and plain and not asked, into, compared, stays, plain, asked)
+
+    def cli_past_end():
+        """Line numbers past the end of their file, in the work tree and at a ref, under names a shell would read."""
+        lab.git(lab.tmp, "init", "-q", "ends")
+        odd, held = "a'$(mark-ext)'`mark-ext` \\ b.txt", {}
+        held.update({odd: b"1\n2\n3", "four.txt": b"1\n2\n3\n4\n", "empty": b"", "LINES": b"1\n", "\u00e9.txt": b"1\n"})
+        for name, data in held.items():
+            lab.put("ends/" + name, data)
+        at = lab.commit("ends", "all")
+        lab.put("ends/four.txt", b"1\n")
+        os.mkfifo(lab.path("ends/pipe"))
+        given = "".join("%s\n" % line for line in (
+            "1,3 " + odd, "   3, 4,0-2 " + odd, "", "4 four.txt", "1 empty", "1 LINES", "1,2 \u00e9.txt", "2 none.txt", "1 pipe", "x four.txt")).encode()
+        want = ('"%s": 4, 0 of 3 lines\n' % json.dumps(odd)[1:-1] + '"four.txt": 4 of %d line%s\n"empty": 1 of 0 lines\n"\u00e9.txt": 2 of 1 line\n'
+                '"none.txt": not counted\n"pipe": not counted\n"x four.txt": not understood\n').encode()
+        lab.before("ends")
+        tree, ref = (lab.cli("-C", lab.path("ends"), "past-end", *more, input=given, env={**lab.env, "PYTHONUTF8": "1"}) for more in ((), (at,)))
+        whole = lab.cli("-C", lab.path("ends"), "past-end", at, input=b"4 four.txt\n1 LINES\n")
+        lab.put("ends/d/four.txt", b"1\n2\n")
+        below = [lab.cli("-C", lab.path("ends/d"), "past-end", *more, input=b"3 four.txt\n").stdout for more in ((), (lab.commit("ends", "d"),))]
+        bad = [lab.cli("-C", lab.path("ends"), "past-end", *more, input=b"1 four.txt\n") for more in (("no-such-ref",), ("--help",), (at, "x"))]
+        return _problem(tree.stdout == want.replace(b"%d line%s", b"1 line") and ref.stdout == want.replace(b'"four.txt": 4 of %d line%s\n', b"")
+                        and (whole.returncode, whole.stdout) == (0, b"") and not tree.returncode and not ref.returncode and not lab.marks()
+                        and below == [b'"four.txt": 3 of 2 lines\n'] * 2
+                        and all(g.returncode == 125 and not g.stdout and g.stderr.startswith(b"git-read: ") for g in bad), tree, ref, whole, bad)
+
     def no_credential_in_a_reason():
         """git quotes the key or the value of a setting it cannot read. The reasons are the module's own, so they hold no
         credential; the messages of the git the command has become are git's."""
@@ -1698,7 +2475,10 @@ def _other_cases(lab):
         changes_with_the_work_tree_elsewhere, an_include_the_listing_misses, a_moved_work_tree_answers_as_plain_git,
         changes_under_a_filter, changes_of_a_mode,
         rules_never_fetched, module_by_path, cli_names, cli_hash_object, cli_refused, cli_accepted,
-        cli_becomes_git, cli_changes, no_credential_in_a_reason)]
+        cli_becomes_git, cli_changes, cli_links_out, links_of_a_repository_inside, a_link_that_leads_out_in_two_steps,
+        a_look_that_is_not_complete, a_look_that_runs_out_of_time, a_look_that_goes_on_by_the_index, a_link_before_an_install,
+        a_link_nobody_committed_before_an_install, a_target_in_another_case, a_link_that_cannot_be_resolved,
+        a_name_a_file_system_takes_for_another, cli_past_end, no_credential_in_a_reason)]
     return cases + [("filtered", "", filtered_paths),
                     ("two_codes_one_character", "no zh_TW locale here" if no_big5 else "", two_codes_one_character)]
 

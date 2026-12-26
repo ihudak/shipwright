@@ -5,6 +5,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.69.0] — 2026-12-26
+
+**The documentation profile and the backlog name a repository by its name and its `origin`.**
+
+**Update `docs-workflows` on every machine that works on one documentation repository, before its next feature release.** That release writes both files with entries that have no path. This one reads both forms, and until then an older version goes on working beside it. On a file that the next feature release wrote, an older version's `/docs-write`, `/docs-verify` and `/docs-capture` stop at every page that rests on code and name `/docs-audit --refresh`.
+
+Update `workflows-core` with it, then restart Claude Code. The scripts were run, no session was.
+
+### Security
+
+- `/document`, `/docs-write` and `/docs-verify` tell their agents which symbolic links lead out of the documentation repository.
+
+### Changed
+
+- **A run finds your clone by the `origin` on any machine, whatever your folders are called.** A clone whose address only ends like the recorded one, as two hosts can each have an `acme/sdk`, is told by the commit the last audit recorded, and so is a repository with no `origin`. Where that does not tell, the run asks.
+- The backlog records the `origin` of each code repository, without a login, so that it works without a profile, and marks the specs repository's own entry. Once this version has refreshed the backlog, a colleague is no longer asked where the clone of a decision record lies.
+- `/document` asks how to refresh the code clones only where a repository the work names is cloned here, in one dialog with the question on screenshots.
+- A command that a message asks you to run stands on a line of its own beneath the message.
+- `/document`'s plan names the build, lint and server commands your docs profile records, before any of them runs.
+
 ## [1.68.3] — 2026-12-26
 
 ### Security

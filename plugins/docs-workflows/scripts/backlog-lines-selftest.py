@@ -347,9 +347,9 @@ def case_audit_folder_without_origin(tmp):
     """A recorded folder whose entry holds no origin has nothing to compare: /docs-audit takes it without a question only
     under $REPOS_PATH. The schema states the rule, the command makes the place test and asks the question it has."""
     with open(PS_PATH, encoding="utf-8") as fh:
-        rule = [ln for ln in fh.read().split("\n") if ln.startswith("- `source_repos[].path` is an absolute path")]
+        rule = [ln for ln in fh.read().split("\n") if ln.startswith("- `source_repos[].path` is ")]
     _eq(len(rule), 1, "the schema's paragraph on path, once")
-    _true("**An entry that records no `origin` leaves nothing to compare.**" in rule[0], "the schema's rule")
+    _true("**An entry that records no `origin` leaves nothing to compare but that commit.**" in rule[0], "the schema's rule")
     with open(DA_PATH, encoding="utf-8") as fh:
         step = fh.read().split("\n5. **Resolve the source repositories.**", 1)[1].split("\n6. ", 1)[0]
     lead = [ln for ln in step.split("\n") if ln.startswith("   - **Where the profile records the key**")]
@@ -361,7 +361,7 @@ def case_audit_folder_without_origin(tmp):
     same = "test '<path>' -ef '<top>'"
     known = "where the entry records none, is `<top>` itself, as `%s` exits 0" % same
     _true(known in lead[0], "step 5 takes the repository of the run")
-    _true("where the entry records an `origin`, is a clone of it" in lead[0].split(known)[0], "and only after a recorded origin")
+    _true("where the entry records an `origin`, answers to it" in lead[0].split(known)[0], "and only after a recorded origin")
     held = "   - **A recorded `path` is held to a class before any command names it.**"
     _true(0 <= step.find(held) < step.find("   - **The clone test.**"), "the class test stands before every command that takes the path")
     _true("given `'abs-path'` and the path" in step[step.find(held):], "and names the class")
@@ -374,6 +374,260 @@ def case_audit_folder_without_origin(tmp):
     for path, code in ((top, 0), (os.path.join(tmp, "link"), 0), (other, 1), (os.path.join(tmp, "gone"), 1)):
         r = subprocess.run(["bash", "-c", same.replace("<path>", path).replace("<top>", top)])
         _eq(r.returncode, code, "%s against the run's repository" % os.path.basename(path))
+
+
+def _clone_order(text, *steps):
+    """Each of `steps` stands in `text`, in that order."""
+    at = 0
+    for step in steps:
+        found = text.find(step, at)
+        _true(found >= 0, "in its place: " + step)
+        at = found + len(step)
+
+
+def case_clone_by_origin_or_name(tmp):
+    """A repository of the docs profile or the backlog is found by the path recorded, where there is one, else by its
+    origin, else, with no origin, as the one clone that has its name and none; and what the file is written with says
+    both. case_right_clone_or_a_question runs the commands that find it."""
+    def read(path):
+        with open(path, encoding="utf-8") as fh:
+            return fh.read()
+    schema, rules, audit, fmt = map(read, (PS_PATH, BR_PATH, DA_PATH, BF_PATH))
+    rule = [ln for ln in schema.split("\n") if ln.startswith("- `source_repos[].path` is ")]
+    _eq(len(rule), 1, "the schema's paragraph on path, once")
+    _clone_order(rule[0], "resolves an entry in this order", "`path`, where the entry records one", "else the entry's `origin`",
+                 "against `<top>`", "no clone stands at a `path` it records, its `name`**", "and the commit recorded for it",
+                 "else ask the operator", "**A name alone proves nothing", "or no commit is recorded", "the run asks")
+    _true("`inside`, and holds that commit, where one is recorded, or is the documentation repository" in rule[0], "a path too")
+    with open(os.path.join(HERE, os.pardir, "references", "docs-workflow", "repo-resolution.md"), encoding="utf-8") as fh:
+        _true("It takes a clone whose whole address is the recorded one, else one that holds the commit" in fh.read(), "the order of two")
+    step = [ln for ln in rules.split("\n") if ln.startswith("4. **A code entry**")]
+    _eq(len(step), 1, "backlog-run's step on a code entry, once")
+    _clone_order(step[0], "where it records one, passes `abs-path`", "the `sources[]` entry's own", "`path`, where it records one",
+                 "holds the commit the entry records as `ref`", "else that `origin`", "and to that same rule",
+                 "has the name `repo`, no `origin` and that commit", "else ask,")
+    _true("one that says `specs: true`" in rules, "backlog-run knows the specs repository's entry by its mark")
+    lead = [ln for ln in audit.split("\n") if ln.startswith("   - **Where the profile records the key**")]
+    _clone_order(lead[0], "`path`, where it records one", "holds that commit", "else `origin`", "and to that same rule",
+                 "that has its `name`, no `origin` and that commit", "else ask.")
+    told = audit.split("\n   - **The commit the backlog records tells one clone from another.**", 1)
+    _true(len(told) == 2 and told[1].find("\n   - **Where the profile records the key**") > 0, "step 5 reads the commit first")
+    for word in ("lacks the commit the backlog records", "and no commit either, which would tell whether the clone of its name"):
+        _true(word in told[1], "the question says " + word)
+    for form in ("`{ repo, path, origin, ref, scanned_at }`", "path: <specs path>, specs: true, ref:",
+                 "one `{name, path, origin}` entry per repository", "one `{name, path, origin}` entry, each value quoted, for"):
+        _true(form in audit, "/docs-audit writes " + form)
+    _true("**`specs: true`** marks the specs repository's own entry, and stands on no other. It gives no `origin`" in fmt, "the mark")
+
+    short = [ln for ln in schema.split("\n") if ln.startswith("- `source_repos[].origin` is optional")][0]
+    _true("**It can read `file:///<owner>/<repo>`**" in short, "the schema says what an origin that is a folder reads")
+    # What is written of an origin holds no login, and is compared as the whole value is.
+    form = re.search(r"\*\*And no login\*\*.*?`(python3 -I -X utf8 -c '[^']+' '<value>')` prints a value so", short).group(1)
+    slug = re.search(r"remote get-url origin 2>/dev/null \| (sed -E -n '[^']+')`", rule[0]).group(1)
+
+    def asked(command, text=""):
+        return subprocess.run(["bash", "-c", command], input=text + "\n", capture_output=True, encoding="utf-8").stdout.strip()
+    for value, want in (("ssh://jane.doe@gerrit.corp:29418/bank/api", "ssh://gerrit.corp:29418/bank/api"),
+                        ("jane@git.corp:bank/api.git", "git.corp:bank/api.git"), ("git@github.com:bank/api.git",) * 2,
+                        ("ssh://git@host:22/bank/api.git",) * 2, ("https://github.com/bank/api",) * 2, ("server:api.git",) * 2,
+                        ("git.corp:me@x/api",) * 2, ("/srv/me@x/bank/api",) * 2, ("github@h:a/b", "h:a/b")):
+        _eq(asked(form.replace("<value>", value)), want, "what is written of " + value)
+        _eq(asked(slug, want), asked(slug, value), "and it has the slug of " + value)
+
+
+# case_right_clone_or_a_question's repositories: the name in the files, Jane's clone and its origin, Ben's and its, and
+# whether Ben's is the same repository, a copy. Ben has no clone of lone; his tools is another repository, his own, and
+# so are his src/lib, beside the copy he has of Jane's, his near, and his twin, beside his src/z-twin, which is Jane's.
+CLONES = (
+    ("shop-api", "bank/shop-api", "git@github.com:bank/shop-api.git", "src/api", "HTTPS://GitHub.COM/bank/shop-api", True),
+    ("tools", "bank/tools", None, "src/tools", None, False),
+    ("kit", "bank/kit", None, "src/kit", None, True),
+    ("lib", "bank/lib", None, "oss/lib", None, True),
+    ("ledger", "bank/ledger", "file:///home/jane/git/bank/ledger.git", "src/books", "/srv/git/bank/ledger.git", True),
+    ("sdk", "bank/sdk", "git@github.com:acme/sdk.git", "src/x-sdk-public", "https://github.com/acme/sdk", True),
+    ("sdk-int", "bank/sdk-int", "git@git.corp:acme/sdk.git", "src/a-sdk-corp", "https://git.corp/acme/sdk", True),
+    ("bank-app", "bank/app", "git@gitlab.com:bank/mobile/app.git", "src/app-of-bank", "https://gitlab.com/bank/mobile/app.git", True),
+    ("shop-app", "shop/app", "git@gitlab.com:shop/mobile/app.git", "src/app-of-shop", "https://gitlab.com/shop/mobile/app.git", True),
+    ("old", "bank/old", "git@github.com:bank/old.git", "src/new", "https://github.com/bank/new", True),
+    ("forked", "bank/forked", "git@github.com:bank/forked.git", "src/forked", "https://github.com/ben/forked", True),
+    ("lone", "bank/lone", "git@github.com:bank/lone.git", None, None, True),
+    ("pay", "elsewhere/pay", "git@github.com:bank/pay.git", "src/pay", "https://github.com/bank/pay", True),
+    ("near", "bank/near", "git@github.com:acme/near.git", "src/near", "https://git.corp/acme/near", False),
+    ("twin", "bank/twin", "git@github.com:acme/twin.git", "src/twin", "https://git.corp/acme/twin", False),
+    ("behind", "bank/behind", "git@github.com:bank/behind.git", "src/behind", "https://github.com/bank/behind", True),
+    ("cased", "bank/cased", "git@github.com:Acme/Cased.git", "src/cased", "https://github.com/acme/cased", True),
+    ("alias", "bank/alias", "git@github.com:bank/alias.git", "src/alias", "git@github-work:bank/alias.git", True),
+    ("alias-old", "bank/alias-old", "git@github.com:bank/alias-old.git", "src/alias-old", "git@github-work:bank/alias-old.git", True))
+BEHIND = ("behind", "cased", "alias-old")  # Ben's copy lacks Jane's newest commit
+
+
+def case_right_clone_or_a_question(tmp):
+    """Each repository of a docs profile and a backlog that one of two people wrote, in any of the three forms the files
+    have had, is found by the other as the right clone, or asked about, and never as another one. A name anybody can give
+    a folder, and an address whose last two names another host has too, are told by the commit the backlog records. The
+    programs are the texts' own; the order their answers are taken in is the texts', written out here."""
+    import itertools
+    import shutil
+
+    def read(*path):
+        with open(os.path.join(HERE, os.pardir, "references", *path), encoding="utf-8") as fh:
+            return fh.read()
+    schema, where = read("docs-profiles", "docs-profile-schema.md"), read("docs-workflow", "repo-resolution.md")
+    rule = [ln for ln in schema.split("\n") if ln.startswith("- `source_repos[].path` is ")][0]
+    listing, place = (re.search(r"(?s)\*\*%s\*\*.*?```bash\n(.*?)\n```" % name, where).group(1)
+                      for name in ("The listing", "The place test"))
+    slug = re.search(r"`(git [^`]*remote get-url origin 2>/dev/null \| sed [^`]*)`", rule).group(1)
+    test = re.search(r"(?m)^ *(r=\$\(git -C '<top>' remote .*)$", read("docs-iteration", "backlog-run.md")).group(1)
+    proof = re.search(r"`(python3 [^`]*git-read\.py\" -C '<dir>' cat-file -e '<ref>\^\{commit\}' 2>/dev/null)`", rule)
+    pairs = re.search(r"(?s)\*\*The whole address, or the commit\.\*\*.*?```bash\n *(python3 -I -X utf8 -c '[^']+') '<origin>'", schema)
+    known = {}
+
+    def said(command, d="", ref="", repos=""):
+        if (command, d, ref, repos) not in known:
+            for old, new in (("<dir>", d), ("<top>", d), ("<path>", d), ("<ref>", ref)):
+                command_now = (command if old == "<dir>" else command_now).replace(old, new)
+            r = subprocess.run(["bash", "-c", command_now.replace("git -C", "git -c safe.bareRepository=explicit -C")],
+                               capture_output=True, encoding="utf-8", env=dict(os.environ, REPOS_PATH=repos,
+                                                                              CLAUDE_PLUGIN_ROOT=os.path.dirname(HERE)))
+            known[command, d, ref, repos] = r.returncode, r.stdout.rstrip("\n")
+        return known[command, d, ref, repos]
+
+    def holds(d, ref):  # where the texts name no such test, nothing keeps a wrong clone out; git answers as it does, below
+        return proof is None or bool(ref) and said("git -C '<dir>' cat-file -e '<ref>^{commit}' 2>/dev/null", d, ref)[0] == 0
+    homes = {who: os.path.join(tmp, "home", who) for who in ("jane", "ben")}
+
+    def make(d, what, origin, copy=None):
+        os.makedirs(os.path.dirname(d), exist_ok=True)
+        if copy:
+            shutil.copytree(copy, d)
+        else:
+            os.mkdir(d)
+            _fx(d, "init", "-q")
+            with open(os.path.join(d, "ID"), "w", encoding="utf-8") as fh:
+                fh.write(what)
+            _fx(d, "add", "ID")
+            _fx(d, "commit", "-q", "-m", what)
+        if origin:
+            _fx(d, "remote", "set-url" if copy and _fx(d, "remote") else "add", "origin", origin)
+    for name, jane, origin, ben, address, same in CLONES:
+        make(os.path.join(homes["jane"], jane), name, origin)
+        if name == "twin":
+            make(os.path.join(homes["ben"], "src/z-twin"), name, "https://github.com/acme/twin", os.path.join(homes["jane"], jane))
+        if ben:
+            make(os.path.join(homes["ben"], ben), name if same else "another", address,
+                 os.path.join(homes["jane"], jane) if same else None)
+        if name in BEHIND:
+            _fx(os.path.join(homes["jane"], jane), "commit", "-q", "--allow-empty", "-m", "newer")
+    make(os.path.join(homes["ben"], "src/lib"), "another", None)
+    tops = {"jane": os.path.join(homes["jane"], "bank/portal"), "ben": os.path.join(homes["ben"], "src/docs")}
+    for top in tops.values():
+        make(top, "portal", "git@github.com:bank/portal.git")
+    repos = {"jane": ":".join(os.path.join(homes["jane"], d) for d in ("bank", "shop")), "ben": "%s:%s" % tuple(
+        os.path.join(homes["ben"], d) for d in ("src", "oss"))}
+
+    urls = {o for c in CLONES for o in (c[2], c[4]) if o} | {"file:///bank/ledger"}
+    address = {o: subprocess.run(["bash", "-c", slug.split("| ", 1)[1]], input=o + "\n", capture_output=True,
+                                 encoding="utf-8").stdout.strip() for o in urls}
+    around = {who: [tops[who]] + [d for d in json.loads(said(listing, repos=repos[who])[1])["clones"] if d != tops[who]] for who in tops}
+
+    def like(url, d):  # an address in any case of its letters: which clones could be it, never which one is
+        return bool(address[url]) and said(slug, d)[1].lower() == address[url].lower()
+    asked_of = [(o, d) for who in tops for d in [*around[who], os.path.join(homes["jane"], "elsewhere/pay")] for o in sorted(urls) if like(o, d)]
+    told = "" if pairs is None else subprocess.run(["bash", "-c", " ".join([pairs.group(1)] + [
+        "'%s'" % x for pair in asked_of for x in pair])], capture_output=True, encoding="utf-8").stdout
+    whole = dict(zip(asked_of, told.split()))
+    _true(pairs is None or len(told.split()) == len(asked_of), "a word for each pair")
+
+    def found(who, name, path, origin, ref, audit):
+        """The clone one entry resolves to for `who`, or None where the run asks."""
+        clones = around[who]
+        named = [d for d in clones if name in (os.path.basename(d), "-".join(d.split("/")[-2:]))]
+        here = path is not None and path.startswith(homes[who] + "/") and os.path.exists(os.path.join(path, ".git"))
+
+        def is_whole(d):  # where the texts name no such program, an address that ends alike is taken for the whole
+            return pairs is None or whole[origin, d] == "whole"
+        if here and (like(origin, path) and (is_whole(path) or holds(path, ref)) if origin else (not ref or holds(path, ref)) and (
+                not audit or path == tops[who] or said(place, path, repos=repos[who])[1] == "inside")):
+            return path
+        if origin:
+            same = [d for d in clones if like(origin, d)]
+            same = [d for d in same if is_whole(d)] or [d for d in same if holds(d, ref)]
+            return ([d for d in same if d == tops[who]] + [d for d in same if d in named] + same + [None])[0]
+        got = [d for d in named if said(test, d)[1] == "origin test 1" and holds(d, ref)] if not here else []
+        return got[0] if len(got) == 1 else None
+    mine, own = (os.path.join(homes[who], d) for who, d in (("ben", "src/kit"), ("ben", "src/tools")))
+    ref = _fx(os.path.join(homes["jane"], "bank/kit"), "rev-parse", "HEAD").strip()
+    _eq([proof and said(proof.group(1), d, ref)[0] == 0 for d in (mine, own)], [holds(mine, ref), holds(own, ref)],
+        "the texts' own test of a commit, as git answers it")
+    asked, wrong, count = {}, {}, 0
+    # With no commit recorded stands for the first audit after /docs-init, which wrote the profile and no backlog.
+    for writer, form, profile, recorded, reader in itertools.product(
+            ("jane", "ben"), ("path", "both", "name"), (True, False), (True, False), ("jane", "ben")):
+        for name, jane, origin, ben, other, same in CLONES if profile or recorded else ():
+            mine = writer == "ben" and ben and same  # what Ben has no clone of stays as Jane wrote it
+            d, url = (os.path.join(homes["ben"], ben), other) if mine else (os.path.join(homes["jane"], jane), origin)
+            if form == "name" and name == "ledger":
+                url = "file:///bank/ledger"
+            path, ref = None if form == "name" else d, _fx(d, "rev-parse", "HEAD").strip() if recorded else None
+            held = url if profile or form != "path" else None  # an older release's backlog records none
+            for audit in (True, False) if profile and recorded else (profile,):
+                got, count = found(reader, name, path, held, ref, audit), count + 1
+                at = (form, "profile" if profile else "backlog alone", "a commit" if recorded else "none", writer, reader)
+                if got is None:
+                    asked.setdefault(at, set()).add(name)
+                    continue
+                with open(os.path.join(got, "ID"), encoding="utf-8") as fh:
+                    if fh.read() != name:
+                        wrong.setdefault(at, set()).add(name)
+    _eq(({at: sorted(names) for at, names in wrong.items()}, count), ({}, 48 * len(CLONES)), "the wrong clones taken")
+    # Who is asked about what, and nobody about anything else: a fork, a new address, no clone, a clone outside $REPOS_PATH
+    # with no path to it, a folder of one's own that has the name, another host's, and, where the clone is behind, an alias
+    # of the host. Before the first audit, the alias, each name with no origin and an origin that is a folder. Where an
+    # older backlog stands alone, whatever has an origin that it does not record.
+    held = {name for name, _, origin, *_ in CLONES if origin}
+    for at in itertools.product(("path", "both", "name"), ("profile", "backlog alone"), ("a commit", "none"), homes, homes):
+        form, source, commit, writer, reader = at
+        want = {("jane", "ben"): {"old", "forked", "lone", "tools", "near", "alias-old"}, ("ben", "jane"): {"old", "forked", "pay"},
+                ("ben", "ben"): {"lone", "tools", "near"}}.get((writer, reader), set())
+        want |= {"pay"} if form == "name" and reader == "jane" else set()
+        if source == "backlog alone" and form == "path":  # what stays as Jane wrote it has her own path
+            want |= held - ({"lone", "near", "twin"} if writer == "ben" else set()) if writer != reader else {
+                "twin"} if writer == "ben" else set()
+        if commit == "none" and (form == "name" or writer != reader):
+            want |= {"kit", "lib", "ledger"} | ({"tools"} if form == "name" or writer == "jane" else set())
+            want |= {"alias", "alias-old"} if writer != reader else set()
+        if (source, commit) != ("backlog alone", "none"):
+            _eq(sorted(asked.get(at, ())), sorted(want), "asked: %s" % (at,))
+
+
+def case_whole_address(tmp):
+    """The schema's program says whole of a recorded origin and a clone only where host and path are the clone's own, however
+    each is reached, and end of any other, prints nothing of either, and takes every pair in one call."""
+    with open(PS_PATH, encoding="utf-8") as fh:
+        program = re.search(r"(?s)\*\*The whole address, or the commit\.\*\*.*?```bash\n *(python3 -I -X utf8 -c '[^']+') '<origin>'",
+                            fh.read()).group(1)
+    pairs, own = [], {}
+    for origin, rows in (
+            ("https://github.com/acme/api", (("git@github.com:acme/api.git", "whole"), ("ssh://git@github.com:22/acme/api/", "whole"),
+                                             ("HTTPS://GitHub.COM/acme/api.git", "whole"), ("git@github.com:Acme/API.git", "whole"),
+                                             ("https://u:%s@github.com/acme/api?x=1" % "t0", "whole"), ("git@git.corp:acme/api.git", "end"),
+                                             ("git@github.com:other/acme/api.git", "end"), ("git@github-work:acme/api.git", "end"),
+                                             ("file:///acme/api", "end"), ("https://github.com/acme/api?t=a@b", "end"), ("", "end"))),
+            ("ssh://jane@git.corp:7999/Pay/scm.git", (("https://git.corp/Pay/scm", "whole"), ("git.corp:Pay/scm", "whole"),
+                                                      ("https://git.corp/pay/scm", "end"), ("https://git.corp/scm/Pay/scm", "end"))),
+            ("file:///home/jane/git/bank/api.git", (("file:///home/jane/git/bank/api.git", "whole"), ("file:///bank/api", "end"),
+                                                    ("/home/jane/git/bank/api.git", "end"))),
+            (None, (("https://github.com/acme/api", "end"), ("", "end")))):
+        own[origin] = os.path.join(tmp, "it's %d" % len(own))
+        os.mkdir(own[origin])
+        _fx(own[origin], "init", "-q")
+        if origin:
+            _fx(own[origin], "remote", "add", "origin", origin)
+        pairs += [(value, own[origin], word) for value, word in rows]
+    pairs.append(("https://github.com/acme/api", os.path.join(tmp, "gone"), "end"))
+    r = subprocess.run(["bash", "-c", " ".join([program] + ["'%s'" % x.replace("'", "'\\''") for v, d, _ in pairs for x in (v, d)])],
+                       capture_output=True, encoding="utf-8")
+    _eq((r.returncode, r.stderr, r.stdout.split("\n")[:-1]), (0, "", [word for *_, word in pairs]), "a word for each pair, in their order")
 
 
 def case_quoted_scalars_in(tmp):
@@ -14914,7 +15168,9 @@ def case_utf8_restart(tmp):
 
 
 CASES = (case_bf_sample_in_shape, case_crlf_ok, case_byte_order_mark, case_unprotected_named, case_formatter_form_told,
-         case_formatter_stops_pinned, case_audit_folder_without_origin, case_quoted_scalars_in, case_block_scalar_out,
+         case_formatter_stops_pinned, case_audit_folder_without_origin,
+         case_clone_by_origin_or_name, case_right_clone_or_a_question, case_whole_address,
+         case_quoted_scalars_in, case_block_scalar_out,
          case_quoted_multiline_out, case_flow_question_out,
          case_flow_items_out, case_top_key_twice_out, case_flow_multiline_out, case_continuation_out, case_nested_continuation_out,
          case_anchor_alias_tag_tab_out, case_control_out, case_encoding_out, case_key_out, case_second_id_out,
