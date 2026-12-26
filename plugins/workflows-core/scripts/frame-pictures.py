@@ -162,6 +162,16 @@ class Specs:
             spelled.update((p, q) for p, q in other.items() if not any((h + "/").startswith(p + "/") for h in held))
         return [spelled.get(p, p) for p in paths]
 
+    def row(self, found, path):
+        """A picture's row in what rows() found, or None: the one of its own name, or of the other spelling, unless this disk has
+        another file under that, whose row it is then."""
+        folder, name = os.path.split(path)
+        alike = found.get(_row(name), {})
+        if name in alike:
+            return alike[name]
+        at = {n: os.path.join(self.root, folder, n) for n in alike}
+        return next((row for n, row in alike.items() if not os.path.lexists(at[n]) or _one(at[n], os.path.join(self.root, path))), None)
+
     def tree(self, commit):
         """{path: blob id} of the files directly in the sets at a commit, links left out; {} where it cannot be read."""
         r = self.answer("ls-tree", "-z", commit, "--", *("./%s/" % s for s in self.sets))
@@ -221,15 +231,24 @@ def _row(path):
     return unicodedata.normalize("NFC", os.path.basename(path))
 
 
+def _one(a, b):
+    """Whether two paths are one file on this disk: a Mac's finds a name under either spelling of its accents, another holds two."""
+    try:
+        return os.path.samestat(os.lstat(a), os.lstat(b))
+    except OSError:
+        return False
+
+
 def rows(text):
-    """{a frame's name, as _row has it: the rest of its row} of an index, blanks folded, so that a table set out again reads the
-    same, and an absolute path in Linked from read as the dash each writer now puts there (grounding-format section 6.2)."""
+    """{a frame's name, as _row has it: {the name as its row spells it: the rest of that row}} of an index, blanks folded, so that a
+    table set out again reads the same, and an absolute path in Linked from read as the dash each writer now puts there
+    (grounding-format section 6.2)."""
     found = {}
     for line in text.splitlines():
         m = re.match(r"\s*\|\s*(?:`(.+?)`|((?:\\.|[^|`\\])+?))\s*\|(.*)$", line)  # a hand-written name can have no backticks
         if m:
             name = (m.group(1) or m.group(2)).replace("\\|", "|").replace("<br>", "\n")
-            found.setdefault(_row(name), OLD_LINK.sub("— |", " ".join(m.group(3).split())))
+            found.setdefault(_row(name), {}).setdefault(name, OLD_LINK.sub("— |", " ".join(m.group(3).split())))
     return found
 
 
@@ -270,8 +289,8 @@ def replaced(specs):
         blob = specs.answer("cat-file", "blob", then[index])
         now = described(specs, folder)
         before = rows(blob.stdout.decode("utf-8", "surrogateescape")) if blob.returncode == 0 else {}
-        files = [p for p in specs.pictures(folder)[0] if p in specs.head and _row(p) in now]
-        files = [p for p in files if now[_row(p)] == before.get(_row(p))]
+        files = [p for p in specs.pictures(folder)[0] if p in specs.head and specs.row(now, p) is not None]
+        files = [p for p in files if specs.row(now, p) == specs.row(before, p)]
         specs.learn(files)
         for path in files:
             name = os.path.basename(path)
@@ -279,7 +298,7 @@ def replaced(specs):
                 at = os.path.join(specs.root, path)
                 if os.lstat(at).st_size <= LIMIT and is_image(at):
                     out.append({"set": folder, "frame": name})
-            elif then.get(path, specs.ids[path]) != specs.ids[path] and UNREAD not in now[_row(path)]:
+            elif then.get(path, specs.ids[path]) != specs.ids[path] and UNREAD not in specs.row(now, path):
                 again.append({"set": folder, "frame": name})
     return out, again
 
@@ -336,7 +355,7 @@ def declare(specs, ref, out):
         gone += sorted(p for p in specs.head if os.path.dirname(p) == folder and is_frame(p) and p in specs.changed
                        and (p in held or p not in fork) and not os.path.lexists(os.path.join(specs.root, p)))
         said = described(specs, folder)
-        none = {p for p in files if UNREAD + "not_an_image" in said.get(_row(p), "") or not is_image(os.path.join(specs.root, p))}
+        none = {p for p in files if UNREAD + "not_an_image" in (specs.row(said, p) or "") or not is_image(os.path.join(specs.root, p))}
         no_image |= none
         each.append((folder, len(files) - len(none), [p for p in files if carried(p)]))
     hidden = ignored(specs, [p for _, _, wanted in each for p in wanted])
@@ -563,6 +582,36 @@ def selftest():
         check("two signs in git too, as a commit made on Linux can have them: nothing is offered", said("declare")[0]["offer"], False)
         w.put(place + "/" + one, "three")
         check("and one exported again is replaced", said("replaced"), [{"set": folder, "frame": first}])
+
+        # where the disk holds two files under the two spellings, as Linux does and a Mac never, they are two pictures
+        for old, new in (("NFC", "NFD"), ("NFD", "NFC")):
+            one, two = (unicodedata.normalize(form, "\u00dcbersicht.png") for form in (old, new))
+            w = World(tmp, "twins-" + old)
+            w.git("-C", w.top, "config", "core.precomposeunicode", "false")
+            w.put(SET + "/" + one, "one")
+            w.index({one: "A."})
+            w.commit("merged")
+            if os.path.exists(os.path.join(w.root, SET, two)):
+                break
+            os.rename(os.path.join(w.root, SET, one), os.path.join(w.root, SET, two))
+            got, names = w.run("declare")
+            check("one spelled %s, and another in its place: the old one is gone, the new one offered" % old, (got["gone"], names), ([SET + "/" + one], [two]))
+            w.put(SET + "/" + one, "one")
+            got, names = w.run("declare")
+            check("one spelled %s, and another beside it, which alone is offered" % old, (got["gone"], names), ([], [two]))
+            w.index({one: "A.", two: "B."})
+            w.commit("both")
+            w.put(SET + "/" + two, "three")
+            check("the second one exported again", w.run("replaced"), [{"set": SET, "frame": two}])
+            w.index({one: "A.", two: "B, described again."})
+            check("and described again: each has a row of its own", w.run("replaced"), [])
+            os.remove(os.path.join(w.root, SET, one))
+            check("and where the first one is gone and its row is not", w.run("replaced"), [])
+            w.put(SET + "/" + one, "one")
+            w.index({one: "A."})
+            w.commit("the second one with no row")
+            w.put(SET + "/" + two, "four")
+            check("a second one that has no row does not take the first one's", w.run("replaced"), [])
 
         # a row a person corrected, a new export, and their words put back in the pull request that carried it
         w = World(tmp, "words")

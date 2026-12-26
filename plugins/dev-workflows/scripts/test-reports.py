@@ -64,6 +64,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import threading
 import time
 from xml.parsers import expat
@@ -136,6 +137,25 @@ def of_maven(path):
     return os.path.basename(os.path.dirname(path)) == REPORTS_IN["target"]
 
 
+def _one(a, b):
+    """Whether two paths are one file on this disk: a Mac's finds a name under either spelling of its accents, another holds two."""
+    with contextlib.suppress(OSError):
+        return os.path.samestat(os.lstat(a), os.lstat(b))
+    return False
+
+
+def _spellings(root, path):
+    """<path>, below <root>, as it stands, then in each other spelling of its accents under which this disk finds the very same
+    file: git on macOS writes a name composed into a tree, and the disk can hold it decomposed. Of a path that is not there, the
+    part that is."""
+    head, tail = path, ""
+    while head and not _one(os.path.join(root, head), os.path.join(root, head)):
+        head, _, last = head.rpartition("/")
+        tail = "/" + last + tail
+    forms = dict.fromkeys(unicodedata.normalize(form, head) for form in ("NFC", "NFD"))
+    return [path] + [f + tail for f in forms if f != head and _one(os.path.join(root, f), os.path.join(root, head))]
+
+
 def held_by_git(folders):
     """{folder: why nothing in it may be moved} of those where git tracks a file, or cannot be asked."""
     roots, why = {}, {}
@@ -159,8 +179,8 @@ def held_by_git(folders):
         for folder in inside:
             try:
                 inert = inert or gr.inert(root)
-                r = gr.run(inert, "ls-files", "-z", "--", os.path.relpath(folder, root) + "/",
-                           settings=("--literal-pathspecs",), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                r = gr.run(inert, "ls-files", "-z", "--", *(at + "/" for at in _spellings(root, os.path.relpath(folder, root))),
+                           settings=("--literal-pathspecs", "-c", "core.precomposeunicode=false"), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
                 if r.returncode or r.stdout:
                     why[folder] = unsaid if r.returncode else "git tracks a file there"
             except Exception:
@@ -655,6 +675,18 @@ def selftest():
         os.symlink(os.path.join(top, "aside"), os.path.join(tree, "h/build/test-results", ASIDE))
         git("init", "-q")
         git("add", "-f", b + "/TEST-x.xml", "e/build/test-results/" + ASIDE)
+        for held, other in (("NFC", "NFD"), ("NFD", "NFC")):  # on macOS the disk and git can spell a folder's accents in two ways
+            there, here = (unicodedata.normalize(form, "gr\u00f6sse-%s/build/test-results/test" % held) for form in (held, other))
+            put(tree, there + "/TEST-x.xml", suite(case("x")))
+            git("add", "-f", there + "/TEST-x.xml")
+            nfc, real = (lambda path: unicodedata.normalize("NFC", path)), globals()["_one"]
+            globals()["_one"] = lambda a, b: nfc(a) == nfc(b)
+            said = held_by_git([os.path.join(tree, at) for at in (there, here)])
+            globals()["_one"] = real
+            check("a tracked report is found in either spelling, held as " + held, list(said.values()) == ["git tracks a file there"] * 2, said)
+            if not os.path.exists(os.path.join(tree, here)):  # on another disk they are two folders
+                check("a folder of the other spelling is another, held as " + held, held_by_git([os.path.join(tree, here)]) == {})
+            git("rm", "-q", "-f", there + "/TEST-x.xml")
         put(tree, "sub/.git", "gitdir: nowhere")
         subprocess.run(["git", "init", "-q", os.path.join(tree, "bad")], check=True, stdout=subprocess.DEVNULL)
         put(tree, "bad/.git/index", "no index")

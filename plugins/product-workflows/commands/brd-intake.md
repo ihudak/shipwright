@@ -45,9 +45,9 @@ Usage: `/brd-intake <BRD-KEY> @<brd-file> [--budget <N>] [--sort-existing <dir>]
 
 2. **`@<brd-file>` (mandatory).** The customer's source file argument. If absent, **stop**:
    `BRD_INTAKE_NEEDS_SOURCE: /brd-intake needs the customer's source as an @-argument — re-run '/product-workflows:brd-intake <KEY> @<path-to-brd>'.`
-   **A quoted source is one token**, whether the quotes stand around the path or around the `@` too: read it with them dropped. Expand a leading `~/` in the source, quoted or not, make its path absolute as text, no link resolved. **On a path that holds a line break, stop** as below, handing it to nothing. Hand any other, with its own directory, to the link test of `${CLAUDE_PLUGIN_ROOT}/references/linked-sources.md` §3. Step 3 reads its exit 3. On any other exit but 0, **stop**, the bracketed part printed only where a word is left over that is neither the key, a flag nor a flag's value:
+   **A quoted source is one token**, whether the quotes stand around the path or around the `@` too: read it with them dropped. Expand a leading `~/` in the source, quoted or not, make its path absolute as text, no link resolved, and hand it, alone in a list, to the link test of `${CLAUDE_PLUGIN_ROOT}/references/linked-sources.md` §3. Step 3 reads its answer `link`. On `none`, **stop**, the bracketed part printed only where a word is left over that is neither the key, a flag nor a flag's value:
    `BRD_INTAKE_NEEDS_SOURCE: no file this run can read at <the resolved source>. [<the words left over> named nothing: a path that holds a space goes in quotes, @"<path>". ]Re-run '/product-workflows:brd-intake <KEY> @<path-to-brd>'.`
-   **No command is built from the name of a file this run is handed** — the document, a file it links, a copy of either, the `--sort-existing` package and what it holds — in any phase, and none holds its text, save on stdin as `workflows-core:run-folder` §1 passes a text. Where the run opens one, it uses the Read tool. A program takes such a path on its stdin, as `linked-sources.md` §3 says; one that takes it as an argument, as `${CLAUDE_PLUGIN_ROOT}/references/idea-format.md`'s programs do, takes it single-quoted as `workflows-core:read-only-repos` §0 quotes a path.
+   **No command is built from the name of a file this run is handed** — the document, a file it links, a copy of either, the `--sort-existing` package and what it holds — in any phase, and none holds its text, save on stdin as `workflows-core:run-folder` §1 passes a text. Where the run opens one, it uses the Read tool. A program takes such a path from a list, as `linked-sources.md` §3 says; one that takes it as an argument, as `${CLAUDE_PLUGIN_ROOT}/references/idea-format.md`'s programs do, takes it single-quoted as `workflows-core:read-only-repos` §0 quotes a path.
 3. **Reject a PDF — do not convert it.** If the resolved source does not end in `.md`/`.markdown`
    (a PDF, a Word document, a slide deck, any non-markdown source), **stop**:
    `BRD_INTAKE_NEEDS_MARKDOWN: the source must be markdown — convert it first, and check the conversion. It becomes the immutable record every [BR#n] anchors into.`
@@ -63,7 +63,7 @@ Usage: `/brd-intake <BRD-KEY> @<brd-file> [--budget <N>] [--sort-existing <dir>]
    **A source that is a symbolic link is refused here too**, before anything
    is written: Phase 2's copy program reads no link (`${CLAUDE_PLUGIN_ROOT}/references/idea-format.md`,
    *The source root*), and a document read through one would be whatever file it points at. Where
-   step 2's link test exited 3, **stop**:
+   step 2's link test answered `link`, **stop**:
    `BRD_INTAKE_SOURCE_NOT_A_FILE: the source is a symbolic link — this command captures a customer's document only as the file it is. Check that the file it points to is the customer's document, and re-run '/product-workflows:brd-intake <BRD-KEY> @<that file>'.`
 4. **Optional flags.** `--sort-existing <dir>` — if present, validate `<dir>` exists and carry it
    forward to Phase 6. `--docs <path>` — points documentation grounding at that root for this run instead of `${DOCS_PATH:-/workspace/docs}`; **strip the flag and its value together** before any remaining-argument classification, or the path is read as part of the address. Declared for every consumer by `workflows-core:docs-grounding` *Procedure* step 1 (*Flags first*), which resolves it; this command only has to recognise it and pass the invocation through. `--no-docs` — boolean; turns documentation grounding off for this run,
@@ -316,13 +316,11 @@ of every write and every dispatch.
 it.** Such a file becomes part of a record no command edits, and goes to the customer as it stands, so
 now is the one time to take the path out. Look for it in two places:
 - a home folder's path, or a `file:` address a link holds, in the document and in each markdown file the walk
-  reached. Hand the scanner their absolute paths, the document's first, one to a line, on its stdin as
+  reached. Hand the scanner their absolute paths, the document's first, in a list as
   `linked-sources.md` §3 says:
 
   ```
-  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" home-paths <<'PATHS_EOF'
-  <absolute path>
-  PATHS_EOF
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" home-paths --list "<lists>/<n>.json"
   ```
 
   It prints `groups`, each a `file`, the `token` it found and the `lines` it stands on. It reads this machine's
@@ -333,16 +331,13 @@ now is the one time to take the path out. Look for it in two places:
 - a link whose target as written is an absolute path that can be a machine's: a conversion told to write its pictures to
   a full path leaves one. It is one that the walk resolved to a file; one that opens with a drive's letter, as `D:\` does;
   or one of the rest that this program names. Where the walk resolved a target that opens with one `/` to no file, hand
-  the program each such target as written, one to a line, on its stdin, never as an argument and none that holds a line
-  break (`linked-sources.md` §3):
+  the program each such target as written, all in one list (`linked-sources.md` §3):
 
   ```
-  python3 -I -X utf8 -c 'import os, sys, urllib.parse as u; names = "home Users mnt media Volumes tmp private var opt srv root data workspace".split(); [print(n) for n, t in enumerate(sys.stdin.buffer.read().decode("utf-8", "surrogateescape").split("\n"), 1) for p in [os.path.normpath(u.unquote(t.split("#")[0].split("?")[0]) or "/").lstrip("/").split("/")] if len(p) > 1 and (p[0] in names or os.path.isdir("/" + p[0]))]' <<'PATHS_EOF'
-  <target as written>
-  PATHS_EOF
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" machine-folders --list "<lists>/<n>.json"
   ```
 
-  It prints the place, counting from 1, of each whose first folder, with something below it, stands on this machine or
+  It prints `places`, the place in the list, counting from 1, of each whose first folder, with something below it, stands on this machine or
   bears a name that machines give one. Any other, `/wiki/terms` or `/#top` for instance, is a page of a site: ask nothing
   about it, since the walk's list above has named it with the targets it could not resolve. Any exit other than 0 stops the
   run, naming its stderr.

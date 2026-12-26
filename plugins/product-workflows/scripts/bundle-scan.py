@@ -3,12 +3,17 @@
 same two reads of the self-review's findings (findings), the bundle's copies (place), a prerequisite's package as it
 landed (landed), the list of the bundle's files a handoff declares (declare) and the archive of them (pack); and the
 home folders' paths a file holds (home-paths), for /brd-intake a document before it is captured, for /idea each file
-before it is copied and the idea.md it wrote.
+before it is copied and the idea.md it wrote; and three looks at a document's links for the walk of those two: which
+lead to a file (link-test), what an embedded one is recorded as (data-links), and which open with a folder machines
+have (machine-folders).
 
   bundle-scan.py tokens <file-or-directory>... [--prereq-key KEY]... [--captured NAME]...
                         [--captured-path PATH]... [--local-path DIR]... [--record FILE] [--source-dir DIR]
                         [--prereq-copied]
-  bundle-scan.py home-paths < <absolute paths, one to a line>
+  bundle-scan.py home-paths --list FILE
+  bundle-scan.py link-test --list FILE
+  bundle-scan.py data-links --list FILE
+  bundle-scan.py machine-folders --list FILE
   bundle-scan.py findings <file> --key KEY --source-dir DIR [--corpus FILE]... [--known-key KEY]...
                         [--local-path DIR]...
   bundle-scan.py citations <bundle-dir> --key KEY [--prereq-key KEY]... [--copied-key KEY]...
@@ -92,8 +97,26 @@ discharged and unchecked counts, dead, mismatch, ambiguous, unqualified, unknown
 unrendered, customer with its groups, prerequisite_external, prerequisite_dead, prerequisite_mismatch and
 prerequisite_unreadable.
 
-home-paths: the home-path tokens of the files its stdin names, read whole in any encoding. Prints
+--list FILE: a JSON list of texts, one or more, each an absolute path, or for machine-folders a link's target as written,
+which opens with a /. The run writes it into a folder of its own, under a name of its own, so that no name of a
+document's is typed into a command. A file that cannot be read, or holds anything else, is refused (exit 2): one line
+says why, by the entry's place and never by its text, and nothing was looked at.
+
+home-paths: the home-path tokens of the files the list names, read whole in any encoding. Prints
 {"files", "groups": [{file, token, lines}]}.
+
+link-test: for each path of the list, in its order, whether a link that resolves to it leads to a file. The first is
+the document the walk began from. "file": a regular file that can be read, reached through no symbolic link below the
+deepest folder its path shares with that document's own directory. "link": the file, or a folder on that part of its
+path, is a symbolic link. "none": nothing is there, it is no regular file, it cannot be opened, or the path holds a
+line break. Each name is tested without following it, then opened inside the folder opened before it, so a link put
+there meanwhile is refused too. Prints {"answers": ["1 file", "2 link", ...]}, each entry's place in the list with its word.
+
+data-links: for each file of the list, each data: text in it, with its line and the short form a walk records it in.
+Prints {"files": [{n, links: [{line, form}]}]}, n the file's place in the list.
+
+machine-folders: the places in the list, counting from 1, of the targets whose first folder, with something below it,
+stands on this machine or bears a name machines give one. Prints {"places": [...]}.
 
 findings: every token tokens and citations would report of the finished package in <file>, which holds the words of the
 self-review's findings under one '## ' heading each, read against each --corpus and the capture under
@@ -234,6 +257,7 @@ import sys
 import tempfile
 import time
 import unicodedata
+import urllib.parse
 import zipfile
 
 # Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
@@ -765,15 +789,112 @@ def home_paths(paths):
     """The home folders' paths in the files <paths> names, markdown the customer or the operator wrote: {files, groups:
     [{file, token, lines}]}, one group a file and token."""
     if not paths:
-        raise Refused("no path on its stdin")
+        raise Refused("the list holds nothing")
     own_re, groups = _own_home_re(machine()), {}
-    for p in paths:
-        for i, line in enumerate(_document(p, p, {os.path.basename(p)}).split("\n"), 1):
+    for n, p in enumerate(paths, 1):
+        try:
+            text = _document(p, p, {os.path.basename(p)})
+        except (Refused, ValueError) as e:  # by its place, since the name is the document's own
+            raise Refused("entry %d cannot be read: %s" % (n, str(e).rpartition(": ")[2] if isinstance(e, Refused) else e.__class__.__name__))
+        for i, line in enumerate(text.split("\n"), 1):
             for a, b in _home_paths(line, own_re):
                 lines = groups.setdefault((p, line[a:b]), [])
                 if i not in lines:
                     lines.append(i)
     return {"files": len(paths), "groups": [{"file": p, "token": tok, "lines": n} for (p, tok), n in groups.items()]}
+
+
+def _list(path):
+    """The texts of the JSON list in <path>, each of which opens with a /. Refused, by its place, where one does not."""
+    try:
+        with open(path, "rb") as fh:
+            got = json.loads(fh.read().decode("utf-8"))
+    except OSError as e:
+        raise Refused("the list cannot be read: " + e.__class__.__name__)
+    except (ValueError, RecursionError):
+        raise Refused("the list is no JSON")
+    if not isinstance(got, list):
+        raise Refused("the file holds no list")
+    if not got:
+        raise Refused("the list holds nothing")
+    for i, item in enumerate(got, 1):
+        if not isinstance(item, str) or not item:
+            raise Refused("entry %d is no text" % i)
+        if not item.startswith("/"):
+            raise Refused("entry %d is no absolute path" % i)
+    return got
+
+
+def _leads_to(path, top):
+    """"file", "link" or "none": what a link that resolves to <path> leads to, in a walk begun in the folder <top>."""
+    if "\n" in path or "\0" in path:
+        return "none"
+    path, top = os.path.abspath(path), os.path.abspath(top)
+    here = os.path.commonpath([path, top])
+    parts = [p for p in os.path.relpath(path, here).split("/") if p != "."]
+    fd = None
+    try:
+        fd = os.open(here, os.O_RDONLY | os.O_DIRECTORY)
+        for i, p in enumerate(parts):
+            if stat.S_ISLNK(os.stat(p, dir_fd=fd, follow_symlinks=False).st_mode):
+                return "link"
+            more = getattr(os, "O_NONBLOCK", 0) if i == len(parts) - 1 else os.O_DIRECTORY
+            below = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | more, dir_fd=fd)
+            os.close(fd)
+            fd = below
+        return "file" if parts and stat.S_ISREG(os.fstat(fd).st_mode) else "none"
+    except (OSError, ValueError):
+        return "none"
+    finally:
+        if fd is not None:
+            os.close(fd)
+
+
+def link_test(paths):
+    top = os.path.dirname(os.path.abspath(paths[0]))
+    return {"answers": ["%d %s" % (n, _leads_to(p, top)) for n, p in enumerate(paths, 1)]}
+
+
+# The comma is optional here, and a match without one is passed over: a pattern that asks for it goes back over a long
+# text that has none from every data: in it.
+_DATA = re.compile(rb"data:([\w.+/-]*)[^\s,<>()\"']*(?:(,)[^\s<>()\"']*)?")
+_DATA_END = {b"(": b") \t\r\n", b"<": b">", b'"': b'"', b"'": b"'"}
+
+
+def data_links(paths):
+    """Each data: text of each file: its line and its short form, the length `at least` where the text stops at a raw
+    character its link goes on after."""
+    files = []
+    for i, p in enumerate(paths, 1):
+        try:
+            with open(p, "rb") as fh:
+                text = fh.read()
+        except (OSError, ValueError) as e:
+            raise Refused("entry %d cannot be read: %s" % (i, e.__class__.__name__))
+        found = []
+        for m in _DATA.finditer(text):
+            if not m[2]:
+                continue
+            whole = text[m.end():m.end() + 1] in _DATA_END.get(text[m.start() - 1:m.start()], b" \t\r\n")
+            found.append({"line": text.count(b"\n", 0, m.start()) + 1, "form": "data:%s (embedded, %s%d bytes)" % (
+                m.group(1).decode("ascii", "replace"), "" if whole else "at least ", len(m.group(0)))})
+        files.append({"n": i, "links": found})
+    return {"files": files}
+
+
+MACHINE_FOLDERS = "home Users mnt media Volumes tmp private var opt srv root data workspace".split()
+
+
+def machine_folders(targets):
+    places = []
+    for n, t in enumerate(targets, 1):
+        first, *below = os.path.normpath(urllib.parse.unquote(t.split("#")[0].split("?")[0]) or "/").lstrip("/").split("/")
+        try:
+            if below and (first in MACHINE_FOLDERS or os.path.isdir("/" + first)):
+                places.append(n)
+        except ValueError:  # a NUL in the name
+            pass
+    return {"places": places}
 
 
 def scan(paths, prereq_keys=(), captured=(), captured_paths=(), fam=None, local_paths=(), source_dir=None, machine=machine, only=None,
@@ -2966,6 +3087,25 @@ def _folded(data):
     return data if b"\0" in data[:8000] else data.replace(b"\r\n", b"\n")
 
 
+def _one(a, b):
+    """Whether two paths are one file on this disk: a Mac's finds a name under either spelling of its accents, another holds two."""
+    with contextlib.suppress(OSError):
+        return os.path.samestat(os.lstat(a), os.lstat(b))
+    return False
+
+
+def _spellings(root, path):
+    """<path>, below <root>, as it stands, then in each other spelling of its accents under which this disk finds the very same
+    file: git on macOS writes a name composed into a tree, and the disk can hold it decomposed. Of a path that is not there, the
+    part that is."""
+    head, tail = path, ""
+    while head and not _one(os.path.join(root, head), os.path.join(root, head)):
+        head, _, last = head.rpartition("/")
+        tail = "/" + last + tail
+    forms = dict.fromkeys(unicodedata.normalize(form, head) for form in ("NFC", "NFD"))
+    return [path] + [f + tail for f in forms if f != head and _one(os.path.join(root, f), os.path.join(root, head))]
+
+
 def landed(folder, key, specs=None, ref=None, env=None):
     """A prerequisite's latest package, as <ref> holds it, and whether the checkout's copy, from which its files are
     copied, is that package. Returns bundle, the latest bundle-<YYYYMMDD> the ref holds under <folder>, or None; later,
@@ -2990,21 +3130,22 @@ def landed(folder, key, specs=None, ref=None, env=None):
         read = gr.inert(os.path.realpath(specs), env)
 
         def ask(sub, *args):
-            r = gr.run(read, sub, *args, settings=("--literal-pathspecs",), capture_output=True)
+            r = gr.run(read, sub, *args, settings=("--literal-pathspecs", "-c", "core.precomposeunicode=false"), capture_output=True)
             if r.returncode:
                 raise gr.NotRun(sub)
             return r.stdout
 
         rel = os.path.relpath(os.path.realpath(folder), read.repo)
-        names = [os.fsdecode(p).rpartition("/")[2] for p in ask("ls-tree", "-z", "--name-only", ref, "--", rel + "/").split(b"\0")]
+        rels = _spellings(read.repo, rel)
+        names = [os.fsdecode(p).rpartition("/")[2] for p in ask("ls-tree", "-z", "--name-only", ref, "--", *(r + "/" for r in rels)).split(b"\0")]
         held = max((n for n in names if dated.match(n)), default=None)
         out = {"bundle": held, "later": here[-1] if here and here[-1] > (held or "") else None, "changed": [], "added": [],
                "links": [], "pointers": []}
         if held is None:
             return out
         top = rel + "/" + held
-        tree = {p: (h.split()[2], h.startswith(b"120000 ")) for h, _, p in (e.partition(b"\t") for e in ask("ls-tree", "-r", "-z", ref, "--", top + "/").split(b"\0")) if p}
-        index = {p: h.split()[1] for h, _, p in (e.partition(b"\t") for e in ask("ls-files", "-s", "-z", "--", top).split(b"\0")) if p}
+        tree = {p: (h.split()[2], h.startswith(b"120000 ")) for h, _, p in (e.partition(b"\t") for e in ask("ls-tree", "-r", "-z", ref, "--", *("%s/%s/" % (r, held) for r in rels)).split(b"\0")) if p}
+        index = {p: h.split()[1] for h, _, p in (e.partition(b"\t") for e in ask("ls-files", "-s", "-z", "--", *(r + "/" + held for r in rels)).split(b"\0")) if p}
         prefix = ask("rev-parse", "--show-prefix").rstrip(b"\n")
         moved = {os.fsencode(p) for xy, paths in gr.changes(read, top, untracked="no")[0] if xy[1] != " " for p in paths}
         for path, (blob, link) in tree.items():
@@ -3030,10 +3171,13 @@ def landed(folder, key, specs=None, ref=None, env=None):
     except (gr.NotRun, OSError):
         raise Refused("git could not read the specs repository, so whether the package in " + folder
                       + " is the one that ref holds cannot be told")
-    known = {os.path.basename(os.fsdecode(p)) for p in tree}
+    nfc = lambda name: unicodedata.normalize("NFC", name)
+    known = {os.path.basename(os.fsdecode(p)): os.path.join(read.repo, os.fsdecode(p)) for p in tree}
+    alike = {nfc(n): at for n, at in known.items()}
     if os.path.isdir(os.path.join(folder, held)):
         out["added"] = [n for n in _bytewise(os.listdir(os.path.join(folder, held)))
-                        if n.startswith(key + "-") and n.lower().endswith(DOC_EXT + IMAGE_EXT) and n not in known]
+                        if n.startswith(key + "-") and n.lower().endswith(DOC_EXT + IMAGE_EXT) and n not in known
+                        and not (nfc(n) in alike and _one(alike[nfc(n)], os.path.join(folder, held, n)))]
     return out
 
 
@@ -3635,18 +3779,94 @@ def homes_selftest(check):
         args = [sys.executable, "-I", "-B", os.path.abspath(__file__), "home-paths"]
 
         def call(paths):
-            r = subprocess.run(args, input="".join(p + "\n" for p in paths).encode(), stdout=subprocess.PIPE,
-                               stderr=subprocess.PIPE, env={"HOME": d, "PATH": os.environ.get("PATH", "")})
+            with open(os.path.join(d, "1.json"), "w", encoding="utf-8") as f:
+                json.dump(paths, f)
+            r = subprocess.run(args + ["--list", f.name], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               env={"HOME": d, "PATH": os.environ.get("PATH", "")})
             return r.returncode, json.loads(r.stdout.decode() or "{}"), r.stderr.decode()
         paths = [os.path.join(d, n) for n in names]
         code, r, _ = call(paths)
-        check("homes: home-paths reads the files its stdin names, in any encoding, and finds the login name where HOME is set "
+        check("homes: home-paths reads the files its list names, in any encoding, and finds the login name where HOME is set "
               "elsewhere (%r)" % (r,), code == 0 and r == {"files": 2, "groups": [
                   {"file": paths[0], "token": "/home/" + login, "lines": [2]}]})
         code, r, err = call([os.path.join(d, "gone.md")])
-        check("homes: a file it cannot read is refused (exit 2)", code == 2 and r == {} and "cannot read" in err)
+        check("homes: a file it cannot read is refused (exit 2)", code == 2 and r == {} and "entry 1 cannot be read" in err)
         code, r, err = call([])
-        check("homes: no path on its stdin is refused (exit 2)", code == 2 and r == {} and "no path" in err)
+        check("homes: a list with nothing in it is refused (exit 2)", code == 2 and r == {} and "holds nothing" in err)
+
+
+def lists_selftest(check):
+    """What /brd-intake and /idea hand over of a document's links: a file that holds a list, one call for all of them."""
+    with tempfile.TemporaryDirectory() as d:
+        d = os.path.realpath(d)
+        doc, sub, out = os.path.join(d, "in", "doc.md"), os.path.join(d, "in", "sub"), os.path.join(d, "out")
+        for folder in (sub, out):
+            os.makedirs(folder)
+        for p, data in ((doc, b"x\n![a](data:image/png;base64,QUJD) and [b](<data:text/plain,a>)\n"), (os.path.join(sub, "a page.md"), b"y"),
+                        (os.path.join(out, "far.md"), b"far"), (os.path.join(sub, "two\nlines.md"), b"z")):
+            with open(p, "wb") as f:
+                f.write(data)
+        os.symlink(os.path.join(out, "far.md"), os.path.join(sub, "linked.md"))
+        os.symlink(out, os.path.join(d, "in", "folder"))
+        n = [0]
+
+        def call(cmd, items, raw=None):
+            n[0] += 1
+            name = os.path.join(d, "%d.json" % n[0])
+            with open(name, "wb") as f:
+                f.write(json.dumps(items).encode() if raw is None else raw)
+            r = subprocess.run([sys.executable, "-I", "-B", os.path.abspath(__file__), cmd, "--list", name], stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE, env={"HOME": d, "PATH": os.environ.get("PATH", "")})
+            return r.returncode, json.loads(r.stdout.decode() or "{}"), r.stderr.decode()
+
+        paths = [doc, os.path.join(sub, "a page.md"), os.path.join(sub, "linked.md"), os.path.join(d, "in", "folder", "far.md"),
+                 os.path.join(sub, "gone.md"), sub, os.path.join(out, "far.md"), os.path.join(d, "in", "sub", "..", "doc.md"),
+                 os.path.join(sub, "two\nlines.md"), os.path.join(sub, "nul\0.md")]
+        code, r, err = call("link-test", paths)
+        check("lists: link-test answers for each path of one list, with its place there, the starting document first (%r, %r)" % (r, err),
+              code == 0 and r == {"answers": ["1 file", "2 file", "3 link", "4 link", "5 none", "6 none", "7 file", "8 file", "9 none", "10 none"]})
+        code, r, _ = call("link-test", [doc])
+        check("lists: the starting document alone", code == 0 and r == {"answers": ["1 file"]})
+        code, r, _ = call("link-test", [os.path.join(sub, "linked.md"), doc])
+        check("lists: a starting document that is a link says so", code == 0 and r.get("answers", [])[:1] == ["1 link"])
+        code, r, _ = call("data-links", [doc, os.path.join(out, "far.md")])
+        check("lists: data-links gives each embedded text of each file in its short form, with its line (%r)" % (r,),
+              code == 0 and r == {"files": [{"n": 1, "links": [{"line": 2, "form": "data:image/png (embedded, 26 bytes)"},
+                                                               {"line": 2, "form": "data:text/plain (embedded, 17 bytes)"}]},
+                                            {"n": 2, "links": []}]})
+        with open(os.path.join(out, "long.md"), "wb") as f:
+            f.write(b"data:" * 400000 + b" data:text/plain,a\n")
+        began = time.time()
+        code, r, _ = call("data-links", [os.path.join(out, "long.md")])
+        check("lists: data-links reads a file of 2 MB that never comes to its comma in seconds", code == 0 and time.time() - began < 20
+              and r == {"files": [{"n": 1, "links": [{"line": 1, "form": "data:text/plain (embedded, 17 bytes)"}]}]})
+        for cmd in ("home-paths", "data-links"):
+            code, r, err = call(cmd, [doc, os.path.join(sub, "two\nnames.md")])
+            check("lists: %s names a file it cannot read by its place alone, in one line (%r)" % (cmd, err),
+                  code == 2 and r == {} and "entry 2 cannot be read" in err and "names" not in err and err.count("\n") == 1)
+        code, r, _ = call("machine-folders", ["/home/anna/i.png", "/wiki/terms", "/#top", "/Users/a%20b/i.png", "/opt/x?y#z", "/opt", "/tmp"])
+        check("lists: machine-folders gives the places of the targets that open with a folder machines have (%r)" % (r,),
+              code == 0 and r == {"places": [1, 4, 5]})
+        for raw, why in ((b"", "is no JSON"), (b"/a\n/b\n", "is no JSON"), (b'{"a": 1}', "holds no list"), (b'"/a"', "holds no list"),
+                         (b"[]", "holds nothing"), (b'["/a", 3]', "entry 2 is no text"), (b'["/a", ""]', "entry 2 is no text"),
+                         (b'["/a", "b.md"]', "entry 2 is no absolute path"), (b'["\xff"]', "is no JSON")):
+            for cmd in ("link-test", "data-links", "home-paths"):
+                code, r, err = call(cmd, None, raw)
+                check("lists: %s: a list that is none is refused by exit 2, with its reason and none of its text (%r: %r)" % (cmd, raw, err),
+                      code == 2 and r == {} and why in err and "b.md" not in err and err.count("\n") == 1)
+        code, r, err = call("machine-folders", None, b'["wiki/x"]')
+        check("lists: machine-folders takes no target that opens without a /", code == 2 and "entry 1 is no absolute path" in err)
+        r = subprocess.run([sys.executable, "-I", "-B", os.path.abspath(__file__), "link-test", "--list", os.path.join(d, "none.json")],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        check("lists: a list that is not there is refused by exit 2", r.returncode == 2 and b"cannot be read" in r.stderr)
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir)
+    for rel, cmds in (("references/linked-sources.md", ["link-test", "data-links"]), ("commands/brd-intake.md", ["home-paths", "machine-folders"]),
+                      ("commands/idea.md", ["home-paths"])):
+        with open(os.path.join(root, rel), encoding="utf-8") as f:
+            text = f.read()
+        check("lists: %s hands no path over on stdin" % rel, not re.search(r"bundle-scan\.py\"? [a-z-]+ <|one (?:absolute path )?to a line", text) and (rel[0] == "c" or "<<" not in text))
+        for cmd in cmds:
+            check("lists: %s calls %s with a list" % (rel, cmd), 'bundle-scan.py" %s --list ' % cmd in text)
 
 
 def clones_selftest(check):
@@ -3821,6 +4041,34 @@ def landed_selftest(check):
             got = str(e)
         check("landed: a ref git cannot read is refused in this script's own words (%r)" % (got,),
               isinstance(got, str) and "no-such-ref" not in got and "fatal" not in got)
+
+
+        # a disk and a tree that spell the accents of a folder and of a document in two ways, as on macOS
+        for held, other in (("NFC", "NFD"), ("NFD", "NFC")):
+            there, here = (unicodedata.normalize(form, "specifications/PRD-P-3-l\u00f6sung-" + held) for form in (held, other))
+            doc = "P-3-\u00fcbersicht.md"
+            put(os.path.join(repo, there, "bundle-20261005", unicodedata.normalize(held, doc)), b"one\n")
+            git("add", "-A", there)
+            git("commit", "-qm", held)
+            git("tag", "-f", "ref")
+            with open(os.path.join(repo, ".git", "info", "exclude"), "w", encoding="utf-8") as fh:
+                fh.write("/%s/\n" % here)
+            if not os.path.exists(os.path.join(repo, here)):  # what a Mac shows as one folder stands here as two
+                put(os.path.join(repo, here, "bundle-20261005", unicodedata.normalize(other, doc)), b"one\n")
+            nfc, real = (lambda path: unicodedata.normalize("NFC", path)), globals()["_one"]
+            globals()["_one"] = lambda a, b: nfc(a) == nfc(b)  # as a Mac's disk, which finds a name under either
+            try:
+                got = landed(os.path.join(repo, here), "P-3", repo, "ref", env=env)
+            finally:
+                globals()["_one"] = real
+            check("landed: a package whose folder and document the tree spells %s, asked for as %s (%r)" % (held, other, got),
+                  got["bundle"] == "bundle-20261005" and got["changed"] == got["added"] == [] and got["later"] is None)
+            twin = os.path.join(repo, there, "bundle-20261005", unicodedata.normalize(other, doc))
+            if not os.path.exists(twin):  # on another disk it is another document
+                put(twin, b"two\n")
+                got = landed(os.path.join(repo, there), "P-3", repo, "ref", env=env)
+                check("landed: beside one held %s, a document under the other spelling is added (%r)" % (held, got),
+                      got["changed"] == [] and got["added"] == [os.path.basename(twin)])
 
 
 def selftest():
@@ -4104,10 +4352,14 @@ def selftest():
     findings_selftest(check)
     sources_selftest(check)
     homes_selftest(check)
+    lists_selftest(check)
     clones_selftest(check)
     landed_selftest(check)
     print("SELFTEST " + ("PASS" if not failed else "FAIL") + " (%d cases, %d failed)" % (cases, failed))
     return 0 if not failed else 1
+
+
+LISTS = {"home-paths": home_paths, "link-test": link_test, "data-links": data_links, "machine-folders": machine_folders}
 
 
 def main(argv=None):
@@ -4123,7 +4375,8 @@ def main(argv=None):
     t.add_argument("--record")
     t.add_argument("--source-dir")
     t.add_argument("--prereq-copied", action="store_true")
-    sub.add_parser("home-paths")
+    for name in LISTS:
+        sub.add_parser(name).add_argument("--list", required=True)
     la = sub.add_parser("landed")
     la.add_argument("folder")
     la.add_argument("--key", required=True)
@@ -4181,7 +4434,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.selftest:
         return selftest()
-    if a.cmd not in ("tokens", "home-paths", "findings", "citations", "sets", "place", "landed", "declare", "pack"):
+    if a.cmd not in LISTS and a.cmd not in ("tokens", "findings", "citations", "sets", "place", "landed", "declare", "pack"):
         ap.print_usage(sys.stderr)
         return 2
     try:
@@ -4203,8 +4456,11 @@ def main(argv=None):
             if (a.specs is None) != (a.ref is None):
                 raise Refused("landed takes --specs and --ref together, or neither")
             result = landed(a.folder, a.key, a.specs, a.ref)
-        elif a.cmd == "home-paths":
-            result = home_paths([os.fsdecode(p) for p in sys.stdin.buffer.read().split(b"\n") if p])
+        elif a.cmd in LISTS:
+            try:
+                result = LISTS[a.cmd](_list(a.list))
+            except ValueError as e:  # a name no file system takes
+                raise Refused("an entry names no file that can be read: " + e.__class__.__name__)
         elif a.cmd == "findings":
             result = findings(a.file, a.key, a.source_dir, a.corpus, a.known_key, a.local_path)
         elif a.cmd == "citations":

@@ -185,6 +185,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 
 # Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
 # the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
@@ -1121,7 +1122,7 @@ def _naming(specs, child, key):
         for d in level:
             with contextlib.suppress(OSError):
                 below += [e.path for e in os.scandir(d) if e.is_dir(follow_symlinks=False)
-                          and os.path.realpath(e.path) != os.path.realpath(child)]
+                          and not os.path.samefile(e.path, child)]  # on macOS a path can spell its own folder in another way
         for d in below:
             for n in ("brd-link.md", "decisions.md", os.path.join("brd", "brd-defect-log.md")):
                 with contextlib.suppress(OSError, UnicodeDecodeError):
@@ -1130,6 +1131,25 @@ def _naming(specs, child, key):
                             out.append(os.path.relpath(os.path.join(d, n), specs).replace(os.sep, "/"))
         level = below
     return sorted(out)
+
+
+def _one(a, b):
+    """Whether two paths are one file on this disk: a Mac's finds a name under either spelling of its accents, another holds two."""
+    with contextlib.suppress(OSError):
+        return os.path.samestat(os.lstat(a), os.lstat(b))
+    return False
+
+
+def _spellings(root, path):
+    """<path>, below <root>, as it stands, then in each other spelling of its accents under which this disk finds the very same
+    file: git on macOS writes a name composed into a tree, and the disk can hold it decomposed. Of a path that is not there, the
+    part that is."""
+    head, tail = path, ""
+    while head and not _one(os.path.join(root, head), os.path.join(root, head)):
+        head, _, last = head.rpartition("/")
+        tail = "/" + last + tail
+    forms = dict.fromkeys(unicodedata.normalize(form, head) for form in ("NFC", "NFD"))
+    return [path] + [f + tail for f in forms if f != head and _one(os.path.join(root, f), os.path.join(root, head))]
 
 
 def _tracked(specs, child, ref=None):
@@ -1144,7 +1164,7 @@ def _tracked(specs, child, ref=None):
         read = gr.inert(os.path.realpath(specs))
 
         def ask(sub, *args, ok=(0,)):
-            r = gr.run(read, sub, *args, settings=("--literal-pathspecs",), capture_output=True)
+            r = gr.run(read, sub, *args, settings=("--literal-pathspecs", "-c", "core.precomposeunicode=false"), capture_output=True)
             if r.returncode not in ok:
                 raise gr.NotRun(sub)
             return r.stdout
@@ -1155,13 +1175,14 @@ def _tracked(specs, child, ref=None):
         def tree(rev):
             """{path: its mode and blob} of the files rev holds under child, or {} where it is no commit."""
             rev = os.fsdecode(ask("rev-parse", "--verify", "--quiet", rev + "^{commit}", ok=(0, 1)).strip())
-            out = ask("ls-tree", "-r", "-z", rev, "--", top + "/") if rev else b""
+            out = ask("ls-tree", "-r", "-z", rev, "--", *(form + "/" for form in tops)) if rev else b""
             return {os.fsdecode(p): h for h, _, p in (e.partition(b"\t") for e in out.split(b"\0")) if p}, rev
 
         top = os.path.relpath(os.path.realpath(child), read.repo)
+        tops = _spellings(read.repo, top)
         prefix = os.fsdecode(ask("rev-parse", "--show-prefix").rstrip(b"\n"))
         head, at = tree("HEAD")
-        index = names(ask("ls-files", "-z", "--", top))
+        index = names(ask("ls-files", "-z", "--", *tops))
         changed = {p[len(prefix):] for _xy, paths in gr.changes(read, top, untracked="all")[0] for p in paths
                    if p.startswith(prefix)}
     except (gr.NotRun, OSError):
@@ -1194,9 +1215,20 @@ def holds(child_dir, key, specs=None, out_path=None, ref=None, git=True):
     ahead = set()
     if out["git"]:
         head, index, changed, theirs = _tracked(specs, child_dir, ref)
-        top = os.path.relpath(os.path.realpath(child_dir), os.path.realpath(specs)).replace(os.sep, "/") + "/"
-        lost = [f for f in here if f not in OWN_FILES and (top + f not in head or top + f in changed)]
-        ahead = {p[len(top):] for p in theirs or ()}
+        top = os.path.relpath(os.path.realpath(child_dir), os.path.realpath(specs)).replace(os.sep, "/")
+        tops = _spellings(os.path.realpath(specs), top)
+        nfc = lambda path: unicodedata.normalize("NFC", path)
+        alike = {nfc(p): p for p in head}
+
+        def held(f):  # where HEAD holds this very file, or None
+            near = alike.get(nfc(top + "/" + f))
+            return next((p for p in (top + "/" + f, near) if p in head and (p != near or _one(os.path.join(specs, p), os.path.join(child_dir, f)))), None)
+        lost = [f for f in here if f not in OWN_FILES and (held(f) is None or held(f) in changed)]
+        ahead, own, mine = set(), set(here), {nfc(f): f for f in here}
+        for p in theirs or ():
+            f = next(p[len(t) + 1:] for t in tops if p.startswith(t + "/"))
+            near = mine.get(nfc(f), f)
+            ahead.add(near if f not in own and _one(os.path.join(specs, p), os.path.join(child_dir, near)) else f)
         out["default"] = None if ref is None else "unread" if theirs is None else "read"
         out["session"]["uncommitted"] = len(set(lost) & set(session))
         out["ahead"] = [_shown(f) for f in sorted(ahead)]
@@ -2008,6 +2040,52 @@ def case_holds_lists_what_a_removal_takes_and_declares_what_git_tracks(tmp):
     assert code == 2 and not out and "git could not read" in err and tmp not in err, (code, out, err)
     assert _main_with(argv + ["--out", out_file])[0] == 3, "a list to declare needs the specs repository"
     _refused(holds, os.path.join(p, "none"), "K-1-01", want="does not exist")
+
+
+def case_holds_reads_a_name_in_either_spelling_of_its_accents(tmp):
+    """On macOS git writes a name composed into a tree, and the disk can hold it decomposed: one file, and nothing is lost."""
+    for held, other in (("NFC", "NFD"), ("NFD", "NFC")):
+        specs = os.path.join(tmp, held)
+        p = _parent(os.path.join(specs, "specifications"), ROWS)
+        c = _child(tmp, p, ["[BR#1]"])
+        there, here = (unicodedata.normalize(form, c + "-l\u00f6sung") for form in (held, other))
+        os.rename(c, there)
+        _put(os.path.join(there, unicodedata.normalize(held, "\u00fcbersicht.md")), "one")
+        _put(os.path.join(specs, "README.md"), "x")
+        _git(specs, "init", "-q", "-b", "main")
+        _git(specs, "add", "-A")
+        _git(specs, "commit", "-q", "-m", "one")
+        _git(specs, "switch", "-q", "-c", "behind")
+        _git(specs, "switch", "-q", "main")
+        _put(os.path.join(there, "prd.md"), "one")
+        _git(specs, "add", "-A")
+        _git(specs, "commit", "-q", "-m", "two")
+        _git(specs, "switch", "-q", "behind")
+        _put(os.path.join(specs, ".git", "info", "exclude"), os.path.relpath(here, specs) + "/\n")
+        if not os.path.exists(here):  # what a Mac shows as one folder stands here as two
+            shutil.copytree(there, here)
+            for n in os.listdir(here):
+                os.rename(os.path.join(here, n), os.path.join(here, unicodedata.normalize(other, n)))
+        nfc = lambda got: unicodedata.normalize("NFC", json.dumps(got, ensure_ascii=False))
+        real = globals()["_one"]
+        globals()["_one"] = lambda a, b: unicodedata.normalize("NFC", a) == unicodedata.normalize("NFC", b)
+        try:
+            a, b = (holds(at, "K-1-01", specs, ref="main") for at in (there, here))
+        finally:
+            globals()["_one"] = real
+        assert a["uncommitted"] == [] and a["ahead"] == ["prd.md"] and len(a["holds"]) == 2, a
+        assert nfc(a) == nfc(b), (a, b)
+        # on another disk two spellings are two files, and a second one that no commit holds is lost with the folder
+        page = [os.path.join(there, unicodedata.normalize(form, "\u00fcbersicht.md")) for form in (held, other)]
+        if not os.path.exists(page[1]):
+            _put(page[1], "two")
+            _put(os.path.join(specs, ".git", "info", "exclude"), os.path.basename(page[1]) + "\n")
+            assert holds(there, "K-1-01", specs, ref="main")["uncommitted"] == [os.path.basename(page[1])]
+            _put(os.path.join(specs, ".git", "info", "exclude"), "")
+            os.remove(page[0])
+            _git(specs, "rm", "-q", "--cached", page[0])
+            _git(specs, "commit", "-q", "-m", "taken out")
+            assert holds(there, "K-1-01", specs, ref="main")["uncommitted"] == [os.path.basename(page[1])]
 
 
 def case_holds_counts_what_the_default_branch_holds_and_this_branch_has_not_taken(tmp):
