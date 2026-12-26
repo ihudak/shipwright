@@ -91,6 +91,7 @@ Only a folder with a plain path is recorded: ASCII letters, digits, `.`, `_`, `-
 An existing profile is never silently overwritten. You see a field-level diff and confirm it.
 
 - A change is proposed only where the scan found a value that differs. A field it found nothing for is kept and listed as kept, and nothing is ever deleted for not being found.
+- A code repository's `path` goes with the next change you apply, and its `origin` takes the form a run writes now: a repository is found by its name and its `origin`.
 - A space is recognised by its content root, so the name you gave it stays. Another wording of a rule, a link convention or a prerequisite is no change.
 - *Keep existing, write nothing* ends the run with no branch, no stash and no commit. So does a diff with no change, without asking.
 - An `images.policy` that is still a sentence, from before it became one of three values, is replaced, or asked for.

@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.72.0] — 2026-12-26
+
+**Do you share a documentation repository? Then everybody who works on it needs `docs-workflows` 1.69.0 or later before a colleague works with this version.** On a file this one wrote, `/docs-write`, `/docs-verify` and `/docs-capture` of a version before 1.69.0 stop at every page that rests on code. They name `/docs-audit --refresh`, and that writes the file back in the older form. A version from 1.69.0 to 1.71.0 works with the file; its refresh writes the older form too, which breaks nothing.
+
+Update `docs-workflows` alone, then restart Claude Code. The scripts were run, no session was.
+
+### Changed
+
+- **The documentation profile and the backlog name a repository by its name and its `origin` alone.** `/docs-init` and `/docs-audit` write entries that have no path. An entry that has one is still read. The next `/docs-audit --refresh` takes it out of the backlog, and the next change `/docs-profile` makes takes it out of the profile; the audit's report names the entries of the profile that still have one.
+- **A clone that lies in no folder of `$REPOS_PATH` is asked about in each run.** That variable can name several folders, joined by `:`. The reports of `/docs-init` and `/docs-audit` name such a clone.
+- A repository with no `origin`, or with one that is itself a folder, is asked about once, at the first audit. One whose folder lies right in a home folder is asked about in each run.
+- An `origin` that is itself a folder is written as `file:///` and its last two names. Two repositories of one name are told apart by the owner in their `origin`; a name on file stays as it is.
+
 ## [1.71.0] — 2026-12-26
 
 **A run now asks before it commits what looks like a password or a token to your documentation repository.** Update `docs-workflows` alone, then restart Claude Code. The script was run, no session was.
