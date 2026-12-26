@@ -20,6 +20,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
   A folder that holds only hidden files and what the plugins keep about their runs (`dev-workflows/`) stops nothing.
 - Every other command that stops because it finds no folder for a key names such a folder too, in place of the command that would write a new one. The stops of `product-workflows` still say behind that line that the folder is not in this checkout; do what the line says.
+- A command that takes a sentence as well as a key, `/implement` or `/document` say, goes on with the sentence where `SPECS_PATH` is not set. Since 1.178.0 its instructions could be read as a stop there.
 
 ## [1.178.0] — 2026-12-26
 
