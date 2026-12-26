@@ -732,7 +732,7 @@ def _take_back(root, before, sha, last, why="a file was saved after it was looke
     """Whether <sha>, the commit that this call has just made on <before> and nobody has seen, is off HEAD's branch, the index and
     the files as they stand. Where another commit stands on it (<last> False), or git, or a hook, does not let the branch go
     back, it stays, kept from every push until it has been looked through (sb.keep_from_push)."""
-    r = last and sb.git(root, "update-ref", "-m", "commit taken back: a file was saved after it was looked through",
+    r = last and sb.git(root, "update-ref", "-m", "commit taken back: " + why,
                         *(["HEAD", before] if before else ["-d", "HEAD"]), sha, check=False)
     if r and r.returncode == 0:
         return True
@@ -4416,6 +4416,41 @@ def _g1_behind(specs, paths):
     return out
 
 
+G1_LISTED = 8  # paths: the most G1 names one by one
+
+
+def _g1_shown(lines, specs, paths, named, unread):
+    """specs-repo-git §5's <path list> of G1's Found line: each of <paths>, or, of more than G1_LISTED, the folders they stand in with
+    how many, each counted in the deepest folder named, after those a person has to act on by themselves and <named>, the ones the
+    line's own words name, lacks: one in a conflict, a repository of its own, a link in a session file's place, one of <unread>."""
+    if len(paths) <= G1_LISTED:
+        return lines.shown_list(paths)
+    unmerged = {x.partition("\t")[2] for x in sb.nul_list(sb.git(specs, "ls-files", "-u", "-z", check=False))}
+    alone = unmerged | set(unread) | set(_session_links(specs, paths))
+    apart = [p for p in paths if p not in named and (p in alone or p.endswith("/"))]
+    folders = {}
+    for p in paths:
+        if p not in apart:
+            at = posixpath.dirname(p.rstrip("/"))
+            folders[at] = folders.get(at, 0) + 1
+    while len(folders) > G1_LISTED:
+        deep = max(folders, key=lambda f: (bool(f) + f.count("/"), f))
+        n, up = folders.pop(deep), posixpath.dirname(deep)
+        folders[up] = folders.get(up, 0) + n
+    return lines.Shown(", ".join([lines.shown_path(p) for p in apart] + [
+        "%s %s" % (lines.shown_path(f) + "/" if f else "the top folder", lines.count_files(n)) for f, n in sorted(folders.items())]))
+
+
+def _behind_origin(specs):
+    """(HEAD's branch, how many commits origin's copy of it has, as last fetched, that HEAD lacks); None where that is none, or cannot
+    be read."""
+    if not os.path.isdir(specs):
+        return None
+    head = _head_branch(specs)
+    r = head and sb.git(specs, "rev-list", "--count", "HEAD..refs/remotes/origin/" + head, check=False)
+    return (head, sb.text(r)) if r and r.returncode == 0 and sb.text(r) != "0" else None
+
+
 def _g1_block(lines, specs, paths, in_progress=None, unread=()):
     """specs-repo-git §5's G1 block for the OTHER <paths>: <path list> on the Found line each path escaped as shown_path
     writes it, comma-separated (shown_list); on the Fix line's update-index each path _g1_fix_lists stages, as it
@@ -4427,29 +4462,40 @@ def _g1_block(lines, specs, paths, in_progress=None, unread=()):
     on its one line: git commits no paths of the user's choosing during one, so the block gives no commit. Where
     <unread> names listed paths a filter driver applies to and no read could tell were changed (status), and no such
     operation is in progress, the Found is g1.unread.found, or, beside a repository of its own, g1.embedded.found with
-    g1.unread.clause after it; where every listed path is unread, the Fix is g1.by-hand.fix."""
-    shown = lines.shown_list(paths)
+    g1.unread.clause after it; where every listed path is unread, the Fix is g1.by-hand.fix. Of more than G1_LISTED paths the
+    Found line names folders (_g1_shown), and every Fix is g1.many.fix. Where HEAD's branch is behind origin's copy of it, the
+    Found line ends with g1.behind."""
     staged, committed, embedded = _g1_fix_lists(specs, paths)
+    links, many, behind = _session_links(specs, paths), len(paths) > G1_LISTED, _behind_origin(specs)
+    named = [in_progress] if in_progress else embedded + list(unread) if embedded else list(unread) or links
+    shown = _g1_shown(lines, specs, paths, named, unread)
     v = {"<SPECS_PATH>": specs, "<N>": len(paths)}
-    block = lines.fill("g1", dict(v, **{"<path list>": [shown, lines.shell_paths(staged), lines.pathspecs(committed)]}))
+    block = lines.fill("g1", dict(v, **{"<path list>": [shown, *(("", "") if many else (lines.shell_paths(staged), lines.pathspecs(committed)))]}))
+
+    def found(tid, **more):
+        """The Found line in the form <tid>, on its one line, with <more> in it."""
+        text = lines.fill(tid, dict(v, **{"<path list>": shown}, **more))
+        if tid == "g1.embedded.found" and unread:
+            text = lines.joined(text, "; ", lines.fill("g1.unread.clause", dict(v, **{"<path>": list(unread)})))
+        if behind:
+            text = lines.joined(text, lines.fill("g1.behind", {"<branch>": behind[0], "<n>": behind[1]}))
+        return _block_part(block, "Found:", text)
     if in_progress:
-        block = _block_part(block, "Found:", lines.fill("g1.in-progress.found", dict(
-            v, **{"<path list>": shown, "<path>": in_progress})))
+        block = found("g1.in-progress.found", **{"<path>": in_progress})
         block = _block_part(block, "Not done:", lines.T["g1.in-progress.not_done"])
-        block = _block_part(block, "Fix:", lines.fill("g1.in-progress.fix", v))
+        block = _block_part(block, "Fix:", lines.fill("g1.many.fix" if many else "g1.in-progress.fix", v))
         return _block_part(block, "If ignored:", lines.T["g1.in-progress.if_ignored"])
     if embedded:
-        found = lines.fill("g1.embedded.found", dict(v, **{"<path list>": shown, "<path>": embedded}))
-        if unread:
-            found = lines.joined(found, "; ", lines.fill("g1.unread.clause", dict(v, **{"<path>": list(unread)})))
-        block = _block_part(block, "Found:", found)
+        block = found("g1.embedded.found", **{"<path>": embedded})
     elif unread:
-        block = _block_part(block, "Found:", lines.fill("g1.unread.found", dict(
-            v, **{"<path list>": shown, "<path>": list(unread)})))
-    elif _session_links(specs, paths):
-        block = _block_part(block, "Found:", lines.fill("g1.linked.found", dict(
-            v, **{"<path list>": shown, "<path>": _session_links(specs, paths)})))
-    if not staged or set(paths) <= set(unread):
+        block = found("g1.unread.found", **{"<path>": list(unread)})
+    elif links:
+        block = found("g1.linked.found", **{"<path>": links})
+    elif behind:
+        block = found("g1.found")
+    if many:
+        block = _block_part(block, "Fix:", lines.fill("g1.many.fix", v))
+    elif not staged or set(paths) <= set(unread):
         block = _block_part(block, "Fix:", lines.fill("g1.by-hand.fix", v))
     elif not committed:
         block = _block_part(block, "Fix:", lines.fill("g1.index-only.fix", dict(
@@ -4488,7 +4534,8 @@ def _g1_landing(lines, block, branch, default, specs, paths, stay, midrun, commi
     <in_progress>, the record's guard_in_progress: the plain block holds G1's in-progress Found and Fix, and the merged
     form keeps that Fix, which gives no switch and no commit; so it keeps the plain block's Fix where _g1_fix_lists
     leaves nothing to commit (g1.index-only.fix, g1.by-hand.fix), which commits on no branch; so too where every
-    listed path is <unread>, the record's guard_unread, whose Fix is g1.by-hand.fix."""
+    listed path is <unread>, the record's guard_unread, whose Fix is g1.by-hand.fix. Of more than G1_LISTED
+    <paths> the merged form's Fix is the switch and g1.many.fix, its If ignored g1.landing.if_ignored."""
     kind = lines.placeholder("g1.landing.not_done", "<which no key")
     staged, to_commit, _ = _g1_fix_lists(specs, paths)
     v = {"<branch>": branch, "<default>": default, "<SPECS_PATH>": specs,
@@ -4510,7 +4557,9 @@ def _g1_landing(lines, block, branch, default, specs, paths, stay, midrun, commi
         return _block_part(block, "If ignored:", lines.T["g1.if_ignored.uncommitted"])
     v["<command>"] = stay.get("command")
     block = _block_part(block, "Not done:", lines.fill(landing, dict(v, **{kind: STAY_KINDS.index(stay["kind"])})))
-    if stay.get("merged"):
+    if stay.get("merged") and not in_progress and len(paths) > G1_LISTED:  # nothing that commits them for the person
+        block = _block_part(block, "Fix:", lines.fill("g2.self.fix", v) + "\n" + lines.fill("g1.many.fix", v))
+    elif stay.get("merged"):
         if not in_progress and to_commit and not set(paths) <= set(unread):
             block = _block_part(block, "Fix:", lines.fill("g1.merged.fix", v))
         return _block_part(block, "If ignored:", lines.fill("g1.merged.if_ignored", v))
@@ -7806,7 +7855,8 @@ def handoff_cli(a):
     a --folder= not given exactly once beside no --keyless, or empty, holding a NUL, or lying outside SPECS_PATH where
     it is set, a --keyless with a --folder= or with any --prefix but kb, and a --recorded-branch outside specs-repo-git
     §3.2's safe class or the eleven prefixes, so a call built wrong fails at the consent
-    step, before the user is asked; for prepare, a --not-offered reason that is not one printable line, and a --later
+    step, before the user is asked; for prepare, a --not-offered reason or --words that are not one printable line, --said without
+    --words or beside --not-offered, and a --later
     or --ended, which its parser refuses (prepare asks nothing about another open run and defers nothing; answer takes
     --later); for act, a --recorded-branch without --effect-started (phase-handoff §2.2 tests the branch an earlier
     session recorded only where the caller found the effect guarding the handoff started), no declared path (--path= or
@@ -7863,6 +7913,11 @@ def handoff_cli(a):
         if a.handoff_cmd == "prepare" and a.not_offered is not None and not _one_line(a.not_offered):
             raise NotRun("usage: --not-offered takes one printable line of at most 200 characters, no space at either "
                          "end")
+        if a.handoff_cmd == "prepare" and (a.said is None) != (a.words is None) or a.handoff_cmd == "prepare" and a.said and a.not_offered is not None:
+            raise NotRun("usage: --said and --words go together, and without --not-offered: what the user has said of this handoff, "
+                         "and their own words for it (workflows-core:phase-handoff §4.3)")
+        if a.handoff_cmd == "prepare" and a.words is not None and not _one_line(a.words):
+            raise NotRun("usage: --words takes one printable line of at most 200 characters, no space at either end")
         try:  # a file the call names that cannot be read is the call built wrong, never a by-hand handoff
             declared = _declared(a.path, a.paths_from, root=a.specs)
             inputs = _declared([], [a.inputs_from]) if a.inputs_from else []
@@ -7944,7 +7999,7 @@ def handoff_cli(a):
                                    a.label, a.recorded_branch, a.effect_started, declared, inputs, given, notice,
                                    a.ended, a.secret, a.answers)
     return handoff.handoff_prepare(_handoff_host(), a.specs, a.command, a.started, a.cls, a.prefix, folder, a.keyless,
-                                   a.label, a.not_offered, notice, a.recorded_branch, declared, inputs)
+                                   a.label, a.not_offered, notice, a.recorded_branch, declared, inputs, a.said, a.words)
 
 
 def tail_cli(a):
@@ -8124,6 +8179,8 @@ def main():
     q.add_argument("--paths-from", action="append", default=[])
     q.add_argument("--inputs-from")
     q.add_argument("--not-offered")
+    q.add_argument("--said", choices=("push", "commit", "files", "cancel"))
+    q.add_argument("--words")
     q.add_argument("--misrooted-stdin", action="store_true")
     q = hsub.add_parser("answer")
     q.add_argument("--command", required=True)

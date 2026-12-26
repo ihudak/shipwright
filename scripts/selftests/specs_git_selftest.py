@@ -4129,11 +4129,11 @@ def selftest(groups=None):
                                           "remote.unreachable", "substituted", "substituted.open", "in-commit", "unfetched", "ignored", "unaccounted",
                                           "unreadable", "pr.opened", "pr.existed", "pr.not-opened",
                                           "pr.not-opened.no-default", "pr.closed", "pr.other-head", "pr.unchecked",
-                                          "pr.no-target", "pr.capped", "pr.unread", "pr.full", "pr.no-url", "pr.unconfirmed", "pr.misrooted",
+                                          "pr.no-target", "pr.capped", "push.capped", "mr.texts", "pr.unread", "pr.full", "pr.no-url", "pr.unconfirmed", "pr.misrooted",
                                           "downstream.gated", "downstream.gated.not-opened", "downstream.advisory",
                                           "downstream.unread", "look.unwritten", "look.kept", "look.not-run", "nogh.lead", "nogh.no-default", "nogh.open",
                                           "nogh.title", "nogh.body", "act.stopped", "declined", "next.gated-stopping",
-                                          "next.gated-fallback", "next.advisory", "next.unread", "not-acted",
+                                          "next.gated-fallback", "next.advisory", "next.unread", "said", "remote.kept", "not-acted",
                                           "record.refused", "pr.unrecorded", "pr.outcome-unrecorded", "mr.note", "mr.held",
                                           "mr.ended", "mr.none", "mr.not-asked", "pr.after-merge", "pr.not-recorded",
                                           "secret.stop", "secret.commit", "secret.stopped", "secret.switch", "secret.switch.origin", "secret.switch.cut", "secret.unread",
@@ -4680,8 +4680,8 @@ def selftest(groups=None):
             unl = span("g1.landing.not_done.unlanded", "<which no key")
             got = [lines.fill("g1.landing.not_done.unlanded", {"<branch>": "prd/B-2-y", "<default>": "main",
                                                                "<command>": "/specify", unl: k}) for k in range(3)]
-            head_ = ("the preflight did not switch branches, and did not commit or push these files. Those files are "
-                     "yours, and switching branches would carry them along. This run's own artifacts were to be "
+            head_ = ("the preflight did not switch branches, and did not commit or push these files. They are not "
+                     "this run's to commit, and switching branches would carry them along. This run's own artifacts were to be "
                      "committed at the end of the run on main, not on prd/B-2-y, ")
             tail_ = ", and your checkout is not moved; the Specs repo: line above this notice says what came of them."
             check(got == [head_ + w + tail_ for w in ("which no key of this run names", "which is merged into main",
@@ -4894,7 +4894,8 @@ def selftest(groups=None):
         with open(editor, "w", encoding="utf-8") as fh:
             fh.write("#!/bin/sh\nprintf 'mine\\n' > \"$1\"\n")
         os.chmod(editor, 0o755)
-        g1 = globals().get("_g1_block")
+        g1, listed_at = globals().get("_g1_block"), globals().get("G1_LISTED")
+        globals()["G1_LISTED"] = 9  # one more than a run names, for all of them in one block
         mine_a, mine_b = "dev-workflows-feedback/a.md", "dev-workflows-feedback/b.md"
         for form, dirt in (("plain", "all"), ("merged", "all"), ("plain", "deletion")):
             for shell in [["bash", "-c"]] + ([["zsh", "-c"]] if shutil.which("zsh") else []):
@@ -4940,6 +4941,8 @@ def selftest(groups=None):
                       "G1 listed on main, and the next G1 lists nothing (listed %r, rc %s, %r, committed %r, left %r)"
                       % (form, dirt, shell[0], listed, ran.returncode, ran.stderr.decode("utf-8", "replace")[:300],
                          committed, left))
+
+        globals()["G1_LISTED"] = listed_at
 
         # l_checked_out_remedy: the push-rejected row's checked-out remedy names the worktree's path shell-quoted as
         # G1's Fix line writes a path (shell_path), never in double quotes: a path holding $( or a backtick pastes as
@@ -21666,11 +21669,52 @@ exec '%s' "$@"
 
         # rr_failed_pull_otherwise: the pull fails on no divergence -- origin cannot be reached -- after the switch off
         # B: row C's stop, its finding naming the pull and git's line, Not done the moved form, HEAD left on main
+        def no_merge(env):
+            """<env> with a git that makes no fast-forward."""
+            bin_ = os.path.join(tmp, "rr-no-merge")
+            if not os.path.isdir(bin_):
+                os.makedirs(bin_)
+                hook(os.path.join(bin_, "git"), "case \" $* \" in *\" merge --ff-only \"*) echo 'fatal: injected' >&2; exit 128;; esac\nexec '%s' \"$@\"\n" % shutil.which("git"))
+            return dict(env, PATH=bin_ + os.pathsep + env.get("PATH", os.environ["PATH"]))
+
+        # rr_as_fetched: origin cannot be reached, or takes too long, and main is behind what this clone last fetched of it: main is
+        # brought up to that, the repair made, and a line says so; not over a file in the way
+        def as_fetched():
+            for name, stop in (("gone", None), ("capped", "exit 124")):
+                r, env, s = c_world("as-fetched-" + name)
+                q = gate(env, "--started", s)
+                if stop:
+                    bin_ = os.path.join(tmp, "rr-no-fetch")
+                    os.makedirs(bin_)
+                    hook(os.path.join(bin_, "git"), "case \" $* \" in *\" fetch \"*) %s;; esac\nexec '%s' \"$@\"\n" % (stop, shutil.which("git")))
+                    env = dict(env, PATH=bin_ + os.pathsep + os.environ["PATH"])
+                else:
+                    unreachable(r)
+                got = shell(on(q, "1"), env)
+                line = lines.fill("rom.repair.as-fetched", {"<default>": "main", "<why>": "\0"}).split("\0")
+                said = (got.get("print") or [""])[0]
+                say("rr_as_fetched: %s: main stands at origin's as last fetched, the repair made, and the line says it" % name, (
+                    question(q) and got.get("repair") == "made" and got.get("stopped") is False and r.git("symbolic-ref", "--short", "HEAD") == "main"
+                    and r.git("rev-parse", "HEAD") == r.git("rev-parse", "origin/main") and said.startswith(line[0]) and said.endswith(line[1])
+                    and (not stop or lines.T["text.pull-capped"] in said), repr(got)))
+            r, env, s = c_world("as-fetched-way")
+            q = gate(env, "--started", s)
+            unreachable(r)
+            r.git("switch", "-q", "main")
+            r.git("switch", "-q", B)
+            r.write(".git/hooks/post-checkout", "#!/bin/sh\nprintf 'mine\\n' > %s\n" % shlex.quote(PRD))
+            os.chmod(os.path.join(r.path, ".git/hooks/post-checkout"), 0o755)
+            got = shell(on(q, "1"), env)
+            say("rr_as_fetched_way: a file written meanwhile stands in its way: it stays as it is, and the re-test names it", (
+                stands_at(r, PRD) == "mine\n" and got.get("repair") == "failed" and PRD in (got.get("files") or []), repr(got)))
+
+        case("rr_as_fetched", as_fetched)
+
         def failed_pull_otherwise():
             r, env, s = c_world("pull-other")
             q = gate(env, "--started", s)
             unreachable(r)
-            got = shell(on(q, "1"), env)
+            got = shell(on(q, "1"), no_merge(env))
             v = V(r)
             finding = got.get("finding") or ""
             ok, why = (stop_ok(got, "C", finding, repair, v, "failed", not_done="rom.stop.not-done.moved")
@@ -21689,7 +21733,7 @@ exec '%s' "$@"
             s = own_seed(env, branch="main")
             q = gate(env, "--started", s)
             unreachable(r)
-            got = shell(on(q, "1"), env)
+            got = shell(on(q, "1"), no_merge(env))
             v = V(r, **{"<branch>": "main"})
             finding = got.get("finding") or ""
             ok, why = (stop_ok(got, "C", finding, repair, v, "failed") if pull_shaped(finding, v)
@@ -27289,7 +27333,7 @@ sys.stdout.buffer.write("".join(out).encode("utf-8", "surrogateescape"))
         T = lines.T
         D = "specifications/PRD-ACME-1-x"
         OWN = "prd/ACME-1-x"
-        FIELDS_OUT = {"print", "ask", "offered", "remote", "noted", "forge", "label", "error"}
+        FIELDS_OUT = {"print", "ask", "offered", "settled", "remote", "noted", "forge", "label", "error"}
         with open(os.path.join(HERE, "..", "references", "phase-handoff.md"), encoding="utf-8") as fh:
             ph = fh.read()
         with open(SPECS_REPO_GIT, encoding="utf-8") as fh:
@@ -27997,6 +28041,36 @@ sys.stdout.buffer.write("".join(out).encode("utf-8", "surrogateescape"))
                 (got == {"name": OWN, "how": "create", "ref": None, "substituted": False}
                  and away.get("how") == "reuse" and away.get("ref") == "refs/remotes/origin/" + OWN,
                  repr((got, away))))
+
+            # hprep_origin_now: what origin has by now, which this clone has not seen, is a name taken; one call asks for all
+            r, env, s = hp_world("rb-origin-now")
+            o = clone(r, "rb-origin-now-o")
+            o.git("push", "-q", "origin", "HEAD:refs/heads/" + OWN, "HEAD:refs/heads/%s-2" % OWN, "HEAD:refs/heads/%s-draft" % OWN)
+            calls, real = [], sb.git_bounded
+            sb.git_bounded = lambda *a, **k: calls.append(a[2:]) or real(*a, **k)
+            try:
+                got = resolve(r, now=True)
+                pushed(r, OWN + "-4", {D + "/notes/own.md": "an earlier handoff's\n"})
+                again = resolve(r, now=True)
+                r.git("branch", "-q", "-D", OWN + "-4")
+                other = resolve(r, now=True, recorded=OWN + "-4")
+                n = len(calls)
+                r.git("remote", "set-url", "origin", os.path.join(tmp, "rb-nowhere.git"))
+                none = resolve(r, now=True)
+            finally:
+                sb.git_bounded = real
+            say("hprep_origin_now: two names somebody pushed since are passed over, the next free number is taken",
+                (got == {"name": OWN + "-3", "how": "suffix", "ref": None, "substituted": True}, repr(got)))
+            say("hprep_origin_now_own: the run's own branch of an earlier handoff is found again, here and at origin alone",
+                (again == {"name": OWN + "-4", "how": "reuse", "ref": "refs/remotes/origin/%s-4" % OWN, "substituted": True} == other, repr((again, other))))
+            say("hprep_origin_now_once: one call for all names, and one where origin does not answer, whose names here count as ever",
+                (n == 3 and len(calls) == 4 and none == dict(again, free=True), repr((calls, none))))
+            r, env, s = hp_world("rb-origin-dropped")
+            pushed(r, OWN, {D + "/notes/own.md": "dropped at origin\n"})
+            subprocess.run(["git", "-C", r.bare, "branch", "-q", "-D", OWN], check=True)
+            got = resolve(r, now=True)
+            say("hprep_origin_now_dropped: a branch origin has no more counts by the one here, not by origin's old ref",
+                (got == {"name": OWN, "how": "reuse", "ref": "refs/heads/" + OWN, "substituted": False}, repr(got)))
 
         case("hprep_rules", rules)
 
@@ -28841,6 +28915,11 @@ exec '%s' "$@"
                 "cut afresh",
                 (moved(got, OWN, "create", "head") and head(r) == OWN and len(confirmed) == 1
                  and r.git("rev-parse", OWN + "~1") == r.git("rev-parse", "main"), repr((got, confirmed))))
+            r, env, s = ha_world("rule1-taken", setup=lambda r: clone(r, "rule1-taken-o").git("push", "-q", "origin", "HEAD:refs/heads/" + OWN))
+            got = act(env, s)
+            say("hact_rule1_taken: a branch of the name that somebody pushed while the run worked: -2 is cut and pushed, theirs as it was",
+                (moved(got, OWN + "-2", "suffix", "head", True) and on_origin(r, OWN) == on_origin(r, "main")
+                 and on_origin(r, OWN + "-2") == r.git("rev-parse", "HEAD"), repr(got)))
             r, env, s = ha_world("rule1-unreach", setup=deleted, remote="unreachable")
             got = act(env, s)
             asked = [x for x in guarded(GLOG) if r.path + " " in x + " " and "ls-remote" in x]
@@ -30207,9 +30286,10 @@ exec '%s' "$@"
             got = act(dict(env, PATH=d + os.pathsep + env["PATH"]), s)
             sha = tip(r)
             ok, reason = around(filled(PUSH_FAILED, r, sha), "<reason>", (got.get("print") or [""])[0])
-            say("hact_push_capped: a push the 60 s cap ends: PH's Push failed line, its reason the capped text, the "
+            say("hact_push_capped: a push the cap ends, forge.py's: PH's Push failed line, its reason the capped text, the "
                 "commit kept on the local branch",
-                (moved(got, OWN, "create", "head", row="push-failed") and ok and reason == lines.T["text.push-capped"]
+                (moved(got, OWN, "create", "head", row="push-failed") and ok and reason == lines.PH_T["hand.push.capped"]
+                 and reason.endswith(" %d s" % mod.PUSH_CAP) and mod.PUSH_CAP == _load_module("forge").PUSH_CAP
                  and got.get("sha") == sha and on_origin(r, OWN) is None, repr(got)))
 
         def switch_back_refused():
@@ -30688,6 +30768,9 @@ exit 3
             def gl_act(env, s, *more):
                 return cli("--specs", env["SPECS_PATH"], "handoff", "act", "--command", "/create-prd", "--started", s, "--prefix", "prd", "--folder=" + D,
                            "--path=" + DECL, "--path=" + NEW, "--message-file=" + MSG, *more, env=env)
+            def run_next(got, env):
+                """handoff pr as a run calls it: with the title and the body that act has had."""
+                return shell(((got.get("next") or {}).get("run") or "false") + " --title 'ACME-1 Update the PRD' --body-file " + shlex.quote(BODY), env)
             r, env, s, asked = gl_world("gl")
             say("hgl_prepare: a GitLab origin of a nested group: forge gitlab, and no notice above the array",
                 (asked.get("forge") == "gitlab" and (asked.get("ask") or {}).get("print") == [], repr(asked)))
@@ -30701,6 +30784,22 @@ exit 3
             with in_env(env):
                 p, rec = state.find(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", s)
             asked = rec["handoff_branches"][0]["asked"]
+            # hgl_texts: a title or a text changed between the two calls is named, from the file that holds it, a password left out of it
+            other = os.path.join(tmp, "hgl-other")
+            with open(other, "w", encoding="utf-8") as fh:
+                fh.write("Another text, %s.\n" % ("ghp" + "_" + "Ab1" * 12))
+            TEXTS = lines.PH_T["hand.mr.texts"].split("<title>")[0]
+            again = "%s --title %%s --body-file %%s" % got["next"]["run"]
+            same_ = shell(again % (shlex.quote("ACME-1 Update the PRD"), shlex.quote(BODY)), env)
+            title_ = shell(again % ("'ACME-1 Another'", shlex.quote(BODY)), env)
+            body_ = shell(again % (shlex.quote("ACME-1 Update the PRD"), shlex.quote(other)), env)
+            told_ = [[x for x in g.get("print") or [] if x.startswith(TEXTS)] for g in (same_, title_, body_)]
+            kept_ = re.search(r"the text is in (\S+)\.$", (told_[2] or [""])[0])
+            say("hgl_texts: only where the title or the text differs from what the push carried, a line says so, and no password is in the file it names", (
+                [len(x) for x in told_] == [0, 1, 1] and "the title is ACME-1 Another, and the text is in %s." % BODY in told_[1][0] and kept_ is not None
+                and "[left out: " in open(kept_.group(1), encoding="utf-8").read() and all(g.get("row") == "pr-opened" for g in (same_, title_, body_)), repr((told_, body_))))
+            if kept_ and kept_.group(1) != other:
+                os.unlink(kept_.group(1))
             for what, answer, row_, pr_ in (
                     ("one there already", dict(asked, request=dict(asked["request"], existed=True), note="a note"), "pr-existed", 1),
                     ("one whose state git cannot tell", dict(asked, request=dict(asked["request"], existed=True, open=None)),
@@ -43647,7 +43746,7 @@ exit 3
               ("tail", scenarios_tail), ("tail_feedback", scenarios_tail_feedback),
               ("tail_followups", scenarios_tail_followups), ("tail_cost", scenarios_tail_cost),
               ("tail_resume", scenarios_tail_resume), ("tail_end", scenarios_tail_end), ("answers", scenarios_answers), ("skill", scenarios_skill),
-              ("inert", scenarios_inert), ("undo", scenarios_undo), ("own", scenarios_own), ("meanwhile", scenarios_meanwhile),
+              ("inert", scenarios_inert), ("undo", scenarios_undo), ("own", scenarios_own), ("said", scenarios_said), ("notice", scenarios_notice), ("meanwhile", scenarios_meanwhile),
               ("leak", scenarios_leak),
               ("leak_table", lambda tmp: scenarios_leak(tmp, True)), ("selftest", scenarios_selftest))
     names = [name for name, _ in GROUPS]

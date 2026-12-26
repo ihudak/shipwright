@@ -194,6 +194,17 @@ def case_tokens(m, tmp):
     got = t.ask("EPIC-ACME-90-01-01", mode="read-key")
     same((got["status"], got["key"], got["prefix"], got["print"], got["stop"]), ("key", "ACME-90-01-01", "EPIC",
          ["Read 'EPIC-ACME-90-01-01' as the key ACME-90-01-01 — EPIC- is a folder kind prefix, not part of a key."], None), "tokens: a key behind its prefix, read alone")
+    # a colon behind it, as where a sentence opens with the key; two, and one behind what is no key, stay as they are
+    off = "Read '%s:' as '%s' — the colon behind it is no part of a key."
+    for mode in ("read-key", "resolve"):
+        got = t.ask("ACME-1:", mode=mode)
+        same((got["key"], got["print"], got["stop"]), ("ACME-1", [off % (("ACME-1",) * 2)], None), "tokens: a key and a colon, %s" % mode)
+    got = t.ask("PRD-ACME-1-shop:")
+    same((got["status"], got["key"], got["print"]), ("found", "ACME-1", [off % (("PRD-ACME-1-shop",) * 2),
+         "Read 'PRD-ACME-1-shop' as the key ACME-1 — the name of its folder, PRD-ACME-1-shop."]), "tokens: a whole name and a colon")
+    for token in ("ACME-1::", "nothing-here:", ":", "fix:"):
+        same((t.ask(token)["status"], t.ask(token)["print"], t.ask(token, specs="")["status"]), ("invalid", [], "needs-tree"), "tokens: %r is no address" % token)
+    same((t.ask("ACME-1:", specs="")["status"], t.ask("ACME-1:", specs="")["key"]), ("needs-tree", "ACME-1"), "tokens: a key and a colon, no tree to look in")
     t.doc("EPIC-ACME-8-x/epic.md", "epic", "EPIC-008")
     same(t.ask("EPIC-008", mode="read-key")["key"], "EPIC-008", "tokens: a key that opens as a prefix does stays a key")
     t.doc("PRD-ACME-1-2024/prd.md", "prd", "ACME-1")

@@ -490,8 +490,11 @@ def _origin_heads(host, root):
     writes nothing; None where it does not answer. A name no ref can have and a value that is no object id are passed
     over."""
     r = host.sb.git_bounded(root, ASK_CAP, "ls-remote", "--heads", "origin")
-    if r.returncode != 0:
-        return None
+    return _heads_of(r) if r.returncode == 0 else None
+
+
+def _heads_of(r):
+    """{branch: commit} of the ls-remote --heads <r>."""
     heads = {}
     for line in r.stdout.decode("utf-8", "surrogateescape").split("\n"):
         oid, _, ref = line.partition("\t")
@@ -1120,7 +1123,9 @@ def _moves(ctx):
     <default-ref> lacks (merge-base --is-ancestor exits 1, a read of refs, never of git's words, whatever git's reason),
     which no fast-forward can bring level. Its reads run with GIT_NO_LAZY_FETCH=1, its moves as the call found it.
     ctx.switched is set where the switch went through from another branch, never on a switch onto the branch HEAD
-    already stood on."""
+    already stood on. A pull that failed, at its cap too, while <default-ref>, as last fetched, is ahead of the local <default>, is
+    followed by the fast-forward to that (_brought_as_fetched): where that goes through, so did the moves, rom.repair.as-fetched
+    among the notes."""
     host, sb, lines, root, default, ref = ctx.host, ctx.sb, ctx.lines, ctx.root, ctx.default, ctx.ref
     origin = ctx.remote == "origin"
 
@@ -1140,6 +1145,10 @@ def _moves(ctx):
         if origin:
             named = "refs/heads/" + default if known else default  # in full: origin can hold a tag of the plain name
             p = sb.git_bounded(root, PULL_CAP, "pull", "--ff-only", "--no-rebase", "origin", named)
+            if p.returncode != 0 and _brought_as_fetched(ctx):
+                ctx.notes.append(lines.fill("rom.repair.as-fetched", {
+                    "<default>": default, "<why>": lines.T["text.pull-capped"] if p.returncode == 124 else host.first_line(p, error=True)}))
+                return None
             if p.returncode == 124:
                 return "pull", lines.T["text.pull-capped"], False
             if p.returncode != 0:
@@ -1156,6 +1165,19 @@ def _moves(ctx):
             return move()
         moved, got = sess.wrap(move)
     return got if moved else ("switch", got, False)
+
+
+def _brought_as_fetched(ctx):
+    """Whether <default>, which HEAD stands on, was behind <default-ref> and a fast-forward has brought it there, after a pull that
+    failed: without a network a pull fails in its fetch, and the ref this clone last fetched can be ahead all the same. git makes
+    the fast-forward only where nothing is in its way."""
+    sb, root, local = ctx.sb, ctx.root, "refs/heads/" + ctx.default
+    with _no_lazy_fetch():
+        here, there = sb.rev(root, local), ctx.ref and sb.rev(root, ctx.ref)
+        if not here or not there or here == there or not sb.is_ancestor(root, here, there):
+            return False
+    return sb.git_bounded(root, PULL_CAP, "merge", "--ff-only", "--no-overwrite-ignore", "--no-stat", ctx.ref,
+                          settings=("-c", "merge.autoStash=false")).returncode == 0
 
 
 def _refused_over(ctx, r):
@@ -3214,14 +3236,27 @@ def _rb_ref(host, root, name, remote, heads=None):
     (ls-remote --exit-code, capped at LS_REMOTE_CAP, its output captured and never read) and is absent where that exits
     2; any other exit leaves it counted, and where <remote> is not origin -- unreachable, as §2.1's probe set it, or
     none -- no such call is made, the ref staying counted. <heads>, origin's branches as it has just named them
-    (_ask_origin), answers in place of that call."""
+    (_ask_origin, _rb_heads), answers in place of that call, and for each name: origin's ref here of one it has no more is left
+    out, whatever else stands here, and "" is a name that origin alone holds, which is taken, by a branch this clone has not
+    seen."""
     sb = host.sb
     local, rem = sb.rev(root, "refs/heads/" + name), sb.rev(root, "refs/remotes/origin/" + name)
-    if rem and not local and remote == "origin":
-        if name not in heads if heads is not None else sb.git_bounded(
-                root, LS_REMOTE_CAP, "ls-remote", "--exit-code", "--heads", "origin", "refs/heads/" + name).returncode == 2:
-            rem = None
-    return "refs/remotes/origin/" + name if rem else "refs/heads/" + name if local else None
+    if heads is not None and remote == "origin":
+        rem = rem if name in heads else None
+    elif rem and not local and remote == "origin" and sb.git_bounded(
+            root, LS_REMOTE_CAP, "ls-remote", "--exit-code", "--heads", "origin", "refs/heads/" + name).returncode == 2:
+        rem = None
+    return ("refs/remotes/origin/" + name if rem else "refs/heads/" + name if local
+            else "" if remote == "origin" and name in (heads or ()) else None)
+
+
+def _rb_heads(host, root, name, recorded):
+    """Origin's branches of the names a handoff can settle on, <name>, <name>-2 and on, and <recorded>, as it names them now, {name:
+    commit}: one ls-remote for all of them, capped at LS_REMOTE_CAP, since a branch can have been pushed there, or deleted,
+    while the run worked. None where it does not answer."""
+    want = ["refs/heads/" + name, "refs/heads/%s-*" % name] + (["refs/heads/" + recorded] if recorded else [])
+    r = host.sb.git_bounded(root, LS_REMOTE_CAP, "ls-remote", "--heads", "origin", *want)
+    return _heads_of(r) if r.returncode == 0 else None
 
 
 def _rb_suffixes(host, root, name):
@@ -3303,7 +3338,7 @@ def intended_name(host, root, prefix, folder=None, keyless=None):
 
 
 def resolve_branch(host, root, prefix, folder=None, keyless=None, keys=(), recorded=None, remote="origin",
-                   default_ref=None, heads=None):
+                   default_ref=None, heads=None, now=False):
     """phase-handoff §2.2's branch for a handoff of <prefix> and <folder> (or <keyless>), read without a move: {name,
     how, ref, substituted} -- how create (rule 2, <name> free), reuse (rule 3's own branch, or a suffixed one of the
     run's own rule 4's walk meets, or <recorded>) or suffix (rule 4's first suffixed name neither ref holds); ref the
@@ -3315,7 +3350,9 @@ def resolve_branch(host, root, prefix, folder=None, keyless=None, keys=(), recor
     suffixed name a ref here holds (_rb_suffixes) that passes it -> reuse, so the run's own open branch is never passed
     over (R-P) -- past a free name, only one that _rb_open shows to be this document's and open; else the intended name where neither ref holds it (_rb_ref) ->
     create, or the lowest free suffix, <name>-2, -3 and on.
-    <remote> is §2.1's probe's: no ls-remote is made where it is not origin, nor with <heads> (_rb_ref). <default_ref>
+    <remote> is §2.1's probe's: no ls-remote is made where it is not origin, nor with <heads>. With <now>, as right before a
+    branch is cut, one is made for all the names (_rb_heads), and where origin does not answer it, none more, each ref here
+    counted; else one for each name that origin's ref alone holds here (_rb_ref). <default_ref>
     is §3.2's, resolved here
     where None. Every read with GIT_NO_LAZY_FETCH=1; it moves and writes nothing. NotRun where a read it needs fails."""
     if default_ref is None:
@@ -3323,13 +3360,17 @@ def resolve_branch(host, root, prefix, folder=None, keyless=None, keys=(), recor
     name = intended_name(host, root, prefix, folder, keyless)
     keys = [k for k in keys if k]
     with _no_lazy_fetch():
-        if recorded and recorded != name and host.branch_key(recorded, [])["plugin_branch"]:
-            ref = _rb_ref(host, root, recorded, remote)
-            if ref is not None and _rb_own(host, root, recorded, ref, prefix, keys, default_ref):
+        recorded = recorded if recorded and recorded != name and host.branch_key(recorded, [])["plugin_branch"] else None
+        if now and heads is None and remote == "origin":
+            heads = _rb_heads(host, root, name, recorded)
+            remote = "unreachable" if heads is None else remote
+        if recorded:
+            ref = _rb_ref(host, root, recorded, remote, heads)
+            if ref and _rb_own(host, root, recorded, ref, prefix, keys, default_ref):
                 return dict({"name": recorded, "how": "reuse", "ref": ref, "substituted": True},
                             **({"free": True} if _rb_ref(host, root, name, remote, heads) is None else {}))
         ref = _rb_ref(host, root, name, remote, heads)
-        if ref is not None and _rb_own(host, root, name, ref, prefix, keys, default_ref):
+        if ref and _rb_own(host, root, name, ref, prefix, keys, default_ref):
             return {"name": name, "how": "reuse", "ref": ref, "substituted": False}
         free, due = ref is None, 2  # whether a free name stands below the candidate, and the number due next
         for n, candidate in _rb_suffixes(host, root, name):  # rule 4 reuses the run's own (R-P)
@@ -3337,7 +3378,7 @@ def resolve_branch(host, root, prefix, folder=None, keyless=None, keys=(), recor
             held = _rb_ref(host, root, candidate, "none" if free else remote, heads)  # past a free one _rb_open asks origin
             if held is None:
                 free = True
-            elif _rb_own(host, root, candidate, held, prefix, keys, default_ref) and (
+            elif held and _rb_own(host, root, candidate, held, prefix, keys, default_ref) and (
                     not free or _rb_open(host, root, candidate, held, folder, remote, default_ref, heads)):
                 return dict({"name": candidate, "how": "reuse", "ref": held, "substituted": True},
                             **({"free": True} if ref is None else {}))
@@ -3351,8 +3392,8 @@ def resolve_branch(host, root, prefix, folder=None, keyless=None, keys=(), recor
 
 
 def _hp_out(**kw):
-    """handoff prepare's JSON: print, ask, offered, remote, noted, forge, label and error."""
-    out = {"print": [], "ask": None, "offered": True, "remote": None, "noted": None, "forge": None, "label": None, "error": None}
+    """handoff prepare's JSON: print, ask, offered, settled, remote, noted, forge, label and error."""
+    out = {"print": [], "ask": None, "offered": True, "settled": None, "remote": None, "noted": None, "forge": None, "label": None, "error": None}
     out.update(kw)
     return out
 
@@ -3473,7 +3514,7 @@ def _hp_ask(lines, cls, line):
 
 
 def handoff_prepare(host, root, command, started, cls, prefix, folder=None, keyless=None, label=None, not_offered=None,
-                    misrooted_notice=None, recorded=None, declared=(), inputs=()):
+                    misrooted_notice=None, recorded=None, declared=(), inputs=(), said=None, words=None):
     """phase-handoff §4.3's consent step for a handoff of the run of this session and <command> whose record <started>
     names, on the specs tree at <root> (SPECS_PATH as set, "" meaning unset): the three steps above the array, in
     order, then the array of class <cls>. Where <not_offered> is given -- a reason the producer's text names to make no
@@ -3489,7 +3530,10 @@ def handoff_prepare(host, root, command, started, cls, prefix, folder=None, keyl
     question about another open run*), save, on a HEAD that holds commits of the user's own, the branch it would settle and
     where it would cut it, for the notice on them (_hp_own), from <prefix>, <folder>, <keyless> and <recorded> -- the
     handoff's --prefix, --folder= or --keyless and --recorded-branch, which handoff_cli refuses built wrong, as on act --
-    and <declared> and <inputs>, its paths as the run knows them now. Returns _hp_out's fields; error where the record could not be saved, the question returned all the same. It
+    and <declared> and <inputs>, its paths as the run knows them now. <said>, one of SAID, is what the user has said already in
+    <words>: the question is not put then (_finish_prepare), save where a step above the array found what they could not know and
+    what changes that answer: for a push or a commit, a flag, no repository, no default branch; for a push, whatever else the
+    line above the array says, the forge's notice apart. Returns _hp_out's fields; error where the record could not be saved, the question returned all the same. It
     moves nothing; its writes are the repeated fetch's remote-tracking ref and the record."""
     lines, state = host.lines, host.state
     if not_offered is not None:  # its line names a labelled handoff in its prefix, as every handoff line does (§4.1)
@@ -3503,14 +3547,15 @@ def handoff_prepare(host, root, command, started, cls, prefix, folder=None, keyl
     blocked = rec.get("specs_git") == "blocked"
     misrooted = None if blocked else _misrooted(host, root, rec, misrooted_notice)
     flagged = blocked or misrooted is not None
+    said = {"said": said, "words": words}
     if not repo and not flagged:  # PH §4.3: no repository to probe, and no flag to name
-        return _finish_prepare(host, session, command, started, cls, label, "none", None, None)
+        return _finish_prepare(host, session, command, started, cls, label, "none", None, None, **said)
     if flagged:  # PH §4.3's *Before anything else*: the flag line, whatever the tree
         remote = _hp_probe(host, root, rec, None, True)[0] if repo else "none"
         which = 0 if blocked else 1
         flag = lines.fill("hand.flags", {lines.placeholder("hand.flags", "<blocked"): which,
                                          lines.placeholder("hand.flags", "<a detached"): which})
-        return _finish_prepare(host, session, command, started, cls, label, remote, None, flag)
+        return _finish_prepare(host, session, command, started, cls, label, remote, None, flag, **said)
     d = rec if rec.get("default") else host.resolve_default(root, False)
     default = d["default"]
     remote, noted = _hp_probe(host, root, rec, default, False)
@@ -3519,13 +3564,14 @@ def handoff_prepare(host, root, command, started, cls, prefix, folder=None, keyl
         if remote == "none":
             tid += ".local"
             v[lines.placeholder(tid, "<switched")] = 0 if host.default_elsewhere(root) else 1
-        return _finish_prepare(host, session, command, started, cls, label, remote, None, lines.fill(tid, v))
+        return _finish_prepare(host, session, command, started, cls, label, remote, None, lines.fill(tid, v), **said)
     forge = _forge_of(host, root) if remote == "origin" else None
-    line = _hp_line(host, root, remote, noted, default, forge)
+    line, own = _hp_line(host, root, remote, noted, default, forge), None
     if default is not None and g["state"] == "pass":
         own = _hp_own(host, root, rec, d, remote, prefix, folder, keyless, recorded, declared, inputs)
         line = lines.joined(line, own, sep=" ") or None
-    return _finish_prepare(host, session, command, started, cls, label, remote, noted, line, forge)
+    free = {"commit", "push"} if remote == "origin" and noted is None and own is None else {"commit"}
+    return _finish_prepare(host, session, command, started, cls, label, remote, noted, line, forge, free, **said)
 
 
 def _forge_of(host, root):
@@ -3546,13 +3592,21 @@ def _forge_sure(host, root):
     return at["forge"] == "gitlab" and at["sure"]
 
 
-def _finish_prepare(host, session, command, started, cls, label, remote, noted, line, forge=None):
+# What a user can have said of a handoff before its choice is put (§4.3), as handoff prepare's --said takes it: the option of the
+# array it stands for. commit is the first option's branch and commit and no more, an end that is none of the three.
+SAID = {"push": 1, "commit": 1, "files": 2, "cancel": 3}
+
+
+def _finish_prepare(host, session, command, started, cls, label, remote, noted, line, forge=None, free=(), said=None, words=None):
     """The end of handoff_prepare: the handoff's handoff_consent entry under <label> written afresh in the record
     <started> names -- the choice asked again, so the decline an earlier answer for the label recorded is taken off
     first (_hd_undecline) -- then the consent question (_hp_ask) with <line> above it. A record the disk will not take
-    leaves error set, the question returned all the same."""
+    leaves error set, the question returned all the same. Where <said> settles it, in the user's <words> -- <free> those of SAID that
+    no finding stands against, and a no, which none does -- the line hand.said and settled, {option, said}, take the question's
+    place, once the entry is saved: a commit and no more has the entry's remote kept, where there is one to push to, and probed
+    what the probe found."""
     state = host.state
-    error = None
+    error, settled, probed, found = None, False, {}, remote
     path, rec = state.find(session, command, started) if started else (None, None)
     if rec is not None:
         _hd_undecline(rec, label or "")  # the choice asked again: the earlier answer's decline is void (§4.1)
@@ -3560,7 +3614,10 @@ def _finish_prepare(host, session, command, started, cls, label, remote, noted, 
         was = consent.get(label or "")
         forget_answers_of(was)
         named = isinstance(was, dict) and (was.get("look") or {}).get("named")
-        consent[label or ""] = {"class": cls, "remote": remote, "noted": noted, "forge": forge, "answer": None, "acted": False,
+        settled = said in ("files", "cancel") or said in free
+        if settled and said == "commit" and remote in ("origin", "unreachable"):
+            probed, remote = {"probed": remote}, "kept"
+        consent[label or ""] = {"class": cls, "remote": remote, "noted": noted, "forge": forge, "answer": None, "acted": False, **probed,
                                 "at": time.strftime(state.STAMP, time.gmtime()),
                                 **({"look": {"named": named}} if named else {})}  # §2.4's question stands until it is answered
         rec["handoff_consent"] = consent
@@ -3568,7 +3625,12 @@ def _finish_prepare(host, session, command, started, cls, label, remote, noted, 
             state.save(session, command, rec, at=path)
         except OSError as e:
             error = "the run's record could not be saved: %s" % (e.strerror or type(e).__name__)
-    return _hp_out(ask=_hp_ask(host.lines, cls, line), remote=remote, noted=noted, forge=forge, label=label, error=error)
+    if settled and error is None:
+        lines = host.lines
+        return _hp_out(print=[lines.fill("hand.said", {"<label>": label, "<words>": lines.AsIs(words), lines.placeholder(
+            "hand.said", "<Branch + commit + push"): list(SAID).index(said)})], settled={"option": SAID[said], "said": said},
+                       remote=remote, noted=noted, forge=forge, label=label)
+    return _hp_out(ask=_hp_ask(host.lines, cls, line), remote=found, noted=noted, forge=forge, label=label, error=error)
 
 
 def _hd_undecline(rec, key):
@@ -3666,7 +3728,7 @@ def _ha_out(**kw):
     """handoff act's JSON: row -- gate-failed or switch-refused where the handoff ended before the move or at it, stopped where
     the person stopped it at the scan (§2.4), before the move or past it; past
     it, §4.1's row §2.3 to §2.5 reached: pushed, nothing, commit-failed, push-failed, push-refused, no-remote,
-    unreachable, or gate-failed where §2.3's stage could not run or git refused it; null only beside an ask -- print,
+    unreachable, commit-only where the user wanted no push, or gate-failed where §2.3's stage could not run or git refused it; null only beside an ask -- print,
     the lines to print where the handoff ended here (session-branch.py's could-not-run lines, then the row's line, the
     clauses before the period its sentences end in, then the paths the commit carried, two spaces in), none of the row's where next
     names handoff pr, which prints it; ask; label, branch, intended, how, substituted, head (HEAD's branch before the
@@ -4314,7 +4376,9 @@ def _ha_switch_refused(ctx, branch, head, why, listed=(), copies=()):
     return lines.joined(text, *_ha_copy_clauses(ctx, copies), stop=True)
 
 
-PUSH_CAP = 60  # seconds: §2.5's push, as the script runs it, capped as the preflight caps a push
+# seconds: §2.5's push, as the script runs it, the same as forge.py's own: a branch with pictures, or a slow line, takes longer
+# than the session files a start and an end push, whose cap stays at 60 (specs-git.py's CAP), since the next run makes theirs again.
+PUSH_CAP = 300
 # §2.5's *A push refused for access*: the words of git's error that say this identity may not write to origin.
 _ACCESS = re.compile(r"Permission denied|Permission to \S+ denied|denied to |(?:returned error|HTTP)[: ]+403\b"
                      r"|\b403 Forbidden")
@@ -4347,7 +4411,7 @@ def _ha_push(ctx, branch, options=(), none_taken=None):
     """§2.5's push as the script runs it: a fetch of <default>, capped at FETCH_CAP, its exit and output never read --
     origin's <default> may have moved since the run's last fetch, and git, holding none of the commits origin names, would
     then send the whole history -- and push -u origin refs/heads/<branch>, capped at PUSH_CAP, with GIT_NO_LAZY_FETCH as the call
-    found it, its exit status the outcome -- (pushed, None) on 0; (failed, text.push-capped) where the cap ended it;
+    found it, its exit status the outcome -- (pushed, None) on 0; (failed, hand.push.capped) where the cap ended it;
     (refused, the first line holding _ACCESS's words, or that it is not shown) where all it printed holds them, read raw; what is
     given back only through sb.said and redact_text; else (failed,
     the first line opening !, error: or fatal:, in any case -- a rejection's ! [rejected] line where git prints one
@@ -4393,7 +4457,7 @@ def _ha_push(ctx, branch, options=(), none_taken=None):
         ctx.push_said = b"\n".join((p.stderr or b"", p.stdout or b"")).decode("utf-8", "replace")
         return "pushed", None
     if p.returncode == 124:
-        return "failed", lines.T["text.push-capped"]
+        return "failed", lines.PH_T["hand.push.capped"]
     raw = b"\n".join((p.stderr or b"", p.stdout or b"")).decode("utf-8", "replace")
     said = [_hr_printable(lines, x.strip()) for x in host.redact_text(sb.said(p)).splitlines() if x.strip()]
     # The outcome is read off all that was printed, save where a program could not even be run, which a shell words alike:
@@ -4424,6 +4488,11 @@ def _ha_origin_holds(ctx, branch):
     return found[0] if r.returncode == 0 and found else None
 
 
+def _texts(title, body):
+    """What tells one title and body of a pull request from others, as the run wrote them."""
+    return hashlib.sha256((title.strip() + "\0" + body.strip()).encode("utf-8", "surrogateescape")).hexdigest()
+
+
 def _ha_push_asking(ctx, branch):
     """_ha_push on a GitLab origin the consent step found, the merge request asked for in the push itself (§2.6.2): the
     commit message's first line its title, the run's body file its text, <default> its target, by the options forge.py's plan
@@ -4434,8 +4503,9 @@ def _ha_push_asking(ctx, branch):
     forge, look = ctx.host.forge(), ctx.host.look
     try:
         with open(ctx.given["message_file"], encoding="utf-8") as fh:
-            title, *of_title = look.through(fh.readline().strip())
-        body, *of_body = look.through(forge.read(ctx.given["body_file"]))
+            given = fh.readline(), forge.read(ctx.given["body_file"])
+        title, *of_title = look.through(given[0].strip())
+        body, *of_body = look.through(given[1])
         with _as_called(ctx):
             plan = forge.plan(ctx.root, branch, ctx.default, title, body)
     except (forge.Stop, OSError, ValueError):
@@ -4458,6 +4528,7 @@ def _ha_push_asking(ctx, branch):
     asked = {k: got[k] for k in ("forge", "request", "note", "new")}
     if (got["request"] or {}).get("open"):
         ctx.notes += said
+        ctx.texts = _texts(*given) if carried and not got["request"].get("existed") else None  # for handoff pr, which can be given others
     elif said:
         asked["left_out"] = said
     return "pushed", None, asked
@@ -4573,8 +4644,8 @@ def _ha_finish(ctx, done, created, refused, hidden=()):
     then saved for the call that brings its answer (_ha_asked; <hidden>, the declared paths an ignore rule hid as that one
     staged them), and where something stands open, or that save fails, the handoff ends as on Stop (_ha_stopped); then §2.4's
     commit (host.handoff_commit, the run's message file): where it cannot run, or git or a hook refuses
-    it, Commit failed. A commit, or a reused branch's commits to re-publish (_ha_republish), goes to §2.5: remote none,
-    No remote; unreachable, Origin unreachable, the push to run later in its line; origin, the push (_ha_push) --
+    it, Commit failed. A commit, or a reused branch's commits to re-publish (_ha_republish), goes to §2.5: remote kept, where the
+    user said a commit and no more, Committed only; none, No remote; unreachable, Origin unreachable, the push to run later in its line; origin, the push (_ha_push) --
     pushed, which prints no row and names handoff pr --mode new in next (no call where the disk refused the branch's
     record, _ha_pr_call, or its outcome's, _ha_outcome); refused, Push refused for access; failed,
     Push failed. Nothing to commit and nothing to re-publish: a branch the call cut is left by the switch back and
@@ -4593,12 +4664,15 @@ def _ha_finish(ctx, done, created, refused, hidden=()):
     host, sb, lines, root = ctx.host, ctx.sb, ctx.lines, ctx.root
     name, head, how = done["branch"], done["head"], done["how"]
     remote = done.get("remote") or (ctx.rec or {}).get("remote") or "origin"
+    kept = remote == "kept"  # the user wants a commit and no push: what an origin that does not answer leaves, and no failure
+    reach = "unreachable" if kept else remote
     stacked = list(done.get("clauses") or [])
     subst = ([lines.fill("hand.substituted.open" if ctx.free else "hand.substituted",
                          {"<intended>": done["intended"], "<actual>": name})]
              if done.get("substituted") else [])
-    held, unread = _ha_held(ctx, name, remote) if how == "reuse" else ([], None)  # before this run commits there
-    unfetched = how == "reuse" and (remote == "unreachable" or done.get("noted") == "fetch-failed")
+    held, unread = _ha_held(ctx, name, reach) if how == "reuse" else ([], None)  # before this run commits there
+    probed = (((ctx.rec or {}).get("handoff_consent") or {}).get(ctx.label or "") or {}).get("probed") if kept else remote
+    unfetched = how == "reuse" and (probed == "unreachable" or done.get("noted") == "fetch-failed")
     st, why = None, None
     with _as_called(ctx):
         try:
@@ -4617,7 +4691,7 @@ def _ha_finish(ctx, done, created, refused, hidden=()):
                                                 lines.placeholder("hand.held", "<this branch"): 1 if held is None else 0}))
         if unfetched:
             out.append(lines.fill("hand.unfetched", {"<branch>": name, "<default>": ctx.default, lines.placeholder(
-                "hand.unfetched", "< before"): 0 if row == "unreachable" else 1}))
+                "hand.unfetched", "< before"): 0 if row in ("unreachable", "commit-only") else 1}))
         for e in hidden:
             v = {"<rule>": lines.Shown(lines.shown_path(e["rule"])), "<path>": e["path"],
                  lines.placeholder("hand.ignored", "<this run"): 0 if err is None else 1}
@@ -4635,7 +4709,8 @@ def _ha_finish(ctx, done, created, refused, hidden=()):
         whole = lines.joined(line, *clauses, stop=True) if line is not None else None
         printed = list(ctx.notes) + ([whole] + _ha_beneath(lines, whole, list(paths), hooked) if whole is not None else [])
         error = _ha_outcome(ctx, {"row": row, "sha": more.get("sha"), "paths": list(paths), "hook_paths": list(hooked), "clauses": clauses,
-                                  "line": record_line, "nothing_at": more.get("nothing_at"), "asked": asked})
+                                  "line": record_line, "nothing_at": more.get("nothing_at"), "asked": asked,
+                                  **({"texts": ctx.texts} if getattr(ctx, "texts", None) else {})})
         if error is not None and (more.get("next") or {}).get("run"):  # pr reads that outcome: name no call (§2.2)
             more["next"] = dict(more["next"], run=None, timeout_ms=None, reason=lines.PH_T["hand.pr.outcome-unrecorded"])
         out = dict(done, row=row, print=printed, clauses=clauses, paths=list(paths), hook_paths=list(hooked), unaccounted=st["unaccounted"],
@@ -4653,6 +4728,9 @@ def _ha_finish(ctx, done, created, refused, hidden=()):
 
     def publish(sha, paths, committed):
         v = {"<sha7>": (sha or "")[:7], "<branch>": name}
+        if kept:
+            return end("commit-only", _render(ctx, "hand.remote.kept", v), clauses_for("commit-only", name), paths,
+                       sha=sha, committed=committed)
         if remote == "none":
             return end("no-remote", _render(ctx, "hand.remote.none", v), clauses_for("no-remote", name), paths,
                        sha=sha, committed=committed)
@@ -4723,7 +4801,7 @@ def _ha_finish(ctx, done, created, refused, hidden=()):
         current = name if form == 2 else head
     else:
         form, git_line, current = 3, None, name
-        if how == "reuse" and _ha_republish(ctx, name, remote):
+        if how == "reuse" and _ha_republish(ctx, name, reach):
             return publish(sb.rev(root, "refs/heads/" + name), [], False)
     place, failed = _ha_place(ctx)
     clauses = clauses_for("nothing", current, removed=form == 0)
@@ -4754,7 +4832,7 @@ def handoff_act(host, root, command, started, prefix, folder=None, keyless=None,
     §4.1's Gate failed row after the notice that set a flag; HEAD's test -- a detached HEAD, or a name outside §3.2's
     safe class, refused as a run carrying blocked is, naming no branch (the G0 block rendered now); §2.2's rules 1 to
     4 (resolve_branch, the record's keys, <recorded> -- the branch an earlier session settled, which the CLI takes only
-    with <effect_started> -- tested first, the consent step's remote carried, so no ls-remote where it was not origin);
+    with <effect_started> -- tested first, the consent step's remote carried, so no ls-remote where it was not origin, and else one for all the names);
     where the branch settled is HEAD's, no move and no question about one; otherwise, for a cut, where it is cut (_ha_cut_at),
     then §2.4's first look for secrets (_ha_first_look), whose finds are returned as a question (kind secret, _ha_ask), nothing
     moved and acted left false, its answer this call again with <secret> and <answers> (_Scan); then others_open (kind moving, <the move> hand.switch.move, its answer call this call with cumulative --ended
@@ -4853,7 +4931,7 @@ def _ha_act(host, root, command, started, prefix, folder, keyless, label, record
             intended = _ha_read(intended_name, host, root, prefix, folder, keyless)
             got = _ha_read(resolve_branch, host, root, prefix, folder, keyless,
                            [k for k in rec.get("keys") or [] if k], recorded=recorded,
-                           remote=base["remote"] or rec.get("remote") or "origin", default_ref=ctx.ref)
+                           remote=entry.get("probed") or base["remote"] or rec.get("remote") or "origin", default_ref=ctx.ref, now=True)
             name, how = got["name"], got["how"]
             ctx.free = got.get("free", False)
             out = dict(base, branch=name, intended=intended, how=how, substituted=got["substituted"], head=head)
@@ -5079,6 +5157,15 @@ def _hr_own(text, beside):
     return None, why
 
 
+def _hr_other_texts(sent, title, body_file):
+    """Whether <title> and what <body_file> holds are others than those _texts gave <sent> for; not where the file cannot be read."""
+    try:
+        with open(body_file, "rb") as fh:
+            return _texts(title, fh.read().decode("utf-8", "surrogateescape")) != sent
+    except OSError:
+        return False
+
+
 def _hr_unlink(path):
     if path is not None:
         with contextlib.suppress(OSError):
@@ -5212,10 +5299,13 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
     if consent.get("forge") == "gitlab" and (asked.get("forge") == "gitlab" or not asked and _forge_sure(host, root)):  # §2.6.2
         got = asked.get("request")
         if isinstance(got, dict) and got.get("open"):
-            url = _hr_printable(lines, str(got["url"]))
+            url, late = _hr_printable(lines, str(got["url"])), []
+            if entry.get("texts") and not got["existed"] and _hr_other_texts(entry["texts"], title, body_file):
+                looked()
+                late = [lines.fill("hand.mr.texts", {"<title>": lines.AsIs(ctx.title), "<body-path>": lines.AsIs(lines.shown_path(ctx.body_file))}), *ctx.draft]
             return left(_hr_out(row="pr-existed" if got["existed"] else "pr-opened", pr=got["number"], url=str(url),
                                 print=told(row("hand.pr.existed" if got["existed"] else "hand.pr.opened", {"<n>": got["number"], "<url>": url}))
-                                + ([lines.fill("hand.mr.note", {"<note>": _hr_printable(lines, asked["note"])})] if asked.get("note") else [])))
+                                + ([lines.fill("hand.mr.note", {"<note>": _hr_printable(lines, asked["note"])})] if asked.get("note") else []) + late))
         mod, filled = host.forge(), []  # filled: the line on the title of a page's address this call makes, where nothing else speaks of it
         try:
             held = got if isinstance(got, dict) else mod.find(root, branch)

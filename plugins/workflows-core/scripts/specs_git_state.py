@@ -197,7 +197,7 @@ FIELDS = {
     "origin_whole": False,  # whether that call left every branch origin named on its ref here, so that a locate --create asks no more
     "login_unanswered": False,  # whether a call of this run to origin came back without a login, so none asks any more
     "gate_switched": [],  # the branches branch-check --switch moved this run onto (phase-handoff §6.2), each once
-    "handoff_consent": {},  # label -> {class, remote, noted, answer, acted, at[, paths, declined, later, closed]}: §4.3
+    "handoff_consent": {},  # label -> {class, remote, noted, answer, acted, at[, probed, paths, declined, later, closed]}: §4.3
     "handoff_branches": [],  # {label, branch, how, prefix, at[, row, sha, paths, clauses, line, nothing_at]} (§2.2-§2.5)
 }
 

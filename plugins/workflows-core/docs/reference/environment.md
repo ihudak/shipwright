@@ -70,9 +70,18 @@ git -C "$SPECS_PATH" worktree add --no-track -b second-checkout ~/specs-2 origin
 
 ### An `origin` that asks for a login
 
-A run calls your specs repository's `origin` at its start, at some of its gates, at a handoff and at its end. Where git or ssh then asks for a login, by a window say, answer it and the run goes on. Where nobody answers, or `origin` refuses the login, the run prints one line that starts `Login: origin`, asks for none again, and goes on by what your clone holds. An ssh connection that stays silent for the 30 or 60 seconds a run waits counts as not answered, since a run cannot see whether a window stands open. What it could not push stays in your clone: a session file for a later run to push, a handoff's branch with the command that pushes it. The next run may ask again, and a command that looks for its folder before its start can ask there too.
+A run calls your specs repository's `origin` at its start, at some of its gates, at a handoff and at its end. Where git or ssh then asks for a login, by a window say, answer it and the run goes on. Where nobody answers, or `origin` refuses the login, the run prints one line that starts `Login: origin`, asks for none again, and goes on by what your clone holds. An ssh connection that stays silent for as long as a run waits, 30 seconds to five minutes by what it does, counts as not answered, since a run cannot see whether a window stands open. What it could not push stays in your clone: a session file for a later run to push, a handoff's branch with the command that pushes it. The next run may ask again, and a command that looks for its folder before its start can ask there too.
 
 A stored login works all the way through, so store one and no run asks: a git credential helper where `origin`'s address starts with `https`, a key in your ssh agent where it goes by ssh.
+
+### What you have said about git counts
+
+A command that writes a document asks near its end what to do with it: branch, commit, push and open a pull request, just write the files, or cancel. If you have said it in the session already, in so many words, it does not ask again. It prints one line that starts `Not asked: how this run's files are handed off`, with your words and the answer it took, and names that answer in the next summary you confirm, or in its report, where you can take it back.
+
+- **The push needs its own word.** *Commit, push and open the pull request at the end* names it. *Finish it by yourself* or *I agree to everything* does not, so the run asks.
+- **Commit only** is an end of its own: the run makes the branch and the commit, pushes nothing, and gives you the command for the push.
+- What you say of one Epic, or of one document's handoff, counts for that one. Of two answers, the later one counts.
+- It asks all the same where it finds what you could not know and what changes your answer: no `origin`, one it cannot reach, commits of your own that the push would carry, a specs repository in which nothing can be committed. The question about a possible secret, and the one before your checkout changes its branch under another open run, always come.
 
 ### A question about what a commit adds
 

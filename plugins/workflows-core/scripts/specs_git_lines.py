@@ -55,14 +55,14 @@ G1 = """⚠ SPECS REPO — UNCOMMITTED FILES THAT ARE NOT THE PLUGIN'S
 Found:    <SPECS_PATH> has <N> uncommitted change(s) outside the plugin's
           artifact area: <path list>
 Not done: the preflight did not switch branches, and did not commit or push
-          these files. Those files are yours, and switching branches would
-          carry them along. This run's own artifacts WILL still be committed at
-          the end of the run — commit-artifacts stages only the §2.1 artifact
-          paths.
+          these files. They are not this run's to commit, and switching
+          branches would carry them along. This run's own artifacts WILL still
+          be committed at the end of the run — commit-artifacts stages only
+          the §2.1 artifact paths.
 Fix:
           git -C "<SPECS_PATH>" status
           git -C "<SPECS_PATH>" update-index --add --remove --replace -- <path list> && git -C "<SPECS_PATH>" commit -- <path list>
-If ignored: nothing is lost — your files stay uncommitted, and this run's
+If ignored: nothing is lost — those files stay uncommitted, and this run's
           artifacts are committed alongside them. But the preflight ends here
           on EVERY later run too, so the leftover flush and the branch
           settle (stages 2-3) stay skipped until these paths are committed
@@ -107,23 +107,23 @@ T = {
     # where the stay's merged flag is set, else the plain Fix and g1.landing.if_ignored. Under a run typed mid-run,
     # whatever the kind: the landing form's Not done, its third alternative, where the run stayed, else the plain one;
     # an empty Fix; g1.midrun.if_ignored.
-    "g1.landing.not_done": "the preflight did not switch branches, and did not commit or push these files. Those files are yours, and switching branches would carry them along. This run's own artifacts WILL be committed at the end of the run on <default>, not on <branch>, <which no key of this run names | which is merged into <default> | where <command>'s run in this session was open when this run started>, and your checkout is not moved.",
-    "g1.landing.if_ignored": "nothing is lost — your files stay uncommitted, and nothing of this run's is committed with them. But the preflight ends here on EVERY later run too, so the leftover flush and the branch settle (stages 2-3) stay skipped until these paths are committed or removed. A deliverable whose handoff was declined — \"just write the files\" — is the usual cause, and it is a supported state — this is what it costs.",
+    "g1.landing.not_done": "the preflight did not switch branches, and did not commit or push these files. They are not this run's to commit, and switching branches would carry them along. This run's own artifacts WILL be committed at the end of the run on <default>, not on <branch>, <which no key of this run names | which is merged into <default> | where <command>'s run in this session was open when this run started>, and your checkout is not moved.",
+    "g1.landing.if_ignored": "nothing is lost — those files stay uncommitted, and nothing of this run's is committed with them. But the preflight ends here on EVERY later run too, so the leftover flush and the branch settle (stages 2-3) stay skipped until these paths are committed or removed. A deliverable whose handoff was declined — \"just write the files\" — is the usual cause, and it is a supported state — this is what it costs.",
     # At the run's end, after a landing that did not land the run's whole change (held -- an index.lock at the
     # landing's start among the causes --, held-stuck, there, nothing, landed with a path held alone: stuck set, or
     # end.stopped): the landing form's Not done in its place, by the same kind; its Fix and If ignored stand
     # (specs-repo-git §5). The Specs repo: line it names is the run's outcome line, which §6 prints above the
     # repeated block.
-    "g1.landing.not_done.unlanded": "the preflight did not switch branches, and did not commit or push these files. Those files are yours, and switching branches would carry them along. This run's own artifacts were to be committed at the end of the run on <default>, not on <branch>, <which no key of this run names | which is merged into <default> | where <command>'s run in this session was open when this run started>, and your checkout is not moved; the Specs repo: line above this notice says what came of them.",
+    "g1.landing.not_done.unlanded": "the preflight did not switch branches, and did not commit or push these files. They are not this run's to commit, and switching branches would carry them along. This run's own artifacts were to be committed at the end of the run on <default>, not on <branch>, <which no key of this run names | which is merged into <default> | where <command>'s run in this session was open when this run started>, and your checkout is not moved; the Specs repo: line above this notice says what came of them.",
     # At the run's end, after a landing that landed the run's whole change, no path held alone: the landing form's Not
     # done in its place, by the same kind; its Fix and If ignored stand (specs-repo-git §5).
-    "g1.landing.not_done.landed": "the preflight did not switch branches, and did not commit or push these files. Those files are yours, and switching branches would carry them along. This run's own artifacts were committed at the end of the run on <default>, not on <branch>, <which no key of this run names | which is merged into <default> | where <command>'s run in this session was open when this run started>, and your checkout is not moved; the Specs repo: line above this notice names that commit.",
+    "g1.landing.not_done.landed": "the preflight did not switch branches, and did not commit or push these files. They are not this run's to commit, and switching branches would carry them along. This run's own artifacts were committed at the end of the run on <default>, not on <branch>, <which no key of this run names | which is merged into <default> | where <command>'s run in this session was open when this run started>, and your checkout is not moved; the Specs repo: line above this notice names that commit.",
     # The not-committed form (specs-repo-git §5): at the run's end where no stay stands, after a line that committed
     # none of the run's files (nothing, locked, in-progress, commit-failed, midrun-kept, no-identity, no-default, session-not-run)
     # or the end.stopped line -- the plain block's Not done and If ignored in their place, the mid-run form's Not done
     # where no stay stands; Fix stands.
-    "g1.not_done.uncommitted": "the preflight did not switch branches, and did not commit or push these files. Those files are yours, and switching branches would carry them along. This run's own artifacts were to be committed at the end of the run — commit-artifacts stages only the §2.1 artifact paths; the Specs repo: line above this notice says what came of them.",
-    "g1.if_ignored.uncommitted": "nothing is lost — your files stay uncommitted, and the Specs repo: line above this notice says what came of this run's artifacts. But the preflight ends here on EVERY later run too, so the leftover flush and the branch settle (stages 2-3) stay skipped until these paths are committed or removed. A deliverable whose handoff was declined — \"just write the files\" — is the usual cause, and it is a supported state — this is what it costs.",
+    "g1.not_done.uncommitted": "the preflight did not switch branches, and did not commit or push these files. They are not this run's to commit, and switching branches would carry them along. This run's own artifacts were to be committed at the end of the run — commit-artifacts stages only the §2.1 artifact paths; the Specs repo: line above this notice says what came of them.",
+    "g1.if_ignored.uncommitted": "nothing is lost — those files stay uncommitted, and the Specs repo: line above this notice says what came of this run's artifacts. But the preflight ends here on EVERY later run too, so the leftover flush and the branch settle (stages 2-3) stay skipped until these paths are committed or removed. A deliverable whose handoff was declined — \"just write the files\" — is the usual cause, and it is a supported state — this is what it costs.",
     "g1.midrun.if_ignored": "nothing is lost — these may be <command>'s files in progress, and nothing is to be run here while that run is open: let it finish, or end it, first; if you stopped that run, /clear, typing <command> again[ with <keys>], or HEAD leaving the branch ends it. Nothing of this run's is committed with them. Until these paths are committed or removed, the preflight ends here on EVERY later run too, so the leftover flush and the branch settle (stages 2-3) stay skipped.",
     "g1.merged.fix": "git -C \"<SPECS_PATH>\" switch --no-overwrite-ignore <default> && git -C \"<SPECS_PATH>\" update-index --add --remove --replace -- <path list> && git -C \"<SPECS_PATH>\" commit -- <path list>",
     # §5: where no listed path is left for the commit -- each is one neither HEAD nor the working tree holds, a staged
@@ -131,6 +131,12 @@ T = {
     # where every listed path is a repository of its own inside the specs repository or a submodule, g1.by-hand.fix in its place.
     "g1.index-only.fix": "git -C \"<SPECS_PATH>\" update-index --add --remove --replace -- <path list>",
     "g1.by-hand.fix": "git -C \"<SPECS_PATH>\" status",
+    # §5's *Above eight paths*: the Fix line in place of any that would name each path (_g1_shown has the Found line's list).
+    "g1.many.fix": "git -C \"<SPECS_PATH>\" status --short --untracked-files=all",
+    # §5: where HEAD's branch is behind origin's copy of it, after whichever Found the block has, on that one line; g1.found is
+    # the plain block's own.
+    "g1.found": "<SPECS_PATH> has <N> uncommitted change(s) outside the plugin's artifact area: <path list>",
+    "g1.behind": "; and <branch> here is behind origin's by <n> commit(s), as last fetched",
     # §5: where a listed path is a repository of its own inside the specs repository (status' ?? <dir>/): replaces the
     # text after "Found:    " in G1, on its one line, <path> each such path, the in-progress form's Found taking
     # precedence.
@@ -150,8 +156,8 @@ T = {
     "g1.in-progress.fix": "git -C \"<SPECS_PATH>\" status",
     # §5: the in-progress form's Not done and If ignored, in the plain block (each on its one line); a stay's landing
     # form and the mid-run form replace them as they replace the plain block's.
-    "g1.in-progress.not_done": "the preflight did not switch branches, and did not commit or push these files. Those files are yours, and switching branches would carry them along. This run's own artifacts are committed at the end of the run only where it is finished by then — commit-artifacts stages and commits nothing while one is in progress.",
-    "g1.in-progress.if_ignored": "nothing is lost — your files stay uncommitted, and so do this run's artifacts while it is in progress; the first run after it is finished commits them. But the preflight ends here on EVERY later run too, so the leftover flush and the branch settle (stages 2-3) stay skipped until these paths are committed or removed.",
+    "g1.in-progress.not_done": "the preflight did not switch branches, and did not commit or push these files. They are not this run's to commit, and switching branches would carry them along. This run's own artifacts are committed at the end of the run only where it is finished by then — commit-artifacts stages and commits nothing while one is in progress.",
+    "g1.in-progress.if_ignored": "nothing is lost — those files stay uncommitted, and so do this run's artifacts while it is in progress; the first run after it is finished commits them. But the preflight ends here on EVERY later run too, so the leftover flush and the branch settle (stages 2-3) stay skipped until these paths are committed or removed.",
     # §5 part 3: where refs/heads/<default> names no commit and <default-ref> names one, a Fix line that opens with the
     # switch to <default> -- G2's plain and session-branch-itself forms, g1.merged.fix -- has that switch replaced by
     # this, the rest of the line as it stands; judged each time the block is printed.
@@ -160,7 +166,7 @@ T = {
     # (phase-handoff §3.3's *Another worktree that holds <default>*); judged with it.
     "fix.held": "Another worktree, '<worktree>', has <default> checked out, and git will not switch to <default> here while it does: switch that worktree off <default> first, or work there, with SPECS_PATH set to it.",
     "fix.prunable": "Another worktree, '<worktree>', which git cannot find from here and lists as prunable, has <default> checked out, and git will not switch to <default> here until it is pruned. See with the first command beneath, run on its own, what a prune would drop, then prune with the second command beneath: it drops every worktree git cannot find from here, so run it only where those folders are really gone.\ngit -C \"<SPECS_PATH>\" worktree prune --dry-run --verbose\ngit -C \"<SPECS_PATH>\" worktree prune",
-    "g1.merged.if_ignored": "nothing is lost — your files stay uncommitted, and nothing of this run's is committed with them. But the preflight ends here on EVERY later run too, so the leftover flush and the branch settle (stages 2-3) stay skipped until these paths are committed or removed. Fix commits them on <default>, not on <branch>, and where git refuses its switch it commits nothing, git naming the files in its way; committed on <branch>, they make it read unmerged, and no later run removes it. A deliverable whose handoff was declined — \"just write the files\" — is the usual cause, and it is a supported state — this is what it costs.",
+    "g1.merged.if_ignored": "nothing is lost — those files stay uncommitted, and nothing of this run's is committed with them. But the preflight ends here on EVERY later run too, so the leftover flush and the branch settle (stages 2-3) stay skipped until these paths are committed or removed. Fix commits them on <default>, not on <branch>, and where git refuses its switch it commits nothing, git naming the files in its way; committed on <branch>, they make it read unmerged, and no later run removes it. A deliverable whose handoff was declined — \"just write the files\" — is the usual cause, and it is a supported state — this is what it costs.",
     # §5's G2 variants: each replaces the text after its label ("Not done: ", "Fix:      ", "If ignored: ") in G2,
     # rendered on its one line, unwrapped; an empty Fix leaves the label alone (§5: nothing to run, or nothing it can
     # give ready to paste).
@@ -538,6 +544,7 @@ T = {
     "addr.kind": "ADDRESS_KIND: <path> asserts kind: <kind>, and this run takes a folder of kind: <KIND>, so it stops.",
     "addr.gone": "ADDRESS_FOLDER_GONE: '<TOKEN>' named a folder when this run read it, on <the branch <branch> | a detached HEAD>, and <this checkout now stands on the branch <branch> | HEAD, detached now>, where that folder is not. Nothing was created. Merge the branch it was read on, then re-run; do not create the folder a second time.",
     "addr.prefix": "'<TOKEN>' names a <prefix>- folder, and this command creates a <its kind>- folder — re-run it with the bare key <key>.",
+    "addr.read.colon": "Read '<TOKEN>' as '<bare>' — the colon behind it is no part of a key.",
     "addr.read.name": "Read '<TOKEN>' as the key <key> — the name of its folder, <path below specifications/>.",
     "addr.read.prefix": "Read '<TOKEN>' as the key <key> — <prefix>- is a folder kind prefix, not part of a key.",
     "addr.legacy": "<folder> bears no kind prefix: the layout from before the prefixes, deprecated and still read.",
@@ -923,6 +930,8 @@ PH_T = {
     "hand.held.notice": "<This run's open branch <branch> holds commits that origin lacks: <commits> | Whether this run's open branch <branch> holds commits that origin lacks could not be read (<why>)>. The first option goes on from it, so a push and a pull request of it carry such commits too.",
     # §4.1's Not offered row [M5]: <reason> the words the producer's text names.
     "hand.not-offered": "Phase handoff: not offered — <reason>",
+    # §4.3's *Where the user has already said how the handoff ends*, in the choice's place; its last alternation in SAID's order.
+    "hand.said": "Not asked: how this run's files are handed off[ (<label>)] — \"<words>\": <Branch + commit + push + open PR to main | branch and commit, with no push and no pull request | Just write the files, and you handle git | Cancel>",
     # §2.2's *The move asks first*: <the move> in ask.wait.
     "hand.switch.move": "the handoff's switch to <branch>",
     # §4.3's four arrays (consent_choices): the first and the third option shared, the second by class.
@@ -985,6 +994,7 @@ PH_T = {
     "hand.push.failed": "Phase handoff: committed <sha7> on <branch> — push FAILED (<reason>). The phase is NOT handed off; <sha7> stays on local <branch>. <Origin's <branch> holds commits yours lacks: look first, with the first command beneath, run on its own, for a file an ignore rule hides here, which a merge writes over without a word; merge origin's in with the second command beneath, settling any conflict and committing the merge; then push with the third command beneath | Once the cause is fixed, push with the third command beneath>, and open its pull request into <default>; a later handoff of <branch> re-publishes it too (§2.3).\ngit -C \"<SPECS_PATH>\" status --short --ignored\ngit -C \"<SPECS_PATH>\" pull --no-rebase --no-autostash origin refs/heads/<branch>\ngit -C \"<SPECS_PATH>\" push -u origin refs/heads/<branch>",
     "hand.push.refused": "Phase handoff: committed <sha7> on <branch> — push REFUSED: this identity may not push to origin (<git's first error line>). The phase is NOT handed off; <sha7> stays on local <branch>. Once you have push access, run the command beneath, then open its pull request into <default>.\ngit -C \"<SPECS_PATH>\" push -u origin refs/heads/<branch>",
     "hand.remote.none": "Phase handoff: committed <sha7> on <branch> — this specs repo has no origin remote, so nothing was pushed and no PR was opened. The phase is NOT handed off.",
+    "hand.remote.kept": "Phase handoff: committed <sha7> on <branch> and no more, as you said: nothing was pushed and no PR was opened. The phase is not handed off until that is done; <sha7> stays on local <branch>. When you want it, run the command beneath, then open its pull request into <default>.\ngit -C \"<SPECS_PATH>\" push -u origin refs/heads/<branch>",
     "hand.remote.unreachable": "Phase handoff: committed <sha7> on <branch> — origin could not be fetched at this run's start, and did not answer before this offer, so nothing was pushed and no PR was opened. The phase is NOT handed off; <sha7> stays on local <branch>. Once origin can be reached, run the command beneath, then open its pull request into <default>.\ngit -C \"<SPECS_PATH>\" push -u origin refs/heads/<branch>",
     "hand.substituted": "; branch name <intended> was taken, used <actual>",
     "hand.substituted.open": "; used <actual>, this document's open branch, not <intended>",
@@ -1006,12 +1016,14 @@ PH_T = {
     "hand.pr.unchecked": "; whether <branch> has a pull request could not be checked (<reason>) — where it has none, open one from <branch> into <default>",
     "hand.pr.no-target": "no gh target for origin",
     "hand.pr.capped": "gh did not finish within 30 s",
+    "hand.push.capped": "the push did not finish within 300 s",
     "hand.pr.unread": "gh's answer could not be read",
     "hand.pr.full": "gh gave as many pull requests as were asked for, so one of this repository's own can stand behind them",
     "hand.pr.no-url": "gh pr create printed no pull request URL",
     "hand.pr.unconfirmed": "gh pr create named #<n> under another name than origin's, and it could not be confirmed as this branch's, so look for one from this branch before you open another",
     # §2.6.2, a GitLab origin's <reason>s: a merge request git shows but not the state of, and none.
     "hand.mr.note": "Merge request: <note>.",
+    "hand.mr.texts": "Merge request: its title or text was changed after the push that opened it, and GitLab takes them with that push alone, so it has the earlier ones. To have the new ones there, change them on its page: the title is <title>, and the text is in <body-path>.",
     "hand.mr.held": "merge request !<n> was opened for this commit, <url>, and git cannot tell whether it is still open",
     "hand.mr.ended": "merge request !<n> is <merged | closed>, <url>",
     "hand.mr.none": "<reason>; <url> opens one, its title filled in",

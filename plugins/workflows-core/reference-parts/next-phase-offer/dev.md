@@ -113,6 +113,7 @@ So the merge is named by every next-step offer that names a downstream gate its 
 | Push refused for access | `(once <branch> is pushed — this identity may not push to origin — its pull request opened, and merged)` |
 | No remote | `(once <branch> is merged into the default branch — this specs repo has no remote, so no pull request will do it)` |
 | Origin unreachable | `(once origin can be reached and <branch> is pushed, its pull request opened, and merged)` |
+| Committed only | `(once <branch> is pushed, its pull request opened, and merged)` |
 | Nothing to commit, the deliverable already on `<default>` | `(its inputs are already on the default branch — you can run it now)` |
 | Nothing to commit, the deliverable on `<current>`, unmerged | `(its inputs sit on <current>, unmerged — it waits until <current> reaches the default branch)` |
 | Nothing to commit, the deliverable changed on `<default>` after `<current>` was cut | `(the default branch changed its inputs after <current> was cut — merge the default branch into <current>, or run it from the default branch)` |

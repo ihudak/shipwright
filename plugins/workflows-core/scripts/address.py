@@ -613,7 +613,19 @@ def recall(call, specs, arg, typed=None, **flags):
 
 
 def read_key(call, specs, token):
-    """Section 1's read-key: an object whose status is key where the token reads as one."""
+    """Section 1's read-key: an object whose status is key where the token reads as one; one with a colon behind it, as in
+    `ACME-1: the export`, is read without that colon where it reads as nothing with it."""
+    out = _read_token(call, specs, token)
+    if out["status"] not in ("invalid", "needs-tree") or token[-1:] != ":":
+        return out
+    bare = _read_token(call, specs, token[:-1])
+    if bare["status"] in ("invalid", "needs-tree"):
+        return out
+    return dict(bare, print=[fill("addr.read.colon", TOKEN=token, bare=token[:-1])] + bare["print"])
+
+
+def _read_token(call, specs, token):
+    """read_key's three readings of <token> as it stands."""
     out = {"status": "key", "stop": None, "print": [], "key": None, "prefix": "none", "token": token, "again": None}
     if KEY.fullmatch(token):
         return dict(out, key=token)

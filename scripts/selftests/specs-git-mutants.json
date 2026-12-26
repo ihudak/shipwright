@@ -3443,7 +3443,7 @@
     "id": "hact_hact_push_capped",
     "group": "hact",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        return \"failed\", lines.T[\"text.push-capped\"]",
+    "old": "        return \"failed\", lines.PH_T[\"hand.push.capped\"]",
     "new": "        return \"failed\", \"git exited 124\"",
     "fails": "hact_push_capped:"
   },
@@ -3819,8 +3819,8 @@
     "id": "i_g1_unread_fix",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "    if not staged or set(paths) <= set(unread):",
-    "new": "    if not staged:",
+    "old": "    elif not staged or set(paths) <= set(unread):",
+    "new": "    elif not staged:",
     "fails": "i_g1_unread:"
   },
   {
@@ -6307,8 +6307,8 @@
     "id": "bcheck_bc_ask_heads",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        if name not in heads if heads is not None else sb.git_bounded(",
-    "new": "        if False if heads is not None else sb.git_bounded(",
+    "old": "        rem = rem if name in heads else None",
+    "new": "        pass",
     "fails": "bc_reuse_remote_deleted:"
   },
   {
@@ -6403,8 +6403,8 @@
     "id": "bcheck_bc_switch_between",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "\"merge\", \"--ff-only\", \"--no-overwrite-ignore\",",
-    "new": "\"merge\", \"--ff-only\",",
+    "old": "\"--no-overwrite-ignore\", \"--no-stat\", ctx.theirs,",
+    "new": "\"--no-stat\", ctx.theirs,",
     "fails": "bc_switch_between: an ignored copy"
   },
   {
@@ -6467,8 +6467,8 @@
     "id": "bcheck_bc_switch_apart_stash",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "settings=(\"-c\", \"merge.autoStash=false\"))",
-    "new": "settings=())",
+    "old": "                              settings=(\"-c\", \"merge.autoStash=false\"))",
+    "new": "                              settings=())",
     "fails": "bc_switch_apart: merge.autoStash"
   },
   {
@@ -7779,8 +7779,8 @@
     "id": "look_draft_path",
     "group": "hpr",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "lines.AsIs(lines.shown_path(ctx.body_file))",
-    "new": "lines.AsIs(lines.shown_path(body_file))",
+    "old": "lines.fill(\"hand.nogh.body\", {\"<body-path>\": lines.AsIs(lines.shown_path(ctx.body_file))})",
+    "new": "lines.fill(\"hand.nogh.body\", {\"<body-path>\": lines.AsIs(lines.shown_path(body_file))})",
     "fails": "hpr_look_not_opened:"
   },
   {
@@ -7795,8 +7795,8 @@
     "id": "look_push",
     "group": "hpr",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        body, *of_body = look.through(forge.read(ctx.given[\"body_file\"]))",
-    "new": "        body, *of_body = forge.read(ctx.given[\"body_file\"]), {}, None",
+    "old": "        body, *of_body = look.through(given[1])",
+    "new": "        body, *of_body = given[1], {}, None",
     "fails": "hgl_look_look:"
   },
   {
@@ -8755,7 +8755,7 @@
     "id": "ha_held",
     "group": "hact",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    held, unread = _ha_held(ctx, name, remote) if how == \"reuse\" else ([], None)  # before this run commits there",
+    "old": "    held, unread = _ha_held(ctx, name, reach) if how == \"reuse\" else ([], None)  # before this run commits there",
     "new": "    held, unread = [], None",
     "fails": "hact_held: a branch"
   },
@@ -10739,8 +10739,8 @@
     "id": "own_read_doc_back",
     "group": "secret_files",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "                        *([\"HEAD\", before] if before else [\"-d\", \"HEAD\"]), sha, check=False)",
-    "new": "                        *([\"HEAD\", sha] if before else [\"-d\", \"HEAD\"]), sha, check=False)",
+    "old": "*([\"HEAD\", before] if before else [\"-d\", \"HEAD\"]), sha, check=False)",
+    "new": "*([\"HEAD\", sha] if before else [\"-d\", \"HEAD\"]), sha, check=False)",
     "fails": "sf_read_doc_asked:"
   },
   {
@@ -11088,11 +11088,171 @@
     "fails": "mw_away_removed: session, staged"
   },
   {
+    "id": "name_asked_once",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            heads = _rb_heads(host, root, name, recorded)",
+    "new": "            heads = None",
+    "fails": "hprep_origin_now:"
+  },
+  {
+    "id": "name_taken_there",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            else \"\" if remote == \"origin\" and name in (heads or ()) else None)",
+    "new": "            else None)",
+    "fails": "hprep_origin_now:"
+  },
+  {
+    "id": "name_asked_again",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            remote = \"unreachable\" if heads is None else remote",
+    "new": "            pass",
+    "fails": "hprep_origin_now_once:"
+  },
+  {
+    "id": "name_not_asked_by_act",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "default_ref=ctx.ref, now=True)",
+    "new": "default_ref=ctx.ref)",
+    "fails": "hact_rule1_taken:"
+  },
+  {
+    "id": "push_cap",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "PUSH_CAP = 300",
+    "new": "PUSH_CAP = 60",
+    "fails": "hact_push_capped:"
+  },
+  {
+    "id": "as_fetched",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            if p.returncode != 0 and _brought_as_fetched(ctx):",
+    "new": "            if False:",
+    "fails": "rr_as_fetched:"
+  },
+  {
+    "id": "texts_changed",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            if entry.get(\"texts\") and not got[\"existed\"] and _hr_other_texts(",
+    "new": "            if False and _hr_other_texts(",
+    "fails": "hgl_texts:"
+  },
+  {
+    "id": "texts_unlooked",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                looked()",
+    "new": "                ctx.title, ctx.body_file, ctx.draft = title, body_file, []",
+    "fails": "hgl_texts:"
+  },
+  {
+    "id": "said_push_unknown",
+    "group": "said",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    free = {\"commit\", \"push\"} if remote == \"origin\" and noted is None and own is None else {\"commit\"}",
+    "new": "    free = {\"commit\", \"push\"}",
+    "fails": "sa_asked: no-remote, push"
+  },
+  {
+    "id": "said_push_own",
+    "group": "said",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    free = {\"commit\", \"push\"} if remote == \"origin\" and noted is None and own is None else {\"commit\"}",
+    "new": "    free = {\"commit\", \"push\"} if remote == \"origin\" and noted is None else {\"commit\"}",
+    "fails": "sa_asked: own, push"
+  },
+  {
+    "id": "said_flagged",
+    "group": "said",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return _finish_prepare(host, session, command, started, cls, label, remote, None, flag, **said)",
+    "new": "        return _finish_prepare(host, session, command, started, cls, label, remote, None, flag, None, {\"push\", \"commit\"}, **said)",
+    "fails": "sa_asked: blocked, push"
+  },
+  {
+    "id": "said_no",
+    "group": "said",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        settled = said in (\"files\", \"cancel\") or said in free",
+    "new": "        settled = said in free",
+    "fails": "sa_settled: files"
+  },
+  {
+    "id": "said_kept_pushed",
+    "group": "said",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if kept:",
+    "new": "        if False:",
+    "fails": "sa_commit:"
+  },
+  {
+    "id": "said_unsaved",
+    "group": "said",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if settled and error is None:",
+    "new": "    if settled:",
+    "fails": "sa_unsaved:"
+  },
+  {
+    "id": "notice_many",
+    "group": "notice",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if len(paths) <= G1_LISTED:",
+    "new": "    if True:",
+    "fails": "n_many:"
+  },
+  {
+    "id": "notice_many_fix",
+    "group": "notice",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if many:",
+    "new": "    if False:",
+    "fails": "n_many:"
+  },
+  {
+    "id": "notice_folders",
+    "group": "notice",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    while len(folders) > G1_LISTED:",
+    "new": "    while False:",
+    "fails": "n_folders:"
+  },
+  {
+    "id": "notice_conflict",
+    "group": "notice",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    alone = unmerged | set(unread)",
+    "new": "    alone = set(unread)",
+    "fails": "n_apart:"
+  },
+  {
     "id": "own_named_remote",
     "group": "own",
     "file": "plugins/workflows-core/scripts/specs-git.py",
     "old": "            for word in named[1:] if pull else named:  # a pull names the remote first",
     "new": "            for word in named:",
     "fails": "own_named_not:"
+  },
+  {
+    "id": "notice_unread",
+    "group": "notice",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    alone = unmerged | set(unread)",
+    "new": "    alone = unmerged",
+    "fails": "n_apart: a file a filter"
+  },
+  {
+    "id": "notice_behind",
+    "group": "notice",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            text = lines.joined(text, lines.fill(\"g1.behind\", {\"<branch>\": behind[0], \"<n>\": behind[1]}))",
+    "new": "            pass",
+    "fails": "n_behind:"
   }
 ]

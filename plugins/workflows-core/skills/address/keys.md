@@ -2,7 +2,7 @@
 
 # Addressing — Shared Reference — skill file keys
 
-This file holds the text before §1, §1, §6 and §7 of `addressing`. The `address` skill names the file of any other section. A lookup of one section reads its lines alone: §1 24-142, §6 144-182 and §7 184-243. This file is 243 lines long.
+This file holds the text before §1, §1, §6 and §7 of `addressing`. The `address` skill names the file of any other section. A lookup of one section reads its lines alone: §1 24-144, §6 146-184 and §7 186-245. This file is 245 lines long.
 
 `${CLAUDE_PLUGIN_ROOT}` in this file is `workflows-core`'s root, whichever plugin's run reads it.
 
@@ -73,6 +73,8 @@ in this order, the first that holds winning:
 3. **A key behind its folder's kind prefix.** Where `<TOKEN>` is one of §2's three folder kinds and a
    hyphen — `BRD-`, `PRD-` or `EPIC-` — followed by a rest `key-valid` finds valid: `key: <the rest>`,
    `prefix: <that kind>`.
+
+**One colon behind the token is left off** where none of the three takes the token with it — `ACME-1:`, as in a sentence that opens with the key — and one takes the rest: that reading holds, with `Read '<TOKEN>' as '<bare>' — the colon behind it is no part of a key.` above its own line. §1's grammar has no colon, and `key-valid` still finds such a token invalid.
 
 Where `$SPECS_PATH` is unset, or names no directory, the second reading cannot be tried, and a token neither of the others takes returns **`needs-tree`** rather than `invalid` — as `resolve-address` returns it there for a key too, since a key whose folder nothing can look up is not `absent`; a value that names no directory is said, `SPECS_PATH is <value>, which is no directory, so no folder can be looked up in it.`: a caller whose address is required takes its own `$SPECS_PATH` stop on it, wherever in its order that check stands, rather than a key-grammar stop the token may never have been meant to meet, and — that stop answered with a path — reads the token again with `read-key`, from the top of the step that first read it, its own `invalid` stop applying to the result; a caller with a direct mode reads it as no address, since with no tree to look in a whole name cannot be told from prose. Anything else is `invalid` — a `$SPECS_PATH` holding no `specifications/` included, where no name can match.
 

@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.90.1] — 2026-12-26
+
+### Fixed
+
+- **No commit to your code repository names Claude as co-author where you, or a `CLAUDE.md`, say that none does.** The run was not tried.
+
 ## [4.90.0] — 2026-12-26
 
 **`/design` says where it read what it tells you, looks at the other Epics' designs before each review, and gives a new interface of a revision its threat review.** Real runs showed the need. Update `workflows-core` 1.188.0, `product-workflows` 3.128.0 and `dev-workflows` 4.90.0 together, then restart Claude Code. No session was run with it.
