@@ -31,6 +31,9 @@ It answers only where each question of the dialog has **exactly one** recommende
 - where the recommendation is to stop, or to cancel — as where a newer version of a document waits on a branch that is not merged;
 - before something is deleted, replaced, archived, stashed, reverted or merged, and before a finding is overridden;
 - where the answer says that you did or found something, or records that you accepted something;
+- to confirm what your customer answered, before `/brd-reconcile` records it as their decision;
+- before a review that ended in BLOCK is passed after all;
+- for the profile a proposal is priced against and for the hours of its packages, and before `/brd-reconcile` turns down or puts off a change your customer asked for;
 - where the answer needs a text from you;
 - before a download of more than a gigabyte;
 - when the same question comes back for the third time, so that no run goes round in circles.
