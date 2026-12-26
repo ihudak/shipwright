@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """secret-scan.py — flag possible secrets in the lines a code commit is about to add.
 
-Called by references/code-handoff.md §2.2 just before §2.3's commit.
+Called by references/code-handoff.md §2.2 just before §2.3's commit. What a secret looks like is published_text.py's
+to say, the copy beside this script.
 Python standard library only. Two modes:
 
   secret-scan.py --repo <top-level>               the staged diff (the `add -A` path)
@@ -63,81 +64,36 @@ if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" 
     except (AttributeError, OSError, TypeError, ValueError):
         pass  # the script runs as it is
 
-# --- content rules: (name, compiled regex, index of the group holding the value) ---
-# Group 0 is the whole match. A rule whose value is its own match uses 0.
-# re.ASCII where a rule holds a \b: without it, a letter of any script beside a token is part of its word,
-# and the token is missed. Not on the URL and assignment rules: their \s and \w mean every script's.
-CONTENT_RULES = [
-    ("private-key", re.compile(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----"), 0),
-    ("aws-access-key-id", re.compile(r"\b(?:AKIA|ASIA|AGPA|AIDA|AROA|ANPA|ANVA|AIPA)[A-Z0-9]{16}\b", re.ASCII), 0),
-    ("github-token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,})", re.ASCII), 0),
-    ("gitlab-token", re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}", re.ASCII), 0),
-    ("slack-token", re.compile(r"\bxox[abprse]-[A-Za-z0-9-]{10,}", re.ASCII), 0),
-    ("slack-webhook", re.compile(r"https://hooks\.slack\.com/services/T[A-Za-z0-9]+/B[A-Za-z0-9]+/[A-Za-z0-9]+"), 0),
-    ("stripe-key", re.compile(r"\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}", re.ASCII), 0),
-    ("google-api-key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}", re.ASCII), 0),
-    ("npm-token", re.compile(r"\bnpm_[A-Za-z0-9]{36}\b", re.ASCII), 0),
-    ("llm-api-key", re.compile(r"\bsk-(?:ant-(?:api|admin)\d{2}-|proj-)[A-Za-z0-9_-]{20,}|\bsk-[A-Za-z0-9]{48}\b", re.ASCII), 0),
-    ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}", re.ASCII), 0),
-    ("url-credentials", re.compile(r"(?<![A-Za-z0-9+.-])[A-Za-z0-9+.-]+://[^\s/:@'\"]+:([^\s/@'\"]+)@[^\s/'\"]+"), 1),
-]
 
-# A credential-named key assigned a literal. Quoted values anywhere; unquoted
-# values only in config-shaped files, where code expressions do not occur.
-_SENTINEL = (r"(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?key|private[_-]?key|"
-             r"signing[_-]?key|auth[_-]?token|access[_-]?token|client[_-]?secret|"
-             r"shared[_-]?secret|hmac[_-]?(?:key|secret)|_?authtoken)")
-# The lookbehind, not \b, starts a key only at a token's beginning: \b also fires
-# between "." and a letter, and a long dotted or base64url line then re-scans from
-# every one of them (measured: 52 s on 40 KB, against 3 ms this way). The optional
-# group takes a type annotation between the key and the operator -- `api_key: str`,
-# `val apiKey: String`, `var apiKey string` -- led by a colon or by whitespace, so a
-# longer key such as `password_hint` is never read as `password` plus a type.
-_TYPE = (r"(?:\s*:\s*|\s+)&?(?:'[a-z_]+\s+)?[A-Za-z_][\w.<>?\[\]]{0,40}"
-         r"(?:\s*\|\s*[A-Za-z_][\w.<>?\[\]]{0,40}){0,3}")  # str | None, &'static str
-ASSIGN_QUOTED = re.compile(r"(?i)(?<![\w.-])[\w.-]*" + _SENTINEL + r"[\"']?(?:" + _TYPE + r")?"
-                           r"\s*(?::=|=>|[:=])\s*[\"']([^\"'\s]{8,})[\"']")
-# Admits a YAML or compose list marker (`- POSTGRES_PASSWORD=…`), a scoped key as `.npmrc`
-# writes one (`//registry.example/:_authToken=…`) and a trailing comment.
-ASSIGN_BARE = re.compile(r"(?i)^\s*(?:-\s+)?(?:export\s+)?(?://\S*:)?[\w.-]*" + _SENTINEL +
-                         r"[\"']?\s*[:=]\s*([^\s\"'#;,]{8,})\s*(?:#.*)?$")
+def _beside(name, file):
+    """A script beside this one, as a module."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), file)
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+# What a secret looks like, and what only stands for one: published_text.py's rules, the copy beside this script.
+try:
+    _rules = _beside("published_text", "published_text.py")
+except Exception as e:  # never exit 1, which a caller reads as hits
+    print("secret-scan: not run (its rules could not be loaded: %s)" % type(e).__name__, file=sys.stderr)
+    sys.exit(2)
+CONTENT_RULES, ASSIGN_QUOTED, ASSIGN_BARE = _rules.CONTENT_RULES, _rules.ASSIGN_QUOTED, _rules.ASSIGN_BARE
+TOKEN_PLACEHOLDER, is_placeholder = _rules.TOKEN_PLACEHOLDER, _rules.is_placeholder
+
 CONFIG_EXT = (".env", ".properties", ".ini", ".cfg", ".conf", ".toml", ".yaml", ".yml", ".npmrc", ".pypirc")
 
 ALLOW_MARKERS = ("gitleaks:allow", "pragma: allowlist secret")
-PLACEHOLDER_WORDS = ("example", "sample", "dummy", "fake", "placeholder", "changeme", "change_me",
-                     "redacted", "your_", "your-", "<", "xxxx", "****", "todo", "insert", "replace")
-PLACEHOLDER_EXACT = {"password", "passwd", "pass", "pwd", "secret", "token", "none", "null", "test",
-                     "true", "false", "user", "username"}
-
 ENV_FILE_OK_SUFFIX = (".example", ".sample", ".template", ".dist", ".defaults")
 KEYSTORE_EXT = (".p12", ".pfx", ".jks", ".keystore", ".kdbx", ".ppk")
 KEY_FILE_NAMES = {"id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", ".netrc", ".git-credentials"}
 
 
-def is_placeholder(value):
-    v = value.strip().strip("\"'")
-    low = v.lower()
-    if low in PLACEHOLDER_EXACT:
-        return True
-    if any(w in low for w in PLACEHOLDER_WORDS):
-        return True
-    if re.fullmatch(r"\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*|%[A-Za-z_][A-Za-z0-9_]*%|\{\{.*\}\}", v):
-        return True  # an environment or template reference, not a literal
-    if v.startswith(("ENC(", "vault:", "arn:", "http://", "https://")):
-        return True
-    if len(set(v)) <= 2:  # ******** / xxxxxxxx / 00000000
-        return True
-    if re.fullmatch(r"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|[A-Z]+", v):  # an env-var name, e.g. DB_PASSWORD
-        return True
-    if re.fullmatch(r"[a-z0-9._-]+", v) and not re.search(r"\d", v):  # an identifier or slug
-        return True
-    return False
-
-
 # A token's first characters are its published format prefix (AKIA, ghp_, eyJh) and
 # give nothing away; a password's are a quarter of it or more, so it shows none.
 UNPREFIXED = ("secret-assignment", "url-credentials")
-TOKEN_PLACEHOLDER = ("example", "sample", "dummy", "fake", "placeholder", "xxxx", "redacted")
 
 
 def mask(value, rule=""):
@@ -226,11 +182,7 @@ def scan_line(path, lineno, text, hits, dismissed):
 
 def load_git_read():
     """git-read.py, the copy beside this script, as a module."""
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "git-read.py")
-    spec = importlib.util.spec_from_file_location("git_read", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return _beside("git_read", "git-read.py")
 
 
 # The hunk counter below depends on the diff's shape, which these settings in a user's config would
@@ -728,6 +680,26 @@ def selftest_reads(failures):
                 failures.append("exit code of %s: %d, not %d: %r" % (name, r.returncode, want, r.stdout + r.stderr))
 
 
+def selftest_look(failures):
+    """Assert what this scan reports of a line, published_text.py takes out of a text: a run that stops at a secret in a file must not
+    write it into a commit's message. Over the lines that program makes for its own self-test, and over thousands more, bent at random."""
+    def reported(text):
+        hits = []
+        for n, line in enumerate(text.split("\n"), 1):
+            for name in ("message", ".env"):  # a text can hold a line out of a file of settings, for which this scan has one rule more
+                if name == ".env" and not ASSIGN_QUOTED.search(line) and any(_rules._PROGRAM.match(v) and _rules._code(v) for v in assignments(name, line)):
+                    continue  # `password = settings.DB_PASSWORD`, no quotes: a program's line, which no file of settings holds
+                scan_line(name, n, line, hits, {})
+        # a key's first line alone is none, and nothing of a key stands on it
+        return [h for h in hits if h["rule"] != "private-key" or re.search(r"[A-Za-z0-9+/=]{24,}", text.split(h["preview"], 1)[-1].split("\n\n")[0])]
+
+    texts = [t for t, _ in _rules._bent(10000)] + [t for made in (_rules._must_go(), _rules._of_any_kind()) for _, t, _ in made] + [t for _, t in _rules._must_stay()]
+    before = [t for t in texts if reported(t)]
+    left = sum(bool(reported(_rules.take_out(t)[0])) for t in before)
+    if left or len(before) < 2000:
+        failures.append("the look through a text leaves what this scan reports: %d of %d" % (left, len(before)))
+
+
 def selftest():
     """Assert every rule fires, every dismissal holds, and both modes read the right diff."""
     os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")  # none of the user's own settings
@@ -875,6 +847,7 @@ def selftest():
         if time.time() - started > 2:
             failures.append("long line: %.1f s, expected well under one" % (time.time() - started))
     selftest_reads(failures)
+    selftest_look(failures)
     if failures:
         print("secret-scan selftest: FAIL")
         for f in failures:

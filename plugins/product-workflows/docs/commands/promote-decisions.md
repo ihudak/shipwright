@@ -59,6 +59,21 @@ flowchart TD
 - **In the architecture repository:** one `proposed` ADR per pick, its catalog entry where it keeps one and its overview row, on a branch, with a pull request. No existing ADR is edited: a superseding proposal changes the old ADR only when a human accepts it.
 - **In the specs repository:** the promotion keys on each decided record, on a `kb/promote-<date>` pull request. The next harvest preserves them, and its README marks a record whose ADR was accepted.
 
+### What is taken out of a text before it goes out
+
+What looks like a password or a token is taken out of the commit message and the pull request's title and text for the architecture repository right before they go out. `[left out: looks like a password]` stands in its place, and a line tells you what kind of thing went, and what to do if it was none. The run asks nothing.
+
+**It is a net with holes, not a check to rely on.** It knows a secret by its shape alone: of 494 invented passwords and tokens it took out 66 in 100, and in less common places fewer than half. Of 419 harmless lines it changed fewer than 3 in 100. Read a pull request before you share it. Where the look cannot run, the text goes out as it is, and a line says so. It does not see:
+
+- a password made of plain words, or of small letters alone;
+- a short one in the middle of a sentence;
+- one with nothing beside it that says what it is: a user and a password written `admin / <password>`, an argument such as `login('jane', '<password>')`, a value in a table under a heading, or what a mail server or a database prints of a login;
+- one whose name stands lines above it, or is in another language than English and German;
+- one handed to a program by a short option it does not know, such as `-w <password>`;
+- one in the name of a file or a folder, which goes out with the commit whatever the text says.
+
+The commit and the pull request for the specs repository are not looked through yet.
+
 ## Gates
 
 Each of these stops the run before anything is written:

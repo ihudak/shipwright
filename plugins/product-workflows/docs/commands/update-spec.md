@@ -22,7 +22,10 @@ All three run flags apply to this command. `--skip-costs` (or `WORKFLOWS_SKIP_CO
 
 ```mermaid
 flowchart TD
-    p0["Phase 0 — Resolve and gate the base"] --> p1["Phase 1 — Configure"]
+    p0["Phase 0 — Resolve and gate the base"] -->|"a change to the specification itself waits, here or on a branch"| stopc(["Run ends — UPDATE_SPEC_PENDING_CHANGE"])
+    p0 --> w0{"Phase 0, before its gates: does a newer version of an input wait on a branch?"}
+    w0 -->|"no, or Go on without it"| p1["Phase 1 — Configure"]
+    w0 -->|"Stop — merge it first"| stopw(["Run ends — UPDATE_SPEC_NEWER_VERSION_WAITS"])
     p1 --> p15["Phase 1.5 — Classify + model routing"]
     p15 --> p2["Phase 2 — The change list"]
     p2 -->|"confirmed, not empty"| p3["Phase 3 — Ground the changed items"]

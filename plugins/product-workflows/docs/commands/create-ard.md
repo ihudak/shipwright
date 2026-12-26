@@ -22,7 +22,9 @@ All three run flags apply to this command. `--skip-costs` (or `WORKFLOWS_SKIP_CO
 
 ```mermaid
 flowchart TD
-    p0["Phase 0 — Resolve input"] --> p1["Phase 1 — Configure"]
+    p0["Phase 0 — Resolve input"] --> w0{"Phase 0, before its gates: does a newer version of a document it builds on wait on a branch?"}
+    w0 -->|"no, or Go on without it"| p1["Phase 1 — Configure"]
+    w0 -->|"Stop — merge it first"| stopw(["Run ends — CREATE_ARD_NEWER_VERSION_WAITS"])
     p1 --> p15["Phase 1.5 — Classify + model routing"]
     p15 --> p2["Phase 2 — Read the PRD (+ Epic, + inherited ARD)"]
     p2 --> p3["Phase 3 — Architect-driven grounding (no PRs)"]

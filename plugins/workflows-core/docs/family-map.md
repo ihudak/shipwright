@@ -118,6 +118,8 @@ flowchart TD
     groundprd -.->|"findings"| createard
     groundprd -.->|"findings"| specify
     createprd -.->|"existing prd.md — revise"| updateprd
+    brdreconcile -->|"frozen decisions.md — ledger tests passing, prd.md landed"| updateprd
+    brdinterview -.->|"decisions.md — no customer review, PRD-eligible, prd.md landed"| updateprd
     updateprd -.->|"updated prd.md — existing ARD"| createard
     updateprd -.->|"updated prd.md — existing specification"| updatespec
     specify -.->|"merged specification.md — revise in place"| updatespec

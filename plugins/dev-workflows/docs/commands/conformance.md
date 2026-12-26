@@ -25,30 +25,36 @@ Type it as `/dev-workflows:conformance`. It takes one address, resolved against 
 
 ```mermaid
 flowchart TD
-    p0["Phase 0 — Resolve the address and gate the documents"] --> r0{"Records on file current?"}
+    p0["Phase 0 — Resolve the address and gate the documents"] --> w0{"Phase 0, before its gates: does a newer version of a document it checks against wait on a branch?"}
+    w0 -->|"no, or Go on without it"| r0{"Records on file current?"}
+    w0 -->|"Stop — merge it first"| stopw(["Run ends — CONFORMANCE_NEWER_VERSION_WAITS"])
     r0 -->|"yes"| p1["Phase 1 — Inventory"]
     r0 -->|"no — a record on an unmerged branch, or a checkout behind the default branch"| stopr(["Run ends — CONFORMANCE_RECORD_UNMERGED or _BEHIND"])
+    r0 -->|"cannot tell — the look through the conformance/ branches did not run"| stopnr(["Run ends — CONFORMANCE_BRANCHES_NOT_READ"])
     p1 --> k{"Which run?"}
     k -->|"Epic run"| e0{"The Epic's branch, in each repository"}
-    e0 -->|"found — or its work merged: the default branch"| p15["Phase 1.5 — Classify"]
     e0 -->|"no /implement run recorded"| stopi(["Run ends — CONFORMANCE_NOT_IMPLEMENTED"])
+    e0 -->|"missing: Cancel, and no Stop"| stop
+    e0 -->|"found — or its work merged: the default branch"| p15["Phase 1.5 — Classify"]
     e0 -->|"missing: every answer is Trace the default branch there"| p15
     e0 -->|"missing: any answer is Stop until the branch is found"| stopb(["Run ends — CONFORMANCE_BRANCH_MISSING, nothing traced"])
-    e0 -->|"missing: Cancel, and no Stop"| stop
     k -->|"PRD run"| n0{"Any /implement run recorded, for the PRD or an Epic?"}
     n0 -->|"none"| stopn(["Run ends — CONFORMANCE_PRD_NOT_IMPLEMENTED"])
     n0 -->|"yes"| d0{"Every Epic — or, with no Epic, the PRD's own work — shown merged?"}
-    d0 -->|"yes"| p15
-    d0 -->|"Trace anyway"| p15
+    d0 -->|"yes"| v0{"An Epic's newer record on an unmerged branch?"}
+    d0 -->|"Trace anyway"| v0
+    v0 -->|"no; or read it there, or go on without it"| p15
+    v0 -->|"Cancel"| stop
     d0 -->|"Stop until it is merged / Cancel"| stop(["Run ends — nothing traced"])
     p15 --> p2["Phase 2 — Trace (conformance-tracer, one per repository)"]
     p2 --> p3["Phase 3 — Re-check before asking"]
     p3 --> p4["Phase 4 — The walk"]
+    p4 -->|"Cancel"| stopc(["Run ends — nothing written; a resumed run asks on from there"])
     p4 --> p5["Phase 5 — Effects and the record"]
     p5 --> p55["Phase 5.5 — Pre-handoff maintenance"]
     p55 --> d1{"Hand off the record and notes? (consent choice)"}
     d1 -->|"Branch + commit + push + PR"| p7["Phase 7 — Report"]
-    d1 -->|"Write only — no commit"| p7
+    d1 -->|"Write only, or Cancel — no commit"| p7
     p7 --> p89["Phase 8 — Maintenance, feedback, follow-ups / Phase 9 — Session cost and commit"]
 ```
 

@@ -120,7 +120,7 @@ Apply the rows in this order. A value one row has replaced is not matched again 
 
 **A finding is no way round this.** A reviewer that was handed an output, or ran a tool, can quote it. Such a finding is told by its place and in the run's own words, also where a line gives a finding in quotes.
 
-**Where such a text is composed, the short form of this rule stands and cites this section**; beside a `workflows-core` whose copy holds no §1.2 it holds alone.
+**Where such a text is composed, the short form of this rule stands and cites this section**; beside a `workflows-core` whose copy holds no §1.2 it holds alone. **Under it lies a net**: where a run hands over such a text for a code, a documentation or an architecture repository, `scripts/published_text.py` first takes out what looks like a password or a token, asks nothing, and says so in one line. The specs repository's commit messages and pull requests have no such net yet: there this rule stands alone. It knows a secret by its shape alone, so nothing here is left to it, and it never looks at the name of a file or a folder, which goes out with the commit whatever the text says.
 
 ## 2. Persistence ladder (specs-first; never cwd)
 

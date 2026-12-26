@@ -196,6 +196,14 @@ jobs:
           fi
           python3 "${hits[0]}" --selftest
 
+      - name: Self-test the look through a text before it is published
+        # A run hands every commit message, pull-request title and text and comment through it. Its
+        # failure modes are silent: a rule that stopped matching lets a password out, one that matches
+        # too much takes words out of a pull request, and a line or an error that quotes what it found
+        # publishes it all the same. Every value in it is made up at run time out of parts, so that no
+        # scanner of a host takes this repository for one that holds a secret.
+        run: python3 plugins/workflows-core/scripts/published_text.py --selftest
+
       - name: Self-test the secret scan
         # code-handoff.md runs it before every code commit. Its failure mode is silent: a
         # rule that stopped matching reports a clean diff, and a mask that stopped masking
@@ -561,7 +569,7 @@ jobs:
       - name: Every plugin's copied scripts are the same
         # A command, agent, reference or skill calls ${CLAUDE_PLUGIN_ROOT}/scripts/<name>, the copy in the
         # calling file's own plugin, and a script or hook runs or loads the one its own plugin
-        # ships, for each of bounded.py, tree-snapshot.py, run-folder.py and git-read.py; a Python
+        # ships, for each of bounded.py, tree-snapshot.py, run-folder.py, git-read.py and published_text.py; a Python
         # script loads git-read.py by path, as a module, and a shell hook runs it as a command. So a
         # plugin must ship its own copy where its commands, agents, references or skills name scripts/<name>,
         # or where a file under its scripts/ or hooks/, other than <name> itself, names <name>.
@@ -572,7 +580,7 @@ jobs:
         run: |
           status=0
           told='redact-url prints it; run-folder\.py applies it to its identity'
-          for name in bounded.py tree-snapshot.py run-folder.py git-read.py; do
+          for name in bounded.py tree-snapshot.py run-folder.py git-read.py published_text.py; do
             pat=${name//./\\.}
             for d in plugins/*/; do
               p=${d%/}

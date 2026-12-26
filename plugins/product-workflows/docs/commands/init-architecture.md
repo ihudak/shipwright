@@ -65,6 +65,8 @@ A branch in the new repository with the files above, `radar/radar.yaml`, `standa
 
 The report accounts for every section of every document: covered by a standard, left out by you, not a rule for this repository, or not read. A long document is read on its own, and one that cannot be read costs only itself.
 
+What looks like a password or a token is taken out of the commit message and the pull request before they go out, `[left out: looks like a password]` in its place; [what that does not see](promote-decisions.md#what-is-taken-out-of-a-text-before-it-goes-out).
+
 ## Gates
 
 Each of these stops the run before anything is written, and says what to do:
