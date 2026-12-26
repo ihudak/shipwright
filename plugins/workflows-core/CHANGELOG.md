@@ -13,7 +13,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 - **Every command that hands a document off in the specs repository** (`/create-prd`, `/specify`, `/design` and the rest) looks through the commit message, and the title and the text of the pull request or the merge request, right before they go out. `[left out: looks like a password]` stands in the place of what went, and a line tells you what kind of thing it was and what to do if it was none. Nobody is asked, and a run that finds nothing says nothing.
   - Where the run cannot open the pull request and gives you the title and a file with the text, both are looked through too.
-  - Where the look cannot be made, the text goes out as it is, and a line says so.
+  - Where the look cannot be made, the text goes out as it is, and a line says so. Where something was found and the text without it cannot be saved, on a full disk say, no pull request is opened: the branch is pushed, and the run says why.
   - What it does not find: a password made of plain words, a short one in the middle of a sentence, one with nothing beside it that says what it is, and one in the name of a file or a folder. **The documents themselves are not looked through yet**, nor are the plugin's own files the run commits.
 
 ## [1.182.0] — 2026-12-26

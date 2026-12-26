@@ -4131,7 +4131,7 @@ def selftest(groups=None):
                                           "pr.not-opened.no-default", "pr.closed", "pr.other-head", "pr.unchecked",
                                           "pr.no-target", "pr.capped", "pr.unread", "pr.full", "pr.no-url", "pr.unconfirmed", "pr.misrooted",
                                           "downstream.gated", "downstream.gated.not-opened", "downstream.advisory",
-                                          "downstream.unread", "look.not-run", "nogh.lead", "nogh.no-default", "nogh.open",
+                                          "downstream.unread", "look.unwritten", "look.kept", "look.not-run", "nogh.lead", "nogh.no-default", "nogh.open",
                                           "nogh.title", "nogh.body", "act.stopped", "declined", "next.gated-stopping",
                                           "next.gated-fallback", "next.advisory", "next.unread", "not-acted",
                                           "record.refused", "pr.unrecorded", "pr.outcome-unrecorded", "mr.note", "mr.held",
@@ -30336,7 +30336,7 @@ exec '%s' "$@"
             """§4.2's text, its lines in order, each without the block's indent and with no comment."""
             part = ph[ph.index("\n### 4.2 "):ph.index("\n### 4.3 ")] if "\n### 4.2 " in ph else ""
             return [re.sub(r"\s+#.*$", "", x[4:]) for x in part.split("\n")
-                    if x.startswith("    ") and not x.strip().startswith("#")]
+                    if x.startswith("    ") and not x.strip().startswith(("#", "<each line of §2.7's look"))]
 
         OPENED = row("Committed, pushed, PR opened")
         EXISTED = row("PR already existed")
@@ -30690,6 +30690,34 @@ exit 3
                 say("hgl_look_%s: no token leaves, and a line speaks only of a text that went out" % name[3:].replace("-", "_"),
                     (got.get("row") == "pushed" and subject == "ACME-1 Update with %s\n" % mark and token not in sent + repr(got)
                      and (sent.count(mark) == 2) == whole and [x for x in got["print"] if x.startswith("Left out")] == (said if whole else said[:1]), repr((got, sent, subject))))
+            # the server takes the texts and its answer names no request: pr says it of the open one it finds, or of the draft
+            for said_, row_ in (("opened", "pr-existed"), (None, "pr-not-opened")):
+                r, env, s, _ = gl_world("gl-look-silent-%s" % (said_ or "none"))
+                hook(os.path.join(r.bare, "hooks", "post-receive"), "read old new ref\n%secho 'a merge request was asked for' >&2\n" % (
+                    "git update-ref refs/merge-requests/1/head $new\n" if said_ else ""))
+                if said_:
+                    glab(one={"iid": 1, "state": said_, "draft": False, "source_branch": OWN})
+                got = cli("--specs", env["SPECS_PATH"], "handoff", "act", "--command", "/create-prd", "--started", s, "--prefix", "prd", "--folder=" + D,
+                          "--path=" + DECL, "--path=" + NEW, "--message-file=" + secret + "msg", "--body-file=" + secret + "body", env=env)
+                out = shell((got.get("next") or {}).get("run", "false") + " --title %s --body-file %s" % (shlex.quote("ACME-1 Update with " + token), shlex.quote(secret + "body")), env)
+                heard = [x for x in out.get("print") or [] if x.startswith("Left out")]
+                say("hgl_look_silent_%s: act speaks of the message alone, and pr of the two where it finds the request, or of the draft" % (said_ or "none"),
+                    ([x for x in got["print"] if x.startswith("Left out")] == said[:1] and got["asked"].get("left_out") == said[1:] and out.get("row") == row_
+                     and heard == (said[1:] if said_ else [net.said("draft", {"token": 2})]) and token not in repr(got) + repr(out), repr((got.get("asked"), out))))
+                glab(rc=1)
+            for x in [x for x in os.listdir(tmp) if x.startswith("dw-handoff-body-")]:
+                os.unlink(os.path.join(tmp, x))
+            # the address of the page that opens a request holds the title: without the token, and a reused branch's line says so
+            r, env, s, _ = gl_world("gl-look-page")
+            at_branch(r, OWN, {NEW: "an earlier run's update\n", DECL: prd("an earlier run's\n")}, push=True)
+            r.git("switch", "-q", OWN)
+            got = cli("--specs", env["SPECS_PATH"], "handoff", "act", "--command", "/create-prd", "--started", s, "--prefix", "prd", "--folder=" + D,
+                      "--path=" + DECL, "--path=" + NEW, "--message-file=" + secret + "msg", env=env)
+            out = shell((got.get("next") or {}).get("run", "false") + " --title %s --body-file %s" % (shlex.quote("ACME-1 Update with " + token), shlex.quote(secret + "body")), env)
+            text = "\n".join(out.get("print") or [])
+            say("hgl_look_page: no token in the address, and one line on the title",
+                (out.get("row") == "nothing" and "new?merge_request" in text and "looks+like" in text.replace("%20", "+") and token not in repr(out)
+                 and [x for x in out["print"] if x.startswith("Left out")] == said[1:2], repr((got.get("next"), out))))
             # the record that cannot be saved: act's JSON still says what was opened, so the run can print it
             r, env, s, _ = gl_world("gl-record")
             with in_env(env):
@@ -30835,7 +30863,8 @@ exit 3
             text = b"## What\n\nThe call with %s failed.\r\n\xff and %s\n" % (token.encode(), token.encode())
             with open(body, "wb") as fh:
                 fh.write(text)
-            clean = text.replace(token.encode(), mark.encode())
+            clean, text_of = text.replace(token.encode(), mark.encode()), text
+            PT_KEPT = span("The file at <body-path> still holds")
 
             def asked(name, **kw):
                 r, env, s, at = pr_world("look-" + name, "new")
@@ -30855,6 +30884,44 @@ exit 3
                  and got["print"].count(net.said("draft", {"token": 3})) == 1 and token not in repr(got) and open(body, "rb").read() == text, repr((got, own))))
             for x in own:
                 os.unlink(os.path.join(folder, x))
+            if os.geteuid() != 0:
+                os.chmod(folder, 0o555)
+                try:
+                    r, env, got = asked("folder")
+                finally:
+                    os.chmod(folder, 0o755)
+                at = open(env["HPR_LOG"] + ".body-path", encoding="utf-8").read()
+                say("hpr_look_folder: where no file can stand beside the run's, the body goes out from one in the system's own folder",
+                    (got.get("row") == "pr-opened" and open(env["HPR_LOG"] + ".body", "rb").read() == clean and not at.startswith(folder) and not os.path.exists(at), repr((got, at))))
+                os.chmod(body, 0)
+                try:
+                    lost = [asked("unread")[2], asked("unread-not-opened", auth_rc=1, auth_err="not logged in")[2]]
+                finally:
+                    os.chmod(body, 0o644)
+                why = "its file cannot be read: PermissionError"
+                say("hpr_look_unread: a body that cannot be read is handed on as it is, and a line says that nobody looked, of a draft too",
+                    ([x.get("row") for x in lost] == ["pr-opened", "pr-not-opened"] and lost[0]["print"][-3:-1] == [net.said("title", {"token": 1}), net.not_said("pull-request", why)]
+                     and [x for x in lost[1]["print"] if x.startswith(("Left out", "Not looked"))] == [net.said("draft", {"token": 1}), net.not_said("draft", why)], repr(lost)))
+            # no disk takes a body without it: gh is handed nothing, and the text says that the run's file still holds it
+            r, env, s, at = pr_world("look-unwritten", "new")
+            env = dict(env, **gh())
+            mod, asis = _load_module("specs_git_handoff"), tempfile.mkstemp
+
+            def full(*a, prefix=None, **kw):
+                if prefix == "dw-handoff-body-":
+                    raise OSError(28, "No space left on device")
+                return asis(*a, prefix=prefix, **kw)
+            tempfile.mkstemp = full
+            try:
+                with in_env(env):
+                    got = mod.handoff_pr(_handoff_host(), env["SPECS_PATH"], "/create-prd", s, OWN, "new", title, body)
+            finally:
+                tempfile.mkstemp = asis
+            text = "\n".join(got["print"])
+            say("hpr_look_unwritten: what was found never goes out for want of a file: no gh pr create, the reason and the file that still holds it named",
+                (got["row"] == "pr-not-opened" and not any("pr create" in x for x in logged(env)) and token not in repr(got) and open(body, "rb").read() == text_of
+                 and "(its text holds what looks like a password or a token, and no file without it could be written (OSError))" in text
+                 and sub(PT_KEPT, {"<body-path>": body, "<reason>": "OSError"}) in got["print"] and net.said("draft", {"token": 1}) in got["print"], repr((got, logged(env)))))
             r, env, got = asked("exists", listed=lambda at: [pull(7, "OPEN", at)])
             say("hpr_look_exists: one is open already, so neither text goes out, and nothing is said of them",
                 (got.get("row") == "pr-existed" and got.get("print") == [existed(7)] + beneath([NEW]) + [HINT] and os.listdir(folder) == ["body.md"], repr(got)))
