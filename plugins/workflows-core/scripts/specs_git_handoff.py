@@ -3604,7 +3604,8 @@ def handoff_answer(host, root, command, started, label, option, declared=(), lat
 # ---------------------------------------------------------------------------------------------------------------------
 
 def _ha_out(**kw):
-    """handoff act's JSON: row -- gate-failed or switch-refused where the handoff ended before the move or at it; past
+    """handoff act's JSON: row -- gate-failed or switch-refused where the handoff ended before the move or at it, stopped where
+    the person stopped it at the scan (§2.4), before the move or past it; past
     it, §4.1's row §2.3 to §2.5 reached: pushed, nothing, commit-failed, push-failed, push-refused, no-remote,
     unreachable, or gate-failed where §2.3's stage could not run or git refused it; null only beside an ask -- print,
     the lines to print where the handoff ended here (session-branch.py's could-not-run lines, then the row's line, the
@@ -3711,13 +3712,16 @@ def _read_unfiltered(host, doubt):
 
 class _Scan:
     """The scan of one handoff act call. <said>, the call's --secret, is what the person answered: commit, stop, or look, that the
-    find is gone or changed, so that the question stands open until a look has been made; None on a call that comes from none; and <answers> its --answers: the folder, outside every repository and nobody else's to read, in which secret-scan.py
+    find is gone or changed, so that the question stands open until a look has been made; None on a call that comes from no
+    question. <answers>, its --answers: the folder, outside every repository and nobody else's to read, in which secret-scan.py
     keeps what was answered in this handoff, made at the first find and taken away by the call that ends the handoff
     (forget_answers) or by the run's end; or, where none can be made or an answer cannot be kept there, `text:` and the digest
     of the question's own text, so that a question that reads word for word as the one just answered is not put again.
     unread, answered and why are of the last look: what could not be read, the finds the person has called no secret, and the
-    reason where the scan did not run. named: the files the question that was answered is about, None where that is not known, so
-    that the question stands open while one of them could not be read. A find holds its key: none is ever printed or kept whole."""
+    reason where the scan did not run. named: the files a question of this handoff was about, None where that is not known.
+    **What was found, or asked about, stays so until a look has shown that it is gone, or the person has answered for it**: open
+    says that something is neither, and a handoff that is open commits nothing. look() alone sets it, at its end, whatever way it
+    ends. A find holds its key: none is ever printed or kept whole."""
 
     def __init__(self, host, said, answers, declared):
         self.host, self.said, self.declared = host, said, declared
@@ -3739,31 +3743,38 @@ class _Scan:
 
     def look(self, root, paths, index=None):
         """The finds in what a commit of <paths> adds to HEAD, as the working tree holds them, that nobody has answered for, in the
-        order the handoff declares its paths, which is the same at both looks; <index> is the index git reads by, where it is not the repository's own (index_ahead). [] where the
-        scan did not run, which is no reason not to commit, save while a question stands open: what it named is then neither
-        gone, as far as anybody can tell, nor answered for."""
-        self.unread, self.why = [], None
+        order the handoff declares its paths, which is the same at both looks; <index> is the index git reads by, where it is
+        not the repository's own (index_ahead). [] where the scan did not run, which is no reason not to commit, save while
+        something stands open (above). A signal alone is raised."""
+        self.unread, self.why, seen = [], None, []
         before = os.environ.get("GIT_INDEX_FILE")
         try:
             _env("GIT_INDEX_FILE", index or before)
             with contextlib.redirect_stderr(io.StringIO()):
-                hits = self._looked(self.host.scan(), root, paths) if paths else []
+                hits = self._looked(self.host.scan(), root, paths, seen) if paths else []
             blind = [d for d in self.unread if self.open and (self.named is None or d["path"] in self.named) and not _read_unfiltered(self.host, d)]
             if blind:  # what the question named cannot be said to be gone
                 self.why = _hr_printable(self.host.lines, self.host.redact_text("%s: %s" % (blind[0]["path"], blind[0]["reason"])))
             self.open = bool(blind)
+            self.named = sorted({h["path"] for h in hits} | {d["path"] for d in blind}) or self.named
             return hits
-        except Exception as e:  # its own words are shown only where they are git's or the system's, never what a rule read
+        except Exception as e:
+            if self.host.signal_of(e) is not None:
+                raise
+            # its own words are shown only where they are git's or the system's, never what a rule read
             said = _ha_first(self.host.redact_text(str(e))) if isinstance(e, (self.host.not_run, RuntimeError, OSError)) else ""
             self.why = _hr_printable(self.host.lines, said or type(e).__name__)
+            self.open = self.open or bool(seen)  # found by a look that then failed, so nobody can be asked about it
             return []
         finally:
             _env("GIT_INDEX_FILE", before)
 
-    def _looked(self, scan, root, paths):
+    def _looked(self, scan, root, paths, seen):
+        """look()'s finds; <seen> takes each find as soon as there is one."""
         key = scan.run_key(self.folder) if self.folder and scan.answers_folder(self.folder) else None
         self.folder = self.folder if key else None  # one that is gone: the question comes again
         found = scan.scan(root, paths, key)
+        seen += found["hits"]
         if found["hits"] and not key and not self.digest:
             key = self._made(scan)
             found = scan.scan(root, paths, key) if key else found
@@ -3822,12 +3833,11 @@ def _ha_ask(ctx, hits):
             "again": call("--secret=look", *folder)}
 
 
-def _ha_asked(ctx, hits, **held):
-    """What stands while the scan's question over <hits> does, saved in the handoff's consent entry: the files it names; its
-    answers' folder, for the run's end to take away where no answer comes; and, for a question right before the commit, <held>, what the call has done by then, for
-    the call that brings the answer to go on from, the entry no longer marked acted. None, or why it was not saved."""
-    ctx.scan.named = sorted({h["path"] for h in hits}) if hits else ctx.scan.named
-
+def _ha_asked(ctx, **held):
+    """What stands while the scan's question does, saved in the handoff's consent entry: the files it is about; its answers'
+    folder, for the run's end to take away where no answer comes; and, for a question right before the commit, <held>, what the
+    call has done by then, for the call that brings the answer to go on from, the entry no longer marked acted. None, or why it
+    was not saved."""
     def put(rec):
         consent = dict(rec.get("handoff_consent") or {})
         consent[ctx.label or ""] = dict(consent.get(ctx.label or "") or {}, look=dict(held, answers=ctx.scan.folder, named=ctx.scan.named),
@@ -3858,14 +3868,16 @@ def _ha_lines_of_scan(ctx):
 def _ha_first_look(ctx):
     """§2.4's first look, before anything has moved: (the paths this handoff would stage as they stand, the finds nobody has
     answered for). Where it cannot be made nothing is asked here, since the second look comes right before the commit."""
-    takes = []
+    takes, hits = [], []
     try:
         takes = ctx.host.handoff_stage(ctx.root, ctx.declared, _ha_hidden(ctx), only_look=True)["staged"]
         with ctx.sb.index_ahead(ctx.root, takes) as index:
-            return takes, ctx.scan.look(ctx.root, takes, index)
-    except (ctx.host.not_run, OSError) as e:
+            hits = ctx.scan.look(ctx.root, takes, index)
+    except (ctx.host.not_run, OSError) as e:  # before the look, or, with its finds at hand, as its index was taken away
+        if ctx.host.signal_of(e) is not None:
+            raise
         ctx.scan.why = _ha_error(ctx.host, ctx.lines, e)
-        return takes, []
+    return takes, hits
 
 
 def _ha_stopped(ctx, out, takes, hits, switch=None, staged=False):
@@ -3882,9 +3894,11 @@ def _ha_stopped(ctx, out, takes, hits, switch=None, staged=False):
     except (KeyError, OSError):
         pass
     lift = _lift(ctx) if switch else None
+    blind = lines.fill("hand.secret.unread", {"<why>": ctx.scan.why}) if ctx.scan.why else ""  # with finds: what stands open beside them
     where = lines.placeholder("hand.secret.stopped", "<written")
     folder = [p for p in takes if os.path.isdir(os.path.join(root, p)) and not os.path.islink(os.path.join(root, p))]
-    v = {"<SPECS_PATH>": root, "<branch>": out["branch"], "<current>": out["head"], "<default>": ctx.default, "<finds>": lines.Shown(ctx.scan.words(hits)) if hits else None,
+    v = {"<SPECS_PATH>": root, "<branch>": out["branch"], "<current>": out["head"], "<default>": ctx.default,
+         "<finds>": lines.Shown(lines.joined(ctx.scan.words(hits), blind if hits else "", sep="; ")) if hits else None,
          lines.placeholder("hand.secret.stopped", "<: "): 0 if hits else 2 if ctx.scan.why else 1, where: 1 if staged else 0, "<why>": ctx.scan.why,
          "<the lift>": lines.AsIs(lift.text) if lift else None, "<the switch>": lines.AsIs(switch) if switch else None,
          "<path list>": [lines.shell_paths(takes), lines.pathspecs([p for p in takes if p not in folder])],
@@ -4463,7 +4477,10 @@ def _ha_finish(ctx, done, created, refused, hidden=()):
     git refuses its update-index, Gate failed (hand.gate.failed, hand.stage.not-run or hand.stage.refused, which
     names the branch), the branch left as it stands, *Nothing staged* never run; then, where the cut was refused, the Untracked default copy clauses, the copies read now
     (_default_copies at <default-ref>), so a deliverable §2.3 staged is tracked and never named. Where it staged a
-    path, §2.4's commit (host.handoff_commit, the run's message file): where it cannot run, or git or a hook refuses
+    path, §2.4's second look (ctx.scan): a find nobody has answered for is returned as the question, what the call has done by
+    then saved for the call that brings its answer (_ha_asked; <hidden>, the declared paths an ignore rule hid as that one
+    staged them), and where something stands open, or that save fails, the handoff ends as on Stop (_ha_stopped); then §2.4's
+    commit (host.handoff_commit, the run's message file): where it cannot run, or git or a hook refuses
     it, Commit failed. A commit, or a reused branch's commits to re-publish (_ha_republish), goes to §2.5: remote none,
     No remote; unreachable, Origin unreachable, the push to run later in its line; origin, the push (_ha_push) --
     pushed, which prints no row and names handoff pr --mode new in next (no call where the disk refused the branch's
@@ -4571,13 +4588,13 @@ def _ha_finish(ctx, done, created, refused, hidden=()):
 
     commit = None
     hits = ctx.scan.look(root, st["staged"])
+    if ctx.scan.open:  # as before the move
+        return _ha_stopped(ctx, done, st["staged"], hits, staged=bool(st["staged"]))
     if hits:
-        why = _ha_asked(ctx, hits, done=dict(done), created=created, refused=refused, hidden=hidden, free=ctx.free)
+        why = _ha_asked(ctx, done=dict(done), created=created, refused=refused, hidden=hidden, free=ctx.free)
         if why is None:
             return _ha_out(**dict(done, ask=_ha_ask(ctx, hits), print=list(ctx.notes), acted=False))
         return _ha_stopped(ctx, dict(done, error=why), st["staged"], hits, staged=True)  # the answer would find nothing to go on from
-    if ctx.scan.open:  # as before the move
-        return _ha_stopped(ctx, done, st["staged"], [], staged=bool(st["staged"]))
     if st["staged"]:
         with _as_called(ctx):
             try:
@@ -4632,7 +4649,8 @@ def handoff_act(host, root, command, started, prefix, folder=None, keyless=None,
     4 (resolve_branch, the record's keys, <recorded> -- the branch an earlier session settled, which the CLI takes only
     with <effect_started> -- tested first, the consent step's remote carried, so no ls-remote where it was not origin);
     where the branch settled is HEAD's, no move and no question; otherwise, for a cut, where it is cut (_ha_cut_at),
-    then others_open (kind moving, <the move> hand.switch.move, its answer call this call with cumulative --ended
+    then §2.4's first look for secrets (_ha_first_look), whose finds are returned as a question (kind secret, _ha_ask), nothing
+    moved and acted left false, its answer this call again with <secret> and <answers> (_Scan); then others_open (kind moving, <the move> hand.switch.move, its answer call this call with cumulative --ended
     stamps, _ha_call) -- its question returned, nothing moved and acted left false, where it finds a run that no stamp
     names (*The move asks first*). Every one of those reads runs with GIT_NO_LAZY_FETCH=1. Once the consent check has
     passed, every failure before the move -- a read that fails, an intended name outside §3.2's safe class, anything
@@ -4737,15 +4755,15 @@ def _ha_act(host, root, command, started, prefix, folder, keyless, label, record
                 move = {"command": command, "the move": lines.fill("hand.switch.move", {"<branch>": name}),
                         "call": lambda stamps: _ha_call(ctx, stamps), "timeout_ms": GATE_TIMEOUT_MS}
             takes, hits = _ha_first_look(ctx)
-            if scan.said == "stop" or scan.open:  # open: the find is said to be gone, and no look could be made
+            if scan.said == "stop" or scan.open:
                 return _ha_stopped(ctx, out, takes, hits, None if stay else _ha_way(ctx, name, how, at))
             if hits:
-                _ha_asked(ctx, hits)
+                _ha_asked(ctx)
                 return _ha_out(ask=_ha_ask(ctx, hits), **out)
             if not stay:
                 ask = _ha_read(others_open, host, ctx.top, session, started, list(ended), move)[0]
                 if ask is not None:
-                    _ha_asked(ctx, []) if scan.folder else None
+                    _ha_asked(ctx) if scan.folder else None
                     return _ha_out(ask=ask, **out)
             error = _ha_acted(ctx)  # the handoff's own outcome follows: mark it before the move
     except _ActStopped as e:  # a read that failed, a name outside the safe class, a failure after an ended protection

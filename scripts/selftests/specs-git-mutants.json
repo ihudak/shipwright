@@ -10043,8 +10043,8 @@
     "id": "docs_look_by_the_index",
     "group": "secret_docs",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            return takes, ctx.scan.look(ctx.root, takes, index)",
-    "new": "            return takes, ctx.scan.look(ctx.root, takes)",
+    "old": "            hits = ctx.scan.look(ctx.root, takes, index)",
+    "new": "            hits = ctx.scan.look(ctx.root, takes)",
     "fails": "sd_ask:"
   },
   {
@@ -10163,16 +10163,16 @@
     "id": "docs_cut_forgotten",
     "group": "secret_docs",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        why = _ha_asked(ctx, hits, done=dict(done), created=created, refused=refused, hidden=hidden, free=ctx.free)",
-    "new": "        why = _ha_asked(ctx, hits, done=dict(done), created=False, refused=refused, hidden=hidden, free=ctx.free)",
+    "old": "        why = _ha_asked(ctx, done=dict(done), created=created, refused=refused, hidden=hidden, free=ctx.free)",
+    "new": "        why = _ha_asked(ctx, done=dict(done), created=False, refused=refused, hidden=hidden, free=ctx.free)",
     "fails": "sd_late_nothing_left:"
   },
   {
     "id": "docs_refusal_forgotten",
     "group": "secret_docs",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        why = _ha_asked(ctx, hits, done=dict(done), created=created, refused=refused, hidden=hidden, free=ctx.free)",
-    "new": "        why = _ha_asked(ctx, hits, done=dict(done), created=created, refused=False, hidden=hidden, free=ctx.free)",
+    "old": "        why = _ha_asked(ctx, done=dict(done), created=created, refused=refused, hidden=hidden, free=ctx.free)",
+    "new": "        why = _ha_asked(ctx, done=dict(done), created=created, refused=False, hidden=hidden, free=ctx.free)",
     "fails": "sd_late_copies:"
   },
   {
@@ -10467,8 +10467,8 @@
     "id": "docs_open_first",
     "group": "secret_docs",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            if scan.said == \"stop\" or scan.open:  # open: the find is said to be gone, and no look could be made",
-    "new": "            if scan.said == \"stop\":  # open",
+    "old": "            if scan.said == \"stop\" or scan.open:",
+    "new": "            if scan.said == \"stop\":",
     "fails": "sd_open: a find that is said to be gone, and cannot be looked for again, is not committed, first"
   },
   {
@@ -10507,7 +10507,7 @@
     "id": "own_json_broken",
     "group": "secret_files",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                if got and as_json and not _reads_as_json(p, new):",
+    "old": "                if got and as_json and _less_json(p, was, new):",
     "new": "                if False:",
     "fails": "sf_json_whole:"
   },
@@ -10515,9 +10515,57 @@
     "id": "own_json_written",
     "group": "secret_files",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                if got and as_json and (not _reads_as_json(p, new) or take_out_new(net, new, stays, True)[1]):",
-    "new": "                if False:",
+    "old": "                    if _less_json(p, was, new) or take_out_new(net, new, stays, True)[1]:",
+    "new": "                    if False:",
     "fails": "sf_json_held:"
+  },
+  {
+    "id": "own_json_late",
+    "group": "secret_files",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                found.update(got)",
+    "new": "                pass",
+    "fails": "sf_json_late:"
+  },
+  {
+    "id": "own_entry",
+    "group": "secret_files",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    for part in _ENTRIES.split(\"\\n\".join(seen)):  # a key that is cut off goes on to the last line that can be one: never past its entry",
+    "new": "    for part in [\"\\n\".join(seen)]:",
+    "fails": "sf_key_entry:"
+  },
+  {
+    "id": "own_twice",
+    "group": "secret_files",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        now = {\"out\": _added(before.get(\"out\", {}), {} if why else found), \"held\": (found or before.get(\"held\")) if why else None, \"why\": why}",
+    "new": "        now = {\"out\": _added(before.get(\"out\", {}), {} if why else found), \"held\": found if why else None, \"why\": why}",
+    "fails": "sf_twice:"
+  },
+  {
+    "id": "own_away",
+    "group": "secret_files",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            if p in sb.look_through(root, [p], [head], snap):  # it was not there as the others were looked through",
+    "new": "            if False:",
+    "fails": "sf_away:"
+  },
+  {
+    "id": "docs_seen_forgotten",
+    "group": "secret_docs",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            self.open = self.open or bool(seen)  # found by a look that then failed, so nobody can be asked about it",
+    "new": "            pass",
+    "fails": "sd_found_then_failed:"
+  },
+  {
+    "id": "docs_named_replaced",
+    "group": "secret_docs",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            self.named = sorted({h[\"path\"] for h in hits} | {d[\"path\"] for d in blind}) or self.named",
+    "new": "            self.named = sorted({h[\"path\"] for h in hits}) or self.named",
+    "fails": "sd_open_beside_a_find:"
   },
   {
     "id": "own_json_pair",

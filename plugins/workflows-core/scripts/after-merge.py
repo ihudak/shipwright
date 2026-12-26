@@ -8741,6 +8741,16 @@ def group_settle_specs(tmp):
     check((on, s["pulled"], s["branches"][0]["deleted"], kept(repo), theirs in _read(repo, cost))
           == ("main", True, True, True, True), "session-branch mode lifts the overlay and puts it back")
     check(ours.strip() in _out(tmp, repo, "show", "session/me:" + cost), "the session branch stands and holds it")
+    repo, head = specs_repo("left-out")
+    session_mode(repo)
+    made = "Zx9" + "kQ7vRt2m" * 2  # looks like a password, put together here so that no line of a file holds one
+    with open(os.path.join(repo, cost), "a", encoding="utf-8") as fh:
+        fh.write("DB_PASS" + "WORD=" + made + "\n")
+    s, on, rec = run(repo, head)
+    held = _out(tmp, repo, "show", "session/me:" + cost)
+    check((on, made in held, made in _read(repo, cost), ours.strip() in held) == ("main", False, False, True)
+          and [n for n in s["notes"] if n.startswith("Left out of ") and cost in n] and made not in json.dumps(s),
+          "what looks like a password is taken out of a session file that the lift commits, and a note says so")
     for name, hook, settings in (
             ("a hook that refuses the session branch", "#!/bin/sh\ngrep -q session && exit 1\nexit 0\n", ()),
             ("a filter that does not run", None, (("filter.turn.clean", "nosuch"), ("filter.turn.required", "true")))):

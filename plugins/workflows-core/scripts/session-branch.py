@@ -2763,7 +2763,7 @@ def rewrite_copy(root, path, make):
 
 
 LOOK_SECONDS = 60  # for all the files of one call to look_through; published_text.py gives one text 20 of its own at most
-LOOKED = {}  # what the looks of this call came to, path by path, for the lines that say it (specs-git.py's looked_lines)
+LOOKED = {}  # what the looks of this call came to (look_through), path by path, for the lines that say it (specs-git.py's looked_lines)
 _NET = []
 
 
@@ -2793,14 +2793,27 @@ _JSON_BREAKS = {"\\n": "\x1e", "\\r": "\x1d", "\\t": "\x1f"}
 _LEFT_OUT = re.compile(r"\[(SECRET-[0-9]+)\]")
 
 
-def _reads_as_json(path, text):
-    """Whether <text>, of the file <path>, is what its name says: JSON, or a line of it for each line that is not blank."""
-    try:
-        for part in [text] if path.endswith(".json") else filter(str.strip, text.split("\n")):
-            json.loads(part)
-        return True
-    except ValueError:
-        return False
+def _less_json(path, was, now):
+    """Whether <now>, what a look has made of <was>, a file of JSON by its name <path>, reads as less JSON than that did: the whole
+    of a .json, and each line of a .jsonl, of which a run or a killed program can have left one that is broken already."""
+    def reads(text):
+        out = []
+        for part in [text] if path.endswith(".json") else text.split("\n"):
+            try:
+                json.loads(part)
+                out.append(True)
+            except ValueError:
+                out.append(False)
+        return out
+    then, since = reads(was), reads(now)
+    return len(then) != len(since) or any(a and not b for a, b in zip(then, since))
+
+
+_ENTRIES = re.compile(r"(?m)^(?=## \d{4}-\d{2}-\d{2})")  # where an entry of an appended file begins (ENTRY_HEAD)
+
+
+def _added(one, two):
+    return {k: one.get(k, 0) + two.get(k, 0) for k in {**one, **two}}
 
 
 def take_out_new(net, text, held, as_json=False):
@@ -2843,7 +2856,14 @@ def take_out_new(net, text, held, as_json=False):
             names = net._NAME_ENDS_LINE.search(lines[end - 1][-120:]) if k == min(end, i + 8) - 1 else None
             seen.append("%s%d%s%s" % (sign, len(stands) - 1, sign, " password:" if names else ""))
         i = end
-    new, found = net.take_out("\n".join(seen))
+    parts, found, until = [], {}, time.monotonic() + net.SECONDS
+    for part in _ENTRIES.split("\n".join(seen)):  # a key that is cut off goes on to the last line that can be one: never past its entry
+        if time.monotonic() > until:
+            raise net.CouldNotLook("it took longer than %d s" % net.SECONDS)
+        part, got = net.take_out(part)
+        parts.append(part)
+        found = _added(found, got)
+    new = "".join(parts)
     if not found:
         return given, {}
     ours, order, out = re.compile("%s([0-9]+)%s(?: password:)?" % (sign, sign)), [], []
@@ -2875,12 +2895,14 @@ def _take_out_of_json(net, text, held, found):
         if time.monotonic() > until:
             raise net.CouldNotLook("it took longer than %d s" % net.SECONDS)
         new, got = net.take_out(said)
-        for kind, n in got.items():
-            mine[kind] = mine.get(kind, 0) + n
+        mine.update(_added(mine, got))
         return new if got else None
 
     def one(m):
-        new = looked(json.loads(m[0], strict=False))
+        try:
+            new = looked(json.loads(m[0], strict=False))
+        except ValueError:  # no text of JSON after all, in a line that is none
+            new = None
         return m[0] if new is None else json.dumps(new, ensure_ascii=m[0].isascii())
 
     def pair(m):
@@ -2901,12 +2923,13 @@ def look_through(root, paths, commits, had=None):
     mode stays. It asks nothing. A line stays that <commits>, the versions the commit builds on, or <had>, {path: a blob the
     file was made from}, hold at that path, and in a file none of them has, one that a file held which the commit removes, as
     where a folder was renamed (_as_held says what makes two lines one).
-    What it came to goes into LOOKED, for the line that says it: {"found": {kind: how many}}; with "why" beside it where what
-    was found could not be taken out of the file; "why" alone where the file was not looked through, one that a filter driver
-    applies to among them, whose own form of it no read here gives. Such a file is committed as it stands, since a look that
-    fails is no reason not to commit; one that is known to hold something is not, also where it was seen in a version somebody has saved over
-    since and the look at the new one failed. Returns the paths of the last kind, which the
-    caller leaves out of the commit. It raises nothing."""
+    What it came to goes into LOOKED, for the lines that say it, by path: out, {kind: how many} of what was taken out; held, the
+    same of what is known to stand in the file and could not be taken out; and why it could not, or why the file was not looked
+    through, one that a filter driver applies to among them, whose own form of it no read here gives.
+    **What was found stays found until a look through the whole file has been made**: in the version somebody has saved over
+    since, in an earlier look of this call, and where a step behind the find fails. A file in which something is held is no part
+    of the commit: its path is returned, for the caller to leave out. One that could not be looked through, and in which nothing
+    was ever found, is committed as it stands, since a look that fails is no reason not to commit. It raises for a signal alone."""
     files = [p for p in paths if os.path.isfile(os.path.join(root, p)) and not linked(root, p)]
     if not files:
         return []
@@ -2914,9 +2937,11 @@ def look_through(root, paths, commits, had=None):
         net = _published_text()
         filtered, commits = set(filtered_paths(root, files)), [c for c in dict.fromkeys(commits) if c]
         at = [blobs(root, c, paths) for c in commits]
+    except _Signalled:
+        raise
     except Exception:  # its own words can quote what was read
-        LOOKED.update((p, {"why": "the look did not run"}) for p in files if p not in LOOKED)
-        return []
+        LOOKED.update((p, dict(LOOKED.get(p, {}), why="the look did not run")) for p in files)
+        return [p for p in files if "held" in LOOKED[p]]
     until, kept, moved = time.monotonic() + LOOK_SECONDS, [], []
 
     def held(*ps):
@@ -2927,7 +2952,7 @@ def look_through(root, paths, commits, had=None):
                 git(root, "cat-file", "blob", sha, check=must).stdout.decode("utf-8", "surrogateescape").split("\n")}
 
     def look(p):
-        """(what was taken out of <p>, or found there, why it was not, or None)."""
+        """(what was taken out of <p>, None), or (what is known to stand there, why it was not taken out)."""
         found, stage = {}, "the version it was made from could not be read"
         try:
             stays = held(p)
@@ -2936,16 +2961,17 @@ def look_through(root, paths, commits, had=None):
                 stays = moved[0]
             stage = None
 
-            def make(data):  # where this look fails, what the one before found in the file still counts
-                was = data.decode("utf-8", "surrogateescape")
-                as_json = p.endswith((".json", ".jsonl")) and _reads_as_json(p, was)
+            def make(data):
+                was, as_json = data.decode("utf-8", "surrogateescape"), p.endswith((".json", ".jsonl"))
                 new, got = take_out_new(net, was, stays, as_json)
-                if got and as_json and not _reads_as_json(p, new):
-                    new, got = _take_out_of_json(net, was, stays, got)
-                found.clear()
+                found.clear()  # here alone, once this version is looked through; whatever fails from here on, its finds are known
                 found.update(got)
-                if got and as_json and (not _reads_as_json(p, new) or take_out_new(net, new, stays, True)[1]):
-                    raise net.CouldNotLook("without it the file would be no JSON any more")
+                if got and as_json and _less_json(p, was, new):
+                    new, more = _take_out_of_json(net, was, stays, got)
+                    if _less_json(p, was, new) or take_out_new(net, new, stays, True)[1]:
+                        raise net.CouldNotLook("without it the file would be no JSON any more")
+                    found.clear()
+                    found.update(more)
                 return new.encode("utf-8", "surrogateescape") if got else data
             rewrite_copy(root, p, make)
             return found, None
@@ -2953,6 +2979,8 @@ def look_through(root, paths, commits, had=None):
             return found, str(e)
         except KeptOn:
             return found, "something else was writing it"
+        except _Signalled:
+            raise
         except Exception as e:
             return found, stage or "it could not be %s: %s" % ("written" if found else "read", getattr(e, "strerror", None) or type(e).__name__)
     for p in files:
@@ -2962,10 +2990,12 @@ def look_through(root, paths, commits, had=None):
             found, why = {}, "the look took longer than %d s" % LOOK_SECONDS
         else:
             found, why = look(p)
-        if found or why:
-            was = LOOKED.get(p, {}).get("found", {})
-            LOOKED[p] = dict({"found": {k: was.get(k, 0) + found.get(k, 0) for k in {**was, **found}}} if was or found else {}, **({"why": why} if why else {}))
-        if found and why:
+        before = LOOKED.pop(p, {})
+        now = {"out": _added(before.get("out", {}), {} if why else found), "held": (found or before.get("held")) if why else None, "why": why}
+        now = {k: v for k, v in now.items() if v}
+        if now:
+            LOOKED[p] = now
+        if "held" in now:
             kept.append(p)
     return kept
 

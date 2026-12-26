@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.186.0] — 2026-12-26
+
+**Before a run commits your documents to the specs repository, it now asks about what looks like a password or a token in them; and it takes the like out of the files it writes about itself.** Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, no session was.
+
+### Added
+
+- **A question before the documents of a handoff are committed** (`/create-prd`, `/specify`, `/design`, `/epics`, `/frames` and every other command that offers *Branch + commit + push + open PR*). The run looks through the lines the commit adds and the names of its files. Where something looks like a secret, it names the file and the line, never the value, and asks once: leave it uncommitted, which is recommended, or commit it.
+  - The first look comes before anything has moved, so after a *Stop* your checkout is as it was. The `Phase handoff:` line then gives the commands that bring the documents to a branch and to `origin`, once you have taken the value out or found that it was none.
+  - It looks again right before the commit, and asks about what has changed since.
+  - A line that a document already held is no find, also in a renamed document. Samples such as `<token>` or `changeme` pass.
+  - The question reaches you also where `/workflows-core:answer-recommended` is on. Where nobody can answer, the documents stay uncommitted.
+- **What looks like a password or a token is taken out of the files a run writes about itself**, as they are committed: feedback, follow-ups, cost entries, the implementation record, the resume pointer, the lists of automatic answers and the security register. `[left out: looks like a password]` stands in its place in the file, and a line that starts `Left out of` names the file. Only the lines the commit adds are looked at. If it was no secret, write it back and commit the file yourself.
+  - It holds for each way these files are committed: at a run's end and start, on the default branch, on your session branch, and in `/workflows-core:after-merge`.
+- **What neither finds**: a password made of plain words; in a document, also one that stands without quotes behind its name; and what a commit hook of the repository writes into the commit. A file that git-lfs or another filter covers is committed, and a line says that it was not looked through. [A question about what a commit adds](docs/reference/environment.md#a-question-about-what-a-commit-adds) has the whole of it.
+
 ## [1.185.0] — 2026-12-26
 
 **The answers that `/workflows-core:answer-recommended` takes for you are now kept in your specs repository, in Git.** Until now the list of them stood on one machine alone, under `~/.claude`, and went after 30 days. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, no session was.

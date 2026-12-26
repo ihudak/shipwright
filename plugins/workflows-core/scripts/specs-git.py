@@ -1944,14 +1944,14 @@ def looked_lines():
         shown = [lines.fill(tid, dict({"<file>": p}, **values(looked[p]))) for p in some[:most]]
         return lines.Shown("; ".join(shown + ([lines.fill("looked.more", {"<n>": len(some) - most})] if len(some) > most else [])))
 
-    out, held = ([p for p, x in looked.items() if x.get("found") and ("why" in x) == bad] for bad in (False, True))
-    unread = [p for p, x in looked.items() if not x.get("found")]
+    out, held = ([p for p, x in looked.items() if kind in x] for kind in ("out", "held"))
+    unread = [p for p, x in looked.items() if "why" in x and "held" not in x]
     said = []
     if out:
-        said.append(lines.fill("looked.out", {"<each file>": files("looked.file", out, lambda x: {"<found>": what(x["found"])}, LOOKED_SHOWN)}))
+        said.append(lines.fill("looked.out", {"<each file>": files("looked.file", out, lambda x: {"<found>": what(x["out"])}, LOOKED_SHOWN)}))
     if held:
         said.append(lines.fill("looked.held", {"<each file>": files("looked.file.held", held, lambda x: {
-            "<found>": what(x["found"]), "<why>": x["why"]}, LOOKED_SHOWN)}))
+            "<found>": what(x["held"]), "<why>": x["why"]}, LOOKED_SHOWN)}))
     if unread:
         whys = list(dict.fromkeys(looked[p]["why"] for p in sorted(unread)))
         said.append(lines.fill("looked.not", {"<each file>": files("looked.file.not", unread, lambda x: {"<why>": x["why"]}, 3) if len(unread) < 4
@@ -6386,7 +6386,10 @@ def _own_commits(root, snap, message):
     while None in entries.values():
         until = until or time.monotonic() + AWAY
         late = time.monotonic() >= until
-        for p in [p for p in own if entries[p] is None]:
+        for p in [p for p in entries if entries[p] is None]:
+            if p in sb.look_through(root, [p], [head], snap):  # it was not there as the others were looked through
+                del entries[p]
+                continue
             entries[p] = now(p)
             if late and entries[p] is None:
                 if os.path.lexists(os.path.join(root, p)):

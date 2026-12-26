@@ -4136,7 +4136,7 @@ def selftest(groups=None):
                                           "next.gated-fallback", "next.advisory", "next.unread", "not-acted",
                                           "record.refused", "pr.unrecorded", "pr.outcome-unrecorded", "mr.note", "mr.held",
                                           "mr.ended", "mr.none", "mr.not-asked", "pr.after-merge", "pr.not-recorded",
-                                          "secret.stop", "secret.commit", "secret.stopped", "secret.switch", "secret.switch.origin", "secret.switch.cut",
+                                          "secret.stop", "secret.commit", "secret.stopped", "secret.switch", "secret.switch.origin", "secret.switch.cut", "secret.unread",
                                           "secret.push", "scan.answered", "scan.place", "scan.unread", "scan.file", "scan.count", "scan.not-run")]
         missing = [i for i in hand_ids if i not in ph_t]
         choices = getattr(lines, "consent_choices", None)
@@ -9891,7 +9891,7 @@ def selftest(groups=None):
         MSG = session_subject(None, "/feedback")
         PENDING = {"c1", "c2", "old", "tip", "onto", "paths", "remote_only", "here", "index_before", "moves", "kept"}
         CLI_FIELDS = {"status", "sha7", "files", "paths", "lifted", "default", "pushed", "reason", "detail", "path", "permanent",
-                      "stuck", "kept", "error"}
+                      "stuck", "kept", "looked", "error"}
 
         def case(name, fn):
             try:
@@ -31877,6 +31877,32 @@ exit 3
                           "sd_open_unread: the question stands open while a file it named could not be read, and no longer (%r, %r, %r)" % (named, reason, one.why))
                 finally:
                     scan.scan = real
+            r.write(SPEC, holds())
+            r.git("add", "-A")
+            scan.scan = lambda *a: dict(real(*a), doubt=[{"path": TERMS, "reason": "not read (it went)"}])
+            try:
+                with in_env(env):
+                    one = handoff._Scan(_handoff_host(), "look", None, [SPEC])
+                    one.named = [TERMS]
+                    hits = one.look(r.path, [SPEC])
+                    forget = one.folder and handoff.forget_answers(one.folder)
+                check(len(hits) == 1 and one.open and one.named == [TERMS, SPEC] and forget is None,
+                      "sd_open_beside_a_find: a new find does not take the place of a file that is still unread (%r, %r)" % (one.named, one.open))
+                calls = []
+
+                def second_fails(*a):
+                    calls.append(1)
+                    if len(calls) == 2:
+                        raise RuntimeError("git diff failed: fatal: a lock")
+                    return real(*a)
+                scan.scan = second_fails
+                with in_env(env):
+                    one = handoff._Scan(_handoff_host(), None, None, [SPEC])
+                    hits = one.look(r.path, [SPEC])
+                    forget = one.folder and handoff.forget_answers(one.folder)
+                check(hits == [] and one.open and one.why == "git diff failed: fatal: a lock" and forget is None, "sd_found_then_failed: a find behind which the look fails stands open (%r, %r)" % (one.open, one.why))
+            finally:
+                scan.scan = real
             r, env, act = made("stop-blind", {SPEC: holds()})
             done = shell(without_the_scan(act()["ask"]["on"]["1"]["run"]), env)
             check(done["row"] == "stopped" and ", since what looked like a secret could not be looked for again (secret-scan could not be loaded" in done["print"][0],
@@ -32222,7 +32248,7 @@ exit 3
                   "sf_session: on the session branch too, a line that branch holds, or HEAD, staying as it is (%r, %r)" % (got["print"], held(r, OTHER, "session/ab")))
             r.write(NOTES, stands_at(r, NOTES) + ENTRY + holds())
             raw = cli("--specs", r.path, "commit", "--branch", "session/ab", "--default-ref", "origin/main", "--message", "m", script=os.path.join(HERE, "session-branch.py"), env=env)
-            check(raw.get("looked") == {NOTES: {"found": {"named-value": 1}}} and held(r, NOTES, "session/ab").endswith(ENTRY + holds(MARK)),
+            check(raw.get("looked") == {NOTES: {"out": {"named-value": 1}}} and held(r, NOTES, "session/ab").endswith(ENTRY + holds(MARK)),
                   "sf_session_by_hand: the script's own call says by path and kind what it took out (%r)" % raw)
 
         def given_version():
@@ -32267,6 +32293,63 @@ exit 3
                   and said == [out((NOTES, "a private key"))],
                   "sf_key: a new private key goes whole, though its first line stands in an old one, which stays (%r)" % stands_at(r, NOTES))
 
+        def an_entry_ends_a_key():
+            r, env = begun("cut", {NOTES: "# F\n"})
+            first = "-----BEGIN " + "PRIVATE KEY-----"
+            r.write(NOTES, "# F\n" + ENTRY + "- it looks for %s\n\n" % first + ENTRY + "- run Ab3" + "Zk9" * 10 + " was mine\n")
+            looked(r, [NOTES])
+            check(stands_at(r, NOTES) == "# F\n" + ENTRY + "- it looks for %s\n\n" % first + ENTRY + "- run Ab3" + "Zk9" * 10 + " was mine\n",
+                  "sf_key_entry: the first line of a key named in one entry takes nothing of the next (%r)" % stands_at(r, NOTES))
+
+        def twice_in_a_call():
+            """What one look of a call found and could not take out still holds the file back at the next, until a look has been made."""
+            r, env = begun("twice", {NOTES: OLD})
+            r.write(NOTES, OLD + holds(SECRET_2))
+            net, real = sb._published_text(), sb._published_text().take_out
+            rewrite = sb.rewrite_copy
+
+            def full(root, path, make):
+                make(bytes_at(r, NOTES))
+                raise OSError(28, "No space left on device")
+            sb.LOOKED.clear()
+            head_ = [r.git("rev-parse", "HEAD")]
+            try:
+                sb.rewrite_copy = full
+                one = sb.look_through(r.path, [NOTES], head_)
+                sb.rewrite_copy = rewrite
+                net.take_out = lambda text: (_ for _ in ()).throw(net.CouldNotLook("it took longer than 20 s"))
+                two = sb.look_through(r.path, [NOTES], head_)
+                net.take_out = real
+                held_, three = dict(sb.LOOKED[NOTES]), sb.look_through(r.path, [NOTES], head_)
+            finally:
+                sb.rewrite_copy, net.take_out = rewrite, real
+            check((one, two, three) == ([NOTES], [NOTES], []) and held_ == {"held": {"named-value": 1}, "why": "it took longer than 20 s"}
+                  and looked_lines() == [out(NOTES)] and stands_at(r, NOTES) == OLD + holds(MARK),
+                  "sf_twice: a find that a full disk kept in its file holds it back until it is out (%r, %r)" % ((one, two, three), held_))
+
+        def back_a_moment_later():
+            """A file that an editor's save has away as the others are looked through is looked through before it is stored."""
+            r, env = begun("away", {NOTES: OLD})
+            r.write(NOTES, OLD + ENTRY + holds(SECRET_2))
+            body, real = bytes_at(r, NOTES), sb.look_through
+
+            def away(root, paths, commits, had=None):
+                if os.path.exists(os.path.join(root, NOTES)) and not gone:
+                    gone.append(1)
+                    os.remove(os.path.join(root, NOTES))
+                    try:
+                        return real(root, paths, commits, had)
+                    finally:
+                        threading.Timer(0.1, lambda: r.write(NOTES, body.decode())).start()
+                return real(root, paths, commits, had)
+            gone, sb.look_through = [], away
+            try:
+                _c1, c2, _kept = _own_commits(r.path, None, "m")
+            finally:
+                sb.look_through = real
+                sb.LOOKED.clear()
+            check(held(r, NOTES, c2) == OLD + ENTRY + holds(MARK), "sf_away: (%r)" % held(r, NOTES, c2))
+
         def parted_from_its_name():
             r, env = begun("parts", {NOTES: "# F\n%s:\n" % LOGIN})
             r.write(NOTES, "# F\n%s:\n%s\nand on\n" % (LOGIN, SECRET))
@@ -32310,7 +32393,21 @@ exit 3
                 rows = [json.loads(x) for x in (stands_at(r, name).split("\n") if name.endswith("l") else [stands_at(r, name)]) if x.strip()]
                 check(back == [] and rows == [WANT] * len(rows) and len(rows) == (2 if name.endswith("l") else 1) and len(said) == 1,
                       "sf_json_whole: a key cut off, and a value between quotes, go from a file of JSON that reads as one afterwards (%r, %r)" % (stands_at(r, name), said))
+            token, broken = "gh" + "p_" + "A1b2C3d4" * 5, '{"at": "cut\\noff\n'
+            r.write(name, broken + json.dumps({"evidence": "it said\n%s\n" % token}) + "\n" + json.dumps(given) + "\n")
+            back, said = looked(r, [name])
+            rows = stands_at(r, name).split("\n")
+            check(back == [] and rows[0] + "\n" == broken and json.loads(rows[1]) == {"evidence": "it said\n[left out: looks like a token]\n"} and json.loads(rows[2]) == WANT and rows[3:] == [""],
+                  "sf_json_broken_line: a line that is no JSON takes nothing from the look at the others, and stays (%r)" % rows)
             real = sb._take_out_of_json
+
+            def too_late(*a):
+                raise sb._published_text().CouldNotLook("it took longer than 20 s")
+            sb._take_out_of_json = too_late
+            r.write(rec, json.dumps(given))
+            back, said = looked(r, [rec])
+            check(back == [rec] and "(it took longer than 20 s)" in said[0] and said[0].startswith("Not committed, since"),
+                  "sf_json_late: what was found stays found where the way to take it out fails (%r, %r)" % (back, said))
             sb._take_out_of_json = lambda net, text, held, found: (text.replace("{", "["), found)
             try:
                 r.write(rec, json.dumps(given))
@@ -32446,7 +32543,7 @@ exit 3
                 sb.HERE = at
                 sb._NET[:] = real
 
-        for name, fn in (("sf_end", at_the_end), ("sf_start", at_the_start), ("sf_answers", automatic_answers), ("sf_land", landed), ("sf_session", on_the_session_branch), ("sf_given", given_version), ("sf_by_hand", by_hand), ("sf_key", a_key),
+        for name, fn in (("sf_end", at_the_end), ("sf_start", at_the_start), ("sf_answers", automatic_answers), ("sf_land", landed), ("sf_session", on_the_session_branch), ("sf_given", given_version), ("sf_by_hand", by_hand), ("sf_key", a_key), ("sf_key_entry", an_entry_ends_a_key), ("sf_twice", twice_in_a_call), ("sf_away", back_a_moment_later),
                          ("sf_parts", parted_from_its_name), ("sf_bytes", line_ends_and_json), ("sf_json_whole", json_stays_json), ("sf_ours", left_out_by_the_run), ("sf_moved", renamed_folder), ("sf_meanwhile", saved_meanwhile),
                          ("sf_held", held_back_alone), ("sf_filter", filtered_linked_or_broken)):
             case(name, fn)

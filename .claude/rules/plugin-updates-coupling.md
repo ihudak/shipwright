@@ -13,6 +13,7 @@ Loaded when a plugin's `plugin.json`, the marketplace catalog or a plugin's `CHA
 
 ## Releases to update together
 
+- **`workflows-core` 1.186.0 stands alone**: nothing breaks beside an older plugin of the family, whose commands hand their documents off, and end their runs, by the core's own scripts. The pages of the older ones do not speak of the question yet. The scripts were run, the texts not.
 - **`workflows-core` 1.185.0 stands alone**: nothing breaks beside an older plugin of the family. An older one leaves the lists it finds in `dev-workflows/answers/` as they are, and commits none of its own. The scripts were run.
 - **Update `workflows-core` 1.184.0 with `product-workflows` 3.127.0**, so that a commit to the architecture repository is looked through for secrets first: the step stands in `architecture-promotion` §11.1, and the script it calls, `secret-scan.py`, in the plugin that runs it. With an older `product-workflows` the commit is made, and the report says that the scan did not run. With an older `workflows-core` no scan is made, though the pages of the three commands promise one. `docs-workflows` 1.71.0, `dev-workflows` 4.89.1 and `security-workflows` 0.15.14 each stand alone. The scripts were run, the texts not.
 - **`workflows-core` 1.183.0 and `product-workflows` 3.126.1 each stand alone**: nothing breaks beside an older plugin of the family. The specifications repository's commit messages and pull requests are looked through for passwords by the core's own scripts, whatever plugin hands them over. The scripts were run, the texts not.
