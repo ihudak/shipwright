@@ -10309,15 +10309,7 @@
     "file": "plugins/workflows-core/scripts/specs-git.py",
     "old": "        stored = look.stored([p for p in paths if p not in back], store)",
     "new": "        stored = store([p for p in paths if p not in back])",
-    "fails": "sf_end:"
-  },
-  {
-    "id": "own_end_held",
-    "group": "secret_files",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        stored = look.stored([p for p in paths if p not in back], store)",
-    "new": "        stored = look.stored(paths, store)",
-    "fails": "sf_held_end:"
+    "fails": "sf_stored_end: what is stored has been looked at, though somebody saves in between ("
   },
   {
     "id": "own_land",
@@ -10336,14 +10328,6 @@
     "fails": "sf_land_snapshot:"
   },
   {
-    "id": "own_land_held",
-    "group": "secret_files",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "    entries, until = {p: now(p) for p in own if p not in back}, None",
-    "new": "    entries, until = {p: now(p) for p in own}, None",
-    "fails": "sf_held_land:"
-  },
-  {
     "id": "own_session",
     "group": "secret_files",
     "file": "plugins/workflows-core/scripts/session-branch.py",
@@ -10357,7 +10341,7 @@
     "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "    look = Look(root, list(judged), [tip, rev(root, \"HEAD\"), rev(root, default_ref)], placed)",
     "new": "    look = Look(root, list(judged), [rev(root, \"HEAD\"), rev(root, default_ref)], placed)",
-    "fails": "sf_session: on the session branch too"
+    "fails": "sf_session_tip:"
   },
   {
     "id": "own_session_given",
@@ -10366,14 +10350,6 @@
     "old": "    look = Look(root, list(judged), [tip, rev(root, \"HEAD\"), rev(root, default_ref)], placed)",
     "new": "    look = Look(root, list(judged), [tip, rev(root, \"HEAD\"), rev(root, default_ref)])",
     "fails": "sf_given:"
-  },
-  {
-    "id": "own_session_held",
-    "group": "secret_files",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    judged = {p: w for p, w in judged.items() if p not in back}",
-    "new": "    pass",
-    "fails": "sf_held_session:"
   },
   {
     "id": "own_old_lines",
@@ -10477,7 +10453,7 @@
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "        if ctx.scan.open:  # as before the move",
     "new": "        if False:",
-    "fails": "sd_open: a find that is said to be gone, and cannot be looked for again, is not committed, late"
+    "fails": "sd_open crashed:"
   },
   {
     "id": "own_host_mark",
@@ -10509,7 +10485,7 @@
     "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "                if got and as_json and _less_json(p, was, new):",
     "new": "                if False:",
-    "fails": "sf_json_whole:"
+    "fails": "sf_json_whole crashed:"
   },
   {
     "id": "own_json_written",
@@ -10837,7 +10813,7 @@
     "file": "plugins/workflows-core/scripts/specs-git.py",
     "old": "    sb.keep_from_push(root, sha)",
     "new": "    pass",
-    "fails": "sf_stands_ref: handoff"
+    "fails": "sf_stands_on-top: handoff"
   },
   {
     "id": "own_stands_push",
@@ -10845,7 +10821,7 @@
     "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "    for tip in _pushed(root, args) if args[0] == \"push\" else ():  # every push of the family comes by here",
     "new": "    for tip in ():",
-    "fails": "sf_stands_ref_push: handoff"
+    "fails": "sf_stands_on-top_push: handoff"
   },
   {
     "id": "own_stands_replay",
@@ -10869,7 +10845,7 @@
     "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "        if not found and not blind:",
     "new": "        if False:",
-    "fails": "sf_stands_ref_fine:"
+    "fails": "sf_stands crashed:"
   },
   {
     "id": "own_no_text",

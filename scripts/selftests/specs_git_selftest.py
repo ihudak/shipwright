@@ -32378,6 +32378,23 @@ exit 3
             check(raw.get("looked") == {NOTES: {"out": {"named-value": 1}}} and held(r, NOTES, "session/ab").endswith(ENTRY + holds(MARK)),
                   "sf_session_by_hand: the script's own call says by path and kind what it took out (%r)" % raw)
 
+        def others_on_the_session_branch():
+            """Lines that another worktree has committed to the session branch come into the file as it is settled, and stay as they are."""
+            r, env = begun("tip", {NOTES: OLD})
+            r.git("branch", "session/ab")
+            other = os.path.join(tmp, "sf-tip-wt")
+            r.git("worktree", "add", "-q", other, "session/ab")
+            theirs = "## 2026-12-25 — /create-prd — friction\n\n- %s" % holds(SECRET_2)
+            Repo(other).write(NOTES, OLD + "\n" + theirs)
+            Repo(other).commit_all("theirs")
+            r.git("worktree", "remove", "--force", other)
+            r.write(NOTES, OLD + "\n" + ENTRY + "- mine\n")
+            sb.LOOKED.clear()
+            with in_env(env):
+                sb.commit(r.path, "session/ab", "origin/main", "m")
+            got = held(r, NOTES, "session/ab")
+            check(theirs.strip() in got and "- mine" in got and looked_lines() == [], "sf_session_tip: (%r)" % got)
+
         def given_version():
             """A line that this worktree was given by the session branch, and that branch has dropped since."""
             r, env = begun("given")
@@ -32971,7 +32988,7 @@ exit 3
                 sb.HERE = at
                 sb._NET[:] = real
 
-        for name, fn in (("sf_end", at_the_end), ("sf_start", at_the_start), ("sf_answers", automatic_answers), ("sf_land", landed), ("sf_session", on_the_session_branch), ("sf_given", given_version), ("sf_by_hand", by_hand), ("sf_key", a_key), ("sf_key_entry", an_entry_ends_a_key), ("sf_twice", twice_in_a_call), ("sf_away", back_a_moment_later),
+        for name, fn in (("sf_end", at_the_end), ("sf_start", at_the_start), ("sf_answers", automatic_answers), ("sf_land", landed), ("sf_session", on_the_session_branch), ("sf_session_tip", others_on_the_session_branch), ("sf_given", given_version), ("sf_by_hand", by_hand), ("sf_key", a_key), ("sf_key_entry", an_entry_ends_a_key), ("sf_twice", twice_in_a_call), ("sf_away", back_a_moment_later),
                          ("sf_parts", parted_from_its_name), ("sf_bytes", line_ends_and_json), ("sf_json_whole", json_stays_json), ("sf_patch", a_patch), ("sf_ours", left_out_by_the_run), ("sf_moved", renamed_folder), ("sf_meanwhile", saved_meanwhile),
                          ("sf_held", held_back_alone), ("sf_stored", what_was_looked_at), ("sf_read", what_git_read), ("sf_read_doc", what_git_read_of_a_document), ("sf_stands", what_stands), ("sf_no_text", no_text),
                          ("sf_driver", as_a_filter_makes_it), ("sf_filter", filtered_linked_or_broken)):

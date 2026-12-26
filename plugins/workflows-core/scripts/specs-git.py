@@ -712,9 +712,9 @@ def _made_on(root, before):
 
 def _astray(root, entries, sha):
     """{path: its entry there, None for none} for each of <entries>, what a commit of ours was to hold at each path, of which <sha>,
-    just made by pathspec, carries another version, and git had read another one: a commit by pathspec reads the files anew, so what somebody
-    saved after they were staged and looked through goes into it. Where git read what was handed over, as the index says, which
-    then has it, the other version is a hook's, or a filter's that never makes the same one twice."""
+    just made by pathspec, carries another version, and git had read another one: a commit by pathspec reads the files anew, so
+    what somebody saved after they were staged and looked through goes into it. Where git read what was handed over, as the index
+    says, which then has it, the other version is a hook's, or a filter's that never makes the same one twice."""
     made, read = _entries_of(root, sha, entries), _index_entries(root, entries)
     return {p: made[p] for p, e in entries.items() if made[p] != e and read[p] != e}
 
@@ -746,8 +746,8 @@ def handoff_commit(root, declared, message_file, entries=None, passes=None):
     then the index restore specs-repo-git §4 step 4 gives (_after_commit). With <entries>, staged_entries' map that the caller has
     had looked through, a commit that git made of files saved since (_astray) is taken back, and <passes>, given the entries that
     commit has, says whether nothing is to be found in them: it is put back then, and stays off otherwise.
-    status: committed, nothing, unlooked (taken back, the paths staged), or failed with git's or the hook's first line; left_out, on a commit, the person's line for
-    what was taken out of its message, or for a message that could not be looked through."""
+    status: committed, nothing, unlooked (taken back, the paths staged), or failed with git's or the hook's first line; left_out,
+    on a commit, the person's line for what was taken out of its message, or for a message that could not be looked through."""
     if not declared:
         raise NotRun("usage: handoff-commit needs at least one --path or --paths-from entry")
     if not os.path.isfile(message_file):
