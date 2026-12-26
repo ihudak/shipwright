@@ -53,7 +53,7 @@ Claude Code shows a line for each answer taken, `answer-recommended took: <the o
 Automatic answers: 48 taken for you in session a7a0c745, listed in specifications/PRD-ACME-7-checkout/dev-workflows/answers/20261226T102653Z-a7a0c745.md
 ```
 
-- **A session that was killed**, with its container for instance: the next run on the same PRD, on the same machine or with the same container home, lists its answers too.
+- **A session that was killed**, with its container for instance: the next run on the same PRD lists its answers too, where it runs on the same machine, or in a container with the same home folder, and within a week. Later than that they stay in the file under `~/.claude` that the next point names.
 - **A run with no folder in the specs repository**, as `/vuln` without a key: its answers stay on the machine, in `~/.claude/dev-workflows/answer-recommended/<session>.md`, and the end of the run says so. The next run of that session that has a folder lists them.
 - **Where the run keeps a record of its decisions**, as `/specify` and `/design` do in their session files, Claude is told to write `(auto)` behind each decision that rests on such an answer.
 

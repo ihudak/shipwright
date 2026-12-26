@@ -12,7 +12,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 ### Added
 
 - **Each run's end, also an early one, writes the questions with the answers taken to a new file** in the PRD folder, `dev-workflows/answers/<time>-<session>.md`, and commits it with the run's cost and feedback files. One line before the `Specs repo:` line names it.
-- **A session that was killed, with its container for instance, loses none**: the next run on the same PRD, with the same home folder, lists its answers too.
+- **The answers of a session that was killed, with its container for instance, are listed by the next run on the same PRD**, where that run has the same home folder and comes within a week. Later than that they stay on the machine, and nothing deletes them.
 - A run with no folder in the specs repository says where its answers stand, and the next run of that session that has one lists them. Credentials in a question are taken out, as from feedback.
 
 ### Changed
