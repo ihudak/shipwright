@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.128.2] — 2026-12-26
+
+### Fixed
+
+- **`/brd-package` gives the archive as the customer's way to the documents also where you have asked for a commit and no push**, which `workflows-core` 1.190.0 lets you say beforehand. The run was not tried.
+
 ## [3.128.0] — 2026-12-26
 
 **`/specify`, `/update-spec` and `/update-prd` settle, while they write, what their reviews used to find.** Real runs showed the need. **If your team has marked decisions as `covered`, run `/product-workflows:promote-decisions --reconsider` once, when everybody has updated**: earlier versions could mark one of which the ADR or standard says only a part.

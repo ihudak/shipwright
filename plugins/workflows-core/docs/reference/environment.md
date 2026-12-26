@@ -76,7 +76,7 @@ A stored login works all the way through, so store one and no run asks: a git cr
 
 ### What you have said about git counts
 
-A command that writes a document asks near its end what to do with it: branch, commit, push and open a pull request, just write the files, or cancel. If you have said it in the session already, in so many words, it does not ask again. It prints one line that starts `Not asked: how this run's files are handed off`, with your words and the answer it took, and names that answer in the next summary you confirm, or in its report, where you can take it back.
+A command that writes a document asks near its end what to do with it: branch, commit, push and open a pull request, just write the files, or cancel. If you have said it already in this run, in the line you started it with or since, in so many words, it does not ask again. What you said before you typed the command does not count. It prints one line that starts `Not asked: how this run's files are handed off`, with your words and the answer it took, and names that answer in the next summary you confirm, or in its report, where you can take it back.
 
 - **The push needs its own word.** *Commit, push and open the pull request at the end* names it. *Finish it by yourself* or *I agree to everything* does not, so the run asks.
 - **Commit only** is an end of its own: the run makes the branch and the commit, pushes nothing, and gives you the command for the push.
@@ -87,7 +87,7 @@ A command that writes a document asks near its end what to do with it: branch, c
 
 Before a run commits your documents to the specs repository, on the way to a pull request, it looks through the lines the commit adds for what looks like a secret: a private key, a token of a known form, a password in an address, a password or a key given a value in quotes. It also asks about an added `.env`, keystore or key file, which it knows by its name. Where it finds one, it names each place, never the value, and asks once for all of them:
 
-- **Stop — leave it uncommitted so I can remove it (Recommended).** Nothing is committed or pushed, and your documents stay as they are. The run's `Phase handoff:` line names each find and gives the commands that bring the documents to a branch and to `origin`: take the value out first, or run them as they are where it was no secret.
+- **Stop — leave it uncommitted so I can remove it (Recommended).** Nothing is committed or pushed, and your documents stay as they are, the ones with a find not staged. The run's `Phase handoff:` line names each find and gives the commands that bring the documents to a branch and to `origin`: take the value out first, or run them as they are where it was no secret. Where a new file's own name looks like a secret, no line and no command shows it: the command has `NAME` there, for you to write the file's name in.
 - **Not a secret — commit it.** The run goes on and says which place it committed after your answer. It looks once more right before it commits, and asks about what has changed since.
 
 If you have taken the value out meanwhile, say so, and the run looks again. The question reaches you also where [`/answer-recommended`](../commands/answer-recommended.md) is switched on. Where nobody can answer, as in a run started with `claude -p`, *Stop* holds. A line that a document already held is no find, also in a document you renamed.

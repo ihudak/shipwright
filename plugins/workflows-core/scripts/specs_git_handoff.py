@@ -376,9 +376,10 @@ def _moves_to(host, root, default, ref, remote):
     """(the paths, from <root>, that the switch to <default> or the pull --ff-only after it changes, the commits the two end at)."""
     target = "refs/heads/" + default if host.sb.rev(root, "refs/heads/" + default) else ref
     moves = _names(host, root, "diff", "--name-only", "-z", "--relative", "--no-renames", "HEAD", target)
-    if remote == "origin" and target != ref:
+    behind = remote == "origin" and target != ref and not host.sb.is_ancestor(root, ref, target)  # else a pull has nothing to bring
+    if behind:
         moves |= _names(host, root, "diff", "--name-only", "-z", "--relative", "--no-renames", target, ref)
-    return moves, [target] + ([ref] if remote == "origin" and target != ref else [])
+    return moves, [target] + [ref] * behind
 
 
 def _blocking(host, root, default, ref, remote, mode, path):
@@ -1389,8 +1390,10 @@ def _keep_out(ctx, path, rule, tree=None):
 def _own_line(ctx, path, own, tree=None):
     """The line for <path>, which session-branch.py's own_lost says a move takes away without a word, as <own> has it, in the
     checkout at <tree> -- SPECS_PATH's where None --: rom.own for a repository of its own, whose folder git removes, rom.own.in
-    for a path inside one. It keeps all of it: the command moves it out, and leaves a folder where a submodule stood, so
-    that git status shows nothing of it."""
+    for a path inside one, rom.own.instead for a file in a submodule's place. It keeps all of it: the command moves it out, and
+    leaves a folder where a submodule stood, so that git status shows nothing of it."""
+    if own.holds == ctx.sb.INSTEAD:
+        return _say(ctx, "rom.own.instead", {"<path>": path}, ("rom.own.move",), tree)
     tid = "rom.own.in" if own.holds is None else "rom.own"
     values = {"<path>": path, "<folder>": own.within, ctx.lines.placeholder(tid, "<a submodule"): 0 if own.module else 1}
     if own.holds is not None:
@@ -2267,7 +2270,7 @@ def _bc_reuse(ctx):
     fork = ctx.sb.text(mb) if mb.returncode == 0 else ""
     if fork and not _bc_paths(ctx, root, fork, ref):
         return None, unsaid("bc.unasked", own)
-    if asked and name not in asked.heads and ref.startswith("refs/remotes/"):
+    if asked and name not in asked.heads and ctx.sb.rev(ctx.root, "refs/remotes/origin/" + name):  # origin had it
         lead.append(lines.fill("bc.gone", {"<branch>": name}))
     if not fork:  # a shallow clone's, given _rb_own's test: nothing to list, and the handoff would meet the branch
         return None, unsaid("bc.unasked", own) + [_render(ctx, "bc.shallow", {"<branch>": name, "<the deepening>": (
@@ -3876,9 +3879,9 @@ class _Scan:
                 with contextlib.redirect_stderr(io.StringIO()):
                     hits = self._looked(self.host.scan(), root, paths, seen, stored) if paths else []
                 _env("GIT_INDEX_FILE", before)
-            blind = [d for d in self.unread if self.open and (self.named is None or d["path"] in self.named) and not _read_unfiltered(self.host, d)]
+            blind = [d for d in self.unread if (self.open or self.said == "stop") and (self.named is None or d["path"] in self.named) and not _read_unfiltered(self.host, d)]
             if blind:  # what the question named cannot be said to be gone
-                self.why = _hr_printable(self.host.lines, self.host.redact_text("%s: %s" % (blind[0]["path"], blind[0]["reason"])))
+                self.why = _hr_printable(self.host.lines, self.host.redact_text("%s: %s" % (self.shown(blind[0]["path"]), blind[0]["reason"])))
             self.open = bool(blind)
             self.named = sorted({h["path"] for h in hits} | {d["path"] for d in blind}) or self.named
             return hits
@@ -3967,9 +3970,19 @@ class _Scan:
         """The question's own text, secret-scan.py's: each find's file, line, kind and length, never its value."""
         return self.host.scan().question({"hits": hits, "doubt": []})
 
+    def shown(self, path):
+        """<path> as a line of ours on the scan names it: secret-scan.py's own form of it, what looks like a secret in the name left out."""
+        return self.host.scan().shown_path(self.host.look.name(path))
+
+    def said_of(self, hits, text):
+        """<text>, secret-scan.py's words on <hits>, each file in it named as shown() does."""
+        for p in {h["path"] for h in hits}:
+            text = text.replace(self.host.scan().shown_path(p), self.shown(p))
+        return text
+
     def words(self, hits):
         """The finds as a line of ours names them."""
-        return "; ".join(x.rstrip(".") for x in self.host.scan().in_words(hits))
+        return self.said_of(hits, "; ".join(x.rstrip(".") for x in self.host.scan().in_words(hits)))
 
 
 def _ha_ask(ctx, hits):
@@ -3980,7 +3993,7 @@ def _ha_ask(ctx, hits):
 
     def call(*more):
         return {"run": _ha_call(ctx, ctx.ended, *more), "timeout_ms": GATE_TIMEOUT_MS}
-    return {"kind": "secret", "print": [scan.text(hits)], "choices": [lines.PH_T["hand.secret.stop"], lines.PH_T["hand.secret.commit"]],
+    return {"kind": "secret", "print": [scan.said_of(hits, scan.text(hits))], "choices": [lines.PH_T["hand.secret.stop"], lines.PH_T["hand.secret.commit"]],
             "on": {"1": call("--secret=stop", *folder), "2": call("--secret=commit", *(folder or ["--answers=" + scan.digest]))},
             "again": call("--secret=look", *folder)}
 
@@ -4007,12 +4020,12 @@ def _ha_lines_of_scan(ctx):
     lines, scan, out = ctx.lines, ctx.scan, []
     if scan.answered:
         places = list(dict.fromkeys((h["path"], h["line"]) for h in scan.answered))
-        shown = [lines.fill("hand.scan.place", {"<path>": p, "<n>": n}) for p, n in places[:8]]
+        shown = [lines.fill("hand.scan.place", {"<path>": lines.AsIs(scan.shown(p)), "<n>": n}) for p, n in places[:8]]
         shown += [lines.fill("hand.more", {"<n>": len(places) - 8})] if len(places) > 8 else []
         out.append(lines.fill("hand.scan.answered", {"<finds>": lines.Shown("; ".join(shown))}))
     if scan.unread:
         whys = [_hr_printable(lines, ctx.host.redact_text(d["reason"])) for d in scan.unread]
-        shown = ([lines.fill("hand.scan.file", {"<path>": d["path"], "<why>": why}) for d, why in zip(scan.unread, whys)] if len(whys) < 4 else
+        shown = ([lines.fill("hand.scan.file", {"<path>": lines.AsIs(scan.shown(d["path"])), "<why>": why}) for d, why in zip(scan.unread, whys)] if len(whys) < 4 else
                  [lines.fill("hand.scan.count", {"<n>": len(whys), "<why>": "; ".join(list(dict.fromkeys(whys))[:3])})])
         out.append(lines.fill("hand.scan.unread", {"<finds>": lines.Shown("; ".join(shown))}))
     if scan.why:
@@ -4034,12 +4047,15 @@ def _ha_first_look(ctx):
     return takes, hits
 
 
-def _ha_stopped(ctx, out, takes, hits, switch=None, staged=False):
+def _ha_stopped(ctx, out, takes, hits, switch=None, staged=None, about=()):
     """*Stop*, whose handoff ends as a decline does: the consent entry acted, the declared paths recorded as declined, and §4.1's
     *Stopped at the scan* row over <hits>, what is still to be found of what the question named, with the commands that bring
     <takes> to origin once it is taken out, or is no secret: <switch>, a line that brings the checkout to the handoff's branch,
     None where it stands there, the commit and, where there is an origin, the push. <staged>: the question came right before
-    the commit, so the paths are staged on that branch."""
+    the commit, so the paths are staged on that branch, as {path: the blob there} says; each that the question was <about>, or
+    whose name is a find, is taken out of the index again, where any later commit would take it along, save one that somebody
+    has staged anew since. A new file whose own name holds what looks like a secret stands in no command, NAME in its place,
+    since a command would show it."""
     lines, state, root = ctx.lines, ctx.host.state, ctx.root
     title, takes = "", takes or ctx.declared
     try:
@@ -4051,14 +4067,27 @@ def _ha_stopped(ctx, out, takes, hits, switch=None, staged=False):
     blind = lines.fill("hand.secret.unread", {"<why>": ctx.scan.why}) if ctx.scan.why else ""  # with finds: what stands open beside them
     where = lines.placeholder("hand.secret.stopped", "<written")
     folder = [p for p in takes if os.path.isdir(os.path.join(root, p)) and not os.path.islink(os.path.join(root, p))]
+    named, loose, error = [p for p in takes if ctx.host.look.name(p) != p], [], None
+    try:
+        named = [p for p in named if ctx.sb.blob(root, "HEAD", p) is None]
+        now = ctx.host.staged_entries(root, list(staged or ()))
+        loose = [p for p, e in now.items() if (p in about or p in named) and (e and e[1]) == staged[p]]
+        if loose:
+            ctx.sb.git(root, "restore", "--staged", "--", *[":(literal)" + p for p in loose])
+    except (ctx.host.not_run, OSError) as e:
+        if ctx.host.signal_of(e) is not None:
+            raise
+        loose, error = [], _ha_error(ctx.host, lines, e)  # the row says then that all of them are staged
+    takes, name = [p for p in takes if p not in named], ["NAME"] * bool(named)
     v = {"<SPECS_PATH>": root, "<branch>": out["branch"], "<current>": out["head"], "<default>": ctx.default,
          "<finds>": lines.Shown(lines.joined(ctx.scan.words(hits), blind if hits else "", sep="; ")) if hits else None,
-         lines.placeholder("hand.secret.stopped", "<: "): 0 if hits else 2 if ctx.scan.why else 1, where: 1 if staged else 0, "<why>": ctx.scan.why,
+         lines.placeholder("hand.secret.stopped", "<: "): 0 if hits else 2 if ctx.scan.why else 1, where: 0 if staged is None else 2 if loose else 1, "<why>": ctx.scan.why,
+         **{lines.placeholder("hand.secret.stopped", x): 1 if named else 0 for x in ("<take it", "< | , once")}, "<files>": lines.AsIs("; ".join(map(ctx.scan.shown, named))),
          "<the lift>": lines.AsIs(lift.text) if lift else None, "<the switch>": lines.AsIs(switch) if switch else None,
-         "<path list>": [lines.shell_paths(takes), lines.pathspecs([p for p in takes if p not in folder])],
+         "<path list>": [lines.shell_paths(takes + name), lines.pathspecs([p for p in takes if p not in folder] + name)],
          "<title>": lines.sq_path(title or "NOISSUE Add the documents"),
          "<the push>": lines.AsIs(lines.fill("hand.secret.push", {"<SPECS_PATH>": root, "<branch>": out["branch"]}))
-         if (out.get("remote") or (ctx.rec or {}).get("remote") or "origin") != "none" else None}
+         if (out.get("remote") or (ctx.rec or {}).get("remote") or "origin") not in ("none", "kept") else None}  # kept: commit only was asked for
 
     def close(rec):
         consent = dict(rec.get("handoff_consent") or {})
@@ -4066,7 +4095,7 @@ def _ha_stopped(ctx, out, takes, hits, switch=None, staged=False):
         entry.pop("look", None)
         entry["declined"] = list(dict.fromkeys(list(entry.get("declined") or []) + state.add_declined(rec, ctx.declared)))
         rec["handoff_consent"] = dict(consent, **{ctx.label or "": entry})
-    error = _ha_save(ctx, close)
+    error = _ha_save(ctx, close) or error
     return _ha_out(**dict(out, row="stopped", print=list(ctx.notes) + [lines.fill("hand.secret.stopped", v)], acted=True, error=error or out.get("error")))
 
 
@@ -4384,14 +4413,15 @@ _ACCESS = re.compile(r"Permission denied|Permission to \S+ denied|denied to |(?:
                      r"|\b403 Forbidden")
 
 
-def _ha_beneath(lines, line, paths, hooked=()):
+def _ha_beneath(ctx, line, paths, hooked=()):
     """§4.1's committed paths beneath the line: each shown, two spaces in, the first eight and hand.more after them; then
     the paths a commit hook added (<hooked>), marked so, the first eight of them and hand.more, so that no long list of the
     run's own hides that there are any; hand.in-commit above them where <line> names a command, so that none reads as a part
-    of it."""
+    of it. What looks like a secret in a name is left out."""
+    lines = ctx.lines
     out = [lines.PH_T["hand.in-commit"]] if paths and lines.parted(line)[1] else []
     for listed, form in ((paths, "<path>"), (hooked, "hand.hook-path")):
-        out += ["  " + lines.fill(form, {"<path>": p}) for p in listed[:8]]
+        out += ["  " + lines.fill(form, {"<path>": ctx.host.look.name(p)}) for p in listed[:8]]
         out += ["  " + lines.fill("hand.more", {"<n>": len(listed) - 8})] if len(listed) > 8 else []
     return out
 
@@ -4490,7 +4520,7 @@ def _ha_origin_holds(ctx, branch):
 
 def _texts(title, body):
     """What tells one title and body of a pull request from others, as the run wrote them."""
-    return hashlib.sha256((title.strip() + "\0" + body.strip()).encode("utf-8", "surrogateescape")).hexdigest()
+    return hashlib.sha256((title.strip() + "\0" + body.replace("\r", "").strip()).encode("utf-8", "surrogateescape")).hexdigest()
 
 
 def _ha_push_asking(ctx, branch):
@@ -4707,7 +4737,7 @@ def _ha_finish(ctx, done, created, refused, hidden=()):
 
     def end(row, line, clauses, paths=(), record_line=None, asked=None, **more):
         whole = lines.joined(line, *clauses, stop=True) if line is not None else None
-        printed = list(ctx.notes) + ([whole] + _ha_beneath(lines, whole, list(paths), hooked) if whole is not None else [])
+        printed = list(ctx.notes) + ([whole] + _ha_beneath(ctx, whole, list(paths), hooked) if whole is not None else [])
         error = _ha_outcome(ctx, {"row": row, "sha": more.get("sha"), "paths": list(paths), "hook_paths": list(hooked), "clauses": clauses,
                                   "line": record_line, "nothing_at": more.get("nothing_at"), "asked": asked,
                                   **({"texts": ctx.texts} if getattr(ctx, "texts", None) else {})})
@@ -4769,12 +4799,19 @@ def _ha_finish(ctx, done, created, refused, hidden=()):
         return not found and not ctx.scan.open
 
     def stop():  # §2.4's question, or the end that *Stop* gives, the paths staged on the branch
+        try:
+            stood = {p: e and e[1] for p, e in host.staged_entries(root, ctx.declared).items()} if st["staged"] else None
+        except (host.not_run, OSError) as e:
+            if host.signal_of(e) is not None:
+                raise
+            stood = {}
+        about = ctx.scan.named or ()
         if ctx.scan.open:  # as before the move
-            return _ha_stopped(ctx, done, st["staged"], found, staged=bool(st["staged"]))
-        error = _ha_asked(ctx, done=dict(done), created=created, refused=refused, hidden=hidden, free=ctx.free)
+            return _ha_stopped(ctx, done, st["staged"], found, staged=stood, about=about)
+        error = _ha_asked(ctx, done=dict(done), created=created, refused=refused, hidden=hidden, free=ctx.free, staged=stood)
         if error is None:
             return _ha_out(**dict(done, ask=_ha_ask(ctx, found), print=list(ctx.notes), acted=False))
-        return _ha_stopped(ctx, dict(done, error=error), st["staged"], found, staged=True)  # the answer would find nothing to go on from
+        return _ha_stopped(ctx, dict(done, error=error), st["staged"], found, staged=stood, about=about)  # the answer would find nothing to go on from
 
     if not passes(entries):
         return stop()
@@ -4925,7 +4962,8 @@ def _ha_act(host, root, command, started, prefix, folder, keyless, label, record
                 ctx.free, done = held.get("free", False), dict(held["done"], ask=None)
                 if scan.said == "stop":
                     staged = _ha_read(host.handoff_stage, root, ctx.declared, _ha_hidden(ctx), only_look=True)["staged"]
-                    return _ha_stopped(ctx, done, staged, scan.look(root, staged), staged=True)
+                    about = scan.named or ()
+                    return _ha_stopped(ctx, done, staged, scan.look(root, staged), staged=held.get("staged") or {}, about=about)
                 done["error"] = _ha_acted(ctx) or done.get("error")
                 return _ha_finish(ctx, done, held.get("created"), held.get("refused"), held.get("hidden") or ())
             intended = _ha_read(intended_name, host, root, prefix, folder, keyless)
@@ -5241,7 +5279,7 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
         return lines.PH_T["hand.downstream." + cls + (".not-opened" if not_opened and cls == "gated" else "")]
 
     def told(line):  # <line>, and the paths act's commit carried beneath it
-        return [line] + (_ha_beneath(lines, line, *carried) if mode == "new" else [])
+        return [line] + (_ha_beneath(ctx, line, *carried) if mode == "new" else [])
 
     def row(tid, extra, more=(), not_opened=False):
         text = _render(ctx, tid, dict(v, **dict(extra, **{"<downstream-clause>": downstream(not_opened)})))

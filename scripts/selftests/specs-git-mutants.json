@@ -3571,7 +3571,7 @@
     "id": "hact_hact_hostile_bytes_beneath",
     "group": "hact",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        out += [\"  \" + lines.fill(form, {\"<path>\": p}) for p in listed[:8]]",
+    "old": "        out += [\"  \" + lines.fill(form, {\"<path>\": ctx.host.look.name(p)}) for p in listed[:8]]",
     "new": "        out += [\"  \" + p for p in listed[:8]]",
     "fails": "hact_hostile_paths: a declared path holding a byte that is not UTF-8"
   },
@@ -4627,8 +4627,8 @@
     "id": "i_undo_ignored_folder",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        for n in range(1, len(names) + 1):",
-    "new": "        for n in range(1, 2):",
+    "old": "if sides is None else _untracked(root, sides[0], index))",
+    "new": "if sides is None else _untracked(root, [p for p in sides[0] if \"/\" not in p], index))",
     "fails": "i_undo_ignored_3:"
   },
   {
@@ -6475,8 +6475,8 @@
     "id": "bcheck_bc_ask_gone",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    if asked and name not in asked.heads and ref.startswith(\"refs/remotes/\"):",
-    "new": "    if False:",
+    "old": "        lead.append(lines.fill(\"bc.gone\", {\"<branch>\": name}))",
+    "new": "        pass",
     "fails": "bc_ask_gone:"
   },
   {
@@ -10163,23 +10163,23 @@
     "id": "docs_cut_forgotten",
     "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        error = _ha_asked(ctx, done=dict(done), created=created, refused=refused, hidden=hidden, free=ctx.free)",
-    "new": "        error = _ha_asked(ctx, done=dict(done), created=False, refused=refused, hidden=hidden, free=ctx.free)",
+    "old": "        error = _ha_asked(ctx, done=dict(done), created=created, refused=refused, hidden=hidden, free=ctx.free, staged=stood)",
+    "new": "        error = _ha_asked(ctx, done=dict(done), created=False, refused=refused, hidden=hidden, free=ctx.free, staged=stood)",
     "fails": "sd_late_nothing_left:"
   },
   {
     "id": "docs_refusal_forgotten",
     "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        error = _ha_asked(ctx, done=dict(done), created=created, refused=refused, hidden=hidden, free=ctx.free)",
-    "new": "        error = _ha_asked(ctx, done=dict(done), created=created, refused=False, hidden=hidden, free=ctx.free)",
+    "old": "        error = _ha_asked(ctx, done=dict(done), created=created, refused=refused, hidden=hidden, free=ctx.free, staged=stood)",
+    "new": "        error = _ha_asked(ctx, done=dict(done), created=created, refused=False, hidden=hidden, free=ctx.free, staged=stood)",
     "fails": "sd_late_copies:"
   },
   {
     "id": "docs_asked_unsaved",
     "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        return _ha_stopped(ctx, dict(done, error=error), st[\"staged\"], found, staged=True)  # the answer would find nothing to go on from",
+    "old": "        return _ha_stopped(ctx, dict(done, error=error), st[\"staged\"], found, staged=stood, about=about)  # the answer would find nothing to go on from",
     "new": "        return _ha_out(**dict(done, ask=_ha_ask(ctx, found)))",
     "fails": "sd_late_unsaved:"
   },
@@ -10235,7 +10235,7 @@
     "id": "docs_push_without_remote",
     "group": "secret_docs",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "         if (out.get(\"remote\") or (ctx.rec or {}).get(\"remote\") or \"origin\") != \"none\" else None}",
+    "old": "         if (out.get(\"remote\") or (ctx.rec or {}).get(\"remote\") or \"origin\") not in (\"none\", \"kept\") else None}  # kept: commit only was asked for",
     "new": "         }",
     "fails": "sd_no_remote:"
   },
@@ -10267,8 +10267,8 @@
     "id": "docs_unread_named",
     "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        shown = ([lines.fill(\"hand.scan.file\", {\"<path>\": d[\"path\"], \"<why>\": why}) for d, why in zip(scan.unread, whys)] if len(whys) < 4 else",
-    "new": "        shown = ([lines.fill(\"hand.scan.file\", {\"<path>\": d[\"path\"], \"<why>\": why}) for d, why in zip(scan.unread, whys)] if len(whys) < 5 else",
+    "old": "        shown = ([lines.fill(\"hand.scan.file\", {\"<path>\": lines.AsIs(scan.shown(d[\"path\"])), \"<why>\": why}) for d, why in zip(scan.unread, whys)] if len(whys) < 4 else",
+    "new": "        shown = ([lines.fill(\"hand.scan.file\", {\"<path>\": lines.AsIs(scan.shown(d[\"path\"])), \"<why>\": why}) for d, why in zip(scan.unread, whys)] if len(whys) < 5 else",
     "fails": "sd_unread_many:"
   },
   {
@@ -10875,7 +10875,7 @@
     "id": "moves_refuse_own",
     "group": "own",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        _refuse_own(root, args, [p for p, at in sides[1].items() if at and at[0] != \"160000\"], index)",
+    "old": "        _refuse_own(root, args, {p: at[0] for p, at in sides[1].items() if at}, index)",
     "new": "        pass",
     "fails": "own_kept: switch to"
   },
@@ -10899,15 +10899,71 @@
     "id": "moves_refuse_unread",
     "group": "own",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        _refuse_unread(root, args, index, e)",
-    "new": "        pass",
+    "old": "        sides = _sides_brought(root, args, head, to, index, e)",
+    "new": "        sides = None",
     "fails": "own_treeless: True"
+  },
+  {
+    "id": "moves_bring",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        _git_bounded(root, BRING_CAP, \"diff-tree\", \"-r\", *RAW, head, to or head, bring=True)",
+    "new": "        pass",
+    "fails": "own_treeless: True, {'q'"
+  },
+  {
+    "id": "moves_bring_instead",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    held = next(((p, holds) for p, holds in ((p, _only_here(root, p) if isinstance(at, int) else INSTEAD) for p, at in modules if at)",
+    "new": "    held = next(((p, holds) for p, holds in ((p, _only_here(root, p)) for p, at in modules if isinstance(at, int))",
+    "fails": "own_treeless: a file in its place"
+  },
+  {
+    "id": "moves_still",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        still = args[0] == \"merge\" and to and is_ancestor(root, to, head)  # it has nothing to bring, and moves nothing",
+    "new": "        still = False",
+    "fails": "own_still:"
+  },
+  {
+    "id": "moves_still_gate",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    behind = remote == \"origin\" and target != ref and not host.sb.is_ancestor(root, ref, target)  # else a pull has nothing to bring",
+    "new": "    behind = remote == \"origin\" and target != ref",
+    "fails": "own_still:"
+  },
+  {
+    "id": "own_instead_passed",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                met.append((p, there, None))",
+    "new": "                pass",
+    "fails": "own_instead:"
+  },
+  {
+    "id": "own_instead_above",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if puts.get(p) in (None, \"040000\") or puts[p] == \"160000\" and (stood == within or stood.startswith(p + \"/\")):  # a folder stays for a submodule",
+    "new": "        if puts.get(p) in (None, \"040000\") or puts[p] == \"160000\" and stood == within:",
+    "fails": "own_instead: switch to {'d': 'module'}"
+  },
+  {
+    "id": "own_instead_module",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if puts.get(p) in (None, \"040000\") or puts[p] == \"160000\" and (stood == within or stood.startswith(p + \"/\")):  # a folder stays for a submodule",
+    "new": "        if puts.get(p) in (None, \"040000\", \"160000\"):",
+    "fails": "own_instead: switch to {'d/sub': 'module'}"
   },
   {
     "id": "moves_from_a_folder",
     "group": "own",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        root = text(git(root, \"rev-parse\", \"--show-toplevel\"))",
+    "old": "        root = git(root, \"rev-parse\", \"--show-toplevel\").stdout.decode(\"utf-8\", \"surrogateescape\").removesuffix(\"\\n\")  # a blank can end it",
     "new": "        pass",
     "fails": "own_below:"
   },
@@ -10987,9 +11043,185 @@
     "id": "own_within_passed",
     "group": "own",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                met.append((p, stood, above[bar]))",
+    "old": "                met.append((p, stood, there))",
     "new": "                pass",
     "fails": "own_within:"
+  },
+  {
+    "id": "own_unasked",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            repository = n < len(names) and os.path.lexists(os.path.join(root, at, \".git\"))",
+    "new": "            repository = False",
+    "fails": "own_unasked:"
+  },
+  {
+    "id": "own_unlisted",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        leave.update(nul_list(git(root, \"ls-files\", \"--others\", \"-z\", \"--\", \":/\")) if sides is None else _untracked(root, sides[0], index))",
+    "new": "        leave.update(() if sides is None else _untracked(root, sides[0], index))",
+    "fails": "own_unlisted:"
+  },
+  {
+    "id": "own_tracked",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if stood not in index and p not in index and _stands(root, stood) is not None:",
+    "new": "            if _stands(root, stood) is not None:",
+    "fails": "own_tracked:"
+  },
+  {
+    "id": "own_within_module",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if puts.get(p) in (None, \"040000\") or puts[p] == \"160000\" and (stood == within or stood.startswith(p + \"/\")):  # a folder stays for a submodule",
+    "new": "        if puts.get(p) in (None, \"040000\") or puts[p] == \"160000\" and (within or stood.startswith(p + \"/\")):",
+    "fails": "own_within_module:"
+  },
+  {
+    "id": "notice_named",
+    "group": "notice",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    first, folders = [p for p in apart if p not in named], {}",
+    "new": "    first, folders = apart, {}",
+    "fails": "n_named:"
+  },
+  {
+    "id": "notice_named_counted",
+    "group": "notice",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    for p in [p for p in paths if p not in apart] or ([] if first else paths):",
+    "new": "    for p in [p for p in paths if p not in first] or ([] if first else paths):",
+    "fails": "n_named:"
+  },
+  {
+    "id": "notice_deepest",
+    "group": "notice",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        deep = max(folders, key=lambda f: (bool(f) + f.count(\"/\"), f))",
+    "new": "        deep = max(folders)",
+    "fails": "n_deepest:"
+  },
+  {
+    "id": "gone_unsaid",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if asked and name not in asked.heads and ctx.sb.rev(ctx.root, \"refs/remotes/origin/\" + name):  # origin had it",
+    "new": "    if asked and name not in asked.heads and ref.startswith(\"refs/remotes/\"):",
+    "fails": "bc_ask_gone:"
+  },
+  {
+    "id": "name_in_command",
+    "group": "secret_docs",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    takes, name = [p for p in takes if p not in named], [\"NAME\"] * bool(named)",
+    "new": "    name = []",
+    "fails": "sd_name_stop:"
+  },
+  {
+    "id": "name_in_question",
+    "group": "secret_docs",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return {\"kind\": \"secret\", \"print\": [scan.said_of(hits, scan.text(hits))], \"choices\": [lines.PH_T[\"hand.secret.stop\"], lines.PH_T[\"hand.secret.commit\"]],",
+    "new": "    return {\"kind\": \"secret\", \"print\": [scan.text(hits)], \"choices\": [lines.PH_T[\"hand.secret.stop\"], lines.PH_T[\"hand.secret.commit\"]],",
+    "fails": "sd_name_stop:"
+  },
+  {
+    "id": "name_in_line",
+    "group": "secret_docs",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return self.host.scan().shown_path(self.host.look.name(path))",
+    "new": "        return self.host.scan().shown_path(path)",
+    "fails": "sd_name_stop:"
+  },
+  {
+    "id": "name_looked",
+    "group": "secret_files",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        shown = [lines.fill(tid, dict({\"<file>\": lines.AsIs(_load_module(\"secret-scan\").shown_path(_Look.name(p)))}, **values(looked[p]))) for p in some[:most]]",
+    "new": "        shown = [lines.fill(tid, dict({\"<file>\": p}, **values(looked[p]))) for p in some[:most]]",
+    "fails": "sf_line_name:"
+  },
+  {
+    "id": "name_beneath",
+    "group": "secret_docs",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        out += [\"  \" + lines.fill(form, {\"<path>\": ctx.host.look.name(p)}) for p in listed[:8]]",
+    "new": "        out += [\"  \" + lines.fill(form, {\"<path>\": p}) for p in listed[:8]]",
+    "fails": "sd_name_commit:"
+  },
+  {
+    "id": "name_known",
+    "group": "secret_docs",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        named = [p for p in named if ctx.sb.blob(root, \"HEAD\", p) is None]",
+    "new": "        pass",
+    "fails": "sd_name_known:"
+  },
+  {
+    "id": "name_at_the_end",
+    "group": "secret_docs",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "{\"<path>\": run[\"lines\"].artifacts([_Look.name(p) for p in named])}) if named else \"\"",
+    "new": "{\"<path>\": run[\"lines\"].artifacts(named)}) if named else \"\"",
+    "fails": "sd_name_end:"
+  },
+  {
+    "id": "stop_unread_gone",
+    "group": "secret_late",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            blind = [d for d in self.unread if (self.open or self.said == \"stop\") and (self.named is None or d[\"path\"] in self.named) and not _read_unfiltered(self.host, d)]",
+    "new": "            blind = [d for d in self.unread if self.open and (self.named is None or d[\"path\"] in self.named) and not _read_unfiltered(self.host, d)]",
+    "fails": "sd_late_unread:"
+  },
+  {
+    "id": "stop_stays_staged",
+    "group": "secret_late",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if loose:",
+    "new": "        if False:",
+    "fails": "sd_late_stop:"
+  },
+  {
+    "id": "stop_clean_unstaged",
+    "group": "secret_late",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        loose = [p for p, e in now.items() if (p in about or p in named) and (e and e[1]) == staged[p]]",
+    "new": "        loose = list(now)",
+    "fails": "sd_late_name:"
+  },
+  {
+    "id": "name_stays_staged",
+    "group": "secret_late",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        loose = [p for p, e in now.items() if (p in about or p in named) and (e and e[1]) == staged[p]]",
+    "new": "        loose = [p for p, e in now.items() if p in about and (e and e[1]) == staged[p]]",
+    "fails": "sd_late_name:"
+  },
+  {
+    "id": "stop_theirs_unstaged",
+    "group": "secret_late",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        loose = [p for p, e in now.items() if (p in about or p in named) and (e and e[1]) == staged[p]]",
+    "new": "        loose = [p for p, e in now.items() if p in about or p in named]",
+    "fails": "sd_stood:"
+  },
+  {
+    "id": "said_kept_push",
+    "group": "said",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "         if (out.get(\"remote\") or (ctx.rec or {}).get(\"remote\") or \"origin\") not in (\"none\", \"kept\") else None}  # kept: commit only was asked for",
+    "new": "         if (out.get(\"remote\") or (ctx.rec or {}).get(\"remote\") or \"origin\") != \"none\" else None}",
+    "fails": "sa_commit_stopped:"
+  },
+  {
+    "id": "own_blank",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        root = git(root, \"rev-parse\", \"--show-toplevel\").stdout.decode(\"utf-8\", \"surrogateescape\").removesuffix(\"\\n\")  # a blank can end it",
+    "new": "        root = text(git(root, \"rev-parse\", \"--show-toplevel\"))",
+    "fails": "own_blank:"
   },
   {
     "id": "own_landing",
@@ -11078,6 +11310,30 @@
     "old": "        if entries is not None and not passes(now):",
     "new": "        if False:",
     "fails": "mw_away_looked:"
+  },
+  {
+    "id": "away_stands_index",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                _after_commit(root, list(entries), before)",
+    "new": "                pass",
+    "fails": "mw_away: session, gone as it is committed"
+  },
+  {
+    "id": "away_stands_index_doc",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            _after_commit(root, listed, before)",
+    "new": "            pass",
+    "fails": "mw_away: by hand, gone as it is committed"
+  },
+  {
+    "id": "away_carries",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    return list(sb.both_sides(sb.git(root, \"diff-tree\", \"--no-commit-id\", \"-r\", \"--root\", *sb.RAW, sha)))",
+    "new": "    return []",
+    "fails": "mw_away: by hand, gone as it is committed"
   },
   {
     "id": "away_waits_for_all",
@@ -11232,11 +11488,11 @@
     "fails": "n_apart:"
   },
   {
-    "id": "own_named_remote",
+    "id": "own_named_pull",
     "group": "own",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "            for word in named[1:] if pull else named:  # a pull names the remote first",
-    "new": "            for word in named:",
+    "old": "                refs = [there] if \"pull\" in words[3:6] else",
+    "new": "                refs = [there, \"refs/remotes/origin/HEAD\"] if \"pull\" in words[3:6] else",
     "fails": "own_named_not:"
   },
   {

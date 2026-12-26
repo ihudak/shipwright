@@ -7,11 +7,11 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.190.0] — 2026-12-26
 
-**A move of your specs checkout no longer takes work with it that git takes without a word, a file you save at that moment is not committed as deleted, and what you have said about the push counts.** Update `workflows-core` and `dev-workflows` 4.90.1, then restart Claude Code; nothing breaks where one of them is older. The scripts were run, no session was.
+**A move of your specs checkout no longer takes work with it that git takes without a word, a file you save at that moment is not committed as deleted, and what you have said about the push counts.** Update `workflows-core`, `dev-workflows` 4.90.2 and `product-workflows` 3.128.2, then restart Claude Code; nothing breaks where one of them is older. The scripts were run, no session was.
 
 ### Added
 
-- **A handoff does not ask what you have said already.** Say *commit, push and open the pull request at the end*, and the run does it and names your words in one line. The push needs its own word: *finish it by yourself* still brings the question. What you say of one Epic counts for that one.
+- **A handoff does not ask what you have said already in the same run.** Say *commit, push and open the pull request at the end*, and the run does it and names your words in one line. The push needs its own word: *finish it by yourself* still brings the question. What you say of one Epic counts for that one.
   - **Commit only** is an end of its own: the branch and the commit, no push, and the command for the day you want it.
   - The run asks all the same where it finds what you could not know: no `origin`, one it cannot reach, commits of your own that the push would carry. So it does about a possible secret, and before your checkout moves under another open run. [What you have said about git counts](docs/reference/environment.md#what-you-have-said-about-git-counts) has the whole of it.
 - **The notice about files that wait says how far your branch is behind `origin`**, as last fetched. Above eight files it names their folders with how many each holds, and one command that lists them, where it named every file three times. One you have to act on, such as a link or a file in a conflict, is still named.
@@ -19,7 +19,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ### Fixed
 
-- **A submodule with work in it stays where a move puts a file in its place.** git removes the folder without asking, uncommitted, untracked and ignored files with it. No run makes such a switch, pull or merge any more, and each says why. One with nothing of yours in it is no obstacle.
+- **A submodule with work in it stays where a move puts a file in its place.** git removes the folder without asking, uncommitted, untracked and ignored files with it. No run makes such a switch, pull or merge any more, and each says why. One with nothing of yours in it is no obstacle. A file you have put in a submodule's place stays too.
 - **A file that an editor's save has away for an instant is not committed as deleted**, neither a document nor a file the run writes about itself. The run looks for it again for half a second, and makes a commit that went wrong again.
 - **On a disk that takes `Notes.md` and `notes.md` for one file, as a Mac's does, an ignored file in a move's way is named under either name.** git wrote over it.
 - **A branch of the same name that somebody has pushed while the run worked** no longer makes the push fail after the commit: the run takes the next free number. It asks `origin` once, right before it makes the branch.
@@ -30,7 +30,9 @@ A section headed `— Unreleased` has not been published yet; where more than on
 - The notice about files that wait no longer calls a file yours that a run may have left.
 - **A key with a colon behind it is read**, as in `/idea ACME-12: the export`.
 - No commit names Claude as co-author where you, or a `CLAUDE.md`, say that none does.
-- What you stage right after a commit stays staged, also where a run commits by hand.
+- What you stage right after a commit stays staged, also where a run commits in the specs repository by hand.
+- **A document you were asked about right before its commit, and held back, is staged no longer.** Your next commit in that repository would have taken it along.
+- **A password or a token in a file's own name** is in no line about the files a handoff has looked through, and in no command it gives you: a mark stands in its place.
 
 ## [1.189.0] — 2026-12-26
 

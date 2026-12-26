@@ -667,6 +667,12 @@ class _Look:
             return text, {}, str(e)
 
     @classmethod
+    def name(cls, path):
+        """<path> as a line may name it: what looks like a secret in the name itself, a folder's in it too, left out, so that what
+        is around it still says which file is meant."""
+        return cls.through(path)[0]
+
+    @classmethod
     def line(cls, what, found, why=None):
         """The person's line for what through() gave of the text <what> names, or None where it found nothing."""
         if why is None and not found:
@@ -824,8 +830,9 @@ def handoff_commit(root, declared, message_file, entries=None, passes=None):
         again = more and _came_back(root, {p: entries[p] if entries is not None else before[p][1] for p in listed}, sha)
         if not again:
             break
-        if not _take_back(root, on, sha, last, GONE):
-            earlier += sb.both_sides(sb.git(root, "diff-tree", "--no-commit-id", "-r", "--root", *sb.RAW, sha))
+        if not _take_back(root, on, sha, last, GONE):  # it stands, so the index follows it, a file a hook added to it too
+            earlier += _carries(root, sha)
+            _after_commit(root, listed, before)
         r = _stage(root, again, again)
         if r.returncode != 0:
             return dict(out, status="failed", error=_first_line(r, error=True))
@@ -844,8 +851,14 @@ def handoff_commit(root, declared, message_file, entries=None, passes=None):
             return dict(out, status="unlooked")
         sb.git(root, "update-ref", "-m", "commit: looked through", "HEAD", sha, on or "")
     line, done = _Look.line("message", found, why), _after_commit(root, listed, before)
+    earlier += [] if last else _carries(root, sha)  # else <done> has the paths of the commit that a hook, or somebody, made on top
     done["paths"] += [p for p in dict.fromkeys(earlier) if p not in done["paths"]]
     return dict(out, status="committed", left_out=[line] if line else [], **done)
+
+
+def _carries(root, sha):
+    """The paths the commit <sha> changes."""
+    return list(sb.both_sides(sb.git(root, "diff-tree", "--no-commit-id", "-r", "--root", *sb.RAW, sha)))
 
 
 def _after_commit(root, listed, before):
@@ -2067,7 +2080,8 @@ def looked_lines():
     """specs-repo-git §6's lines on what the looks through the session files of this call came to (session-branch.py's Look),
     one line for all files of a kind, and forgets it: looked.out for what was taken out of them, looked.held for
     a file it was found in and could not be taken out of, which is then in no commit, looked.not for those not looked through,
-    a count of them past three. The words for what was found are published_text.py's. No line holds a value. A look that failed
+    a count of them past three. The words for what was found are published_text.py's, and a file is named as secret-scan.py names
+    one, what looks like a secret in its own name left out. No line holds a value. A look that failed
     does not keep a call from its end, and neither does a line on one that cannot be made."""
     looked = dict(sb.LOOKED)
     sb.LOOKED.clear()
@@ -2082,7 +2096,7 @@ def looked_lines():
 
     def files(tid, some, values, most):
         some = sorted(some)
-        shown = [lines.fill(tid, dict({"<file>": p}, **values(looked[p]))) for p in some[:most]]
+        shown = [lines.fill(tid, dict({"<file>": lines.AsIs(_load_module("secret-scan").shown_path(_Look.name(p)))}, **values(looked[p]))) for p in some[:most]]
         return lines.Shown("; ".join(shown + ([lines.fill("looked.more", {"<n>": len(some) - most})] if len(some) > most else [])))
 
     out, held = ([p for p, x in looked.items() if kind in x] for kind in ("out", "held"))
@@ -2113,10 +2127,9 @@ def own_named(specs, printed):
             if words[:2] != ["git", "-C"] or not {"switch", "merge", "pull", "reset"} & set(words[3:6]):
                 continue
             tree, ends = words[2], set()
-            named, pull = [w for w in words[4:] if not w.startswith("-")], "pull" in words[3:6]
-            for word in named[1:] if pull else named:  # a pull names the remote first
+            for word in (w for w in words[4:] if not w.startswith("-")):
                 there = "refs/remotes/origin/" + re.sub("^refs/heads/", "", word)
-                refs = [there] if pull else ["refs/heads/" + word, there, word] if "switch" in words[3:6] else [word]
+                refs = [there] if "pull" in words[3:6] else ["refs/heads/" + word, there, word] if "switch" in words[3:6] else [word]
                 ends |= {next(filter(None, (sb.rev(tree, ref) for ref in refs)), None)} - {None}
             for end in ends:
                 paths = sb.nul_list(sb.git(tree, "diff", "--name-only", "-z", "--no-renames", "--relative", "HEAD", end))
@@ -2126,7 +2139,7 @@ def own_named(specs, printed):
     handoff = _load_module("specs_git_handoff") if found else None
     out = []
     for (tree, p), own in sorted(found.items()):
-        ctx = types.SimpleNamespace(lines=lines, values={}, read_only=False, root=tree)
+        ctx = types.SimpleNamespace(lines=lines, sb=sb, values={}, read_only=False, root=tree)
         out.append(handoff._own_line(ctx, p, own, None if sb.same_folder(tree, specs) else tree).text)
     return out
 
@@ -2305,7 +2318,12 @@ def commit_session_files(root, message, on_write=None, on_staged=None, exclude=(
         stood += _back(root, [p for p in gone if had[p] or at[p] is None])
     look, held = sb.Look(root, paths, [sb.rev(root, "HEAD")]), {}
     back = look.through()
-    refused = []
+    refused, earlier = [], []
+
+    def ended():
+        done = _after_commit(root, list(entries), before)
+        done["paths"] += [p for p in dict.fromkeys(earlier) if p not in done["paths"]]
+        return dict(out, status="committed", **done)
 
     def store(some):
         r = _stage(root, some, [p for p in some if p in stood])
@@ -2334,15 +2352,17 @@ def commit_session_files(root, message, on_write=None, on_staged=None, exclude=(
             return dict(out, status="failed", error=_first_line(r))
         sha, last = _made_on(root, on)
         if more and _came_back(root, entries, sha):
-            _take_back(root, on, sha, last, GONE)
+            if not _take_back(root, on, sha, last, GONE):  # it stands, so the index follows it, a file a hook added to it too
+                earlier += _carries(root, sha)
+                _after_commit(root, list(entries), before)
             continue
         astray = [p for p, e in _astray(root, entries, sha).items() if e and not look.passes(p, e[1])]
         if not astray:
-            return dict(out, status="committed", **_after_commit(root, list(entries), before))
+            return ended()
         if not _take_back(root, on, sha, last):
             for p in astray:  # the push says it
                 sb.LOOKED.pop(p, None)
-            return dict(out, status="committed", **_after_commit(root, list(entries), before))
+            return ended()
         still = look.through(astray) if more > 1 else astray  # those that stray to the last stay out, and the others go
         _unstage(root, _index_entries(root, still))
         back += still
@@ -2875,13 +2895,14 @@ def _remove(run):
 
 def _declined(run, view):
     """specs-repo-git §6's declined append, the last of a line's appends: the paths of <view>'s declined list that
-    status() still lists, in phase-handoff §4.1's <artifacts> form; '' where none was declined or none is listed."""
+    status() still lists, in phase-handoff §4.1's <artifacts> form, less what looks like a secret in a name (_Look.name); ''
+    where none was declined or none is listed."""
     if not view["declined"]:
         return ""
     listed = status(run["specs"])
     still = set(listed["artifact"]) | set(listed["other"])
     named = [p for p in view["declined"] if p in still]
-    return run["lines"].fill("app.declined", {"<path>": run["lines"].artifacts(named)}) if named else ""
+    return run["lines"].fill("app.declined", {"<path>": run["lines"].artifacts([_Look.name(p) for p in named])}) if named else ""
 
 
 def _declined_checked(run, rec, view):
@@ -4420,24 +4441,24 @@ G1_LISTED = 8  # paths: the most G1 names one by one
 
 
 def _g1_shown(lines, specs, paths, named, unread):
-    """specs-repo-git §5's <path list> of G1's Found line: each of <paths>, or, of more than G1_LISTED, the folders they stand in with
-    how many, each counted in the deepest folder named, after those a person has to act on by themselves and <named>, the ones the
-    line's own words name, lacks: one in a conflict, a repository of its own, a link in a session file's place, one of <unread>."""
+    """specs-repo-git §5's <path list> of G1's Found line: each of <paths>, or, of more than G1_LISTED, first those a person has to
+    act on by themselves, one in a conflict, a repository of its own, a link in a session file's place and one of <unread>, less
+    <named>, the ones the line's own words name; then the folders the others stand in, or, where that leaves none to list, all of
+    them, with how many, each counted in the deepest folder named."""
     if len(paths) <= G1_LISTED:
         return lines.shown_list(paths)
     unmerged = {x.partition("\t")[2] for x in sb.nul_list(sb.git(specs, "ls-files", "-u", "-z", check=False))}
     alone = unmerged | set(unread) | set(_session_links(specs, paths))
-    apart = [p for p in paths if p not in named and (p in alone or p.endswith("/"))]
-    folders = {}
-    for p in paths:
-        if p not in apart:
-            at = posixpath.dirname(p.rstrip("/"))
-            folders[at] = folders.get(at, 0) + 1
+    apart = [p for p in paths if p in alone or p.endswith("/")]
+    first, folders = [p for p in apart if p not in named], {}
+    for p in [p for p in paths if p not in apart] or ([] if first else paths):
+        at = posixpath.dirname(p.rstrip("/"))
+        folders[at] = folders.get(at, 0) + 1
     while len(folders) > G1_LISTED:
         deep = max(folders, key=lambda f: (bool(f) + f.count("/"), f))
         n, up = folders.pop(deep), posixpath.dirname(deep)
         folders[up] = folders.get(up, 0) + n
-    return lines.Shown(", ".join([lines.shown_path(p) for p in apart] + [
+    return lines.Shown(", ".join([lines.shown_path(p) for p in first] + [
         "%s %s" % (lines.shown_path(f) + "/" if f else "the top folder", lines.count_files(n)) for f, n in sorted(folders.items())]))
 
 
