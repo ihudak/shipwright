@@ -579,6 +579,11 @@ TAIL_T = {
     "fb.no-signal": "no plugin-facing signal — nothing persisted",
     # feedback-emission §2 tier 2's notice, printed where tail feedback wrote the unfiled file.
     "fb.unfiled": "unfiled — move under the PRD dir if it belongs to one.",
+    # feedback-emission §6 *In a script*: tail finish's line for the entries it wrote, for those that no file took, and for a step
+    # of the end that failed, whichever it is.
+    "fb.logged": "session feedback: <n> logged[, <m> logged before] — <file>",
+    "fb.kept": "session feedback not written (<reason>) — <n> kept in this report only",
+    "fb.step-failed": "a step of this run's end failed, <step>: <reason>",
     # followup-emission §2's report-only notice where no folder resolved, printed by tail followups with the number of
     # its items that have none. Its source writes that count as a bare N, which fill_count() renders.
     "fu.no-folder": "⚠ No resolved folder — N follow-up(s) kept in this report only.",
@@ -592,6 +597,11 @@ TAIL_T = {
     # followup-emission §8 Guarded's outcome for one file written; tail followups prints one line, each file's
     # rendering joined by "; ", as §8 joins them.
     "fu.written": "<N> follow-up(s) written to <file>",
+    # followup-emission §2's report-only notice for a folder whose follow-ups.md cannot be written, printed by tail followups.
+    "fu.unwritable": "⚠ <folder> cannot be written here — <n> follow-up(s) kept in this report only.",
+    # followup-emission §8 Guarded's two outcomes where nothing was written, printed by tail finish.
+    "fu.none": "follow-ups: none written",
+    "fu.cancelled": "follow-ups: none written — the preview was cancelled",
     # cost-emission §1's line where no transcript holds the run's invocation, printed by tail cost with the cwd's slug.
     "cost.no-transcript": "cost not measured — no transcript under ~/.claude/projects/<cwd-slug>/ holds this run's "
                           "invocation",
@@ -599,6 +609,20 @@ TAIL_T = {
     "cost.lower-bound": "⚠ Cost estimate is a lower bound — <model-id> is unpriced (<reason>) and\n"
                         "accounts for the most tokens in this run; its cost is recorded as null and\n"
                         "excluded from cost_computed_usd. See the maintainer checklist (§12) to price it.",
+    # cost-emission §11 step 8, §13.4 and §9, printed by tail finish: where the entry stands, or that no file took it; a claim that
+    # matched nothing; a deferred file that is no record list; this session's pending file, above its question; and the others.
+    "cost.wrote": "session cost: entry in <file>",
+    "cost.kept": "session cost: entry not written (<reason>) — kept in this report only",
+    "cost.lost": "cost attribution for <command> lost — this session's transcript does not show where it began",
+    "cost.unreadable": "deferred cost records unreadable — left as they are",
+    "cost.pending": "pending cost file of this session: <date>, <commands>, $<total>",
+    "cost.others": "Pending cost files not moved: <n> in <SPECS_PATH>/dev-workflows-cost/ — where you know the PRD of one, move its "
+                   "entries by hand into that PRD folder's dev-workflows/cost/.",
+    # cost-emission §11 Guarded's line for a cost step that an earlier session of the run began.
+    "cost.begun": "NOTE: cost not measured — an earlier session of this run began its cost entry and never recorded its end, and "
+                  "measuring again could count the same spend twice. That entry may be missing. This session's cost checkpoint is "
+                  "not advanced either, so the next command's cost entry in this session also counts this run's spend since the "
+                  "last checkpoint.",
     # §6.1's <reason>, the row's note in words, for each note it gives words to: pieces of cost.lower-bound, each put
     # in its <reason>.
     "cost.why-model": "absent from cost-prices.yaml",
@@ -613,6 +637,10 @@ TAIL_T = {
     # run-flags §5 step 3's line where the deferred file cannot be read or is not cost-emission §13.1's record list,
     # printed by tail skip-cost once.
     "flags.unreadable": "deferred cost records unreadable — dropped (--skip-costs)",
+    # run-flags §6's report lines, printed by tail finish: under --skip-costs by what set it, and under --skip-feedback.
+    "flags.skipped": "Session cost: skipped (--skip-costs)",
+    "flags.skipped-env": "Session cost: skipped (WORKFLOWS_SKIP_COSTS)",
+    "flags.bugs": "Session feedback: bugs-only (--skip-feedback) — N defect(s) persisted",
     # session-hygiene §1's *Location*, third rung: the line where the resume pointer cannot be persisted, printed by
     # tail resume where SPECS_PATH is unset or not writable, or its write fails for any reason but rp.taken's.
     "rp.no-specs": "⚠ could not persist a resume pointer — set $SPECS_PATH",
@@ -620,10 +648,15 @@ TAIL_T = {
     # resume in place of rp.no-specs, whose remedy does not apply to it.
     "rp.taken": "⚠ could not persist a resume pointer — its name is already taken, and nothing was overwritten; "
                 "write it again in the next second",
+    # session-hygiene §1's line for a pointer an earlier run left that cannot be read, printed by tail finish.
+    "rp.unreadable": "resume pointer left as it is, unreadable: <file>",
+    # run-folder §2's line for a run folder a call could not use, printed by tail look and tail finish, which go on without it.
+    "rf.gone": "NOTE: run folder no longer usable (<the script's stderr line>); continuing without it — this run cannot be "
+               "resumed from here",
 }
 
 TAIL_SOURCES = {"fb.": "feedback-emission.md", "fu.": "followup-emission.md", "cost.": "cost-emission.md",
-                "flags.": "run-flags.md", "rp.": "session-hygiene.md"}
+                "flags.": "run-flags.md", "rp.": "session-hygiene.md", "rf.": "run-folder.md"}
 
 # The lines a scripted gate of workflows-core:phase-handoff prints (specs_git_handoff.py), and the lines and arrays its
 # scripted handoff prints or presents (hand.), each the exact text of one line, option or finding of that reference, as it writes it (a table cell's \| read as |) -- save the loc. lines, the exact

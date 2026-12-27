@@ -2,7 +2,7 @@
 
 # Session hygiene (embedded — shared reference) — part resume-pointer
 
-This file holds parts `core` and `resume-pointer`.
+This file holds parts `core`, `resume-pointer` and `resume-settled`.
 
 `${CLAUDE_PLUGIN_ROOT}` in this file is `workflows-core`'s root, whichever plugin's run reads it.
 
@@ -73,6 +73,8 @@ printed suggestion.
 **Run `env-check` first** (§7, `Skill(skill: "workflows-core:reference", args: "session-hygiene env-check")`), before anything of the pointer is written: it sets `specs_git: misrooted` where the run no longer stands in the environment its preflight printed.
 
 **Not written on a run that carries `specs_git: misrooted`** (`specs-repo-git.md` §3.1): where `$SPECS_PATH` is misplaced, the pointer would land where the next run, with the variable corrected, never looks; where this reference's §6 *Stop* or §7's `env-check` set the flag, the run is no longer in the environment it recorded or started in, and writes nothing more.
+
+**In a script.** A request `args: "session-hygiene resume-pointer"` that writes the pointer runs the `run-end` skill. `scripts/specs-git.py tail look` finds the open pointers and lists the items that concern the run: an earlier *Next step*, an item that names the run's key, one that names its command and no key, and one whose branches in the specs repository have all landed; it counts the others. The run says which of those it was shown are settled; `tail finish` writes the pointer, every other open item in it, seen or not, and keeps the run folder's effect (*Guarded*). It takes each line of the pointer through the redaction by itself, so that nothing an address takes with it is another item. What stands here is the rule it follows, and what a run does by hand where the script cannot start. Of a pointer that it cannot read it prints `resume pointer left as it is, unreadable: <file>`.
 
 **Guarded, on a run that keeps a run folder.** Where the calling run carries `run_folder: <path>` and has finished — the tail before `close-run`, never a stop's — writing the pointer is effect `tail-resume-pointer` (`Skill(skill: "workflows-core:reference", args: "run-folder run-effect")`). `done` — skip it. `none` — `effect <folder> tail-resume-pointer start`, write it as this section says, `effect <folder> tail-resume-pointer done`. `started` — an earlier session began it and never recorded its end: write it again, as this section says — the earlier attempt's pointer, where that session got as far as writing one, stands in the folder under its own name, and this write reads it and carries it like any other open pointer (*Read the folder's open pointers first*), so its items stand in the new pointer once — then `done`. Without a run folder, and on a stop that writes one, it is written as this section says, unguarded.
 
@@ -174,8 +176,8 @@ aside, an item of a *Next step* comparing as its command text — are carried as
 the **earliest** of their waiting datetimes, so carrying from several pointers never makes an item
 look newer than it is. A pointer the steps opened and found unreadable lists nothing, whatever its *Read* line names, so it
 supersedes nothing; it contributes nothing, is kept, is left out of the new pointer's *Read* line,
-and is named in the run's final report. **An item is settled where this run settled
-it, or where the check for what the item waits on shows it settled** — each check a read that
+and is named in the run's final report.
+**An item is settled where this run settled it, or where the check for what the item waits on shows it settled** — each check a read that
 fetches nothing and writes nothing, each settling only the kind of item named beside it. An item
 that waits on more than one of these — a push and then its pull request's merge, say — is settled
 only once each of its checks shows it settled, and one naming a pull request waits on that pull
@@ -296,8 +298,8 @@ marker adds to the item's one line: no path, and nothing **Redact before writing
 path outside every repository the pointer's readers share** — a scratch worktree, a temporary
 directory — **is never written into the pointer**: the pointer is pushed and shared while such a
 path belongs to one machine, so its absence on one machine cannot be told from its removal on
-another. A run that leaves one names it in its final report and its feedback instead. These stay
-longer than they need:
+another. A run that leaves one names it in its final report and its feedback instead.
+These stay longer than they need:
 a code repository's branch merged by a squash or a rebase, until a run applies
 `workflows-core:implementation-format` §5's merged test to it — a run of the Epic the branch
 belongs to, or `/dev-workflows:conformance <PRD>`; an item a run on one branch settled itself,

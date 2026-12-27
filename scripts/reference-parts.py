@@ -273,6 +273,16 @@ file <ref> <entry>: N request section(s), M citation(s) checked` counts the sect
 entry point and every sentence judged for it, a request's own included. A tree declaring no entry
 point runs none of this; a declared entry point that no section requests fails (IT FAILS CLOSED).
 
+THE RUN'S END. The requests of RUN_END write what a command leaves in the specs repository when it is done: its feedback, its
+follow-ups, its cost entry, its resume pointer. The skill RUN_END_SKILL serves them all, in one call of a script, and the
+references keep the rules and the way by hand. check-citations holds that the loader carries LOADER_RUN_END word for word,
+naming each; that each is an entry point, or a requestable part, of a reference here, whose text says RUN_END_SAYS; that the
+skill names each, and each file beside it, and holds RUN_END_MAX characters at most. It prints the census `run's end: N
+request(s) ...`. A request of `session-hygiene resume-pointer` still counts as a read of that part where a citation is judged, though a
+run that writes by the script holds the skill's text in its place: what it needs of the part is in the skill, and any other
+citation reads the reference, as the skill says. It cannot see whether the skill asks for what the script takes: the
+self-test group tail_finish holds the script to the references.
+
 THE SERVED REFERENCE. A `served skill=skills/<dir>/SKILL.md` line of the skill-file block says that every request on that
 reference, and every citation of it, goes to that skill, whose files beside it hold the reference between them, so that no run
 opens it whole for one of its rules. check-parts fails a non-blank line of it, declarations and markers apart, that lies in no
@@ -508,6 +518,15 @@ LOADER_SERVED = ('Every request on `{ref}`, with a second argument or with none,
                  'reference either: invoke `Skill(skill: "%s:{skill}", args: "")` the same way, for the entry point, the call or the '
                  'section named.' % CORE_NAME)
 SERVED_MAX = 8000
+# The requests that write a run's end (THE RUN'S END): (reference, entry point or part), None for every request on it. The skill
+# that serves them makes one call for all that is due, so its text stands beside the whole of a long run: RUN_END_MAX.
+RUN_END_SKILL = "run-end"
+RUN_END = (("cost-emission", "emit-cost"), ("feedback-emission", "emit-auto"), ("feedback-emission", "emit-block"),
+           ("feedback-emission", "emit-bugs"), ("followup-emission", None), ("run-flags", "skip-cost"), ("session-hygiene", "resume-pointer"))
+LOADER_RUN_END = ('The requests that write a run\'s end read none either: {pairs}. For each, invoke `Skill(skill: "%s:%s", args: "")` '
+                  'the same way.' % (CORE_NAME, RUN_END_SKILL))
+RUN_END_SAYS = "runs the `%s` skill" % RUN_END_SKILL
+RUN_END_MAX = 16000
 
 QUESTION_PLUGIN_RELS = DEPENDENT_PLUGIN_RELS + (CORE_PLUGIN_REL,)
 QUESTION_DIR = "commands"
@@ -1432,8 +1451,10 @@ def skill_line(ref, name, decl, count, ranges):
         return "This file holds %s of `%s`. The `%s` skill names the file of any other section. A lookup of one section reads its " \
                "lines alone: %s. This file is %d lines long." \
                % (held, ref.name, ref.served, either(["§%s %d-%d" % x for x in ranges], "and", ""), count)
-    return "This file holds %s of `%s`. Any other section is in the whole reference: `Skill(skill: \"%s\", " \
-           "args: \"%s\")`. This file is %d lines long." % (held, ref.name, LOADER_SKILL, ref.name, count)
+    whole = "`${CLAUDE_PLUGIN_ROOT}/%s/%s.md`" % (REF_DIR, ref.name) if (ref.name, None) in RUN_END else \
+        "`Skill(skill: \"%s\", args: \"%s\")`" % (LOADER_SKILL, ref.name)   # the loader sends each request on such a one to a skill
+    return "This file holds %s of `%s`. Any other section is in the whole reference: %s. This file is %d lines long." \
+           % (held, ref.name, whole, count)
 
 
 def skill_tree(entries):
@@ -1874,6 +1895,51 @@ def served_problems(root, entries):
     return problems
 
 
+def run_end_problems(root, refs):
+    """What is wrong between the requests that write a run's end (RUN_END), the loader, the skill that serves them and the
+    references whose rules it follows. [] in a tree that holds none of those references."""
+    base, problems = root / CORE_PLUGIN_REL, []
+    named = sorted({ref for ref, _ in RUN_END})
+    if not any((base / REF_DIR / (ref + ".md")).is_file() for ref in named):
+        return []
+    loader = root / LOADER_SKILL_REL
+    said = LOADER_RUN_END.replace("{pairs}", listing(["%s %s" % (r, e) if e else r for r, e in RUN_END]))
+    if not (loader.is_file() and any(said in p for p in paragraphs(loader.read_text(encoding="utf-8")))):
+        problems.append("%s: lacks \"%s\" -- without it a run reads each of these references and makes its writes by hand" % (LOADER_SKILL_REL, said))
+    rel = "%s/%s/%s/SKILL.md" % (CORE_PLUGIN_REL, SKILLS_DIR, RUN_END_SKILL)
+    text = (root / rel).read_text(encoding="utf-8") if (root / rel).is_file() else None
+    if text is None:
+        return problems + ["%s: missing -- it serves the requests that write a run's end" % rel]
+    if len(text) > RUN_END_MAX:
+        problems.append("%s: holds %d characters, more than %d -- what only some runs need stands in the files beside it" % (rel, len(text), RUN_END_MAX))
+    spans = {m.group(1) for m in CODE_SPAN.finditer(text)}
+    for ref, entry in RUN_END:
+        path = base / REF_DIR / (ref + ".md")
+        body = path.read_text(encoding="utf-8") if path.is_file() else ""
+        has = {p.name for p in refs[ref].public()} if ref in refs else entry_points(path) if body else set()
+        if not body or entry and entry not in has:
+            problems.append("%s: `%s` is no request a reference here answers, and the loader sends it to the %s skill"
+                            % (LOADER_SKILL_REL, " ".join(filter(None, (ref, entry))), RUN_END_SKILL))
+        elif RUN_END_SAYS not in body:
+            problems.append("%s: does not say that its entry point %s, so its text reads as what a run does by hand" % (path.relative_to(root).as_posix(), RUN_END_SAYS))
+        if not spans & ({entry, "%s %s" % (ref, entry)} if entry else {ref}):
+            problems.append("%s: names no `%s`, whose requests the loader sends here" % (rel, entry or ref))
+    beside = {f.name for f in (root / rel).parent.glob("*.md")} - {"SKILL.md"}
+    for name in sorted(beside - spans):
+        problems.append("%s: names no `%s`, a file beside it that no run then reads" % (rel, name))
+    asked = {pair: 0 for pair in RUN_END}
+    for path in scan_files(root, DEPENDENT_PLUGIN_RELS + (CORE_PLUGIN_REL,)):
+        for m in CALL.finditer(path.read_text(encoding="utf-8")):
+            ref, _, entry = m.group(1).partition(" ")
+            for pair in ((ref, entry or None), (ref, None)):
+                if pair in asked:
+                    asked[pair] += 1
+                    break
+    print("run's end: %d request(s) the %s skill serves -- %s" % (sum(asked.values()), RUN_END_SKILL, ", ".join(
+        "%s %d" % (" ".join(filter(None, pair)), n) for pair, n in asked.items())))
+    return problems
+
+
 def cmd_check_citations(root, verbose):
     refs, vacuous = load(root)
     entries = load_entries(root)
@@ -1887,6 +1953,7 @@ def cmd_check_citations(root, verbose):
     declared = entry_files(root)   # never raises here: a failing declaration stopped the run above
     entry_census = {(r, e): [0, 0] for r, es in declared.items() for e in es}   # request sections, citations
     problems += served_problems(root, entries)
+    problems += run_end_problems(root, refs)
 
     # The loader skill names the split set. Its text comes with every request, so it holds LOADER_MAX characters at
     # most, and what is said of entry points stands in the entry-point rules.
@@ -2731,6 +2798,8 @@ ETA = 'plugins/workflows-core/references/eta.md'
 U = 'plugins/dev-workflows/commands/use.md'
 SK = 'plugins/workflows-core/skills/reference/SKILL.md'
 ER = 'plugins/workflows-core/skills/reference/entry-files.md'
+RF = 'plugins/workflows-core/references/run-flags.md'
+RK = 'plugins/workflows-core/skills/run-end/SKILL.md'
 EPATH = (ER + ": the paragraph opening with the entry list lacks \"Each one's file is "
          "`${CLAUDE_PLUGIN_ROOT}/reference-parts/<the reference>/<the entry point>.md`.\" -- it is the one place a run "
          "learns where each file is")
@@ -3904,6 +3973,28 @@ CASES = [
              pre=_variant(ETA, 'served_green', ('for `find-it`', 'for `lose-it`'))),
         Step(['check-citations'], 1, [ZK + ': missing -- plugins/workflows-core/references/zeta.md says that it serves the reference'], errors=1, on_copy=True,
              pre=_both(_variant(ETA, 'served_green'), lambda root: (root / ZK).unlink())),
+    ]),
+    # The run's end: minimal's tree with the five references, the loader's sentence and the skill with one file beside it; then, each
+    # on a copy, the sentence reworded, an entry point gone, a reference that does not say who serves it, a skill that forgets a
+    # request, one that forgets its file, one that is too long, and no skill at all.
+    ('run_end_green', "the requests that write a run's end go to one skill, which names each", [
+        Step(['check-citations'], 0, ["run's end: 3 request(s) the run-end skill serves -- cost-emission emit-cost 1, feedback-emission "
+                                      "emit-auto 0, feedback-emission emit-block 0, feedback-emission emit-bugs 0, followup-emission 2, "
+                                      "run-flags skip-cost 0, session-hygiene resume-pointer 0"], errors=0),
+        Step(['check-citations'], 1, [SK + ': lacks "The requests that write a run\'s end read none either: '], errors=1, on_copy=True,
+             pre=_variant(SK, 'run_end_green', ("The requests that write a run's end", 'Some requests'))),
+        Step(['check-citations'], 1, ['`run-flags skip-cost` is no request a reference here answers'], errors=1, on_copy=True,
+             pre=_both(_variant(SK, 'run_end_green'), _variant(RF, 'run_end_green', ('## `skip-cost`', '## `skip`')))),
+        Step(['check-citations'], 1, [RF + ': does not say that its entry point runs the `run-end` skill'], errors=1, on_copy=True,
+             pre=_variant(RF, 'run_end_green', ('runs the `run-end` skill', 'is made by hand'))),
+        Step(['check-citations'], 1, [RK + ': names no `emit-block`, whose requests the loader sends here'], errors=1, on_copy=True,
+             pre=_both(_variant(RF, 'run_end_green'), _variant(RK, 'run_end_green', ('`emit-block`', 'the other')))),
+        Step(['check-citations'], 1, [RK + ': names no `more.md`, a file beside it'], errors=1, on_copy=True,
+             pre=_variant(RK, 'run_end_green', ('`more.md`', 'More'))),
+        Step(['check-citations'], 1, [RK + ': holds 16', 'characters, more than 16000'], errors=1, on_copy=True,
+             pre=_variant(RK, 'run_end_green', ('One call.', 'One call. ' + 'x' * 16000))),
+        Step(['check-citations'], 1, [RK + ": missing -- it serves the requests that write a run's end"], errors=1, on_copy=True,
+             pre=lambda root: (root / RK).unlink()),
     ]),
 ]
 

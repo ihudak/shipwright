@@ -62,11 +62,9 @@ PROFILES = {
 }
 
 # Command (/<name>) -> the members it runs through this script, which missing() reads.
-# Before any entry names "resume": _resume must refuse the write, or drop the *Read:* line, wherever redacted_lines
-# includes a line whose loss drops an item while *Read:* still supersedes the pointers read -- the *Next step* line,
-# and the *Carry-forward decisions* line with every item line under it -- with a tr_ case for each. redact_text can
-# remove or cut any of those lines while *Read:* stands (a URL and a later @), and the pointer would then supersede
-# the pointers it read while carrying only part of their items (.claude/rules/workflows-core-tail.md, *What exists*).
+# It stays empty until a command's own text names its stop's profile (.claude/rules/workflows-core-tail.md, *What exists*).
+# tail finish hands tail resume a list of lines, each redacted by itself; a caller that hands it one text can lose a line of it to
+# an address and a later @, an open item among them, so no such caller names "resume" here.
 SCRIPTED = {}
 
 # Call -> the member it records; None for a call that records none, tail cost-relocate. tail feedback for emit-block
@@ -97,10 +95,10 @@ TAKES_COMMON = frozenset(c for c in CALLS if c not in ("maintenance", "skip-cost
 OWN = {"maintenance": {"agent": False},
        "feedback": {"entry": True, "entries": True, "command": False, "docs_repo_slug": False, "repo_slug": False},
        "followups": {"items": True, "unit_folder": False, "unit_level": False, "withdrawals": False},
-       "cost": {"invocation": True, "entry_command": False, "phase": True, "role": True, "target_command": False,
+       "cost": {"invocation": False, "entry_command": False, "phase": True, "role": True, "target_command": False,
                 "run_role": False, "report_only": False, "docs_repo_slug": False, "repo_slug": False},
        "resume": {"body": True},
-       "skip-cost": {"invocation": True},
+       "skip-cost": {"invocation": False},
        "cost-defer": {"invocation": True, "plugin": True, "target_command": True, "epic": False, "skip": False},
        "cost-relocate": {"files": True, "folder": True, "level": True, "key": True, "misrooted": False,
                          "misrooted_notice": False}}
@@ -340,12 +338,13 @@ def _flags(host, data):
 def _placed(host, specs, folder, level, name, level_name, required=False):
     """(<folder> as its real path, <level>), checked as _validate checks folder and level, <name> and <level_name> the
     keys a usage error names: <folder>, a path absolute or relative to <specs>, or null where not <required>, which
-    must lie under realpath(<specs>)/specifications/ (PD6), and at level epic below a folder there; <level>, brd, prd,
-    epic or null, required where <folder> is set."""
+    must lie under realpath(<specs>)/specifications/ (PD6), and at level epic below a folder there; <level>, brd (or
+    container, as address.py calls it), prd, epic or null, required where <folder> is set."""
     if folder is None and required:
         raise _usage(host, "%s is a path, got None" % name)
     if folder is not None and not (isinstance(folder, str) and folder):
         raise _usage(host, "%s is a path, or null, got %s" % (name, _got(folder)))
+    level = "brd" if level == "container" else level  # address.py's word for a BRD's folder
     if level is not None and level not in LEVELS:
         raise _usage(host, "%s is one of %s, or null, got %s" % (level_name, ", ".join(LEVELS), _got(level)))
     if folder is not None and level is None:
@@ -376,7 +375,7 @@ def _contained(specs, folder, level):
 
 def _feedback_input(host, data):
     """tail feedback's own keys of <data> checked (_validate), with their defaults: entry, one of ORIGINS; command,
-    the entries' command: field, /<name>, or n/a on emit-manual and emit-prompt, null (the --command) where absent;
+    the entries' command: field, /<name>, a mode in parentheses after it or not, or n/a on emit-manual and emit-prompt, null (the --command) where absent;
     docs_repo_slug and repo_slug, each one path segment of letters, digits, '.', '_' and '-' that is not dots alone,
     null where absent; entries, a list -- of exactly one on emit-block -- each an object holding category (kebab-case:
     feedback-emission §1's vocabulary, CATEGORIES, or a value the run coined), impact (IMPACTS; optional on emit-block,
@@ -391,7 +390,7 @@ def _feedback_input(host, data):
         raise _usage(host, "entry is one of %s, got %s" % (", ".join(ORIGINS), _got(entry)))
     named = entry in ("emit-manual", "emit-prompt")  # whose command may be n/a (feedback-emission §6)
     command = data.get("command")
-    if command is not None and not (isinstance(command, str) and (host.state.COMMAND_RE.fullmatch(command)
+    if command is not None and not (isinstance(command, str) and (ENTRY_COMMAND_RE.fullmatch(command)
                                                                   or (named and command == "n/a"))):
         raise _usage(host, "command is /<name>%s, got %s" % (", or n/a" if named else "", _got(command)))
     slugs = _slugs(host, data)
@@ -499,6 +498,7 @@ def _followups_input(host, specs, data):
 
 RESUME_DIR = "resume"  # under <PRD-dir>/dev-workflows/: one pointer file per run (_resume_name)
 RESUME_CAP = 65536  # at most redact_text's own cap (tr_cap), which cuts a longer text, so no body is cut: a longer one is refused
+LINES_CAP = 8 << 20  # of a body handed over as lines, each redacted by itself: a pointer can carry on hundreds of open items
 
 
 def _got(value):
@@ -510,27 +510,31 @@ def _got(value):
 
 def _resume_input(host, data):
     """tail resume's own key of <data> checked (_validate): body, the pointer's whole text as the run composed it by
-    session-hygiene §1: a string holding text, in UTF-8, with no NUL, of at most RESUME_CAP characters, which §1 keeps
-    "intentionally tiny" and which redact_text would otherwise cut; returned as it stands, its line ends kept. A usage
-    error names the property that failed and never the text (_got)."""
+    session-hygiene §1, or a list of its lines, as tail finish hands it over, none holding a line end, each then redacted by itself
+    (_redacted): text, in UTF-8, with no NUL, of at most RESUME_CAP characters, or as many in each line and LINES_CAP in all, since
+    redact_text would otherwise cut it; returned as it stands, its line ends kept. A usage error names the property that failed and
+    never the text (_got)."""
     body = data["body"]
-    if not isinstance(body, str):
-        raise _usage(host, "body is a string, got %s" % _got(body))
-    if not body.strip():
+    lines = body if isinstance(body, list) and all(isinstance(x, str) and not re.search(r"[\r\n]", x) for x in body) else None
+    if lines is None and not isinstance(body, str):
+        raise _usage(host, "body is a string, or a list of lines, got %s" % _got(body))
+    text = body if lines is None else "\n".join(lines)
+    if not text.strip():
         raise _usage(host, "body holds text, got %s" % _got(body))
-    if not _utf8(body):
+    if not _utf8(text):
         raise _usage(host, "body is in UTF-8, got %s" % _got(body))
-    if "\x00" in body:
+    if "\x00" in text:
         raise _usage(host, "body holds no NUL, got %s" % _got(body))
-    if len(body) > RESUME_CAP:
+    if lines is None and len(body) > RESUME_CAP:
         raise _usage(host, "body is at most %d characters, got %s" % (RESUME_CAP, _got(body)))
-    return {"body": body}
+    if lines is not None and (len(text) > LINES_CAP or any(len(x) > RESUME_CAP for x in lines)):
+        raise _usage(host, "body is at most %d characters, and %d in a line, got %s" % (LINES_CAP, RESUME_CAP, _got(body)))
+    return {"body": body if lines is None else list(lines)}
 
 
 def _cost_input(host, data, command):
-    """tail cost's own keys of <data> checked (_validate) for a run of <command>, with their defaults. invocation, an
-    object holding skill, the command's name as an envelope and the Skill tool give it (SKILL_RE, no slash), and args,
-    a string, both only compared (resolve_transcript); phase and role, both inferred or neither, else cost-emission
+    """tail cost's own keys of <data> checked (_validate) for a run of <command>, with their defaults. invocation
+    (_invocation), null where absent; phase and role, both inferred or neither, else cost-emission
     §7's labels as the run passes them, each kebab-case, role n/a too; entry_command, the entry's command:, the
     --command with a mode in parentheses after it or not, null (the --command) where absent; target_command, a row
     name, /<name>, or n/a, and run_role, a string, each null where absent and only read by labels; report_only, a
@@ -569,8 +573,11 @@ def _cost_input(host, data, command):
 
 def _invocation(host, data):
     """<data>'s invocation, checked and returned as a copy: an object holding skill, the command's name as an envelope
-    and the Skill tool give it (SKILL_RE, no slash), and args, a string, both only compared (resolve_transcript)."""
-    invocation = data["invocation"]
+    and the Skill tool give it (SKILL_RE, no slash), and args, a string, both only compared (resolve_transcript); None where
+    absent, which tail cost and tail skip-cost take, the session's id naming the transcript then."""
+    invocation = data.get("invocation")
+    if invocation is None:
+        return None
     _keys(host, invocation, "invocation", ("skill", "args"), ())
     if not (isinstance(invocation["skill"], str) and SKILL_RE.fullmatch(invocation["skill"])):
         raise _usage(host, "invocation's skill is a command's name, of letters, digits, '.', '_', ':' and '-', got %s"
@@ -823,7 +830,7 @@ def _feedback(ctx, data):
     # the specs repository's user.email, the global one where there is no such repository (host.git_config), else unknown
     author = host.git_config(ctx["specs"], "user.email")
     author = author if author and "\n" not in author and "\r" not in author else "unknown"
-    stem = "%s-%s-" % (key or "NOKEY", origin if command == "n/a" else command[1:])
+    stem = "%s-%s-" % (key or "NOKEY", origin if command == "n/a" else command.split(" ")[0][1:])  # no mode in an id
 
     def rendered(resolved):
         return [_render(day, command, data["plugin_version"], origin, author, eid, e)
@@ -1002,11 +1009,12 @@ def _followups(ctx, data):
     """tail followups: followup-emission's writer, of the items the user approved at its §7 preview and of
     /conformance's withdrawals (§5, *Withdrawing a follow-up*). With neither, it writes and prints nothing.
     Report-only, it writes nothing, and prints fu.misrooted for the items where the reason is misrooted, else
-    fu.no-folder for those with no folder; it makes no withdrawal. Else each item lands in follow-ups.md in its own
+    fu.unwritable for each folder of an item and fu.no-folder for those with none; it makes no withdrawal. Else each item lands in follow-ups.md in its own
     folder, else in unit_folder, else in folder, each as it stands (§2) -- an item with none of the three is kept in
     the report, and fu.no-folder printed for them -- and each withdrawal in its own folder's. Each file is read,
     edited (_edit) and written once through _write_entry, created where no file stands and replaced whole where one
-    does, in its own line ends, and read and edited again where something else wrote it meanwhile (TRIES); an item
+    does, in its own line ends, and read and edited again where something else wrote it meanwhile (TRIES); the items of a folder
+    that cannot be written (writable) stay in the report, fu.unwritable printed for it; an item
     skipped as the repeat of an open line prints fu.skip. A file an item names
     whose folder is not there, and any file that is a link or cannot be read or written, fails alone, its folder
     never made and the file left as it stood, and the call goes on to the next; a folder that is not there and that
@@ -1026,7 +1034,11 @@ def _followups(ctx, data):
     if ctx["report_only"]:
         if items and ctx["reason"] == "misrooted":
             ctx["print"].append(host.lines.fill_count("fu.misrooted", len(items)))
-        elif homeless:
+            return out
+        kept = [it["folder"] or default for it in items if (it["folder"] or default) is not None]
+        for folder in dict.fromkeys(kept):
+            ctx["print"].append(host.lines.fill("fu.unwritable", {"<folder>": os.path.relpath(folder, os.path.realpath(ctx["specs"])), "<n>": kept.count(folder)}))
+        if homeless:
             ctx["print"].append(host.lines.fill_count("fu.no-folder", len(homeless)))
         return out
     if homeless:
@@ -1042,6 +1054,11 @@ def _followups(ctx, data):
         rel = os.path.relpath(os.path.join(folder, FOLLOW_UPS), root)
         path = _target(ctx, rel)[0]
         standing = os.path.isdir(folder)
+        if its and standing and not writable(folder):
+            ctx["print"].append(host.lines.fill("fu.unwritable", {"<folder>": os.path.relpath(folder, root), "<n>": len(its)}))
+            if not ws:
+                continue
+            its = []
         why, did, wrote = _edited(ctx, rel, its, ws) if standing else ("no folder there: %s" % folder, None, None)
         if why is not None:
             if not standing:  # a folder that is not there holds no line: each withdrawal is not found
@@ -1066,6 +1083,12 @@ def _followups(ctx, data):
     if out["failed"]:
         out["error"] = "; ".join(f["error"] for f in out["failed"])
     return out
+
+
+def writable(folder):
+    """Whether <folder>'s follow-ups.md can be written (followup-emission §2): the folder can, and the file where it stands."""
+    path = os.path.join(folder, FOLLOW_UPS)
+    return os.access(folder, os.W_OK) and (not os.path.exists(path) or os.access(path, os.W_OK))
 
 
 def _edited(ctx, rel, items, withdrawals):
@@ -1152,7 +1175,11 @@ def _redacted(host, body):
     "Next step" line among them -- and then a line diff (difflib, autojunk off) of the body's lines against the redacted
     text's, which lists every original line not carried through unchanged: a line the rule changed or removed
     outright, and, for an insertion, the original line at its position, so that nothing is lost silently and the list
-    is never empty where the body changed. PD14, as amended."""
+    is never empty where the body changed. PD14, as amended. A list of lines is redacted line by line, so that an address in
+    one takes nothing of another: a line that holds an open item stands, whatever the redaction cut out of it."""
+    if isinstance(body, list):
+        kept = [host.redact_text(line) for line in body]
+        return "\n".join(kept), [n for n, (a, b) in enumerate(zip(body, kept), 1) if a != b]
     after = host.redact_text(body)
     before_lines, after_lines = body.split("\n"), after.split("\n")
     changed = []
@@ -1198,7 +1225,7 @@ def _resume(ctx, data):
     rel = os.path.relpath(os.path.join(where, "dev-workflows", RESUME_DIR, name), os.path.realpath(ctx["specs"]))
     out["path"] = _target(ctx, rel)[0]
     text, out["redacted_lines"] = _redacted(host, data["body"])
-    first = data["body"].find("\n")
+    first = -1 if isinstance(data["body"], list) else data["body"].find("\n")
     if not text.endswith("\n"):
         text += "\r\n" if first > 0 and data["body"][first - 1] == "\r" else "\n"
     wrote = _write_entry(ctx, rel, None, text, "create")
@@ -1221,7 +1248,7 @@ def _cost(ctx, data):
     (resolve_transcript); where none holds the invocation, it prints cost.no-transcript, measures nothing, advances no
     checkpoint and leaves the §13.1 deferred file (§1). Else it reads that file (_read_deferred) -- one that is not
     §13.1's record list is left as it stands, deferred_unreadable, and claims nothing -- and session-cost.py measures
-    (_measure) with one --claim per record, oldest first by ceded_at (_record reads it as a UTC instant); a failure there is the error, nothing written.
+    (_measure) with one --claim per record, its command and its ceded_at, oldest first by that (_record reads it as a UTC instant); a failure there is the error, nothing written.
     Once measured, this run's entry, the remainder's, is built with labels and render_cost_entry, and so is one entry
     per claim that matched and whose record has no skip (_replay), §6.1's warning printed for each where it holds
     (_lower_bound); a skip record's segment is carved out of the remainder and discarded (§13.1). The entries are
@@ -1243,7 +1270,7 @@ def _cost(ctx, data):
            "measured": False, "checkpoint": "not-advanced", "pending": [], "replayed": [], "unmatched": [],
            "deferred_unreadable": False, "failed": [], "paths": []}
     cwd, home = os.getcwd(), os.path.expanduser("~")
-    found = resolve_transcript(cwd, home, data["invocation"], host)
+    found = resolve_transcript(cwd, home, data.get("invocation"), host, ctx["session"])
     if found is None:
         ctx["print"].append(host.lines.fill("cost.no-transcript", {"<cwd-slug>": cwd_slug(cwd)}))
         return out
@@ -1252,7 +1279,7 @@ def _cost(ctx, data):
     out["deferred_unreadable"] = unreadable is not None
     records = sorted((_record(host, obj)[0] for obj in held or []), key=lambda rec: rec["ceded_at"])
     now = host.stamp()
-    result, why = _measure(host, found, home, now, [rec["command"] for rec in records])
+    result, why = _measure(host, found, home, now, records)
     if why is not None:
         return dict(out, error=why)
     out["measured"] = True
@@ -1420,18 +1447,26 @@ def cwd_slug(cwd):
     return re.sub(r"[^A-Za-z0-9]", "-", cwd)
 
 
-def resolve_transcript(cwd, home, invocation, host):
-    """cost-emission §1's session artifacts of this run of <invocation> ({skill, args}) in the absolute <cwd>, under
-    <home>: {main, session_id, sid8, subagents}, or None where no transcript holds the invocation. The project
-    directory is <home>/.claude/projects/<cwd_slug(cwd)>/ where it stands, else each there holding a transcript,
+def resolve_transcript(cwd, home, invocation, host, session=None):
+    """cost-emission §1's session artifacts of this run in the absolute <cwd>, under <home>: {main, session_id, sid8,
+    subagents}, or None where there is none. Where <session>, the session's id as Claude Code tells it, names a transcript in any
+    project directory, the cwd's own first, that is the one, whatever it holds. Else it is told by <invocation> ({skill, args}),
+    and there is none where no transcript holds it, or where <invocation> is None. The project
+    directory is <cwd_slug(cwd)>/ under _projects where it stands, else each there holding a transcript,
     modified within the last CWD_FALLBACK_AGE seconds, a record of which names <cwd> as its cwd (_project_dirs). Among the *.jsonl directly in it, each named by a session id (SESSION_RE), main is the one
     whose newest record invoking this run (_invokes) is the newest by its timestamp -- not the newest file, nor the
     one written last -- the first in name order on a tie; session_id is its name less .jsonl, sid8 that id's first 8
     characters, and subagents <project>/<session_id>/subagents/. session-cost.py, loaded through host.session_cost,
     gives the envelope's markers and the timestamp parser; nothing here copies them."""
-    sc = host.session_cost()
-    projects = os.path.join(home, ".claude", "projects")
+    projects = _projects(home)
     named = os.path.join(projects, cwd_slug(cwd))
+    if session and SESSION_RE.fullmatch(session):
+        for folder in [named] + [os.path.join(projects, n) for n in _listing(projects)]:
+            if os.path.isfile(os.path.join(folder, session + ".jsonl")):
+                return _artifacts(folder, session)
+    if invocation is None:
+        return None
+    sc = host.session_cost()
     best = None
     for folder in ([named] if os.path.isdir(named) else _project_dirs(projects, cwd)):
         for name in _listing(folder):
@@ -1443,9 +1478,19 @@ def resolve_transcript(cwd, home, invocation, host):
                 best = (at, folder, sid)
     if best is None:
         return None
-    _, folder, sid = best
+    return _artifacts(*best[1:])
+
+
+def _artifacts(folder, sid):
+    """resolve_transcript's answer for session <sid>, its transcript in project directory <folder>."""
     return {"main": os.path.join(folder, sid + ".jsonl"), "session_id": sid, "sid8": sid[:8],
             "subagents": os.path.join(folder, sid, "subagents")}
+
+
+def _projects(home):
+    """Where Claude Code keeps its transcripts: projects/ in the folder CLAUDE_CONFIG_DIR names, where it is set, else
+    in <home>/.claude (cost-emission §1). The family's own files under <home>/.claude/dev-workflows/ never move with it."""
+    return os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(home, ".claude"), "projects")
 
 
 def _listing(folder):
@@ -1581,7 +1626,7 @@ def _invokes(obj, invocation, sc):
 def _measure(host, found, home, now, claims=()):
     """session-cost.py (cost-emission §2), run by _session_cost on <found>'s transcript and subagents directory, with
     the price table (_prices), this session's checkpoint and status-line snapshot under <home>/.claude/dev-workflows/,
-    <now> as --now-ts, and one --claim per command of <claims>, in order (§13.3): (its JSON, None), or (None, why)
+    <now> as --now-ts, and one --claim <command>@<ceded_at> per record of <claims>, in order (§13.3): (its JSON, None), or (None, why)
     where it could not run, did not finish, exited non-zero, or printed no JSON of the shape tail cost reads
     (_measured)."""
     sid = found["session_id"]
@@ -1589,8 +1634,8 @@ def _measure(host, found, home, now, claims=()):
     args = ["--transcript", found["main"], "--subagents-dir", found["subagents"], "--prices", _prices(host),
             "--checkpoint", os.path.join(local, "cost-state", sid + ".json"),
             "--snapshot", os.path.join(local, "cost-snapshots", sid + ".json"), "--now-ts", now]
-    for name in claims:
-        args += ["--claim", name]
+    for rec in claims:
+        args += ["--claim", "%s@%s" % (rec["command"], rec["ceded_at"])]
     stdout, why = _session_cost(host, args)
     if why is not None:
         return None, why
@@ -1598,7 +1643,7 @@ def _measure(host, found, home, now, claims=()):
         result = json.loads(stdout.decode("utf-8"))
     except ValueError:
         return None, "session-cost.py printed no JSON object"
-    why = _measured(result, list(claims))
+    why = _measured(result, [rec["command"] for rec in claims])
     return (None, "session-cost.py's output " + why) if why else (result, None)
 
 
@@ -2016,7 +2061,7 @@ def _skip_cost(ctx, data):
     out = {"checkpoint": "not-advanced", "dropped": [], "deferred_unreadable": False, "deferred_kept": False,
            "paths": []}
     cwd, home = os.getcwd(), os.path.expanduser("~")
-    found = resolve_transcript(cwd, home, data["invocation"], host)
+    found = resolve_transcript(cwd, home, data.get("invocation"), host, ctx["session"])
     if found is None:
         ctx["print"].append(host.lines.fill("flags.no-transcript", {}))
         return out
@@ -2068,7 +2113,7 @@ def _cost_defer(ctx, data):
     transcript named it) and record (null likewise)."""
     host = ctx["host"]
     cwd, home = os.getcwd(), os.path.expanduser("~")
-    found = resolve_transcript(cwd, home, data["invocation"], host)
+    found = resolve_transcript(cwd, home, data.get("invocation"), host, ctx["session"])
     if found is None:
         return {"path": None, "record": None,
                 "error": "no transcript under ~/.claude/projects/%s/ holds this run's invocation, so no session id "

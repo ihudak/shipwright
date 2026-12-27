@@ -27,7 +27,8 @@ Every rule name in `session-hygiene`, with the part that holds it; `core` comes 
 ## Parts of `session-hygiene`
 
 - `core` — comes with every part
-- `resume-pointer`
+- `resume-pointer` — needs `resume-settled`
+- `resume-settled`
 - `guidance`
 - `resume-environment`
 - `env-check`

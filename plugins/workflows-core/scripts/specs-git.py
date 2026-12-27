@@ -392,6 +392,51 @@ def branch_merged(root, ref, default_ref, landed=None):
     return {"merged": False, "test": None}
 
 
+def folder_of(specs, key):
+    """(the folder <key> names in the specs tree, its level), by workflows-core:addressing's resolve-key and §4.1; (None, None) where
+    that finds none, or more than one, or one that no run may read."""
+    if not specs or not os.path.isdir(specs):
+        return None, None
+    try:
+        got = adr.by_key(os.path.abspath(specs), key)
+        placed = adr.level(got["path"], got["rel"], got["kind"], got["key"]) if got["status"] == "found" else None
+    except OSError:
+        return None, None
+    return (got["path"], placed) if placed else (None, None)
+
+
+def landed_in(root, default_ref, texts, quick=False):
+    """For each of <texts>, {branch: whether its work is on <default_ref>} of the branches of the repository at <root> that it names,
+    by branch-merged (specs-repo-git §3.5), or, where <quick>, by its first test alone, one call for all, which can miss a squash. A
+    name counts where it is a branch here, origin's or this clone's own, and stands in the text whole; the ref asked is origin's
+    where there is one (phase-handoff §2.2 rule 3). It fetches nothing. A branch no test could be made for is left out."""
+    def listed(*more):
+        return sb.text(sb.git(root, "for-each-ref", *more, "--format=%(refname)", "refs/heads", "refs/remotes/origin")).splitlines()
+    refs = {}
+    for ref in listed():
+        for lead in ("refs/heads/", "refs/remotes/origin/"):  # origin's comes second, and takes the name
+            if ref.startswith(lead) and ref != lead + "HEAD":
+                refs[ref[len(lead):]] = ref
+    refs = {name: ref for name, ref in refs.items() if ref != default_ref and "refs/remotes/" + default_ref != ref and "/" in name}
+    holds = set(listed("--merged=" + _commit(root, default_ref))) if quick and refs else set()
+    known, landed, out = {}, None, []
+    for text in texts:
+        named = {}
+        for name, ref in refs.items():
+            if name not in text or not re.search(r"(?<![\w./-])%s(?![\w/-]|\.\w)" % re.escape(name), text):
+                continue
+            if name not in known:
+                try:
+                    landed = landed or (None if quick else _Landed(root, default_ref))
+                    known[name] = ref in holds if quick else branch_merged(root, ref, default_ref, landed)["merged"]
+                except NotRun:
+                    known[name] = None
+            if known[name] is not None:
+                named[name] = known[name]
+        out.append(named)
+    return out
+
+
 class _Landed:
     """The patch ids (patch-id --stable) of the commits <default_ref> holds since <oldest>, each with its commit, read at the
     first question and once: what branch_merged's third test looks through. A branch looks only at those after its own
@@ -7570,14 +7615,14 @@ def _tail_host():
     values env.changed names, as end builds them; today (_today); stamp, UTC now as the state module's STAMP writes it;
     here (HERE); not_run (NotRun); key_re (KEY_RE); git_config (_git_config); folder_kinds, addressing §2's three
     folder kind prefixes (FOLDER_KINDS); and session_cost, session-cost.py loaded as a module (_load_module), whose
-    envelope markers, timestamp parser and command-namespace manifest loader the tail module reads; and forget
+    envelope markers, timestamp parser and command-namespace manifest loader the tail module reads; landed_in, which tail look asks; folder_of, which tail finish asks; and forget
     (session-branch.py's), which the tail calls after a write into the specs repository."""
     state, lines = _flow()
     return types.SimpleNamespace(state=state, lines=lines, env_line=env_line, gate=gate, carrier=_carrier,
                                  redact_text=redact_text, redact_env_line=_redact_env_line, env_values=_values,
                                  today=_today, stamp=lambda: time.strftime(state.STAMP, time.gmtime()), here=HERE,
                                  not_run=NotRun, key_re=KEY_RE, git_config=_git_config, forget=sb.forget,
-                                 folder_kinds=tuple(FOLDER_KINDS.values()),
+                                 folder_kinds=tuple(FOLDER_KINDS.values()), landed_in=landed_in, folder_of=folder_of,
                                  session_cost=lambda: _load_module("session-cost"))
 
 
@@ -8026,7 +8071,7 @@ def handoff_cli(a):
 def tail_cli(a):
     """The tail subcommand (TAIL-G1): <call>'s input read -- --input's file, or stdin for -, one JSON object in UTF-8,
     {} where --input is not given -- and handed with this script's host to specs_git_tail.member, whose JSON it
-    returns. An input that cannot be read, is not UTF-8 or is not JSON is a usage error, before anything is written."""
+    returns, or, for look and finish, a run's end in two calls, to specs_git_finish. An input that cannot be read, is not UTF-8 or is not JSON is a usage error, before anything is written."""
     tail = _load_module("specs_git_tail")
     data = {}
     if a.input is not None:
@@ -8042,6 +8087,9 @@ def tail_cli(a):
             data = json.loads(raw.decode("utf-8"))
         except ValueError as e:  # UnicodeDecodeError among them
             raise NotRun("usage: --input is not one JSON object in UTF-8: %s" % " ".join(str(e).split()))
+    if a.call in ("look", "finish"):
+        both = getattr(_load_module("specs_git_finish"), a.call)
+        return both(_tail_host(), tail, _load_module("resume_pointers"), a.specs, a.command, a.started, data)
     return tail.member(_tail_host(), a.call, a.specs, a.command, a.started, data)
 
 

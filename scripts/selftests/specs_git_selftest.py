@@ -35038,12 +35038,13 @@ exit 3
                     shut_mixed = fu(r, env, dict(mixed, items=[item("m"), item("o", folder=EPIC_1, level="epic")]))
                 finally:
                     os.chmod(r.path, 0o755)
-                check(shut["_rc"] == 0 and shut.get("reason") == "unwritable" and shut.get("print") == []
+                closed = "⚠ %s cannot be written here — 1 follow-up(s) kept in this report only."
+                check(shut["_rc"] == 0 and shut.get("reason") == "unwritable" and shut.get("print") == [closed % PRD_DIR]
                       and shut.get("files") == [] and body(r, FILE) == b"- [ ] W\n",
-                      "tu_report_only: a SPECS_PATH with no write bit, a folder resolved: no notice of §2's, nothing "
-                      "written (%r)" % (shut,))
+                      "tu_report_only: a SPECS_PATH with no write bit, a folder resolved: §2's notice for a folder that "
+                      "cannot be written, nothing written (%r)" % (shut,))
                 check(shut_mixed["_rc"] == 0 and shut_mixed.get("reason") == "unwritable"
-                      and shut_mixed.get("print") == [lines.fill_count("fu.no-folder", 1)]
+                      and shut_mixed.get("print") == [closed % EPIC_1, lines.fill_count("fu.no-folder", 1)]
                       and body(r, FILE_1) == b"- [ ] n\n",
                       "tu_report_only: report-only, a mixed call: the No resolved folder line counts only the item with "
                       "no folder (%r)" % (shut_mixed,))
@@ -35123,10 +35124,19 @@ exit 3
                     got = fu(r, env, dict(KEYED, items=[item("b")]))
                 finally:
                     os.chmod(at(r, PRD_DIR), 0o755)
-                check(got["_rc"] == 0 and got.get("error") and body(r, FILE) == b"- [ ] a\n"
-                      and [f.get("path") for f in got.get("failed") or []] == [at(r, FILE)] and got.get("files") == [],
-                      "tu_write_fails: a write that fails after its read leaves the file as it stood, named in failed "
-                      "(%r)" % (got,))
+                check(got["_rc"] == 0 and got.get("error") is None and body(r, FILE) == b"- [ ] a\n" and got.get("failed") == []
+                      and got.get("print") == ["⚠ %s cannot be written here — 1 follow-up(s) kept in this report only." % PRD_DIR],
+                      "tu_write_fails: a folder that cannot be written keeps its item in the report (%r)" % (got,))
+            tail, r = _load_module("specs_git_tail"), uworld("tu-fails-late")[0]
+            r.write(FILE, "- [ ] a\n")
+            real, tail._apply = tail._apply, lambda target, *_: {"ok": False, "path": target, "error": "no room: %s" % target, "taken": False}
+            try:
+                got = tail.member(_tail_host(), "followups", r.path, CMD, None, dict(KEYED, items=[item("b")]))
+            finally:
+                tail._apply = real
+            check(got["error"] == "no room: " + at(r, FILE) and body(r, FILE) == b"- [ ] a\n"
+                  and [f.get("path") for f in got["failed"]] == [at(r, FILE)] and got["files"] == [],
+                  "tu_write_fails: a write that fails after its read leaves the file as it stood, named in failed (%r)" % (got,))
 
         def link():
             r, env = uworld("tu-link")
@@ -36268,8 +36278,10 @@ exit 3
         def input_():
             r, env, cwd = cworld("tc-input")
             before = r.git("status", "--porcelain")
-            bad = (("no invocation", {k: v for k, v in KEYED.items() if k != "invocation"}, "lacks invocation", CMD),
-                   ("an invocation not an object", dict(KEYED, invocation="design"), "invocation is an object", CMD),
+            got = tc(r, env, cwd, {k: v for k, v in KEYED.items() if k != "invocation"})
+            check(got["_rc"] == 0 and got.get("print") == [lines.fill("cost.no-transcript", {"<cwd-slug>": slug(cwd)})] and got.get("measured") is False,
+                  "tc_input: with no invocation, and no transcript of the session's id, nothing is measured (%r)" % (got,))
+            bad = (("an invocation not an object", dict(KEYED, invocation="design"), "invocation is an object", CMD),
                    ("an invocation with no args", dict(KEYED, invocation={"skill": "dev-workflows:design"}),
                     "invocation lacks args", CMD),
                    ("an invocation with an unknown key", dict(KEYED, invocation=dict(INV, cwd="/x")),
@@ -36327,7 +36339,8 @@ exit 3
             for name in sorted(set(lines.TAIL_SOURCES.values())):
                 with open(os.path.join(HERE, "..", "references", name), encoding="utf-8") as fh:
                     texts[name] = fh.read()
-            cost = {k: v for k, v in lines.TAIL_T.items() if k.startswith("cost.")}
+            made = ("cost.wrote", "cost.kept", "cost.lost", "cost.unreadable", "cost.pending", "cost.others", "cost.begun")  # tail finish's
+            cost = {k: v for k, v in lines.TAIL_T.items() if k.startswith("cost.") and k not in made}
             check(lines.tail_pins(texts) == [] and cost == {
                 "cost.no-transcript": "cost not measured — no transcript under ~/.claude/projects/<cwd-slug>/ holds "
                                       "this run's invocation",
@@ -36339,7 +36352,7 @@ exit 3
                 "cost.why-geo": "no multiplier for inference_geo <value> in cost-prices.yaml",
                 "cost.why-long": "no prompt-length threshold for this model in cost-prices.yaml"},
                   "tc_pins: the cost. templates are cost-emission's lines (%r, %r)" % (lines.tail_pins(texts), cost))
-            flags = {k: v for k, v in lines.TAIL_T.items() if k.startswith("flags.")}
+            flags = {k: v for k, v in lines.TAIL_T.items() if k.startswith("flags.") and k not in ("flags.skipped", "flags.skipped-env", "flags.bugs")}
             check(flags == {
                 "flags.no-transcript": "cost checkpoint not advanced — no transcript holds this run's invocation",
                 "flags.dropped": "cost attribution for <command> dropped (--skip-costs)",
@@ -36657,6 +36670,17 @@ exit 3
                   "tc_replay_report_only: misrooted, the replayed entry is in the report alone, the checkpoint written "
                   "and the deferred file deleted (%r)" % (got,))
 
+        def claim_moment():
+            """A /prompt-grill-me that was stopped, then typed again and ceded: the record's ceded_at tells which of the two it is."""
+            r, env, cwd = cworld("tc-claim-moment", records=[typed(G0, inv=INV_G), spend("2026-01-01T09:00:05Z", out=80000),
+                                                             typed("2026-01-01T09:10:00Z", inv=INV_G), spend("2026-01-01T09:10:05Z", out=20000),
+                                                             typed(FIRST), spend("2026-01-01T10:00:05Z")])
+            put_deferred(env["HOME"], [record(r, ceded_at="2026-01-01T09:10:30Z")])
+            got = tc(r, env, cwd, KEYED)
+            check(got["_rc"] == 0 and got.get("unmatched") == [] and len(got.get("replayed") or []) == 1
+                  and "cost_computed_usd: 0.5\n" in got["replayed"][0]["entry"] and "cost_computed_usd: 3.0\n" in (got.get("entry") or ""),
+                  "tc_claim_moment: the claim takes the run that ceded, not the one stopped before it (%r)" % (got,))
+
         def measure_claims():
             tail, host = module(), _tail_host()
             home, cwd = place("tc-measure-claims")
@@ -36681,7 +36705,7 @@ exit 3
                 with open(os.path.join(fake, "session-cost.py"), "w", encoding="utf-8") as fh:
                     fh.write("import json\nprint(json.dumps(%r))\n" % (dict(base, **extra),))
                 result, why = tail._measure(types.SimpleNamespace(**dict(vars(host), here=fake)), where, home,
-                                            "2026-12-10T10:00:00Z", [GRILL])
+                                            "2026-12-10T10:00:00Z", [{"command": GRILL, "ceded_at": CEDED}])
                 check(result is None and isinstance(why, str) and word in why,
                       "tc_measure_claims: session-cost.py giving %s for a claim passed is an error naming it (%r)"
                       % (what, why))
@@ -36946,7 +36970,6 @@ exit 3
                    ("cost-defer", "no invocation", without(DEFER, "invocation"), GRILL, "lacks invocation"),
                    ("skip-cost", "a common key", {"invocation": INV, "key": None}, CMD,
                     "takes no input key but invocation"),
-                   ("skip-cost", "no invocation", {}, CMD, "lacks invocation"),
                    ("skip-cost", "a command that defers", {"invocation": INV_G}, GRILL, "gives a row"),
                    ("cost", "a command that defers", dict(KEYED, phase="inferred", role="inferred", invocation=INV_G),
                     GRILL, "gives a row"),
@@ -37008,6 +37031,7 @@ exit 3
         case("tc_replay_order", replay_order)
         case("tc_replay_lower_bound", replay_lower_bound)
         case("tc_replay_report_only", replay_report_only)
+        case("tc_claim_moment", claim_moment)
         case("tc_measure_claims", measure_claims)
         case("tc_skip_cost", skip_cost)
         case("tc_skip_unreadable", skip_unreadable)
@@ -37387,7 +37411,9 @@ exit 3
             r, env = rworld("tr-input")
             before = r.git("status", "--porcelain")
             bad = (("no body", dict(KEYED), "lacks body"),
-                   ("a body that is not a string", dict(KEYED, body=["a"]), "body"),
+                   ("a body that is neither text nor lines", dict(KEYED, body={"a": 1}), "body"),
+                   ("a line that holds a line end", dict(KEYED, body=["a\nb"]), "body"), ("a line that is no string", dict(KEYED, body=["a", 1]), "body"),
+                   ("lines that hold no text", dict(KEYED, body=["", " "]), "body"), ("a line over the cap", dict(KEYED, body=["a", "b" * 65537]), "in a line"),
                    ("a blank body", dict(KEYED, body=" \n\t\n"), "body"),
                    ("a body holding a NUL", dict(KEYED, body="a\x00b\n"), "body"),
                    ("a body holding a lone surrogate", dict(KEYED, body="a\ud800b\n"), "body"),
@@ -37402,7 +37428,7 @@ exit 3
                       "tr_input: %s is a usage error naming it, nothing written (%r)" % (what, got))
             secret = "clone https://u:SECRETTOK@example.invalid/r.git"
             for what, body_ in (("a NUL", secret + "\x00\n"), ("a lone surrogate", secret + "\ud800\n"),
-                                ("a list", [secret]), ("a body over the cap", secret + "a" * 70000)):
+                                ("a line holding a NUL", [secret, "\x00"]), ("a body over the cap", secret + "a" * 70000)):
                 got = rp(r, env, dict(KEYED, body=body_))
                 check(usage_line(got) and "SECRETTOK" not in got["_err"] and "example.invalid" not in got["_err"],
                       "tr_input: a malformed body holding %s is refused without echoing it (%r)" % (what, got))
@@ -37436,6 +37462,530 @@ exit 3
         case("tr_input", input_)
         case("tr_cap", cap)
         case("tr_pins", pins)
+
+    def scenarios_tail_finish(tmp):
+        """A run's end in two calls (specs_git_finish.py), `tail look` and `tail finish`, over the tail's own: every part in one
+        call with its lines; a wrong part beside right ones, after which nothing is written; what the script carries from open
+        pointers and what it leaves; an address in an item; the run folder's effects and facts; the flags; a run that may not
+        write; this session's pending cost file; a folder that cannot be written; and the session's own transcript."""
+        lines = _flow()[1]
+        SESSION, SID8 = "abcdef12-0000-4000-8000-000000000001", "abcdef12"
+        CMD, PRD_DIR = "/design", "specifications/PRD-A-1-x"
+        EPIC, RES = PRD_DIR + "/EPIC-A-1-01-y", PRD_DIR + "/dev-workflows/resume"
+        COST, FEED = PRD_DIR + "/dev-workflows/cost/%s.md" % SID8, PRD_DIR + "/dev-workflows/A-1-feedback.md"
+        SHARED = {"key": "A-1", "folder": PRD_DIR, "level": "prd", "source": "specs", "plugin_version": "1.0.0"}
+        ENTRY = {"category": "docs-ux", "impact": "friction", "slug": "slow-end", "friction": "The end is slow.",
+                 "suggested_improvement": "One call."}
+        FB = {"entry": "emit-auto", "entries": [ENTRY]}
+        COSTS = {"phase": "planning", "role": "dev"}
+        OWN = {"role": "dev", "completed": "/dev-workflows:design A-1 — command complete", "artifact": "design.md", "next": "/dev-workflows:implement A-1"}
+        OPUS = {"type": "assistant", "timestamp": "2026-01-01T10:00:05Z", "message": {
+            "id": "m1", "role": "assistant", "model": "claude-opus-5", "usage": {"input_tokens": 0, "output_tokens": 40000,
+                                                                               "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}}}
+        ROOT = hasattr(os, "geteuid") and os.geteuid() == 0  # no mode bit refuses root a write
+
+        def case(name, fn):
+            try:
+                fn()
+            except Exception as e:  # one case that crashes must not hide the others
+                check(False, "%s crashed: %s: %s" % (name, type(e).__name__, str(e).strip()[:400]))
+
+        def fworld(name, records=(OPUS,), where="any-project"):
+            """world, the PRD folder PRD-A-1-x and its Epic in it, and this session's transcript in a project folder that is not
+            the working directory's."""
+            r, env = world(tmp, name)
+            r.write(PRD_DIR + "/prd.md", "---\nkind: prd\nkey: A-1\n---\n")
+            r.write(EPIC + "/epic.md", "---\nkind: epic\nkey: A-1-01\n---\n")
+            r.commit_all("A-1 Add the PRD and its Epic")
+            r.git("push", "-q", "origin", "main")
+            env = dict(env, CLAUDE_CODE_SESSION_ID=SESSION, DEV_WORKFLOWS_COST_PRICES="", CLAUDE_CONFIG_DIR="",
+                       XDG_STATE_HOME=os.path.join(env["HOME"], "state"))
+            transcript(env, SESSION, records, os.path.join(env["HOME"], ".claude", "projects", where))
+            return r, env
+
+        def transcript(env, sid, records, folder):
+            os.makedirs(folder, exist_ok=True)
+            with open(os.path.join(folder, sid + ".jsonl"), "w", encoding="utf-8") as fh:
+                fh.writelines(json.dumps(rec) + "\n" for rec in records)
+
+        def call(r, env, what, data, *args, command=CMD, specs=None):
+            return cli("--specs", r.path if specs is None else specs, "tail", what, "--command", command, *args, "--input", "-",
+                       env=env, stdin=json.dumps(data).encode())
+
+        def fin(r, env, data, *args, **kw):
+            return call(r, env, "finish", dict(SHARED, **data), *args, **kw)
+
+        def text(r, rel):
+            try:
+                with open(os.path.join(r.path, rel), encoding="utf-8") as fh:
+                    return fh.read()
+            except OSError:
+                return None
+
+        def pointers(r):
+            try:
+                return sorted(os.listdir(os.path.join(r.path, RES)))
+            except OSError:
+                return []
+
+        def pointer(ended="2026-12-01T10:00:00+01:00", ahead="PRD fully processed", items=(), read="none"):
+            return ("# Resume — A-1 (pe)\n\n- **Last completed:** /specify A-1 — command complete (%s)\n- **Artifact:** specification.md\n"
+                    "- **Next step:** %s\n- **Carry-forward decisions:**%s\n- **Read:** %s\n"
+                    % (ended, ahead, "".join("\n  - " + x for x in items) or " none", read))
+
+        def carried(r, got):
+            """The items of the pointer <got> wrote, and what its Read line names."""
+            body = text(r, os.path.relpath(got["path"], r.path)) if got.get("path") else ""
+            return re.findall(r"^  - (.*)$", body, re.M), re.findall(r"^- \*\*Read:\*\* (.*)$", body, re.M)
+
+        def nothing(r, env):
+            return (r.git("status", "--porcelain", "--untracked-files=all") == ""
+                    and not os.path.exists(os.path.join(env["HOME"], ".claude", "dev-workflows", "cost-state")))
+
+        def all_():
+            r, env = fworld("tn-all")
+            started = cli("--specs", r.path, "start", "--command", CMD, env=env)["started"]
+            got = fin(r, env, {"feedback": FB, "followups": {"items": [{"line": "Do it — later"}]}, "cost": COSTS, "resume": OWN}, "--started", started)
+            tail = (record(env, CMD) or {}).get("tail") or {}
+            check(got["_rc"] == 0 and got["print"] == ["session feedback: 1 logged — " + FEED, "1 follow-up(s) written to %s/follow-ups.md" % PRD_DIR,
+                                                       "session cost: entry in " + COST]
+                  and got["failed"] == [] and got["ask"] is None and got["stop"] is None and got["report"] == []
+                  and {k: v.get("outcome") for k, v in tail.items()} == dict.fromkeys(("feedback", "followups", "cost", "resume"), "done"),
+                  "tn_all: every part in one call, its lines in order, each recorded (%r, %r)" % (got, tail))
+            body = text(r, os.path.relpath(got.get("path") or r.path, r.path)) or ""
+            check(re.fullmatch(r"# Resume — A-1 \(dev\)\n\n- \*\*Last completed:\*\* /dev-workflows:design A-1 — command complete "
+                               r"\(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d\)\n- \*\*Artifact:\*\* design.md\n- \*\*Next step:\*\* "
+                               r"/dev-workflows:implement A-1\n- \*\*Carry-forward decisions:\*\* none\n- \*\*Read:\*\* none\n", body),
+                  "tn_all: the pointer is the template's (%r)" % body)
+            st = status(r.path)
+            check(st["other"] == [] and len(st["artifact"]) == 4 and "cost_computed_usd: 1.0" in (text(r, COST) or ""),
+                  "tn_all: four files, each a path the end commits, the cost of this session's transcript (%r)" % st)
+            got = fin(r, env, {"feedback": FB, "cost": dict(COSTS, entry_command="/design"), "followups": {"items": [], "cancelled": True}})
+            check(got["_rc"] == 0 and got["print"][:2] == ["session feedback: 0 logged, 1 logged before — " + FEED, "follow-ups: none written — the preview was cancelled"],
+                  "tn_all: an entry logged before is counted apart, a cancelled preview said (%r)" % got)
+            got = fin(r, env, {"feedback": {"entry": "emit-auto", "entries": []}, "followups": {"items": []}})
+            check(got["_rc"] == 0 and got["print"] == ["no plugin-facing signal — nothing persisted"],
+                  "tn_all: nothing to log is one line, nothing to follow up none (%r)" % got)
+            root = os.path.join(tmp, "tn-plugin")
+            os.makedirs(root + "/.claude-plugin")
+            with open(root + "/.claude-plugin/plugin.json", "w", encoding="utf-8") as fh:
+                fh.write('{"name": "x", "version": "7.8.9"}')
+            data = dict(SHARED, plugin_root=root, feedback={"entry": "emit-block", "entries": [dict(ENTRY, slug="gap")]}, key="A-1-01", folder=EPIC, level="epic")
+            del data["plugin_version"]
+            got = call(r, env, "finish", data)
+            body = text(r, PRD_DIR + "/dev-workflows/A-1-01-feedback.md") or ""
+            check(got["_rc"] == 0 and "plugin_version: 7.8.9" in body and "prd: A-1-01" in body and "impact: blocker" in body,
+                  "tn_all: the version of the plugin at plugin_root; an Epic's own file beside the PRD's (%r, %r)" % (got, body))
+            got = fin(r, env, {"key": "A-1-01", "folder": EPIC, "level": "epic", "resume": dict(OWN, read=pointers(r))})
+            check("# Resume — A-1 / A-1-01 (dev)" in (text(r, os.path.relpath(got.get("path") or r.path, r.path)) or ""),
+                  "tn_all: an Epic's pointer names the PRD and the Epic (%r)" % got)
+
+        def usage():
+            r, env = fworld("tn-usage")
+            right = {"feedback": FB, "followups": {"items": [{"line": "Do it"}]}, "cost": COSTS, "resume": OWN}
+            secret = "see https://bob:SECRETTOK@h.invalid/x"
+            bad = (("feedback", dict(FB, entries=[dict(ENTRY, category="Not Kebab")]), "category"), ("feedback", dict(FB, entry="emit-manual"), "entry"),
+                   ("feedback", dict(FB, entries=[dict(ENTRY, redacted={"secrets": 1})]), "redacted"),
+                   ("followups", {"items": [{"line": "two\nlines"}]}, "line"), ("followups", {"items": [{"line": "x"}], "cancelled": True}, "cancelled"),
+                   ("cost", dict(COSTS, role=None), "role"), ("cost", {"skip": True}, "skip"),
+                   ("resume", dict(OWN, next="a\nb"), "next"), ("resume", dict(OWN, next=secret), "next"), ("resume", dict(OWN, carry=[secret]), "item 1 of carry"),
+                   ("resume", dict(OWN, settled=["x#1"]), "settled"), ("resume", dict(OWN, read=["20200101T000000Z-aaaaaaaa.md"]), "read"),
+                   ("resume", {k: v for k, v in OWN.items() if k != "next"}, "lacks next"))
+            for part, given, word in bad:
+                got = fin(r, env, dict(right, **{part: given}))
+                check(one_not_run_line(got) and got["_err"].startswith("specs-git: not run (usage: %s: " % part) and word in got["_err"]
+                      and "SECRETTOK" not in got["_err"] and nothing(r, env),
+                      "tn_usage: one wrong part beside three right ones, and nothing is written (%s, %r)" % (word, got))
+            for data, word in (({}, "a part that is due"), ({"cost": COSTS, "plugin_root": "/x"}, "one of the two"), ({"cost": COSTS, "why": 1}, "takes no key"),
+                               ({"cost": COSTS, "run_folder": "x"}, "absolute path")):
+                got = fin(r, env, data)
+                check(one_not_run_line(got) and word in got["_err"] and nothing(r, env), "tn_usage: %s (%r)" % (word, got))
+            for what, kw, args in (("look", {"command": "/dev-workflows:design"}, ()), ("look", {}, ("--started", "null")),
+                                   ("finish", {"command": "/dev-workflows:design"}, ()), ("finish", {}, ("--started", "null"))):
+                got = call(r, env, what, dict(SHARED, **right) if what == "finish" else {"folder": PRD_DIR, "level": "prd"}, *args, **kw)
+                check(one_not_run_line(got) and got["_err"].startswith("specs-git: not run (usage: --") and nothing(r, env),
+                      "tn_usage: a wrong option is refused before any part is made (%s, %r, %r)" % (what, args, got))
+            got = fin(r, dict(env, CLAUDE_CODE_SESSION_ID="no-such-session"), right)
+            check(one_not_run_line(got) and "cost: this session's transcript is not found by CLAUDE_CODE_SESSION_ID: add invocation" in got["_err"] and nothing(r, env),
+                  "tn_usage: a cost that nothing tells the transcript of is asked for before any part is made (%r)" % got)
+            bad = json.dumps(dict(SHARED, feedback=dict(FB, entry="emit-auto", entries=[dict(ENTRY, category="x y")])))
+            got = cli("--specs", r.path, "tail", "finish", "--command", CMD, "--input", "-", env=env, stdin=bad.encode())
+            check(one_not_run_line(got) and nothing(r, env), "tn_usage: feedback alone (%r)" % got)
+
+        def carry():
+            r, env = fworld("tn-carry")
+            merge, run = "Merge the pull request of spec/A-1 (repository api)", "Run `/product-workflows:update-prd A-1`"
+            r.write(RES + "/20261201T090000Z-aaaaaaaa.md", pointer(items=("gone long ago",)))
+            r.write(RES + "/20261201T100000Z-bbbbbbbb.md", pointer(read="20261201T090000Z-aaaaaaaa.md", ahead="`/dev-workflows:implement A-1`", items=(
+                merge, run + " (waiting since 2026-11-30)", "**The limit is 100** — decided", "Settled already")))
+            r.write(RES + "/20261201T110000Z-cccccccc.md", pointer("2026-12-01T12:00:00Z", ahead="/dev-workflows:ready A-1", items=(
+                run + ".", "Settled already")))
+            r.write(RES + "/20261201T120000Z-dddddddd.md", "no pointer at all\n")
+            r.write(PRD_DIR + "/dev-workflows/resume.md", "# Resume — A-1 (pm)\n\n- **Last completed:** /create-prd A-1 (2026-10-01)\n- **Next step:** /product-workflows:specify A-1\n")
+            r.commit_all("A-1 Pointers")
+            seen = call(r, env, "look", {"folder": PRD_DIR, "level": "prd", "all": True})
+            want = [("resume#0", "next step", "/product-workflows:specify A-1", "2026-10-01"),
+                    ("20261201T100000Z-bbbbbbbb#0", "next step", "`/dev-workflows:implement A-1`", "2026-12-01T10:00:00+01:00"),
+                    ("20261201T100000Z-bbbbbbbb#1", "carried", merge, "2026-12-01T10:00:00+01:00"),
+                    ("20261201T100000Z-bbbbbbbb#2", "carried", run + " (waiting since 2026-11-30)", "2026-11-30"),
+                    ("20261201T100000Z-bbbbbbbb#3", "carried", "**The limit is 100** — decided", "2026-12-01T10:00:00+01:00"),
+                    ("20261201T100000Z-bbbbbbbb#4", "carried", "Settled already", "2026-12-01T10:00:00+01:00"),
+                    ("20261201T110000Z-cccccccc#0", "next step", "/dev-workflows:ready A-1", "2026-12-01T12:00:00Z"),
+                    ("20261201T110000Z-cccccccc#1", "carried", run + ".", "2026-12-01T12:00:00Z"),
+                    ("20261201T110000Z-cccccccc#2", "carried", "Settled already", "2026-12-01T12:00:00Z")]
+            check(seen["_rc"] == 0 and [(i["id"], i["from"], i["text"], i["waiting"]) for i in seen["items"]] == want
+                  and seen["read"] == ["resume.md (2026-10-01)", "20261201T100000Z-bbbbbbbb.md", "20261201T110000Z-cccccccc.md"]
+                  and seen["unreadable"] == [RES + "/20261201T120000Z-dddddddd.md"] and nothing(r, env),
+                  "tn_carry: look lists each open item with the time it waits since, none of a superseded pointer (%r)" % seen)
+            got = fin(r, env, {"resume": OWN})
+            check(one_not_run_line(got) and "read is missing" in got["_err"] and nothing(r, env),
+                  "tn_carry: with a pointer open, a pointer written unread is refused (%r)" % got)
+            late = pointer("2026-12-02T10:00:00Z", items=("written meanwhile",))
+            r.write(RES + "/20261202T100000Z-eeeeeeee.md", late)
+            got = fin(r, env, {"resume": dict(OWN, read=seen["read"], carry=["New: ask the PE"], settled=[
+                "resume#0", "20261201T100000Z-bbbbbbbb#4", "20261201T110000Z-cccccccc#2"])})
+            items, read = carried(r, got)
+            check(items == ["New: ask the PE", merge, run + " (waiting since 2026-11-30)", "**The limit is 100** — decided",
+                            "/dev-workflows:ready A-1 (waiting since 2026-12-01T12:00:00Z)"]
+                  and read == [", ".join(seen["read"])] and got["print"] == ["resume pointer left as it is, unreadable: %s/20261201T120000Z-dddddddd.md" % RES],
+                  "tn_carry: what is not settled goes on, once each with its earliest time; this run's own next step does not (%r, %r, %r)" % (got, items, read))
+            seen = call(r, env, "look", {"folder": PRD_DIR, "level": "prd", "all": True})
+            check(seen["read"] == ["20261202T100000Z-eeeeeeee.md", os.path.basename(got.get("path") or "")]
+                  and text(r, RES + "/20261202T100000Z-eeeeeeee.md") == late,
+                  "tn_carry: a pointer written between the two calls stays open, the ones read are superseded (%r)" % seen)
+
+        def by_hand():
+            """What a pointer holds that is not in the template's form: a run by hand reads the file whole, so all of it is an item."""
+            r, env = fworld("tn-by-hand")
+            r.write(RES + "/20261201T100000Z-bbbbbbbb.md", "# Resume — A-1 (dev)\n\nMind the freeze in January.\n- **Last completed:** /design A-1 (2026-12-01T10:00:00Z)\n"
+                    "- **Artifact:** design.md\n- **Next step:** /security-workflows:scan A-1\n- **Carry-forward decisions:**\n  - One\n    with a second line\n    - and a point below it\n"
+                    "- **Merge order:** api first, then web\n- Ask the customer about the limit\n- **Open question:** who signs?\n- **Read:** none\n\n## Notes\n\n- A note at the end\n")
+            r.write(RES + "/20261201T110000Z-cccccccc.md", pointer(ahead="/dev-workflows:implement A-1"))
+            with open(os.path.join(r.path, RES, "20261201T120000Z-dddddddd.md"), "wb") as fh:
+                fh.write(pointer(items=("Caf@ limit",)).encode().replace(b"Caf@", b"Caf\xe9"))
+            r.commit_all("A-1 Pointers")
+            seen = call(r, env, "look", {"folder": PRD_DIR, "level": "prd", "all": True})
+            want = ["/security-workflows:scan A-1", "One with a second line", "One with a second line and a point below it", "**Merge order:** api first, then web",
+                    "Ask the customer about the limit", "**Open question:** who signs?", "Mind the freeze in January.", "## Notes", "A note at the end",
+                    "/dev-workflows:implement A-1", "Caf\ufffd limit"]
+            check([i["text"] for i in seen["items"]] == want, "tn_by_hand: each line of a pointer is an item, whatever its form (%r)" % seen["items"])
+            got = fin(r, env, {"cost": COSTS, "resume": dict(OWN, next="/security-workflows:scan A-1 --verify-fixes", read=seen["read"], settled=["20261201T100000Z-bbbbbbbb#7"])})
+            check(got["failed"] == [] and carried(r, got)[0] == ["/security-workflows:scan A-1 (waiting since 2026-12-01T10:00:00Z)"] + want[1:7] + [
+                "A note at the end", "/dev-workflows:implement A-1 (waiting since 2026-12-01T10:00:00+01:00)", "Caf\ufffd limit"],
+                  "tn_by_hand: a next step in another mode is another run, and is carried (%r, %r)" % (got, carried(r, got)))
+            import random
+            finish = _load_module("specs_git_finish")
+            for body, want in (
+                    ("- **Next step:** /x:a K\n  once it is merged\n- **Open question:** a header row?\n", ["/x:a K once it is merged", "**Open question:** a header row?"]),
+                    ("- **Next step:** /x:a K\n\n## Open points\n- one\n- two\n", ["/x:a K", "## Open points", "one", "two"]),
+                    ("- **Next step:**\n  - /x:a K\n  - /x:b K\n", ["/x:a K", "/x:b K"]),
+                    ("- **Carry-forward decisions:** the following:\n  - Before the release:\n    - run /x:a K (waiting since 2026-11-01)\n    - run /x:b K (waiting since 2026-12-24)\n",
+                     ["the following: Before the release: run /x:a K (waiting since 2026-11-01)", "the following: Before the release: run /x:b K (waiting since 2026-12-24)"]),
+                    ("- **Carry-forward decisions:** to do:\nask the PE\n- a\n", ["to do: a", "ask the PE"]), ("- **Carry-forward decisions:** one thing:\n", ["one thing:"]),
+                    ("- **Carry-forward decisions:**\n- Merge spec/A\n\nThe PE has to answer.\n* one\n\u2022 two\n\u2013 three\n1. four\n10) five\n", ["Merge spec/A", "The PE has to answer.", "one", "two", "three", "four", "five"]),
+                    ("- **Carry-forward decisions:** one;\n\ttwo\n| a | b |\n|---|---|\n```\ncode\n```\n", ["one;", "two", "| a | b |", "code"]),
+                    ("- **Carry-forward decisions:** none\n- **Last completed:** x\n  and y (2026-12-01)\n- **Read:** a.md,\n  b.md\n", [])):
+                got = [text for _, text in finish._items(body)]
+                check(sorted(got) == sorted(want), "tn_by_hand: the items of %r (%r)" % (body, got))
+            words, seed = ["alpha", "beta:", "(waiting since 2026-12-01)", "`/x:a K`", "**bold:**", "| cell |", "1."], random.Random(7)
+            for _ in range(3000):  # no word a person wrote goes missing, wherever it stands
+                rows, own = [], []
+                for n in range(seed.randint(1, 9)):
+                    text = "w%d %s" % (n, seed.choice(words))
+                    name = seed.choice(finish.FIELDS + (None,) * 9)
+                    rows.append("- **%s:** %s" % (name, text) if name else seed.choice(["", " ", "  ", "\t", "    "]) + seed.choice(["- ", "* ", "", "", "## ", "2) "]) + text)
+                    if name and name not in ("Next step", "Carry-forward decisions"):
+                        own.append("w%d" % n)
+                    elif not name and n and own and own[-1] == "w%d" % (n - 1) and re.match(r"[ \t]+(?![-*] |2\) |## )", rows[-1]):
+                        own.append("w%d" % n)  # set in below a field's own line
+                got = " ".join(text for _, text in finish._items("\n".join(rows)))
+                lost = [w for w in ("w%d" % n for n in range(len(rows))) if not re.search(r"\b%s\b" % w, got) and w not in own]
+                if lost:
+                    check(False, "tn_by_hand: %r is in no item of %r (%r)" % (lost, rows, got))
+                    break
+
+        def concerns():
+            """Pointers that carry hundreds of items, as they do where few are ever settled: a run is shown its own, and all are carried."""
+            r, env = fworld("tn-concerns")
+            r.git("switch", "-q", "-c", "spec/A-1-07")
+            r.write("x.md", "x\n")
+            r.commit_all("A-1-07 Work")
+            r.git("push", "-q", "origin", "spec/A-1-07")
+            r.git("switch", "-q", "main")
+            r.git("merge", "-q", "--no-ff", "-m", "Merge", "spec/A-1-07")
+            others = ["Decision %d on A-1-%02d: %s" % (n, 10 + n % 80, "words " * 40) for n in range(900)]
+            mine = ["The limit of A-1-01 is 100", "Run `/dev-workflows:design` once more", "Merge spec/A-1-07 of Epic A-1-07"]
+            r.write(RES + "/20261201T100000Z-bbbbbbbb.md", pointer(ahead="/dev-workflows:ready A-1-09", items=others[:450] + mine + ["Not A-1-011 but `/dev-workflows:design A-1-02`"] + others[450:]))
+            r.commit_all("A-1 A pointer")
+            r.git("push", "-q", "origin", "main")
+            started = cli("--specs", r.path, "start", "--command", CMD, env=env)["started"]
+            seen = call(r, env, "look", {"key": "A-1-01", "folder": EPIC, "level": "epic"}, "--started", started)
+            check([i["text"] for i in seen["items"]] == ["/dev-workflows:ready A-1-09"] + mine and seen["more"] == 901 and seen["items"][-1]["branches"] == {"spec/A-1-07": "merged"},
+                  "tn_concerns: a run judges what names its key, its command with no key, a next step, and what waited for a merge that is made (%r, %r)" % (seen["items"], seen["more"]))
+            got = fin(r, env, {"key": "A-1-01", "folder": EPIC, "level": "epic", "resume": dict(OWN, read=seen["read"], settled=[i["id"] for i in seen["items"]])})
+            check(got["failed"] == [] and carried(r, got)[0] == [" ".join(x.split()) for x in others[:450]] + ["Not A-1-011 but `/dev-workflows:design A-1-02` (waiting since 2026-12-01T10:00:00+01:00)"]
+                  + [" ".join(x.split()) for x in others[450:]], "tn_concerns: every other is carried, however many (%r, %d)" % (got, len(carried(r, got)[0])))
+            r.write(RES + "/20261209T100000Z-cccccccc.md", pointer(items=["A-1-01 %d %s" % (n, "words " * 40) for n in range(300)]))
+            seen = call(r, env, "look", {"key": "A-1-01", "folder": EPIC, "level": "epic"})
+            every = call(r, env, "look", {"key": "A-1-01", "folder": EPIC, "level": "epic", "all": True})
+            check(60 < len(seen["items"]) < 90 and len(seen["items"]) + seen["more"] == len(every["items"]) and every["more"] == 0,
+                  "tn_concerns: what is shown fits one call's output, and all of it can be asked for (%d, %d, %d)" % (len(seen["items"]), seen["more"], len(every["items"])))
+
+        def marks():
+            """An item that holds several waiting times keeps them all, and counts as waiting since the last."""
+            r, env = fworld("tn-marks")
+            two = "run `/dev-workflows:ready A-1` (waiting since 2026-11-01); then the scan (waiting since 2026-12-24T10:00:00Z)"
+            r.write(RES + "/20261201T100000Z-bbbbbbbb.md", pointer(items=(two,)))
+            r.write(PRD_DIR + "/dev-workflows/resume.md", pointer("2026-10-01", items=("An old item",)))
+            r.commit_all("A-1 Pointers")
+            seen = call(r, env, "look", {"folder": PRD_DIR, "level": "prd", "all": True})
+            check([i["waiting"] for i in seen["items"]] == ["2026-10-01", "2026-12-24T10:00:00Z"], "tn_marks: the latest time is the one a record has to beat (%r)" % seen)
+            own = dict(OWN, read=seen["read"])
+            first, second = fin(r, env, {"resume": own}), fin(r, dict(env, CLAUDE_CODE_SESSION_ID="99999999-0000-4000-8000-000000000009"), {"resume": own})
+            check([carried(r, g)[0] for g in (first, second)] == [["An old item", two]] * 2, "tn_marks: and both stay, for the second of two sessions too (%r, %r)" % (first, second))
+            shut = os.path.join(r.path, RES, "20261202T100000Z-cccccccc.md")
+            r.write(RES + "/20261202T100000Z-cccccccc.md", "no pointer\n")
+            got = fin(r, env, {"resume": dict(OWN, read=[os.path.basename(shut)])})
+            check(one_not_run_line(got) and "read holds an entry" in got["_err"], "tn_marks: one that look could not read is not to be closed (%r)" % got)
+            os.remove(shut)
+            r.write(RES + "/20261203T100000Z-dddddddd.md", pointer("2026-12-03T10:00:00Z", items=["y" * 70000]))
+            got = fin(r, env, {"cost": COSTS, "resume": dict(OWN, read=call(r, env, "look", {"folder": PRD_DIR, "level": "prd", "all": True})["read"])})
+            check(got["print"][0] == "session cost: entry in " + COST and "too long to write again" in got["print"][1] and [f["part"] for f in got["failed"]] == ["resume"] and got["path"] is None,
+                  "tn_marks: an item that no line can hold fails the pointer alone, and closes none (%r)" % got)
+
+        def two_sessions():
+            r, env = fworld("tn-two")
+            other = dict(env, CLAUDE_CODE_SESSION_ID="99999999-0000-4000-8000-000000000009")
+            r.write(RES + "/20261201T100000Z-bbbbbbbb.md", pointer(items=("Keep me",)))
+            r.commit_all("A-1 A pointer")
+            read = call(r, env, "look", {"folder": PRD_DIR, "level": "prd", "all": True})["read"]
+            first, second = fin(r, env, {"resume": dict(OWN, read=read)}), fin(r, other, {"resume": dict(OWN, read=read)})
+            check([carried(r, g) for g in (first, second)] == [(["Keep me"], read)] * 2 and first["path"] != second["path"],
+                  "tn_two: each of two sessions that read a pointer carries what it held, whichever is first (%r, %r)" % (carried(r, first), carried(r, second)))
+
+        def placed():
+            """The folder as address.py gives it, a BRD's among them, and the one a key names where the run holds none."""
+            r, env = fworld("tn-placed")
+            r.write("specifications/BRD-B-1-y/brd/brd-inventory.md", "---\nkind: brd\nkey: B-1\n---\n")
+            r.commit_all("B-1 A BRD")
+            got = parsed(subprocess.run([sys.executable, os.path.join(HERE, "address.py"), "resolve", "--command", CMD, "--specs", r.path, "--arg", "B-1"], stdout=subprocess.PIPE, stderr=subprocess.PIPE))
+            told = {"key": "B-1", "folder": got.get("path"), "level": got.get("level")}
+            seen, done = call(r, env, "look", {k: told[k] for k in ("folder", "level")}), fin(r, env, dict(told, feedback=FB, resume=OWN))
+            check(got.get("level") == "container" and seen["_rc"] == 0 and done["print"] == ["session feedback: 1 logged — specifications/BRD-B-1-y/dev-workflows/B-1-feedback.md"]
+                  and (done["path"] or "").startswith(os.path.join(os.path.realpath(r.path), "specifications/BRD-B-1-y/dev-workflows/resume/")),
+                  "tn_placed: the level address.py gives a BRD's folder (%r, %r, %r)" % (got, seen, done))
+            for key, file in (("A-1-01", PRD_DIR + "/dev-workflows/A-1-01-feedback.md"), ("Z-9", "dev-workflows-feedback/Z-9.md")):
+                got = fin(r, env, {"key": key, "folder": None, "level": None, "feedback": FB})
+                check(got["print"][0].endswith(" — " + file) and got["print"][1:] == [lines.fill("fb.unfiled", {})] * (key == "Z-9"),
+                      "tn_placed: a key with no folder is looked up, and names the file where there is none (%s, %r)" % (key, got))
+            got = fin(r, env, {"entry_command": "/document (keyed mode)", "feedback": dict(FB, entries=[dict(ENTRY, slug="mode")]), "cost": COSTS}, command="/document")
+            body = text(r, FEED) or ""
+            check(got["_rc"] == 0 and "— /document (keyed mode) — docs-ux" in body and "id: A-1-document-mode\n" in body and "command: /document (keyed mode)\n" in body
+                  and "command: /document (keyed mode)\n" in (text(r, COST) or ""), "tn_placed: a command's mode stands in both entries, and in no id (%r, %r)" % (got, body))
+            got = fin(r, env, {"key": "A-1", "folder": None, "level": None, "followups": {"items": [{"line": "Do it", "note": {"heading": "Why", "body": "So."}}]}, "resume": OWN})
+            check(got["print"] == ["⚠ No resolved folder — 1 follow-up(s) kept in this report only.", "follow-ups: none written"] and got["path"] is None
+                  and got["report"] == ["- [ ] Do it\n\n## Why\n\nSo."] and text(r, PRD_DIR + "/follow-ups.md") is None,
+                  "tn_placed: a key alone gives neither a follow-up nor a pointer a folder that nobody was asked about (%r)" % got)
+            got = fin(r, env, {"entry_command": "/design (x)", "cost": COSTS}, command="/document")
+            check(one_not_run_line(got) and "entry_command" in got["_err"], "tn_placed: a mode of another command is refused (%r)" % got)
+
+        def landed():
+            r, env = fworld("tn-landed")
+            for name, merge in (("spec/A-1", "--no-ff"), ("spec/A-1-2", None), ("design/A-1", "--squash")):
+                r.git("switch", "-q", "-c", name)
+                r.write(PRD_DIR + "/%s.md" % name.replace("/", "-"), name + "\n")
+                r.commit_all("A-1 " + name)
+                r.git("push", "-q", "origin", name)
+                r.git("switch", "-q", "main")
+                if merge:
+                    r.git("merge", "-q", merge, *(["-m", "Merge"] if merge == "--no-ff" else []), name)
+                    if merge == "--squash":
+                        r.commit_all("A-1 Squashed")
+            r.git("branch", "-q", "-D", "spec/A-1", "design/A-1")
+            r.write(RES + "/20261201T100000Z-bbbbbbbb.md", pointer(items=(
+                "Merge `spec/A-1` (repository specs)", "Merge spec/A-1-2, then design/A-1.", "Merge my/spec/A-1 and spec/A-1/x and feature/x", "No branch on main")))
+            r.commit_all("A-1 A pointer")
+            r.git("push", "-q", "origin", "main")
+            started = cli("--specs", r.path, "start", "--command", CMD, env=env)["started"]
+            seen = call(r, env, "look", {"folder": PRD_DIR, "level": "prd", "all": True}, "--started", started)
+            check([i.get("branches", {}) for i in seen["items"]] == [{"spec/A-1": "merged"}, {"spec/A-1-2": "not merged", "design/A-1": "merged"}, {}, {}],
+                  "tn_landed: look says of each branch an item names whether its work has landed, a squash too, and of no other name (%r)" % seen)
+            seen = call(r, env, "look", {"folder": PRD_DIR, "level": "prd", "all": True})
+            check(seen["_rc"] == 0 and not any("branches" in i for i in seen["items"]) and len(seen["items"]) == 4,
+                  "tn_landed: with no start on record it does not guess the default branch (%r)" % seen)
+
+        def address():
+            r, env = fworld("tn-address")
+            r.write(RES + "/20261201T100000Z-bbbbbbbb.md", pointer(items=(
+                "Merge https://github.com/o/r/pull/7", "Clone https://u:tok@h.invalid/r.git first", "Keep this one", "Mail bob@example.invalid")))
+            r.commit_all("A-1 A pointer")
+            got = fin(r, env, {"resume": dict(OWN, read=["20261201T100000Z-bbbbbbbb.md"])})
+            check(carried(r, got)[0] == ["Merge https://github.com/o/r/pull/7", "Clone https://h.invalid/r.git first", "Keep this one", "Mail bob@example.invalid"],
+                  "tn_address: an address loses its own login alone, and takes no other item with it (%r)" % (carried(r, got),))
+
+        def folder():
+            r, env = fworld("tn-folder")
+            script = os.path.join(HERE, "run-folder.py")
+
+            def rf(*args, session=SESSION):
+                p = subprocess.run([sys.executable, script, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   env=dict(os.environ, **dict(env, CLAUDE_CODE_SESSION_ID=session)))
+                return p.returncode, json.loads(p.stdout) if p.returncode == 0 else None
+
+            def opened():
+                got = rf("open", "--command", "dev-workflows.design", "--key", "A-1", "--specs", r.path, "--args", "A-1")[1]
+                return got["folder"]
+            f = opened()
+            parts = {"run_folder": f, "feedback": FB, "followups": {"items": [{"line": "Do it"}]}, "cost": COSTS, "resume": OWN}
+            first = fin(r, env, parts)
+            facts = {k: rf("fact", f, k)[1]["value"] for k in ("tail-emit-auto", "tail-followups", "tail-cost")}
+            states = [rf("effect", f, e, "state")[1]["state"] for e in ("tail-emit-auto", "tail-followups", "tail-cost", "tail-resume-pointer")]
+            check(first["_rc"] == 0 and states == ["done"] * 4 and list(facts.values()) == first["print"] and len(facts) == 3,
+                  "tn_folder: each part is an effect of the run folder, its line the fact (%r, %r, %r)" % (first, states, facts))
+            seen, before = call(r, env, "look", {"folder": PRD_DIR, "level": "prd", "run_folder": f}), r.git("status", "--porcelain", "--untracked-files=all")
+            again = fin(r, env, dict(parts, resume=dict(OWN, read=pointers(r))))
+            check(seen["made"] == {"feedback": first["print"][0], "followups": first["print"][1], "cost": first["print"][2], "resume": ""}
+                  and again["print"] == first["print"] and again["path"] is None and len(pointers(r)) == 1 and (text(r, COST) or "").count("```yaml") == 1
+                  and r.git("status", "--porcelain", "--untracked-files=all") == before,
+                  "tn_folder: what an earlier session made is said and not made again (%r, %r)" % (seen, again))
+            rf("effect", f, "tail-cost", "start")
+            check(call(r, env, "look", {"folder": PRD_DIR, "level": "prd", "run_folder": f})["begun"] == ["cost"], "tn_folder: look names a part that was begun")
+            again = fin(r, env, {"run_folder": f, "cost": COSTS})
+            check(again["print"] == [lines.TAIL_T["cost.begun"]] and (text(r, COST) or "").count("```yaml") == 1
+                  and rf("effect", f, "tail-cost", "state")[1]["state"] == "done",
+                  "tn_folder: a cost step that was begun is not measured again (%r)" % again)
+            rf("resume", f, session="other-session")
+            for e in ("tail-emit-auto", "tail-resume-pointer"):
+                rf("effect", f, e, "start", session="other-session")
+            again = fin(r, env, dict(parts, feedback=dict(FB, entries=[dict(ENTRY, slug="late")]), resume=dict(OWN, read=pointers(r))))
+            check(again["_rc"] == 0 and "owned by session other-session" in (again["stop"] or "") and again["print"] == [] and "late" not in (text(r, FEED) or "") and len(pointers(r)) == 1,
+                  "tn_folder: a folder that another session took over ends the call, nothing written (%r)" % again)
+            rf("close", f, session="other-session")
+            for what in ("look", "finish"):
+                again = call(r, env, what, {"folder": PRD_DIR, "level": "prd", "run_folder": f}) if what == "look" else fin(
+                    r, env, {"run_folder": f, "feedback": dict(FB, entries=[dict(ENTRY, slug="late")])})
+                check(again["_rc"] == 0 and "run folder no longer exists" in (again["stop"] or "") and "late" not in (text(r, FEED) or ""),
+                      "tn_folder: one that another session has finished ends the call too (%s, %r)" % (what, again))
+            f = opened()
+            with open(os.path.join(f, "run.json"), "w", encoding="utf-8") as fh:
+                fh.write("{")
+            again = fin(r, env, {"run_folder": f, "feedback": dict(FB, entries=[dict(ENTRY, slug="late")])})
+            check(again["_rc"] == 0 and again["failed"] == [] and "late" in (text(r, FEED) or "") and again["stop"] is None
+                  and again["print"][0].startswith("NOTE: run folder no longer usable (run-folder: ") and len(again["print"]) == 2,
+                  "tn_folder: a folder that cannot be read is said once, and fails no run (%r)" % again)
+
+        def flags():
+            r, env = fworld("tn-flags")
+            for given, line in (("flag", "Session cost: skipped (--skip-costs)"), ("env", "Session cost: skipped (WORKFLOWS_SKIP_COSTS)")):
+                got = fin(r, env, {"cost": {"skip": given}})
+                check(got["_rc"] == 0 and got["print"] == [line] and r.git("status", "--porcelain") == ""
+                      and os.listdir(os.path.join(env["HOME"], ".claude", "dev-workflows", "cost-state")) == [SESSION + ".json"],
+                      "tn_flags: %s advances the checkpoint and writes no entry (%r)" % (given, got))
+            bugs = {"entry": "emit-bugs", "entries": [dict(ENTRY, slug="one", impact="polish", redacted={"secret": 9}), dict(ENTRY, slug="two", redacted={"secret": 1, "email": 2}), dict(ENTRY, slug="three")]}
+            got = fin(r, env, {"feedback": bugs})
+            check(got["print"] == ["Session feedback: bugs-only (--skip-feedback) — 2 defect(s) persisted",
+                                   "session feedback: 2 logged — %s; redacted 3 value(s): secret ×1, email ×2" % FEED],
+                  "tn_flags: --skip-feedback's line, and what the entries it wrote had taken out (%r)" % got)
+            got = fin(r, env, {"feedback": bugs})
+            check(got["print"] == ["Session feedback: bugs-only (--skip-feedback) — 0 defect(s) persisted", "session feedback: 0 logged, 2 logged before — " + FEED],
+                  "tn_flags: an entry that was not written counts for nothing (%r)" % got)
+
+        def apart():
+            r, env = fworld("tn-apart")
+            got = fin(r, env, {"misrooted": True, "feedback": FB, "followups": {"items": [{"line": "Do it"}]}, "cost": COSTS, "resume": OWN})
+            why = "(SPECS_PATH is misplaced, or the run's environment changed)"
+            check(got["_rc"] == 0 and got["print"] == ["session feedback not written %s — 1 kept in this report only" % why, lines.fill_count("fu.misrooted", 1),
+                                                       "follow-ups: none written", "session cost: entry not written %s — kept in this report only" % why]
+                  and len(got["report"]) == 3 and "**Friction:** The end is slow." in got["report"][0] and got["report"][1] == "- [ ] Do it" and "cost_computed_usd: 1.0" in got["report"][2]
+                  and got["path"] is None and r.git("status", "--porcelain") == "",
+                  "tn_apart: a run that may not write keeps all of it in its report (%r)" % got)
+            seen = call(r, env, "look", {"folder": PRD_DIR, "level": "prd", "misrooted": True})
+            check(seen["report_only"] is True and seen["items"] == [] and seen["followups"] == [], "tn_apart: look says so (%r)" % seen)
+            got = fin(r, env, {"feedback": FB, "cost": COSTS, "key": None, "folder": None, "level": None, "resume": OWN}, specs="")
+            check(got["_rc"] == 0 and "(SPECS_PATH is not set)" in got["print"][0] and len(got["report"]) == 2, "tn_apart: SPECS_PATH unset (%r)" % got)
+
+        def pending():
+            r, env = fworld("tn-pending")
+            got = fin(r, env, {"cost": COSTS, "key": None, "folder": None, "level": None})
+            mine = [n for n in os.listdir(os.path.join(r.path, "dev-workflows-cost"))]
+            check(got["_rc"] == 0 and got["ask"] is None and len(mine) == 1 and got["print"] == ["session cost: entry in dev-workflows-cost/" + mine[0]],
+                  "tn_pending: with no key the entry waits, nothing is asked (%r)" % got)
+            r.write("dev-workflows-cost/pending-2026-01-01-ffffffff.md", "---\ntype: dev-workflows-cost\nprd: n/a\nsession: ffffffff\n---\n")
+            got = fin(r, env, {"cost": COSTS})
+            others = "Pending cost files not moved: 1 in %s/dev-workflows-cost/ — where you know the PRD of one, move its entries by hand into that PRD folder's dev-workflows/cost/." % r.path
+            check(got["_rc"] == 0 and got["print"] == ["session cost: entry in " + COST, others] and (got["ask"] or {}).get("choices") == ["Move it to A-1 (Recommended)", "Leave it pending"]
+                  and len(got["ask"]["print"]) == 1 and got["ask"]["print"][0].endswith(", /design, $1.00"),
+                  "tn_pending: this session's own file is offered, another is counted in a line (%r)" % got)
+            moved = call(r, env, "cost-relocate", (got["ask"] or {}).get("move"))
+            check(moved["_rc"] == 0 and moved.get("kept") == [] and os.listdir(os.path.join(r.path, "dev-workflows-cost")) == ["pending-2026-01-01-ffffffff.md"],
+                  "tn_pending: what the question hands back moves it (%r)" % moved)
+            fin(r, env, {"cost": COSTS, "key": None, "folder": None, "level": None})
+            got = fin(r, env, {"cost": COSTS})
+            check(got["ask"] is None and " 2 in " in got["print"][-1], "tn_pending: a session is asked once (%r)" % got)
+
+        def locked():
+            r, env = fworld("tn-locked")
+            if ROOT:
+                return
+            os.chmod(os.path.join(r.path, PRD_DIR), 0o555)
+            try:
+                seen = call(r, env, "look", {"folder": PRD_DIR, "level": "prd", "folders": [EPIC]})
+                got = fin(r, env, {"followups": {"items": [{"line": "Do it"}, {"line": "And this", "folder": EPIC, "level": "epic"}]}, "resume": OWN})
+            finally:
+                os.chmod(os.path.join(r.path, PRD_DIR), 0o755)
+            check([f["writable"] for f in seen["followups"]] == [False, True]
+                  and got["print"] == ["⚠ %s cannot be written here — 1 follow-up(s) kept in this report only." % PRD_DIR, "1 follow-up(s) written to %s/follow-ups.md" % EPIC,
+                                       "⚠ could not persist a resume pointer — set $SPECS_PATH"]
+                  and [x["part"] for x in got["failed"]] == ["resume"] and got["report"] == ["- [ ] Do it"],
+                  "tn_locked: a folder that cannot be written keeps its items in the report, the rest goes on (%r, %r)" % (seen, got))
+            os.chmod(r.path, 0o555)
+            try:
+                got = fin(r, env, {"followups": {"items": [{"line": "Do it"}, {"line": "And this", "folder": EPIC, "level": "epic"}, {"line": "And that"}]}})
+            finally:
+                os.chmod(r.path, 0o755)
+            check(got["print"] == ["⚠ %s cannot be written here — 2 follow-up(s) kept in this report only." % PRD_DIR,
+                                   "⚠ %s cannot be written here — 1 follow-up(s) kept in this report only." % EPIC, "follow-ups: none written"] and got["report"] == ["- [ ] Do it", "- [ ] And this", "- [ ] And that"],
+                  "tn_locked: a specs folder that cannot be written is said for each folder (%r)" % got)
+            r.write(PRD_DIR + "/follow-ups.md", "- [ ] One\n- [x] Two\n  * [X] Three\n+ [ ] Four  \n- [] none\n")
+            seen = call(r, env, "look", {"folder": PRD_DIR, "level": "prd", "all": True})
+            check([(f["open"], f["ticked"]) for f in seen["followups"]] == [(["One", "Four"], ["Two", "Three"])],
+                  "tn_locked: look gives the lines that stand, however a person ticked them (%r)" % seen)
+
+        def own_transcript():
+            typed = {"type": "user", "timestamp": "2026-01-01T10:00:00Z", "message": {"role": "user", "content":
+                     "<command-message>dev-workflows:design</command-message>\n<command-name>/dev-workflows:design</command-name>\n<command-args>A-1</command-args>"}}
+            r, env = fworld("tn-own")
+            transcript(env, "99999999-0000-4000-8000-000000000009", [typed, dict(OPUS, timestamp="2026-01-02T10:00:05Z")],
+                       os.path.join(env["HOME"], ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", os.getcwd())))
+            inv = {"invocation": {"skill": "dev-workflows:design", "args": "A-1"}}
+            got = fin(r, env, {"cost": dict(COSTS, **inv)})
+            check(got["print"] == ["session cost: entry in " + COST], "tn_own: the session's own transcript, whatever another holds (%r)" % got)
+            got = fin(r, dict(env, CLAUDE_CODE_SESSION_ID=""), {"cost": dict(COSTS, **inv)})
+            check(got["print"][0].endswith("/cost/99999999.md"), "tn_own: with no session id, the one that holds the invocation (%r)" % got)
+            got = fin(r, dict(env, CLAUDE_CODE_SESSION_ID=""), {"cost": dict(COSTS, invocation={"skill": "dev-workflows:design", "args": "B-9"})})
+            check(got["_rc"] == 0 and got["print"][0].startswith("cost not measured — no transcript under"), "tn_own: with neither, a line (%r)" % got)
+            away = os.path.join(env["HOME"], "elsewhere")
+            transcript(env, "77777777-0000-4000-8000-000000000007", [OPUS], os.path.join(away, "projects", "p"))
+            got = fin(r, dict(env, CLAUDE_CONFIG_DIR=away, CLAUDE_CODE_SESSION_ID="77777777-0000-4000-8000-000000000007"), {"cost": COSTS})
+            check((got.get("print") or [""])[0].endswith("/cost/77777777.md") and not os.path.exists(os.path.join(away, "dev-workflows")),
+                  "tn_own: CLAUDE_CONFIG_DIR names the folder the transcripts are in, and moves none of the family's files (%r)" % got)
+
+        case("tn_all", all_)
+        case("tn_usage", usage)
+        case("tn_carry", carry)
+        case("tn_by_hand", by_hand)
+        case("tn_concerns", concerns)
+        case("tn_marks", marks)
+        case("tn_two", two_sessions)
+        case("tn_placed", placed)
+        case("tn_landed", landed)
+        case("tn_address", address)
+        case("tn_folder", folder)
+        case("tn_flags", flags)
+        case("tn_apart", apart)
+        case("tn_pending", pending)
+        case("tn_locked", locked)
+        case("tn_own", own_transcript)
 
     def scenarios_skill(tmp):
         """The specs-git skill's text, held to the CLI it drives, to the loader that routes to it and to the run-key-set
@@ -43997,7 +44547,7 @@ exit 3
               ("secret_docs", scenarios_secret_docs), ("secret_late", lambda tmp: scenarios_secret_docs(tmp, True)), ("secret_files", scenarios_secret_files),
               ("tail", scenarios_tail), ("tail_feedback", scenarios_tail_feedback),
               ("tail_followups", scenarios_tail_followups), ("tail_cost", scenarios_tail_cost),
-              ("tail_resume", scenarios_tail_resume), ("tail_end", scenarios_tail_end), ("answers", scenarios_answers), ("skill", scenarios_skill),
+              ("tail_resume", scenarios_tail_resume), ("tail_finish", scenarios_tail_finish), ("tail_end", scenarios_tail_end), ("answers", scenarios_answers), ("skill", scenarios_skill),
               ("inert", scenarios_inert), ("undo", scenarios_undo), ("own", scenarios_own), ("said", scenarios_said), ("notice", scenarios_notice), ("meanwhile", scenarios_meanwhile),
               ("leak", scenarios_leak),
               ("leak_table", lambda tmp: scenarios_leak(tmp, True)), ("selftest", scenarios_selftest))

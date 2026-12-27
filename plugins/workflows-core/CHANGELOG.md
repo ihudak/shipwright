@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.194.0] — 2026-12-27
+
+**The end of a run is written in one call.** Every command that logs feedback, follow-ups, its cost or a resume pointer now hands them to a script and reads one short text for it, in place of up to four long ones. No command's own text changed. Update `workflows-core`, then restart Claude Code. The scripts were run, and the end of one made-up run was played by an agent from the new texts; no session was.
+
+### Changed
+
+- **Feedback, follow-ups, the cost entry and the resume pointer are written by `scripts/specs-git.py`**, through the new `run-end` skill. The files, their places and your questions are the same: which follow-ups to keep, and whether this session's own cost entries without a unit belong to this one. After it, a run prints one line for each file.
+- **What an earlier run left open is carried on by the script.** The run says which items of the resume pointers are settled; every other goes into the new pointer by itself, with the time it has waited, so an item is no longer lost because a run forgot to copy it.
+- **The cost of a run is read from its own session's transcript**, which Claude Code names. Two sessions in one folder that ran the same command can no longer be taken for each other.
+- **`/feedback`, the three `/prompt` commands, `/frames` and `/diagnose-session` write by hand as before.** Of them, `/feedback`, `/prompt`, `/frames` and `/diagnose-session` reach the script under `--skip-costs`, and `/frames` under `--skip-feedback`. Every command writes by hand where `python3` does not start.
+
+### Fixed
+
+- **An address with a login name in one item of a resume pointer** could take the items behind it along when it was cleaned, up to the next `@`. Each line is cleaned by itself now.
 ## [1.193.1] — 2026-12-27
 
 **A run now looks before it moves a checkout, since git can take files of yours away there without a word.** Such cases are rare. The changelog of `dev-workflows` has the one that matters most: `git bisect` in your own checkout. Update the five plugins together, `workflows-core` 1.193.1, `dev-workflows` 4.93.1, `docs-workflows` 1.74.2, `product-workflows` 3.131.1 and `security-workflows` 0.16.3, then restart Claude Code. The scripts were run, no session was.

@@ -67,6 +67,10 @@ Derive from `cwd` and the current session (Claude Code's project-slug rule):
   `/workspace/my_service` -> `-workspace-my-service`). Where no directory of that
   name exists, the project directory is the one under `~/.claude/projects/` whose
   transcripts' `cwd` field equals the absolute `cwd`.
+- **The session's own** — where `printenv CLAUDE_CODE_SESSION_ID` prints an id and a `<that id>.jsonl` stands in a
+  directory under `~/.claude/projects/`, that file is the main transcript, whatever it holds, and that id
+  `session_id`: the variable names the session this run runs in. The next bullet is for a session that has no such
+  variable, or no such file.
 - **Main transcript** — the `*.jsonl` directly under `~/.claude/projects/<cwd-slug>/`
   **holding this run's own invocation as its newest such record**. The invocation is
   the `<command-name>` record of the command now running with the arguments it was
@@ -793,6 +797,14 @@ Behavior:
 7. **Write `new_checkpoint` back (§3) in EVERY tier**, including pending /
    report-only, and delete the deferred file.
 8. Return the persisted path (or the report-only notice) as the phase's output.
+
+**In a script.** A request `args: "cost-emission emit-cost"` runs the `run-end` skill: the run passes the labels, and
+`scripts/specs-git.py tail finish` takes every step, keeps the run folder's effect and fact (*Guarded*), and hands §9's question
+back where it is due. What stands here is the rule it follows, and what a run does by hand where the script cannot start. Its
+lines: `session cost: entry in <file>`; `session cost: entry not written (<reason>) — kept in this report only` where §8 ends
+report-only, the entry then in the run's own output; `cost attribution for <command> lost — this session's transcript does not
+show where it began` for each claim §13.4 drops; `deferred cost records unreadable — left as they are` where §13.1's file is no
+record list; and, above §9's question, `pending cost file of this session: <date>, <commands>, $<total>` for each file it is about.
 
 ## 12. Maintainer checklist — onboarding a new model generation
 

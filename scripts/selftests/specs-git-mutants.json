@@ -1419,7 +1419,7 @@
     "id": "tr_input_cap",
     "group": "tail_resume",
     "file": "plugins/workflows-core/scripts/specs_git_tail.py",
-    "old": "    if len(body) > RESUME_CAP:",
+    "old": "    if lines is None and len(body) > RESUME_CAP:",
     "new": "    if False:",
     "fails": "tr_input:"
   },
@@ -11502,5 +11502,293 @@
     "old": "            text = lines.joined(text, lines.fill(\"g1.behind\", {\"<branch>\": behind[0], \"<n>\": behind[1]}))",
     "new": "            pass",
     "fails": "n_behind:"
+  },
+  {
+    "id": "tn_checked_first",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "            tail._validate(host, call, specs, given, command)",
+    "new": "            pass",
+    "fails": "tn_usage: one wrong part beside three right ones"
+  },
+  {
+    "id": "tn_settled",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "        if item[\"id\"] in own[\"settled\"] or item[\"from\"]",
+    "new": "        if item[\"from\"]",
+    "fails": "tn_carry: what is not settled goes on"
+  },
+  {
+    "id": "tn_unseen",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "    held = _held(ctx, tail, pointers, folder, level, list(dict.fromkeys(read))) if read else none",
+    "new": "    held = opened",
+    "fails": "tn_two: each of two sessions that read a pointer carries what it held"
+  },
+  {
+    "id": "tn_earliest",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "_moment(item[\"waiting\"]) < _moment(mine[1])",
+    "new": "_moment(item[\"waiting\"]) > _moment(mine[1])",
+    "fails": "tn_carry: what is not settled goes on"
+  },
+  {
+    "id": "tn_next_named",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "item[\"from\"] == \"next step\" and same == ahead:",
+    "new": "item[\"from\"] == \"next step\" and same in ahead:",
+    "fails": "tn_by_hand: a next step in another mode is another run"
+  },
+  {
+    "id": "tn_read_missing",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "    if read is None and opened[\"read\"]:",
+    "new": "    if False:",
+    "fails": "tn_carry: with a pointer open, a pointer written unread is refused"
+  },
+  {
+    "id": "tn_own_words",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "        if host.redact_text(text) != text:",
+    "new": "        if False:",
+    "fails": "tn_usage: one wrong part beside three right ones"
+  },
+  {
+    "id": "tn_line_alone",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        kept = [host.redact_text(line) for line in body]",
+    "new": "        kept = host.redact_text(\"\\n\".join(body)).split(\"\\n\")",
+    "fails": "tn_address:"
+  },
+  {
+    "id": "tn_begun",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "    if state == \"started\" and part == \"cost\":",
+    "new": "    if False:",
+    "fails": "tn_folder: a cost step that was begun is not measured again"
+  },
+  {
+    "id": "tn_taken_over",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "            if r.returncode == 9 or r.returncode == 2 and",
+    "new": "            if r.returncode == 2 and",
+    "fails": "tn_folder: a folder that another session took over ends the call"
+  },
+  {
+    "id": "tn_folder_gone",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "            self.path, self.why = None, said or",
+    "new": "            self.path, self.why = self.path, \"\" or",
+    "fails": "tn_folder: a folder that cannot be read is said once"
+  },
+  {
+    "id": "tn_session_first",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    if session and SESSION_RE.fullmatch(session):",
+    "new": "    if False:",
+    "fails": "tn_own: the session's own transcript, whatever another holds"
+  },
+  {
+    "id": "tn_config_dir",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "os.environ.get(\"CLAUDE_CONFIG_DIR\") or os.path.join(home, \".claude\")",
+    "new": "os.path.join(home, \".claude\")",
+    "fails": "tn_own: CLAUDE_CONFIG_DIR names the folder the transcripts are in"
+  },
+  {
+    "id": "tn_asked_once",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "        if os.path.exists(note) or not got[\"noted\"]",
+    "new": "        if not got[\"noted\"]",
+    "fails": "tn_pending: a session is asked once"
+  },
+  {
+    "id": "tn_unwritable",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        if its and standing and not writable(folder):",
+    "new": "        if False:",
+    "fails": "tn_locked: a folder that cannot be written keeps its items"
+  },
+  {
+    "id": "tn_counts_written",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "sum(counts[n].get(k, 0) for n in wrote)",
+    "new": "sum(c.get(k, 0) for c in counts)",
+    "fails": "tn_flags: an entry that was not written counts for nothing"
+  },
+  {
+    "id": "tc_claim_moment",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "\"%s@%s\" % (rec[\"command\"], rec[\"ceded_at\"])",
+    "new": "rec[\"command\"]",
+    "fails": "tc_claim_moment:"
+  },
+  {
+    "id": "tn_next_same",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "item[\"from\"] == \"next step\" and same == ahead:",
+    "new": "False:",
+    "fails": "tn_carry: what is not settled goes on"
+  },
+  {
+    "id": "tn_folder_finished",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": " or r.returncode == 2 and \"run folder no longer exists\" in said:",
+    "new": ":",
+    "fails": "tn_folder: one that another session has finished ends the call too"
+  },
+  {
+    "id": "tn_loose",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "            loose += _listed_items(more)",
+    "new": "            pass",
+    "fails": "tn_by_hand:"
+  },
+  {
+    "id": "tn_nested",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "        while above and indent <= above[-1][0]:",
+    "new": "        while False:",
+    "fails": "tn_by_hand:"
+  },
+  {
+    "id": "tn_options",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "    if started is not None and not host.state.STARTED_RE.fullmatch(started):",
+    "new": "    if False:",
+    "fails": "tn_usage: a wrong option is refused before any part is made"
+  },
+  {
+    "id": "tn_no_transcript",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "            if part == \"cost\" and given.get(\"invocation\") is None and",
+    "new": "            if False and",
+    "fails": "tn_usage: a cost that nothing tells the transcript of"
+  },
+  {
+    "id": "tn_container",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    level = \"brd\" if level == \"container\" else level",
+    "new": "    level = level",
+    "fails": "tn_placed: the level address.py gives a BRD's folder"
+  },
+  {
+    "id": "tn_folder_of",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "    if isinstance(data[\"key\"], str) and data[\"folder\"] is None:",
+    "new": "    if False:",
+    "fails": "tn_placed: a key with no folder is looked up"
+  },
+  {
+    "id": "tn_mode_id",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "command.split(\" \")[0][1:])  # no mode in an id",
+    "new": "command[1:])",
+    "fails": "tn_placed: a command's mode stands in both entries, and in no id"
+  },
+  {
+    "id": "tn_specs_shut",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        for folder in dict.fromkeys(kept):",
+    "new": "        for folder in ():",
+    "fails": "tn_locked: a specs folder that cannot be written is said for each folder"
+  },
+  {
+    "id": "tn_landed",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "if name not in text or not re.search(r\"(?<![\\w./-])%s(?![\\w/-]|\\.\\w)\" % re.escape(name), text):",
+    "new": "if name not in text:",
+    "fails": "tn_landed: look says of each branch an item names"
+  },
+  {
+    "id": "tn_field_margin",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "rows[n].strip() and rows[n][0] in \" \\t\" and",
+    "new": "rows[n].strip() and",
+    "fails": "tn_by_hand:"
+  },
+  {
+    "id": "tn_folder_asked",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "named if part in (\"feedback\", \"cost\") else common",
+    "new": "named",
+    "fails": "tn_placed: a key alone gives neither a follow-up nor a pointer a folder"
+  },
+  {
+    "id": "tn_marks_kept",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "WAITS.sub(\"\", item[\"text\"]) if item[\"marks\"] < 2 else item[\"text\"]",
+    "new": "WAITS.sub(\"\", item[\"text\"])",
+    "fails": "tn_marks: and both stay"
+  },
+  {
+    "id": "tn_too_long",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "                if max(map(len, given[\"body\"])) > tail.RESUME_CAP or",
+    "new": "                if False and",
+    "fails": "tn_marks: an item that no line can hold fails the pointer alone"
+  },
+  {
+    "id": "tn_kept",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "        out[\"report\"].extend(_kept(tail, specs, given, got))",
+    "new": "        pass",
+    "fails": "tn_locked: a specs folder that cannot be written is said for each folder"
+  },
+  {
+    "id": "tn_concerns_key",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "key is not None and key in KEYS.findall(text)",
+    "new": "key is not None and key in text",
+    "fails": "tn_concerns: a run judges what names its key"
+  },
+  {
+    "id": "tn_concerns_room",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "        if room < 0 and not every:",
+    "new": "        if False:",
+    "fails": "tn_concerns: what is shown fits one call's output"
+  },
+  {
+    "id": "tn_concerns_landed",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "        if yes or fast and all(fast.values()):",
+    "new": "        if yes:",
+    "fails": "tn_concerns: a run judges what names its key"
   }
 ]

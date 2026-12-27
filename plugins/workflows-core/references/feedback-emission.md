@@ -1,5 +1,10 @@
 # Session Feedback Emission — Shared Reference
 
+<!-- reference-skill-files
+skillfile feedback path=skills/run-end/feedback.md holds=1.1,4
+partial feedback 6 "project the plugin-facing slice" "render one `origin: auto` entry per defect"
+-->
+
 Single source of truth for the plugin family's session-feedback emitter. Every capture surface — the automatic maintenance phase of all thirty-six workflow commands, or, under `--skip-feedback`, its bugs-only replacement, and the `/feedback` and `/prompt*` commands — cites this file and executes its steps inline. The orchestrator owns every prompt; this reference owns the entry format, the persistence ladder, dedup/attribution, the plugin-facing predicate, and the caller contract — and, for every text of the family that leaves the machine, the rule that it tells a failure in the run's own words, never a tool's (§1.2).
 
 **Purpose.** Capture friction and improvement signals about the **plugin
@@ -86,6 +91,7 @@ back in review because the two products differ here.
   `n/a` or an empty segment, since §3 deduplicates auto entries by exact `id` and a keyless signal
   logged twice under two placeholders is two entries.
 
+<!-- entry: feedback -->
 ### 1.1 Redaction — while the entry is rendered
 
 Every entry point (§6) redacts an entry **while it renders it**, before §3 compares its `id` with the ids already in the file and before it writes anything. The entry is committed and pushed to the specs repository (§2), where everyone with access to that repository reads it alongside the maintainer, so a value the user typed, or the session saw, must not travel with it. Redact every prose block, the **User prompt** included. Never redact `author`, which is the attribution §3 asks for, or the fields the plugin fills from its own vocabulary and records (`date`, `command`, `plugin_version`, `origin`, `category`, `impact`).
@@ -106,6 +112,7 @@ Apply the rows in this order. A value one row has replaced is not matched again 
 - **What is already in the file is never rewritten** (§3, append-only). Redaction applies to what this run appends.
 - **Report it.** For the entries it actually appended, the entry point returns, beside the persisted path, what it redacted, by category and count: `redacted <N> value(s): <category> ×<n>[, …]`, or nothing when nothing was redacted. An entry §3 skipped as already logged counts for nothing, and so does a report-only run (§2 tier 4), which writes nothing. The caller appends the clause to whichever feedback line it prints: the persisted path, or under `--skip-feedback` the bugs-only line (`workflows-core:run-flags` §6).
 
+<!-- /entry -->
 ### 1.2 A tool's own words, in any text that leaves the machine
 
 **What a build, a test runner, a linter, a server, a package manager, a hook or git says is never copied into a text that leaves the machine, not one line of it** — its messages, not the content of a file it shows. Such a text is a commit message; a pull request's or a merge request's title, body or comment; an issue; and a document the run writes in a code, documentation, specifications or architecture repository. A file whose content is such output by design, a lockfile or a test's expected output, is the work itself and no such text, and an entry of this file's takes §1.1 in place of this section. The messages can hold an address with a password or a token in it, a person's name, and whole paths of the machine, and no list of shapes catches each. The text says of a failure what the run itself knows:
@@ -182,6 +189,7 @@ mount / permission) drops to the next tier with the same notice.
   authoritative layer once the engineer commits and pushes the specs.
   `plugin_version` is **supplied by the caller** — the version of the plugin whose command ran, read at run time from **that plugin's** `.claude-plugin/plugin.json` (`python3 -I -X utf8 -c "import json;print(json.load(open('<path>'))['version'])"`), which is exactly what every calling command already passes in. It is **not** resolved here: this reference is read through the loader skill, so a `${CLAUDE_PLUGIN_ROOT}` written *in this file* resolves to the plugin that **ships this reference**, and thirty-five of the forty-one callers ship from a sibling (`grep -l 'feedback-emission' plugins/*/commands/*.md`, `workflows-core`'s own six aside) — their entries would silently take `workflows-core`'s version number instead of their own, beside a `command:` naming a command `workflows-core` does not ship — named outright, because every reader of this sentence is in a different plugin from the one it is about.
 
+<!-- entry: feedback -->
 ## 4. Plugin-facing predicate — what persists
 
 Persist **only** signals about **this plugin family** itself — `workflows-core` and every plugin that declares it, currently `dev-workflows`, `product-workflows`, `docs-workflows` and `security-workflows` — and **defects in the ai-containers environment** the family is run in (`ihudak/ai-containers`). This line said "the dev-workflows plugin" until the family spanned four, and read literally it dropped every signal about the other three:
@@ -223,6 +231,7 @@ plus the **Key observations** that triggered them, plus any **Key observations**
 **Hooks and checks** sections, and every unfollowed rule that lives in the target project or a
 global `CLAUDE.md` (target-project advice).
 
+<!-- /entry -->
 ## 5. Interaction model — silent, high-recall
 
 No curation/approval gate on capture. Capture is high-recall and zero-friction;
@@ -252,12 +261,15 @@ current working directory, where it is not the specs repository. The artifacts a
 run's terminal `commit-artifacts` step
 (`${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md` §4).
 
+**In a script.** A request `args: "feedback-emission emit-auto"`, `args: "feedback-emission emit-bugs"` or `args: "feedback-emission emit-block"` runs the `run-end` skill: the run composes the entries by §1.1 and §4, and `scripts/specs-git.py tail finish` finds the file (§2), leaves out what is logged already (§3), writes, and keeps the run folder's effect and fact (*Guarded*). What stands here is the rule it follows, and what a run does by hand where the script cannot start. Its lines: `session feedback: <n> logged[, <m> logged before] — <file>`, with §1.1's clause behind it; `session feedback not written (<reason>) — <n> kept in this report only` where §2 ends report-only, the entries then in the run's own output; and, for any step of a run's end, `a step of this run's end failed, <step>: <reason>`. `emit-manual` and `emit-prompt` are made by hand.
+
 ### `emit-auto` — automatic callers (the thirty-six commands' maintenance phases, §1)
 
 Inputs: the `impl-maintenance` **Lessons Learned report**, `command` (the exact
 slash-command name), `key` (or `null`), `source` (`specs | directory | none`).
 
-Behavior: project the plugin-facing slice per §4 (Command workflow improvements
+<!-- entry: feedback -->
+Behavior of `emit-auto`: project the plugin-facing slice per §4 (Command workflow improvements
 + New agents / skills + plugin Reference docs + family-plugin unfollowed rules + the
 triggering Key observations + Key observations naming an ai-containers defect (§4), as
 `category: environment-defect`); render one `origin: auto` entry per distinct
@@ -266,6 +278,7 @@ suggestion; for an unfollowed rule, Friction = the quoted rule with its **Where*
 happened and why it was missed, Suggested improvement = its **Fix**); dedupe by stable `id`
 (§3); resolve the target (§2); write silently (§5). Return the persisted path,
 or "no plugin-facing signal — nothing persisted" when the slice is empty.
+<!-- /entry -->
 
 **Guarded, on a run that keeps a run folder.** Where the calling run carries `run_folder: <path>` and has finished — the tail before `close-run`, never a stop's — this entry point is effect `tail-emit-auto` (`Skill(skill: "workflows-core:reference", args: "run-folder run-effect")`).
 
@@ -332,7 +345,9 @@ applies (never target-project `CLAUDE.md` / hook advice).
 
 Inputs: the `defect-reporter` **Defects** list, `command` (the exact slash-command name), `key` (or `null`), `source` (`specs | directory | none`), and `plugin_version`.
 
-Behavior: render one `origin: auto` entry per defect — Friction = the defect plus its evidence; Suggested improvement = the repro plus the location to fix; `impact` is `blocker | friction` only, never `polish` — `emit-bugs` drops any defect marked `polish` and writes no entry for it; `category` is drawn from §1's vocabulary — `environment-defect` for a container-environment location, else `wrong-output` / `missing-reference-doc` / `missing-capability` / `other` as fits; dedupe by the stable `id` (§3); resolve the target (§2); write silently (§5). Return the persisted path.
+<!-- entry: feedback -->
+Behavior of `emit-bugs`: render one `origin: auto` entry per defect — Friction = the defect plus its evidence; Suggested improvement = the repro plus the location to fix; `impact` is `blocker | friction` only, never `polish` — `emit-bugs` drops any defect marked `polish` and writes no entry for it; `category` is drawn from §1's vocabulary — `environment-defect` for a container-environment location, else `wrong-output` / `missing-reference-doc` / `missing-capability` / `other` as fits; dedupe by the stable `id` (§3); resolve the target (§2); write silently (§5). Return the persisted path.
+<!-- /entry -->
 
 `emit-bugs` replaces `emit-auto` for the duration of `--skip-feedback`, and is called only when `defect-reporter` returned at least one defect — the orchestrator dispatches `workflows-core:defect-reporter` in place of `impl-maintenance` and, only on a non-empty Defects list, calls `emit-bugs` on the result; when the list is empty, this reference is not loaded at all — save where *The report's kind*, under `emit-auto`'s *Guarded*, had it loaded for its check — and the caller reports `— no defects` directly (`workflows-core:run-flags` §4).
 

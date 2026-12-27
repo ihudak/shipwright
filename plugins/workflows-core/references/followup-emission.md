@@ -1,5 +1,9 @@
 # Follow-up emission — Shared Reference
 
+<!-- reference-skill-files
+skillfile followups path=skills/run-end/followups.md holds=1,3,5,6,7
+-->
+
 Single source of truth for the family's follow-up emitter. A terminal
 "Emit follow-up tasks" phase in each of its callers cites this file and executes its steps inline —
 the orchestrator owns every prompt. The callers are the commands that load it, which is a recipe
@@ -13,6 +17,7 @@ Obsidian task-line and vault conventions, because its output landed in a vault. 
 markdown into `$SPECS_PATH` now, so there is no upstream to keep in sync with and no dependency —
 runtime or editorial — on any other plugin.
 
+<!-- entry: followups -->
 ## 1. The task line
 
     - [ ] <one imperative line naming the out-of-scope action> — <why it is out of scope>
@@ -31,6 +36,7 @@ in two places is a summary that drifts in one of them.
 
 **A tool's own words stay out.** This file is committed and pushed, so a line, and a note beneath the checklist (§3), name a failure by its step, its exit, and the file and line in the repository, in the run's own words, as `${CLAUDE_PLUGIN_ROOT}/references/feedback-emission.md` §1.2 says: never what a build, a test runner or git printed. Nor does one name a folder of this machine: a file outside the repositories, a screenshot to upload or to place, stands there by its name.
 
+<!-- /entry -->
 ## 2. Where it lands
 
 **`follow-ups.md` in the folder the run resolved**, appended, a new file needing no heading — or, where the caller names a
@@ -50,7 +56,7 @@ one-line notice naming its reason: `⚠ No resolved folder — N follow-up(s) ke
 under the flag, whether or not a folder resolved, `⚠ SPECS_PATH is misplaced, or the run's environment changed (specs_git: misrooted) — N follow-up(s) kept in this report only.` **NEVER write into
 the current working directory**, which may be a code repository.
 
-**A folder that cannot be written → report-only for its items**, as on a specs mount whose files are read-only: `test -w '<the folder>'` fails, or, where its `follow-ups.md` stands, `test -w` of that file does. Tested here, before §7's question, so that no run offers a write that would then fail; §7 previews only the items of the folders that can be written, and asks nothing where there is none. The notice, one for each such folder: `⚠ <folder> cannot be written here — N follow-up(s) kept in this report only.`
+**A folder that cannot be written → report-only for its items**, as on a specs mount whose files are read-only: `test -w '<the folder>'` fails, or, where its `follow-ups.md` stands, `test -w` of that file does. Tested here, before §7's question, so that no run offers a write that would then fail; §7 previews only the items of the folders that can be written, and asks nothing where there is none. The notice, one for each such folder: `⚠ <folder> cannot be written here — <n> follow-up(s) kept in this report only.`
 
 **That is the whole ladder now, and it used to have four rungs.** The vault was the primary target,
 `$SPECS_PATH` the second, a directory beside an import the third, and report-only the last. With no
@@ -59,6 +65,7 @@ carries no `specs_git: misrooted` is byte-identical to what it was — it took t
 too — save where that folder cannot be written. One that carries the flag, or finds such a folder,
 reports where it used to write.
 
+<!-- entry: followups -->
 ## 3. Verbose notes
 
 Some follow-ups need more than a line — a table, a multi-step context, a paste-ready draft. Those go
@@ -68,6 +75,7 @@ There is no separate notes file. `Journal.md` existed because a vault kept notes
 one markdown file per folder keeps them together, which is where a reader looking at the folder will
 find them.
 
+<!-- /entry -->
 ## 4. What no longer produces follow-ups
 
 **The three round-trip chores this emitter mostly carried are gone**, and a reader who remembers them
@@ -78,6 +86,7 @@ emitted.
 What survives is the **out-of-scope finding** — `/implement` naming work it deliberately did not do,
 `/ready` naming a coverage gap. Those outlive the session, which is why they are written down at all.
 
+<!-- entry: followups -->
 ## 5. Idempotency / dedupe
 
 Pipelines re-run. Before inserting, READ the existing tasks in the target
@@ -164,6 +173,7 @@ full rows in the preview.
 Each preview row shows: its number, the source signal, the target file → section, and the
 rendered task line. Nothing is written without one confirmation.
 
+<!-- /entry -->
 ## 8. Caller contract (what a wiring command passes in)
 
 The calling phase provides:
@@ -188,14 +198,19 @@ into `$SPECS_PATH` are committed later, once, by the run's terminal
 `commit-artifacts` step (`${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md`
 §4).
 
+**In a script.** A request on this reference that executes its steps runs the `run-end` skill: the run chooses the items and
+asks §7's question by §1, §3 and §5 to §7, and `scripts/specs-git.py tail finish` finds each file (§2), writes, prints §2's
+notices and keeps the run folder's effect and fact (*Guarded*). What stands here is the rule it follows, and what a run does
+by hand where the script cannot start.
+
 **Guarded, on a run that keeps a run folder.** Where the calling run carries `run_folder: <path>`
 and has finished — the tail before `close-run`, never a stop's — and §6 leaves at least one item,
 everything after §6 is effect `tail-followups`
 (`Skill(skill: "workflows-core:reference", args: "run-folder run-effect")`). Its outcome is recorded
 as fact `tail-followups`, before `done`, for the line the caller's report prints about the write:
-`<N> follow-up(s) written to <file>` for each file it wrote into, joined by `; `; or `none written`,
+`<N> follow-up(s) written to <file>` for each file it wrote into, joined by `; `; or `follow-ups: none written`,
 followed by §2's report-only notice where §2 gave one, or by `— the preview was cancelled` where §7's
-answer was *cancel*. `done` — skip it, and take the fact's value as the phase's outcome; the
+answer was *cancel*: `follow-ups: none written — the preview was cancelled`. `done` — skip it, and take the fact's value as the phase's outcome; the
 follow-ups stay in the Final Report, as on every run. `none` —
 `effect <folder> tail-followups start`, then §2 through the write, then
 `fact <folder> tail-followups --set '<the outcome>'` and `effect <folder> tail-followups done`.
