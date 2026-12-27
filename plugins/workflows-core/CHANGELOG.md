@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.197.1] — 2026-12-27
+
+**An open decision in a very old conformance record is seen again.** Update `workflows-core` 1.197.1, `dev-workflows` 4.97.1 and `product-workflows` 3.133.1 together, then restart Claude Code. The texts were read, no session was run.
+
+### Fixed
+
+- **`/create-ard` and `/conformance` find a threat that is open on a decision of an area file, also where the record is older than `dev-workflows` 4.69.0.** Such a record names the decision without its file, and the threat was not listed. It concerns only a folder whose ARD is split into `ard-<area>.md` files.
+- The command that brings a partial clone its missing files stands last in a scan's note, so that it can be copied whole. A run that was stopped after a scan makes that scan again when you resume it, since the scanning agent has changed.
+
 ## [1.197.0] — 2026-12-27
 
 **A document that a stopped run left half written says so itself, wherever it goes.** Until now it was told apart by what it lacks, and on a branch of its own that looked like an older document that is finished. Update `workflows-core` 1.197.0, `dev-workflows` 4.96.0 and `product-workflows` 3.133.0 together, then restart Claude Code. The scripts were run, no session was.

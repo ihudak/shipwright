@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.97.1] — 2026-12-27
+
+**The line on threats that wait for the architect counts very old records too.** Update `workflows-core` 1.197.1, `dev-workflows` 4.97.1 and `product-workflows` 3.133.1 together, then restart Claude Code. The texts were read, no session was run.
+
+### Fixed
+
+- `/conformance` says that a decision waits for the architect also where the entry is in the form of a release before 4.69.0, which names a decision of an `ard-<area>.md` without its file. It matched such an entry everywhere else.
+
 ## [4.97.0] — 2026-12-27
 
 **`/conformance` on a PRD now notices that a page another Epic added has broken a requirement on *every list* or *no route*.** Until now it took such a requirement for met as long as the files its evidence lies in had not changed. Update `dev-workflows` alone, then restart Claude Code; if you have not taken 4.96.0 yet, update the two plugins it names as well. The script that checks the answers was run. The texts were read, no session was run.

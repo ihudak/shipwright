@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.133.1] — 2026-12-27
+
+**A `§` or a name like `D30` from the customer's own code or documents may stand in a grounding note.** Update `workflows-core` 1.197.1, `dev-workflows` 4.97.1 and `product-workflows` 3.133.1 together, then restart Claude Code. The texts were read, no session was run.
+
+### Changed
+
+- The three agents of `/prd-ground` were told never to write such a sign, though `/brd-package` lets one through that is quoted from the customer. They described the place in words instead. Finish a `/prd-ground` run that was stopped before you update: a changed agent makes it do its paid work again.
+
 ## [3.133.0] — 2026-12-27
 
 **A PRD, an ARD or a specification says itself that its run is not over.** Update `workflows-core` 1.197.0, `dev-workflows` 4.96.0 and `product-workflows` 3.133.0 together, then restart Claude Code. The scripts were run, no session was.

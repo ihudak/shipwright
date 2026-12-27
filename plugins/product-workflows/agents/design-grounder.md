@@ -300,7 +300,7 @@ written. A model id or a model family's name that the customer's own requirement
   When no such finding exists yet, report the gap in `notes` and emit nothing for that divergence —
   never assert the code limitation on this agent's own authority, and never borrow a `[CG#n]` that
   does not actually settle the specific capture in question.
-- NEVER write a command, agent or skill name, a `§` or rule number, a phase, a decision-row id,
+- NEVER write a command, agent or skill name, a `§` or rule number, a phase, a decision-row id — one that the customer's own code, configuration, frames or documents hold, quoted with the place it stands at, such as `§ 14` of a tax act or a retention of `D30`, is not one —
   a reference file's name, the model a run, a pass or a tool of the operator's ran on, by its id or its family's name — a model the customer's own requirement, code, configuration or documents name is not one — or a directory of this machine by its value — `frame_set_dir`'s among them; a path a frame, the inventory or a cited finding names is not one — into an evidence `note` or `control`. Those fields go to the customer as written
   (`workflows-core:grounding-format` §2.3).
 - NEVER cite a frame without having read what it actually shows. A filename or index caption that
