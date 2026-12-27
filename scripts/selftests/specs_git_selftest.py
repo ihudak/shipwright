@@ -21522,6 +21522,132 @@ exec '%s' "$@"
 
         case("rr_own", own_in_way)
 
+        # rr_sparse: in a sparse checkout, where git would write over it, row C′ names what git does not track as in any other, once
+        def sparse_in_way():
+            r, env, s = c_world("sparse-in-way")
+            o = clone(r, "rr-sparse-o2")
+            for p in ("notes/n.md", "notes/i.log"):
+                o.write(p, "a teammate's\n")
+            o.commit_all("NOISSUE files")
+            o.git("push", "-q", "origin", "main")
+            r.git("fetch", "-q", "origin")
+            r.write(".git/info/exclude", "*.log\n")
+            for p in ("notes/n.md", "notes/i.log"):
+                r.write(p, "mine\n")
+            whole = gate(env, "--started", s)
+            r.git("sparse-checkout", "set", "--no-cone", "/*")
+            got = gate(env, "--started", s)
+            say("rr_sparse: the stop of a whole checkout, no line more", (got.get("row") == "C′" and got.get("files") == ["notes/i.log", "notes/n.md"]
+                and got.get("print") == whole.get("print") and got.get("remedy") == whole.get("remedy"), repr((got, whole.get("print")))))
+
+        case("rr_sparse", sparse_in_way)
+
+        # rr_staged: a file that is staged in a folder where main has a file, which git takes away without a word: row C′ names it with its three ways, the
+        # one that sets it aside keeps it, and the repair is offered then and goes through; and one staged where main needs a folder
+        def staged_in_way():
+            for at, theirs, gone in (("notes/s.md", "notes", False), ("notes", "notes/t.md", False), ("notes", "notes/t.md", True)):
+                r, env, s = c_world("staged-%d-%d" % (len(at), gone))
+                o = clone(r, "rr-staged-o%d-%d" % (len(at), gone))
+                o.write(theirs, "a teammate's\n")
+                o.commit_all("NOISSUE a file")
+                o.git("push", "-q", "origin", "main")
+                r.git("fetch", "-q", "origin")
+                r.write(at, "mine\n")
+                r.git("add", at)
+                if gone:
+                    os.remove(os.path.join(r.path, at))
+                got = gate(env, "--started", s)
+                aside = [c for c in got.get("remedy") or [] if " stash push " in c]
+                say("rr_staged: row C′ names %s, staged, and how to set it aside" % at, (got.get("row") == "C′" and got.get("files") == [at] and got.get("ask") is None
+                    and len(aside) == 1 and (len(got["remedy"]) == 1 if gone else stands_at(r, at) == "mine\n"), repr(got)))
+                done = subprocess.run(["bash", "-c", (aside or ["false"])[0]], stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=dict(os.environ, SPECS_PATH=r.path))
+                q = gate(env, "--started", s)
+                made = shell(on(q, "1"), env)
+                say("rr_staged: that made, the repair goes through (%s)" % at, (done.returncode == 0 and question(q) and made.get("repair") == "made"
+                    and stands_at(r, theirs) == "a teammate's\n" and r.git("show", "stash@{0}:" + at) == "mine", repr((done.stderr, q.get("row"), q.get("finding"), made))))
+
+        case("rr_staged", staged_in_way)
+
+        # rr_ways: each way that row C′ prints works, a folder in the place of a file HEAD has among them, staged or not; and none stands there
+        # that cannot, as a stash beside a git add -N
+        def ways():
+            for name, stage, note in (("staged", True, False), ("not staged", False, False), ("beside add -N", True, True)):
+                kinds = {}
+                for way in ("commit", "stash", "discard"):
+                    r, env, s = c_world("ways-%s-%s" % (name.replace(" ", "-"), way))
+                    r.write("README.md", "a file\n")
+                    r.commit_all("B-2 a file")
+                    o = clone(r, "rr-ways-o-%s-%s" % (name.replace(" ", "-"), way))
+                    o.write("README.md", "a teammate's\n")
+                    o.commit_all("NOISSUE a file")
+                    o.git("push", "-q", "origin", "main")
+                    r.git("fetch", "-q", "origin")
+                    os.remove(os.path.join(r.path, "README.md"))
+                    r.write("README.md/deep/s.md", "mine\n")
+                    if stage:
+                        r.git("add", "-A", "--", "README.md")
+                    if note:
+                        r.write("later.md", "later\n")
+                        r.git("add", "-N", "later.md")
+                    got = gate(env, "--started", s)
+                    each = {"stash": [c for c in got.get("remedy") or [] if " stash " in c], "commit": [c for c in got.get("remedy") or [] if " add -f " in c or " commit " in c]}
+                    each["discard"] = [c for c in got.get("remedy") or [] if c not in each["stash"] + each["commit"]]
+                    kinds[way] = bool(each[way])
+                    done = [subprocess.run(["bash", "-c", c], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=dict(os.environ, SPECS_PATH=r.path)) for c in each[way]]
+                    left = r.git("status", "--porcelain", "--", "README.md")
+                    say("rr_ways: %s, %s: works, and nothing of it is in the way then" % (name, way), (got.get("row") == "C′" and all(d.returncode == 0 for d in done)
+                        and (left == "" or not each[way]), repr((got.get("files"), got.get("remedy"), [d.stdout for d in done], left))))
+                say("rr_ways: %s: which ways stand there" % name, (kinds == {"commit": True, "discard": True, "stash": not note}, repr(kinds)))
+
+        case("rr_ways", ways)
+
+        # rr_ways_more: the same with a file in a folder's place, staged or not, a staged deletion, a rename, and a file staged where the patterns of a
+        # sparse checkout leave it out; and a staged file gone from the disk, whose line stands ahead of what would take it out of the index
+        def ways_more():
+            def a_file(r, staged):
+                shutil.rmtree(os.path.join(r.path, "d"))
+                r.write("d", "mine\n")
+                if staged:
+                    r.git("add", "-A")
+
+            def staged_out(r):
+                r.git("sparse-checkout", "set", "--no-cone", "/*", "!/d/")
+                r.write("d/a.md", "mine\n")
+                r.git("add", "--sparse", "d/a.md")
+
+            def gone(r):
+                os.remove(os.path.join(r.path, "one.md"))
+                r.write("one.md/s.md", "mine\n")
+                r.git("add", "-A")
+                shutil.rmtree(os.path.join(r.path, "one.md"))
+            for name, make, stash in (("a file", lambda r: a_file(r, False), True), ("a staged file", lambda r: a_file(r, True), True), ("a removal", lambda r: r.git("rm", "-q", "one.md"), False),
+                                      ("a rename", lambda r: r.git("mv", "one.md", "two.md"), False), ("staged out", staged_out, False), ("gone", gone, None)):
+                kinds = {}
+                for way in ("commit", "stash", "discard"):
+                    r, env, s = c_world("more-%s-%s" % (name.replace(" ", "-"), way))
+                    o = clone(r, "rr-more-o-%s-%s" % (name.replace(" ", "-"), way))
+                    for w, what in ((r, "ours\n"), (o, "a teammate's\n")):
+                        for at in ("d/a.md", "d/b.md", "one.md"):
+                            w.write(at, what)
+                        w.commit_all("NOISSUE files")
+                    o.git("push", "-q", "origin", "main")
+                    r.git("fetch", "-q", "origin")
+                    make(r)
+                    got = gate(env, "--started", s)
+                    ahead = [c for c in got.get("remedy") or [] if " checkout-index " in c]
+                    rest = [c for c in got.get("remedy") or [] if c not in ahead]
+                    each = {"stash": [c for c in rest if " stash " in c], "commit": [c for c in rest if " add -f " in c or " commit " in c]}
+                    each["discard"] = [c for c in rest if c not in each["stash"] + each["commit"]]
+                    kinds[way] = bool(each[way])
+                    done = [subprocess.run(["bash", "-c", c], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=dict(os.environ, SPECS_PATH=r.path)) for c in ahead + each[way]]
+                    kept = not ahead or r.git("show", "stash@{0}^2:one.md/s.md", check=False) == "mine"
+                    then = gate(env, "--started", s)
+                    say("rr_ways_more: %s, %s: works, and the stop is another then" % (name, way), (got.get("row") == "C′" and all(d.returncode == 0 for d in done) and kept
+                        and (got["remedy"][:len(ahead)] == ahead) and (then.get("row") != "C′" or not each[way]), repr((got.get("files"), got.get("remedy"), [d.stdout for d in done], then.get("files")))))
+                say("rr_ways_more: %s: which ways stand there" % name, (kinds["commit"] and kinds["discard"] and kinds["stash"] == stash or stash is None, repr(kinds)))
+
+        case("rr_ways_more", ways_more)
+
         # rr_passes_behind: the gated file is origin's here already, and the repair's pull is refused all the same: the
         # re-test passes, and the return says that main stays behind
         def passes_behind():
@@ -23911,6 +24037,11 @@ exec '%s' "$@"
                 body = fh.read()
             say("bc_ignored_stop: an ignored .env the merge would overwrite: its move out opens the form, first in remedy",
                 (ok and no_commit(got) and body == "secret=1\n", why or repr((body, got))))
+            r.git("sparse-checkout", "set", "--no-cone", "/*")
+            sparse = bc(env, "--started", s, "--prefix", "spec")
+            r.git("sparse-checkout", "disable")
+            say("bc_ignored_stop: the same in a sparse checkout, where git writes over any file it does not track: no line more",
+                (sparse.get("print") == got.get("print") and sparse.get("remedy") == got.get("remedy"), repr(sparse)))
             kept = os.path.join(tmp, "bc-kept")
             os.makedirs(kept)
             done = subprocess.run(["sh", "-c", (got.get("remedy") or ["false"])[0]], stdout=subprocess.PIPE,
@@ -37761,7 +37892,8 @@ exit 3
             os.remove(shut)
             r.write(RES + "/20261203T100000Z-dddddddd.md", pointer("2026-12-03T10:00:00Z", items=["y" * 70000]))
             got = fin(r, env, {"cost": COSTS, "resume": dict(OWN, read=call(r, env, "look", {"folder": PRD_DIR, "level": "prd", "all": True})["read"])})
-            check(got["print"][0] == "session cost: entry in " + COST and "too long to write again" in got["print"][1] and [f["part"] for f in got["failed"]] == ["resume"] and got["path"] is None,
+            said = (got.get("print") or []) + ["", ""]
+            check(said[0] == "session cost: entry in " + COST and "too long to write again" in said[1] and [f["part"] for f in got.get("failed") or []] == ["resume"] and got.get("path") is None,
                   "tn_marks: an item that no line can hold fails the pointer alone, and closes none (%r)" % got)
 
         def two_sessions():
@@ -37775,7 +37907,15 @@ exit 3
                   "tn_two: each of two sessions that read a pointer carries what it held, whichever is first (%r, %r)" % (carried(r, first), carried(r, second)))
 
         def placed():
-            """The folder as address.py gives it, a BRD's among them, and the one a key names where the run holds none."""
+            """The folder as address.py gives it, a BRD's among them, and the one a key names where the run holds none; and each file by its
+            path from the specs repository's top, where SPECS_PATH leads through a link too."""
+            r, env = fworld("tn-linked")
+            there = os.path.join(tmp, "tn-linked-by")
+            os.symlink(r.path, there)
+            linked, dirs = types.SimpleNamespace(path=there), {"key": "A-1", "folder": os.path.join(there, PRD_DIR), "level": "prd"}
+            done = fin(linked, dict(env, SPECS_PATH=there), dict(dirs, feedback=FB, followups={"items": [{"line": "Do it"}]}, cost=COSTS, resume=OWN))
+            check(done["print"] == ["session feedback: 1 logged — " + PRD_DIR + "/dev-workflows/A-1-feedback.md", "1 follow-up(s) written to %s/follow-ups.md" % PRD_DIR, "session cost: entry in " + COST]
+                  and done["report"] == [] and done["path"] and r.git("status", "--porcelain", "--untracked-files=all").count("dev-workflows/") == 3, "tn_linked: (%r)" % done)
             r, env = fworld("tn-placed")
             r.write("specifications/BRD-B-1-y/brd/brd-inventory.md", "---\nkind: brd\nkey: B-1\n---\n")
             r.commit_all("B-1 A BRD")
@@ -37783,7 +37923,7 @@ exit 3
             told = {"key": "B-1", "folder": got.get("path"), "level": got.get("level")}
             seen, done = call(r, env, "look", {k: told[k] for k in ("folder", "level")}), fin(r, env, dict(told, feedback=FB, resume=OWN))
             check(got.get("level") == "container" and seen["_rc"] == 0 and done["print"] == ["session feedback: 1 logged — specifications/BRD-B-1-y/dev-workflows/B-1-feedback.md"]
-                  and (done["path"] or "").startswith(os.path.join(os.path.realpath(r.path), "specifications/BRD-B-1-y/dev-workflows/resume/")),
+                  and os.path.realpath(done["path"] or "").startswith(os.path.join(os.path.realpath(r.path), "specifications/BRD-B-1-y/dev-workflows/resume/")),
                   "tn_placed: the level address.py gives a BRD's folder (%r, %r, %r)" % (got, seen, done))
             for key, file in (("A-1-01", PRD_DIR + "/dev-workflows/A-1-01-feedback.md"), ("Z-9", "dev-workflows-feedback/Z-9.md")):
                 got = fin(r, env, {"key": key, "folder": None, "level": None, "feedback": FB})
@@ -42286,6 +42426,202 @@ exit 3
                 was, got = head(r), MOVES[how](r)
                 check(stands_at(r, "kept/new") == stands_at(r, "kept/i.log") == "mine\n" and got.returncode != 0 and head(r) == was
                       and ("in a sparse checkout git writes over it" in said(got)) == sparse, "own_sparse: %s, %r (%d, %r)" % (how, sparse, got.returncode, said(got)))
+        # own_named_sparse: what a printed command would write over there has a line, whose own command keeps it, and none where git refuses
+        for how, command in dict(say, merge='git -C "%s" merge refs/heads/next', pull='git -C "%s" pull --no-rebase origin refs/heads/upstream').items():
+            for sparse in (True, False):
+                r = world({"kept/new": "file", "kept/i.log": "file", "q": "file"}, name="own sparse %s %s" % (how, sparse))
+                if how in ("merge", "pull"):
+                    r.write("ours", "x\n")
+                    r.commit_all("ours, so that the merge makes a commit")
+                r.git("push", "-q", "origin", "next:upstream")
+                r.git("fetch", "-q", "origin")
+                r.write(".git/info/exclude", "*.log\n")
+                if sparse:
+                    r.git("sparse-checkout", "set", "--no-cone", "/*")
+                mine = {"kept/new": "mine\n", "kept/i.log": "mine too\n", "q/x": "in a folder\n"}
+                for at, what in mine.items():
+                    r.write(at, what)
+                got = printed_by(r, command.replace("%s", r.path))
+                want = [fix("rom.own.sparse", r, at) for at in ("kept/i.log", "kept/new", "q")] if sparse else []
+                there = {}
+                for line in got if got == want else []:
+                    done = subprocess.run(["bash", "-c", commands(line)[0]], stdout=subprocess.PIPE, stderr=subprocess.PIPE).stdout.decode()
+                    where = done.strip().replace("kept in ", "")
+                    there.update((os.path.relpath(os.path.join(at, f), where), open(os.path.join(at, f), encoding="utf-8").read()) for at, _, fs in os.walk(where) for f in fs)
+                again = printed_by(r, command.replace("%s", r.path))
+                moved = subprocess.run(["bash", "-c", command.replace("%s", r.path)], stdout=subprocess.PIPE, stderr=subprocess.PIPE) if sparse else None
+                check(got == want and again == [] and (not sparse or moved.returncode == 0 and stands_at(r, "kept/new") not in (None, "mine\n")
+                      and there == {os.path.basename(k) if k != "q/x" else k: v for k, v in mine.items()}), "own_named_sparse: %s, %r (%r, %r, %r)" % (how, sparse, got, again, there))
+        r = world({"kept/new": "file"}, name="own sparse below")
+        r.write("below/x", "x\n")
+        r.commit_all("below")
+        r.git("sparse-checkout", "set", "--no-cone", "/*")
+        r.write("kept/new", "mine\n")
+        got = printed_by(types.SimpleNamespace(path=os.path.join(r.path, "below")), 'git -C "%s/below" switch next' % r.path)
+        check([x.replace("'%s'" % r.path, '"%s"' % r.path) for x in got] == [fix("rom.own.sparse", r, "kept/new")], "own_named_sparse: from a folder of the checkout (%r)" % got)
+        got = printed_by(r, 'git -C "%s" switch next\n%s' % (r.path, commands(fix("rom.own.sparse", r, "kept/new"))[0]))
+        check(got == [], "own_named_sparse: a line whose command the call prints already (%r)" % got)
+        # own_named_chain: a merge behind a switch goes on from where that ends, whatever HEAD holds of it already
+        r = world({"kept/new": "file"}, name="own chained")
+        r.git("switch", "-q", "next")
+        r.git("rm", "-q", "kept/new")
+        r.commit_all("dropped again")
+        r.git("sparse-checkout", "set", "--no-cone", "/*")
+        r.write("kept/new", "mine\n")
+        got = [printed_by(r, x.replace("%s", r.path)) for x in ('git -C "%s" switch main && git -C "%s" merge next~1', 'git -C "%s" merge next~1')]
+        check(got == [[fix("rom.own.sparse", r, "kept/new")], []], "own_named_chain: (%r)" % got)
+        got = [sorted(sb.taken_by(r.path, "next~1", "merge", r.git("rev-parse", start))) for start in ("main", "next")]
+        check(got == [["kept/new"], []], "own_named_held: a merge of what the switch's end holds brings nothing (%r)" % got)
+        # own_staged: what is staged where the other commit has a file for its folder, or none for the file HEAD has there, stays, whichever move;
+        # and what is staged beside it stops none
+        def staged_world(puts, at, had=None, name=None):
+            r = world(puts, name=name)
+            if had:  # HEAD holds a file where a folder is staged
+                r.write(had, "a file\n")
+                r.commit_all("a file")
+                r.git("update-ref", "refs/heads/next", r.git("commit-tree", "next^{tree}", "-p", "HEAD", "-m", "next"))
+                r.git("push", "-q", "-f", "origin", "next:main")
+                os.remove(os.path.join(r.path, had))
+            r.write(at, "mine\n")
+            r.git("add", "-A", "--", at, *([had] if had else []))
+            return r
+        for how in MOVES:
+            for puts, at, had in (({"n": "file"}, "n/s.md", None), ({"q": "file"}, "n/deep/s.md", "n"), ({"n": "file"}, "m/s.md", None)):
+                r = staged_world(puts, at, had)
+                was, got = head(r), MOVES[how](r)
+                stood = stands_at(r, at) == "mine\n" and r.git("ls-files", "--", at) == at
+                check(stood and (got.returncode == 0 if at == "m/s.md" else got.returncode != 0 and head(r) == was and "changes what lies at n, and git would remove what is staged "
+                      "there" in said(got)), "own_staged: %s, %s (%d, %r)" % (how, at, got.returncode, said(got)))
+        # own_staged_gone: and so does a file that is staged alone, the disk having no copy of it, where the other commit needs a folder in its place;
+        # and one that is staged on a branch with no commit yet
+        for how in MOVES:
+            r = staged_world({"n/x": "file"}, "n")
+            os.remove(os.path.join(r.path, "n"))
+            was, got = head(r), MOVES[how](r)
+            check(got.returncode != 0 and head(r) == was and r.git("show", ":n") == "mine", "own_staged_gone: %s (%d, %r)" % (how, got.returncode, said(got)))
+        r = staged_world({"n": "file"}, "n/s.md")
+        r.git("symbolic-ref", "HEAD", "refs/heads/unborn")
+        r.git("rm", "-q", "-r", "-f", "--cached", ".")
+        r.git("add", "n/s.md")
+        got = MOVES["switch"](r)
+        check(got.returncode != 0 and stands_at(r, "n/s.md") == "mine\n" and "what is staged there" in said(got), "own_staged_unborn: (%d, %r)" % (got.returncode, said(got)))
+        # own_staged_back: a read-tree that takes a move back to HEAD's commit, all of the other commit staged, a file in a folder's place too, is made
+        for first, then in ((("n/a.md",), "n"), (("n",), "n/a.md")):
+            r = new_repo(base, "staged back %d" % len(then))
+            r.write(first[0], "one\n")
+            r.commit_all("one")
+            r.git("switch", "-q", "-c", "next")
+            r.git("rm", "-q", first[0])
+            r.write(then, "two\n")
+            r.commit_all("two")
+            r.git("switch", "-q", "main")
+            got = [sb.git(r.path, "read-tree", "-m", "-u", *way, check=False) for way in (("main", "next"), ("next", "main"))]
+            check([x.returncode for x in got] == [0, 0] and stands_at(r, first[0]) == "one\n" and r.git("status", "--porcelain") == "", "own_staged_back: %s (%r)" % (then, [said(x) for x in got]))
+        # own_staged_unlisted: in a clone that lacks the folders of the commit it goes to, git fetches them for the look, or the move is not made
+        for gone, at in ((False, "n/s.md"), (True, "n/s.md"), (False, "m/s.md"), (True, None)):
+            r = world({"n": "file"})
+            there = os.path.join(base, "unlisted-%s-%s" % (gone, (at or "none").replace("/", "-")))
+            subprocess.run(["git", "--git-dir", r.bare, "config", "uploadpack.allowFilter", "true"], check=True)
+            subprocess.run(["git", "--git-dir", r.bare, "update-ref", "refs/heads/old", "refs/heads/main~1"], check=True)
+            subprocess.run(["git", "clone", "-q", "--filter=tree:0", "-b", "old", "file://" + r.bare, there], check=True, stderr=subprocess.DEVNULL)
+            o = Repo(there)
+            if at:
+                o.write(at, "mine\n")
+                o.git("add", at)
+            if gone:
+                o.git("remote", "set-url", "origin", os.path.join(base, "nowhere.git"))
+            got = sb.git(there, "switch", "--no-track", "-c", "main", "refs/remotes/origin/main", check=False)
+            want = "where something is staged here, which git would remove without a word, cannot be read" if gone else "changes what lies at n, and git would remove what is staged"
+            check((not at or stands_at(o, at) == "mine\n") and (got.returncode == 1 and want in said(got) if at == "n/s.md" else " is staged" not in said(got) and (got.returncode == 0 or gone)),
+                  "own_staged_unlisted: %r, %s (%d, %r)" % (gone, at, got.returncode, said(got)))
+        # own_named_staged: a printed command gets the line with the stash, which brings all of it back; where git can make none, the one for a hand
+        r = staged_world({"n": "file"}, "n/s.md", name="own staged")
+        r.write("n/s.md", "mine, and changed since\n")
+        r.git("add", "n/s.md")
+        command = 'git -C "%s" switch next' % r.path
+        got = printed_by(r, command)
+        ok = got == [fix("rom.own.staged", r, "n", **{"<path>": ["n", "n"]})]
+        done = subprocess.run(["bash", "-c", "%s && %s && git -C '%s' switch -q main && git -C '%s' stash pop -q" % (commands(got[0])[0] if ok else "false", command, r.path, r.path)],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        check(ok and done.returncode == 0 and stands_at(r, "n/s.md") == "mine, and changed since\n", "own_named_staged: (%r, %r)" % (got, done.stderr))
+        r = staged_world({"n": "file"}, "n/s.md", name="own staged by hand")
+        r.write("later.md", "later\n")
+        r.git("add", "-N", "later.md")
+        got = printed_by(r, 'git -C "%s" switch next' % r.path)
+        check(got == [fix("rom.own.staged.hand", r, "n", **{"<path>": "n"})], "own_named_staged: where git makes no stash (%r)" % got)
+        # own_named_gone: the line for a staged file the disk has no copy of, whose command writes it first; and what a printed reset --keep takes,
+        # a staged text that the disk has no longer
+        for name, at, puts, disk, move in (("moved", "n", {"n/x": "file"}, None, "switch next"), ("reset", "k", {"q": "file"}, None, "reset --keep next"),
+                                           ("reset other", "k", {"q": "file"}, "since\n", "reset --keep next")):
+            r = staged_world(puts, at, name="own gone %s" % name)
+            os.remove(os.path.join(r.path, at))
+            if disk:
+                r.write(at, disk)
+            command = 'git -C "%s" %s' % (r.path, move)
+            got = printed_by(r, command)
+            want = fix("rom.own.staged", r, at, **{"<path>": [at, at]}) if disk else fix("rom.own.staged.gone", r, at, **{"<path>": [at, lines.AsIs(at), at]})
+            done = subprocess.run(["bash", "-c", "%s && %s" % (commands(got[0])[0] if got == [want] else "false", command)], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            check(got == [want] and done.returncode == 0 and r.git("show", "stash@{0}^2:" + at) == "mine", "own_named_gone: %s (%r, %r)" % (name, got, done.stderr))
+        r = staged_world({"q": "file"}, "k", name="own kept by reset")
+        got = [printed_by(r, 'git -C "%s" reset --keep next' % r.path)]
+        r = staged_world({"n": "file"}, "n/s.md", name="own rebase")
+        r.git("push", "-q", "origin", "next:upstream")
+        r.git("fetch", "-q", "origin")
+        got.append(printed_by(r, 'git -C "%s" pull --rebase origin refs/heads/upstream' % r.path))
+        check(got == [[], []], "own_named_gone: a line where a reset keeps it on the disk, or git refuses the rebase (%r)" % got)
+        # own_named_either: words between a switch and a merge can open another way out, which starts at HEAD: both starts count
+        r = staged_world({"n": "file"}, "n/s.md", name="own either")
+        r.git("update-ref", "HEAD", r.git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "ahead"))
+        texts = ['git -C "%s" switch other\n', 'or bring it in here\n', 'git -C "%s" merge refs/heads/next']
+        r.git("update-ref", "refs/heads/next", r.git("commit-tree", "next^{tree}", "-p", "HEAD", "-m", "next"))
+        r.git("update-ref", "refs/heads/other", r.git("commit-tree", "HEAD^{tree}", "-p", "HEAD~1", "-m", "apart"))
+        got = [len(printed_by(r, "".join(x).replace("%s", r.path))) for x in (texts, texts[2:], texts[::2])]
+        check(got == [1, 1, 0], "own_named_either: (%r)" % got)
+        # own_named_pop: what the line says brings it back does, the staged text and the one on the disk each in its place, after a reset too
+        for tid in ("rom.own.staged", "rom.own.staged.gone"):
+            check("git stash pop --index brings it back" in lines.PH_T[tid], "own_named_pop: %s" % tid)
+        r = staged_world({"q": "file"}, "k", name="own pop")
+        r.write("k", "since\n")
+        got = printed_by(r, 'git -C "%s" reset --keep next' % r.path)
+        done = subprocess.run(["bash", "-c", "%s && git -C '%s' reset -q --keep next && git -C '%s' stash pop -q --index" % (commands(got[0])[0] if got else "false", r.path, r.path)],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        check(done.returncode == 0 and r.git("show", ":k") == "mine" and stands_at(r, "k") == "since\n", "own_named_pop: (%r, %r)" % (got, done.stderr))
+        # own_named_barred: a file stands above a staged one that is gone from the disk: it cannot be written there, so nothing says it can
+        r = staged_world({"n": "file"}, "n/s.md", name="own barred")
+        shutil.rmtree(os.path.join(r.path, "n"))
+        r.write("n", "in its place\n")
+        ctx = types.SimpleNamespace(lines=lines, sb=sb, values={}, read_only=False, root=r.path)
+        got = _load_module("specs_git_handoff")._own_line(ctx, "n/s.md", sb.Own("n/s.md", False, sb.git_read.STAGED))
+        check(got.tids == ("rom.own.staged.hand",), "own_named_barred: (%r)" % (got,))
+        # own_named_refused: where git refuses a merge that makes a commit it puts back what HEAD holds, over what stands there; a fast-forward none
+        r = world({"q": "file"}, name="own refused")
+        r.write("doc", "a file\n")
+        r.commit_all("ours")
+        os.remove(os.path.join(r.path, "doc"))
+        r.write("doc/mine.md", "mine\n")
+        got = [printed_by(r, x % r.path) for x in ('git -C "%s" merge refs/heads/next', 'git -C "%s" merge --ff-only refs/heads/next', 'git -C "%s" switch next')]
+        pick = lines.placeholder("rom.own.refused", "<which git")
+        check(got == [[fix("rom.own.refused", r, "doc", **{pick: 0})], [], []], "own_named_refused: (%r)" % got)
+        r.git("branch", "-q", "ours")
+        r.git("symbolic-ref", "HEAD", "refs/heads/next")
+        got = [printed_by(r, x.replace("%s", r.path)) for x in ('git -C "%s" switch ours\ngit -C "%s" merge refs/heads/next', 'git -C "%s" switch ours\ngit -C "%s" merge --ff-only refs/heads/next')]
+        check([x[:1] for x in got] == [[fix("rom.own.refused", r, "doc", **{pick: 0})], []], "own_named_refused: behind a switch to the branch that holds it (%r)" % got)
+        r.git("symbolic-ref", "HEAD", "refs/heads/ours")
+        got = printed_by(r, ('git -C "%s" switch ours\ngit -C "%s" merge refs/heads/next').replace("%s", r.path))
+        check(got == [fix("rom.own.refused", r, "doc", **{pick: 0})], "own_named_refused: behind a switch to where HEAD is already (%r)" % got)
+        new_repo(r.path, "doc/r")
+        got = printed_by(r, 'git -C "%s" merge refs/heads/next' % r.path)
+        check(len(got) == 1, "own_named_refused: one line for a folder and what it holds (%r)" % got)
+        r = world({"q": "file"}, name="own refused sparse")
+        r.write("out/a.md", "a\n")
+        r.commit_all("ours")
+        r.git("sparse-checkout", "set", "--no-cone", "/*", "!/out/")
+        r.write("out/a.md", "mine\n")
+        r.git("update-index", "--no-skip-worktree", "out/a.md")
+        r.write("new.md", "new\n")
+        r.git("add", "new.md")
+        got = printed_by(r, 'git -C "%s" merge refs/heads/next' % r.path)
+        check(got == [fix("rom.own.refused", r, "out/a.md", **{pick: 1})], "own_named_refused: a changed file the patterns leave out (%r)" % got)
         # own_tracked: a folder whose files the checkout tracks, and that is a repository too, is moved as any other
         r = new_repo(base, "own tracked")
         r.write("doc/a.md", "one\n")
@@ -42359,7 +42695,7 @@ exit 3
                 want = "whether origin/main puts a file where one stands that git does not track, which it writes over in a sparse checkout, cannot be read: " if gone else "origin/main puts a file where q stands"
                 check(stays and got.returncode == 1 and head(o) == was and want in said(got), "own_treeless_sparse: %r, %r (%d, %r)" % (mine, gone, got.returncode, said(got)))
             else:
-                check(stays and (got.returncode == 0) == (not gone) and "in a sparse checkout" not in said(got), "own_treeless_sparse: %r, %r (%d, %r)" % (mine, gone, got.returncode, said(got)))
+                check(stays and (got.returncode == 0) == (not gone) and not any(x in said(got) for x in ("in a sparse checkout", "is staged here")), "own_treeless_sparse: %r, %r (%d, %r)" % (mine, gone, got.returncode, said(got)))
 
         # case_*: on a disk that takes two cases of a letter for one, what stands in a move's way counts under the name the disk
         # finds it by, and is named as it stands; a file git tracks under that name is in no way

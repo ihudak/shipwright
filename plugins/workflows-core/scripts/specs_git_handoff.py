@@ -385,16 +385,17 @@ def _moves_to(host, root, default, ref, remote):
 def _blocking(host, root, default, ref, remote, mode, path):
     """§3.3 row C′'s dirt: the paths dirty here that the switch to <default> or the pull --ff-only after it changes, those git
     refuses to carry, or to overwrite -- a change to a tracked one against HEAD, staged or not; an untracked one; and one an
-    ignore rule hides, save the gated <path>, which the rows read for themselves -- and an untracked or hidden one that
-    stands where the move needs a folder, or in one where it needs a file; and what a repository of its own holds that one of
-    them would take away (git-read.py's own_lost). In session-branch mode not the session files,
+    ignore rule hides, save the gated <path>, which the rows read for themselves -- and any of these that
+    stands where the move needs a folder, or in one where it needs a file, since git removes a staged one there without a word;
+    and what a repository of its own holds that one of them would take away (git-read.py's own_lost). In session-branch mode not the session files,
     which the repair lifts, save the hidden ones. A path a filter driver applies to that no read could tell was changed is not counted, unless what is staged
     there differs from HEAD: git, which runs the filter, refuses a changed one. Read from SPECS_PATH (--relative), sorted."""
     changed, unread = _changed(host, root, "HEAD", [], relative=True)
     staged = _names(host, root, "diff", "--cached", "--name-only", "-z", "--relative", "--no-renames", "HEAD") if unread else set()
     # an unread path may be unchanged: left out, since git's switch or pull, which runs the filter, refuses a changed
     # one and that refusal is reported
-    dirty = set(changed) - (set(unread) - staged)
+    new = _names(host, root, "diff", "--cached", "--name-only", "-z", "--relative", "--no-renames", "--diff-filter=A", "HEAD")
+    dirty = set(changed) - (set(unread) - staged) | _off_disk(root, new)
     moves, ends = _moves_to(host, root, default, ref, remote)
     at, rest = _met(host, root, sorted(moves), "--exclude-standard")
     way = rest.union(at)
@@ -403,12 +404,39 @@ def _blocking(host, root, default, ref, remote, mode, path):
     at, rest = _met(host, root, sorted(moves), "--ignored", "--exclude-standard")  # no lift takes one
     way |= rest.union(at) - {path}
     aside = {p for p in way if p.endswith("/") and _keeps(host, root, p[:-1], ends)}
+    way |= {p for p in dirty if any(p[:i] in moves for i, c in enumerate(p) if c == "/")} | dirty & {m[:i] for m in moves for i, c in enumerate(m) if c == "/"}
     if dirty & moves:  # a submodule that only stands at another commit stops no switch and no pull, which leave it as it is
         links = {e.partition("\t")[2] for e in host.sb.nul_list(host.sb.git(root, "ls-files", "-s", "-z")) if e.startswith("160000 ")}
         links -= _names(host, root, "diff", "--cached", "--name-only", "-z", "--relative", "--no-renames", "HEAD") if links else set()
         aside |= {p for p in dirty & moves & links if _keeps(host, root, p, ends)}
     own = {p for p in host.sb.own_lost(root, sorted(moves), ends) if p + "/" not in way}
     return sorted((dirty & moves | way) - aside | own)
+
+
+def _off_disk(root, new):
+    """Those of <new>, files staged that HEAD lacks, of which the disk has no copy: the index alone holds them."""
+    return {p for p in new if not os.path.lexists(os.path.join(root, p))}
+
+
+def _left_out(ctx, files):
+    """Those of <files> that the patterns of this checkout leave out, where it is a sparse one; all where git does not tell."""
+    read = ctx.sb.git_read
+    if not files or not ctx.sb._from_git_read(ctx.root, read.is_sparse):
+        return set()
+    prefix = ctx.sb.text(ctx.sb.git(ctx.root, "rev-parse", "--show-prefix"))
+    let_in = ctx.sb._from_git_read(ctx.root, read._let_in, [prefix + f.rstrip("/") for f in files], None) or set()
+    return {f for f in files if prefix + f.rstrip("/") not in let_in}
+
+
+def _stash_takes(ctx, files):
+    """Whether git stash push -a takes <files>, as C′ prints it: not on a branch with no commit yet, nor beside an entry in conflict or
+    of a git add -N, and in a sparse checkout only what its patterns let in, which a git before 2.41 does not tell."""
+    read = ctx.sb.git_read
+    if ctx.sb._from_git_read(ctx.root, read._stash_takes):
+        return True
+    if not ctx.sb._from_git_read(ctx.root, read.is_sparse) or ctx.sb.git(ctx.root, "diff-files", "--name-only", "--diff-filter=AU").stdout.strip():
+        return False
+    return not _left_out(ctx, files)
 
 
 def _misrooted(host, root, rec, notice):
@@ -1390,8 +1418,23 @@ def _keep_out(ctx, path, rule, tree=None):
 def _own_line(ctx, path, own, tree=None):
     """The line for <path>, which git-read.py's own_lost says a move takes away without a word, as <own> has it, in the
     checkout at <tree> -- SPECS_PATH's where None --: rom.own for a repository of its own, whose folder git removes, rom.own.in
-    for a path inside one, rom.own.instead for a file in a submodule's place. It keeps all of it: the command moves it out, and
+    for a path inside one, rom.own.instead for a file in a submodule's place, rom.own.sparse for what git does not track in a
+    sparse checkout, rom.own.refused for what git takes where it refuses a merge, and rom.own.staged for what is staged, .gone
+    where the disk has no copy of it, which a stash asks for, and .hand where git can put it into no stash. It keeps all of it: the command moves it out, or into a stash, and
     leaves a folder where a submodule stood, so that git status shows nothing of it."""
+    read = ctx.sb.git_read
+    if own.holds == read.STAGED:
+        at, names = tree or ctx.root, path.split("/")
+        gone = not os.path.lexists(os.path.join(at, path))
+        barred = gone and any(os.path.lexists(p) and not os.path.isdir(p) for p in (os.path.join(at, *names[:n]) for n in range(1, len(names))))
+        way = None if barred else read.told(ctx.sb._inert(at), path, own, "HEAD")[1]  # a file above it: it cannot be written to the disk
+        tid = "rom.own.staged.hand" if not way else "rom.own.staged.gone" if gone else "rom.own.staged"
+        return _say(ctx, tid, {"<path>": path}, (tid + ".stash",) if way else (), tree)
+    if own.holds in (read.PUT_BACK, read.LEFT_OUT):
+        pick = {ctx.lines.placeholder("rom.own.refused", "<which git"): int(own.holds == read.LEFT_OUT)}
+        return _say(ctx, "rom.own.refused", dict(pick, **{"<path>": path}), ("rom.hidden.move",), tree)
+    if own.holds == read.SPARSE:
+        return _say(ctx, "rom.own.sparse", {"<path>": path}, ("rom.hidden.move",), tree)
     if own.holds == ctx.sb.INSTEAD:
         return _say(ctx, "rom.own.instead", {"<path>": path}, ("rom.own.move",), tree)
     tid = "rom.own.in" if own.holds is None else "rom.own"
@@ -1703,10 +1746,17 @@ def _form_cprime(ctx, files):
     untracked one) -- over <files> less those an ignore rule hides, the gated path aside, and less a tracked file in whose
     place a folder with one of those stands: the first two ways put what they hold into a git object, and the third can
     delete it, so each hidden one takes _keep_out's line alone, after them. Less, too, what a repository of its own holds,
-    none of which the three ways reach: _own_line's for each, last."""
+    none of which the three ways reach, and a file staged that the disk has no copy of, at which each of the three fails:
+    _own_line's for each, that file's first, since a way that names what stands in its place takes it out of the index, and the others last.
+    A tracked file whose place a folder with others of <files> has taken comes back with a discard alone, which takes those out by
+    itself, and a commit of them takes it along. No add names a file whose deletion is staged, nor one that is staged where the
+    patterns of a sparse checkout leave it out: git refuses it there. And there is no second way where git can make no such stash
+    (_stash_takes), as of a staged deletion with nothing in its place."""
     host, root, ref = ctx.host, ctx.root, ctx.ref
     moves, ends = _moves_to(host, root, ctx.default, ref, ctx.remote)
     own = {p: x for p, x in ctx.sb.own_lost(root, sorted(moves), ends).items() if p in files}
+    new = _names(host, root, "diff", "--cached", "--name-only", "-z", "--relative", "--no-renames", "--diff-filter=A", "HEAD")
+    own.update((p, ctx.sb.Own(p, False, ctx.sb.git_read.STAGED)) for p in _off_disk(root, new & set(files)))
     files = [f for f in files if f not in own]
     untracked = set(ctx.sb.nul_list(ctx.sb.git(root, "ls-files", "--others", "-z", "--",
                                                *[_spec(f) for f in files])))
@@ -1716,18 +1766,30 @@ def _form_cprime(ctx, files):
             same.append(f)
             fix.append(_say(ctx, "rom.stop.default-copy", {"<path>": f}, ("rom.stop.rm-copy",)))
     hidden = _whole(host, root, ignored(host, root, [f for f in files if f in untracked and f != ctx.path]), set(files))
-    apart = [_keep_out(ctx, f, rule) for f, rule in hidden.items() if f not in same] + [_own_line(ctx, p, x) for p, x in own.items()]
+    staged = [p for p, x in own.items() if x.holds == ctx.sb.git_read.STAGED]
+    fix = [_own_line(ctx, p, own[p]) for p in staged] + fix
+    apart = [_keep_out(ctx, f, rule) for f, rule in hidden.items() if f not in same] + [_own_line(ctx, p, x) for p, x in own.items() if p not in staged]
     files = [f for f in files if not any(h == f or h.startswith(f + "/") or f.startswith(h + "/") for h in hidden)]
     if not files:
         return fix + apart
-    every = {"<file>": files}
-    fix += [_say(ctx, "rom.stop.cprime.commit.say"), _cmd(ctx, "rom.stop.cprime.add", every),
-            _cmd(ctx, "rom.stop.cprime.commit", every), _say(ctx, "rom.stop.cprime.stash.say"),
-            _cmd(ctx, "rom.stop.cprime.stash", every), _say(ctx, "rom.stop.cprime.discard.say")]
-    tracked = [f for f in files if f not in untracked]
-    if tracked:
-        fix.append(_cmd(ctx, "rom.stop.cprime.restore", {"<file>": tracked}))
-    fix += [_cmd(ctx, "rom.stop.rm", {"<file>": [f]}) for f in files if f in untracked]
+    above = {f for f in files if any(g.startswith(f + "/") for g in files)}
+    taken = {f for f in above if os.path.isdir(os.path.join(root, f)) and not os.path.islink(os.path.join(root, f))}  # by a folder that stands there
+    bars, under = above - taken, {f for f in files if any(f.startswith(g + "/") for g in taken)}  # bars: files that stand in a folder's place
+    held = set(files) & set(ctx.sb.nul_list(ctx.sb.git(root, "ls-files", "-z", "--", *[_spec(f) for f in files])))
+    dropped = {f for f in files if f not in held | untracked | taken}  # its deletion is staged
+    out = _left_out(ctx, held)
+    adds = [f for f in files if f not in taken | dropped | out]
+    fix.append(_say(ctx, "rom.stop.cprime.commit.say"))
+    fix += [_cmd(ctx, "rom.stop.cprime.add", {"<file>": adds})] if adds else []
+    fix.append(_cmd(ctx, "rom.stop.cprime.commit", {"<file>": [f for f in files if f not in taken]}))
+    if all(any(f.startswith(g + "/") for g in bars) for f in dropped) and _stash_takes(ctx, files):
+        fix += [_say(ctx, "rom.stop.cprime.stash.say"), _cmd(ctx, "rom.stop.cprime.stash", {"<file>": [f for f in files if f not in dropped]})]
+    fix.append(_say(ctx, "rom.stop.cprime.discard.say"))
+    first = [f for f in files if f in untracked and f in under | bars]  # git restores nothing where one of these stands
+    fix += [_cmd(ctx, "rom.stop.rm", {"<file>": [f]}) for f in first]
+    tracked = [f for f in files if f not in untracked | under]
+    fix += [_cmd(ctx, "rom.stop.cprime.restore", {"<file>": tracked})] if tracked else []
+    fix += [_cmd(ctx, "rom.stop.rm", {"<file>": [f]}) for f in files if f in untracked and f not in first]
     return fix + apart
 
 

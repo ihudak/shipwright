@@ -2160,32 +2160,48 @@ def looked_lines():
 
 
 def own_named(specs, printed):
-    """phase-handoff §4.4's lines on a repository of its own in the way of a move that a command among <printed>, the lines a call
-    prints, has a person make: _own_line's for each that git-read.py's own_lost finds, by every commit a word of the
-    command names here: a switch goes to the branch here, or, where there is none, origin's, and a pull to origin's. The scripts' own moves are refused instead (WouldTake). None
+    """phase-handoff §4.4's lines on what git takes away without a word in a move that a command among <printed>, the lines a call
+    prints, has a person make: a repository of its own, what is staged, and in a sparse checkout a file git does not track.
+    _own_line's for each that git-read.py's taken_by finds, or for a merge that can make a commit its put_back, by every commit a
+    word of the command names here: a switch goes to the branch here, or, where there is none, origin's, and a pull to origin's. A move behind a switch starts at the commit that one ends at (session-branch.py's taken_by), and, where words stand
+    between the two, which can open another way out, from HEAD's too.
+    A line whose command stands among <printed> already is left out. The scripts' own moves are refused instead (WouldTake). None
     where git cannot read them: the call has done its work by then."""
-    lines, found = _load_module("specs_git_lines"), {}
+    lines, found, switched = _load_module("specs_git_lines"), {}, {}
     rows = [row.strip() for row in "\n".join(printed).split("\n")]
-    for call in (part for row in rows if lines.COMMAND.match(row) for part in re.split(r" && | \|\| |; ", row)):
+    calls = []  # None for a row of words
+    for row in filter(None, rows):
+        calls += re.split(r" && | \|\| |; ", row) if lines.COMMAND.match(row) else [None]
+    for call in calls:
+        if call is None:
+            switched = {tree: dict.fromkeys([*starts, None]) for tree, starts in switched.items()}
+            continue
         try:
             words = shlex.split(call)
-            if words[:2] != ["git", "-C"] or not {"switch", "merge", "pull", "reset"} & set(words[3:6]):
+            verb = next((w for w in words[3:6] if w in ("switch", "merge", "pull", "reset")), None)
+            if words[:2] != ["git", "-C"] or verb is None:
                 continue
-            tree, ends = words[2], set()
+            tree, ends = words[2], []
             for word in (w for w in words[4:] if not w.startswith("-")):
                 there = "refs/remotes/origin/" + re.sub("^refs/heads/", "", word)
-                refs = [there] if "pull" in words[3:6] else ["refs/heads/" + word, there, word] if "switch" in words[3:6] else [word]
-                ends |= {next(filter(None, (sb.rev(tree, ref) for ref in refs)), None)} - {None}
-            for end in ends:
-                paths = sb.nul_list(sb.git(tree, "diff", "--name-only", "-z", "--no-renames", "--relative", "HEAD", end))
-                found.update(((tree, p), own) for p, own in sb.own_lost(tree, paths, [end]).items())
+                refs = [there] if verb == "pull" else ["refs/heads/" + word, there, word] if verb == "switch" else [word]
+                ends += filter(None, [next(filter(None, (sb.rev(tree, ref) for ref in refs)), None)])
+            top = sb.git(tree, "rev-parse", "--show-toplevel").stdout.decode("utf-8", "surrogateescape").removesuffix("\n") if ends else tree
+            how = verb if verb in ("switch", "reset") else "ff" if "--ff-only" in words else "rebase" if any(w.startswith("--rebase") for w in words) else "merge"
+            for end in dict.fromkeys(ends):
+                for start in switched.get(tree, [None]):
+                    found.setdefault(tree if sb.same_folder(tree, top) else top, {}).update(sb.taken_by(tree, end, how, start))
+            if verb == "switch" and ends:
+                switched[tree] = [ends[-1] if ends[-1] != sb.rev(tree, "HEAD") else None]
         except (NotRun, OSError, ValueError):
             continue
     handoff = _load_module("specs_git_handoff") if found else None
     out = []
-    for (tree, p), own in sorted(found.items()):
+    for tree, p, own in ((tree, p, own) for tree, lost in sorted(found.items()) for p, own in sorted(sb.git_read._outermost(lost).items())):
         ctx = types.SimpleNamespace(lines=lines, sb=sb, values={}, read_only=False, root=tree)
-        out.append(handoff._own_line(ctx, p, own, None if sb.same_folder(tree, specs) else tree).text)
+        line = handoff._own_line(ctx, p, own, None if sb.same_folder(tree, specs) else tree)
+        if not line.cmds or not set(line.cmds) <= set(rows):
+            out.append(line.text)
     return out
 
 

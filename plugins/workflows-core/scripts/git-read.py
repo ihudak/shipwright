@@ -43,7 +43,7 @@ The module. Nothing runs at import; a script loads it by path (importlib.util.sp
   written_over(read, paths, index=None)  in a sparse checkout, of what such a move writes, {path: Own} for each file here that git does
       not track and would write over or take away without a word, as it does in no other. Raises NotRun.
   all_lost(read, paths, index=None)    the two together, less what lies in a folder that is named itself. Raises NotRun.
-  put_back(read, commit, index=None)   what git takes away where it refuses a merge of the commit that is no fast-forward, {path: Own}:
+  put_back(read, commit, index=None, start=None)  what git takes away where it refuses a merge of the commit that is no fast-forward, {path: Own}:
       for a merge that somebody makes by hand, since a run makes none but with --ff-only. Raises NotRun.
   staged_lost(read, commit, paths)     what is staged that a switch or a fast-forward to the commit takes away, {path: Own}. Raises NotRun.
   taken_by(read, commit, merge=False, timeout=None)  all_lost() of what brings() gives, and staged_lost(). Raises NotRun.
@@ -844,16 +844,18 @@ def _outermost(lost):
     return {p: x for p, x in lost.items() if not any(p[:i] in lost for i, c in enumerate(p) if c == "/")}
 
 
-def put_back(read: Inert, commit: str, index: "Mapping[str, tuple[str, str]] | None" = None, timeout: "float | None" = None) -> "dict[str, Own]":
+def put_back(read: Inert, commit: str, index: "Mapping[str, tuple[str, str]] | None" = None, timeout: "float | None" = None,
+             start: "str | None" = None) -> "dict[str, Own]":
     """What git takes away without a word where it refuses a merge of `commit` that is no fast-forward, from the work tree's top level: {path:
     Own}. Such a merge begins with a stash of its own, and one that is refused, for any file, ends with a reset to HEAD that writes
     over what git does not track (`read-tree --reset -u`, git 2.38 on), in a whole checkout as in a sparse one. The stash brings
     back a file changed in its place, and nothing of a folder that stands where HEAD holds a file, nor a file where it holds a
     folder: each of these counts, whatever the merge changes, since nothing here tells for certain that git will not refuse it.
     In a sparse checkout with anything staged, for which git refuses each such merge, it brings back no changed file that the
-    patterns leave out either: LEFT_OUT. A fast-forward puts nothing back, and neither does a switch."""
+    patterns leave out either: LEFT_OUT. A fast-forward puts nothing back, and neither does a switch. `start` is the commit HEAD names by then,
+    where a switch is made ahead of the merge."""
     top = _top(read, timeout)
-    to, here, paths, out = _named(top, commit, timeout), _commit(top, timeout).strip(), {}, {}
+    to, here, paths, out = _named(top, commit, timeout), _named(top, start, timeout) if start else _commit(top, timeout).strip(), {}, {}
     if not here or _holds(top, to, here, timeout) or _holds(top, here, to, timeout):
         return {}
     for entry in _answer(top, "ls-tree", "-r", "-z", here, timeout=timeout).split("\0"):  # <mode> <type> <id>\t<path>
@@ -2966,6 +2968,12 @@ def _other_cases(lab):
             got = sorted(put_back(inert(lab.path(r), lab.env), "refs/heads/other"))
             if got != want:
                 wrong.append(("a tree made by hand", entries, got))
+        # behind a switch, what HEAD names by then counts, and not what it names here
+        lab.git(r, "branch", "start")
+        lab.git(r, "symbolic-ref", "HEAD", "refs/heads/other")
+        got = [sorted(put_back(inert(lab.path(r), lab.env), "refs/heads/other", start=start)) for start in (None, "refs/heads/start", "refs/heads/other")]
+        if got != [[], ["q"], []]:
+            wrong.append(("behind a switch", got))
         return _problem(not wrong, *wrong)
 
     def what_is_staged_goes_too():

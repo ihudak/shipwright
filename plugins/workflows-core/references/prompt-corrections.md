@@ -61,11 +61,12 @@ Not corrected: <path> is open on <branch>[, pull request <pr>], and this checkou
   /workflows-core:<this command> <the request>
 ```
 
+- **Where the call's `before` is not empty**, in this stop and in the one above, print its lines as they stand ahead of the commands, the command beneath each one with it: git would take away what each names, without a word.
 - **Where `<branch>` is the default branch**, `is on` stands for `is open on`: this clone's own holds what origin's does not yet.
 - **Where `at` is not null**, the document stands at another path on that branch: add ` It is <at> there.` behind `Nothing was edited.`
 - **`<the names>`** keep the run that follows on that branch: the key of the document's folder, and the call's `name` beside it, a folder's whole name, where that is another folder. Write both into the request line where it lacks them.
 - **Where `name` is null**, no folder has the branch's name, and the start would leave it again: print the line up to `Nothing was edited.`, then `No folder of this tree has the name of <branch>, so no run of this command stays on it: make the correction there yourself, and commit and push it.` and the commands alone.
-- **The way there, after `locate`**, whose return holds neither the commands nor the `name`: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/open-copies.py" reach --specs "$SPECS_PATH" --path='<path>' --branch='<branch>'` prints both, `<path>` the file or, for §1's stop, the folder, and `<branch>` a name *A branch's name* lets into a command. On any exit but 0, print the last line on stderr, and the stop with no command.
+- **The way there, after `locate`**, whose return holds neither the commands, nor `before`, nor the `name`: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/open-copies.py" reach --specs "$SPECS_PATH" --path='<path>' --branch='<branch>'` prints them, `<path>` the file or, for §1's stop, the folder, and `<branch>` a name *A branch's name* lets into a command. On any exit but 0, print the last line on stderr, and the stop with no command.
 - **Where `dirty` is true**, add `<path> has uncommitted changes here, which the switch can refuse to carry: keep them or undo them first.`
 
 **An open run stands before either stop's commands**: where §3's *An open run* finds one, its lines take the place of everything after `Nothing was edited.`

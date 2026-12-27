@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.195.1] — 2026-12-27
+
+**In your specs repository a run no longer removes a file you have staged, and a command it prints for you says first what git would take away.** git does both without a word. 1.194.1 named the first and left it open. Update the five plugins together, `workflows-core` 1.195.1, `dev-workflows` 4.94.1, `docs-workflows` 1.74.4, `product-workflows` 3.132.1 and `security-workflows` 0.16.5, then restart Claude Code. The scripts were run, no session was.
+
+### Fixed
+
+- **A switch or a pull of a run in the specs repository is not made where git would remove what is staged there.** That is so where the other branch has a file in the place of your file's folder, or needs a folder in your file's place. The stop that comes first names the file, with the commands that keep it.
+- **A switch, a merge or a pull that a run prints for you comes with a line on each thing git would take away**: what is staged, in a sparse checkout a file git does not track, and, for a merge that git may refuse, what stands where your branch has something else. The line has the command that keeps it, or says to do it by hand where git has none. `/prompt`, `/prompt-brainstorm` and `/prompt-grill-me` do the same for the branch they send you to.
+- **The stop on uncommitted files prints only ways out that work.** The commit failed where a folder of yours stood in the place of a file, and so did the commit's first command and the stash after a `git rm` or a `git mv`, and the stash beside a `git add -N`. What cannot work is left out now.
+- **Where `$SPECS_PATH` leads through a symbolic link**, the lines at the end of a run name the feedback and the cost file by its path in the repository again. Since 1.194.0 they led out of it and back, and a follow-up that was written was shown as kept in the report as well. The files themselves were written in their places.
+
+**Not mended yet:** where git takes two cases of a letter for one, as it does on macOS, it still removes a new file you have staged where the other branch needs a folder of that name.
+
 ## [1.195.0] — 2026-12-27
 
 **A script reads what an agent proposes on threats, and an agent can judge whether one line rules a threat out.** Both are for `/design` and `/create-ard`, whose changelogs say what you will notice. Update `workflows-core` 1.195.0, `dev-workflows` 4.94.0 and `product-workflows` 3.132.0 together, then restart Claude Code. The scripts were run, no session was.

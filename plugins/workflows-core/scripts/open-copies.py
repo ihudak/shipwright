@@ -28,7 +28,7 @@ waiting-versions.py asks the same of the documents a run builds on, and of a fir
 of the branches, its test of what has landed and its classes of names are used here, on the whole text of the document, blank
 lines too. The two say one state in one sentence: change it in both.
 
-reach prints the commands and the name below alone, for a branch known to hold <path>, a file or a folder this checkout lacks.
+reach prints the commands, before and the name below alone, for a branch known to hold <path>, a file or a folder this checkout lacks.
 
 look prints one JSON object:
   state     edit: the copy to edit stands here. behind: origin holds a newer copy of the branch HEAD stands on. elsewhere:
@@ -38,6 +38,8 @@ look prints one JSON object:
   lines     the sentence to show for each branch of also, or of branch and others
   at        on elsewhere, where the document stands on the branch, if not at <path>
   commands  on behind and elsewhere, what brings the open copy into this checkout, in order
+  before    the lines to print ahead of those: what one of them would take away of what stands here without a word, each with the command
+            that keeps it (specs-git.py's own_named)
   name      on elsewhere, the folder whose whole name, typed in the request, keeps the next run on that branch; "" where any
             run stays on it, no plugin having made it; null where no folder there has the branch's name, and no run would
   dirty     whether the file has uncommitted changes here
@@ -422,6 +424,7 @@ def main(argv):
         if len(a.path) > wv.PATH or not a.path.isprintable() or wv.HIDDEN.search(a.path):
             raise NotRun("the document's path is too long, or holds a character nobody sees")
         said = look(a.specs, a.default_ref, a.path, a.gone) if a.cmd == "look" else reach(a.specs, a.path, a.branch)
+        said["before"] = _load("specs-git").own_named(a.specs, said["commands"]) if said["commands"] else []
         print(json.dumps(said, indent=2, ensure_ascii=False))
     except (NotRun, Unread) as e:
         print("open-copies: not run (%s)" % (str(e) or "git could not read a branch"), file=sys.stderr)
@@ -564,6 +567,22 @@ def selftest():
         out = r.look()
         check("the same from the default branch: a switch, and the merge", is_(out, "elsewhere", branch="prd/BOOK-2-1-orders") and len(out["commands"]) == 2, out)
         check("and they lead to the reviewer's copy", is_(r.follow(out), "edit", also=[]), out)
+        # what is staged where the branch has a file for its folder goes with the switch: the line stands ahead, and its command keeps it
+        own = lab()
+        own("switch", "-q", "-c", "prd/BOOK-2-1-orders")
+        own.write(lines(l5="theirs"))
+        own.write("a file\n", "n")
+        own.push("prd/BOOK-2-1-orders")
+        own("switch", "-q", "main")
+        for name, holds in (("n/s.md", True), ("m/s.md", False)):
+            own.write("mine\n", name, commit=False)
+            own("add", name)
+            for how in ("look", "reach"):
+                done = subprocess.run([sys.executable, os.path.abspath(__file__), how, "--specs", own.top, "--path=" + DOC]
+                                      + (["--default-ref", "refs/remotes/origin/main"] if how == "look" else ["--branch=prd/BOOK-2-1-orders"]), env=own.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                out = json.loads(done.stdout) if done.returncode == 0 else {"before": done.stderr.decode()}
+                check("%s says first what the switch would take of %s" % (how, name), len(out["before"]) == holds and all("stash push" in x for x in out["before"]), out)
+            own("rm", "-q", "-f", name)
         r("reset", "-q", "--hard", "HEAD~1")
         r.write("a cost entry\n", ROOT + "/dev-workflows/cost/1.md")
         out = r.look()

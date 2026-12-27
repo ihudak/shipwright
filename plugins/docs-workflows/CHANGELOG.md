@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.74.4] — 2026-12-27
+
+No command of this plugin does anything differently. Update the five plugins together, `workflows-core` 1.195.1, `dev-workflows` 4.94.1, `docs-workflows` 1.74.4, `product-workflows` 3.132.1 and `security-workflows` 0.16.5, then restart Claude Code. The scripts were run, no session was.
+
+### Changed
+
+- `scripts/git-read.py`, the same as `workflows-core`'s, whose changelog says what is new.
+
 ## [1.74.3] — 2026-12-27
 
 **A file you have staged, new or changed, is no longer removed without a word when a run moves a checkout.** git does that where the other branch has a file in the place of your file's folder. 1.74.2 named the case and left it open. Update the five plugins together, `workflows-core` 1.194.1, `dev-workflows` 4.93.2, `docs-workflows` 1.74.3, `product-workflows` 3.131.2 and `security-workflows` 0.16.4, then restart Claude Code. The scripts were run, no session was.

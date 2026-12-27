@@ -1409,7 +1409,7 @@ Install the five together. Not run live: the scripts were run, and the commands 
 - **SUBMODULE-KEPT — work in a submodule that the other branch replaces by a file.** `/dev-workflows:fix` on such a branch: expect `Not moved: …` with the command beneath it, the folder still there, and after that command the run going on.
 - **SPARSE-KEPT — the same in a sparse checkout**, with a file git does not track at a path the other branch brings.
 - **STASH-HONEST — changes in a submodule alone.** `/dev-workflows:implement`: expect a question without a stash, which says how to keep them, and *look again* to go on once they are committed on a branch there.
-- **What a miss looks like**: a file gone after a run with no line about it; a stop where nothing would have been lost. A miss is a defect for `docs/superpowers/to-fix.md`, which has one already: STAGED-NOT-SEEN, a file that is staged and not committed in the specs repository.
+- **What a miss looks like**: a file gone after a run with no line about it; a stop where nothing would have been lost. A miss is a defect for `docs/superpowers/to-fix.md`.
 
 ## A staged file is kept when a run moves a checkout — `workflows-core` 1.194.1, `dev-workflows` 4.93.2, `docs-workflows` 1.74.3, `product-workflows` 3.131.2, `security-workflows` 0.16.4
 

@@ -341,7 +341,13 @@ def _why(got):
 
 
 def _rel(specs, path):
-    return os.path.relpath(path, os.path.realpath(specs))
+    """<path> from the top of <specs>, each by its real folder: SPECS_PATH can lead through a link, and <path> as it was given."""
+    return os.path.relpath(_real(path), os.path.realpath(specs))
+
+
+def _real(path):
+    """<path> by the real folder it is in; the file itself is not followed."""
+    return os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path))
 
 
 def _said(host, tail, specs, part, call, given, own, got, out):
@@ -371,7 +377,7 @@ def _said(host, tail, specs, part, call, given, own, got, out):
 
 def _kept(tail, specs, given, got):
     """The follow-ups that no file took, as the report shows them: the lines the notices speak of."""
-    took, root = {f["path"] for f in got.get("files") or []}, os.path.realpath(specs or os.sep)
+    took, root = {_real(f["path"]) for f in got.get("files") or []}, os.path.realpath(specs or os.sep)
     out = []
     for item in given["items"]:
         folder = item.get("folder") or given.get("unit_folder") or given.get("folder")

@@ -10851,7 +10851,7 @@
     "id": "moves_refuse_own",
     "group": "own",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        _refuse_own(root, args, {p: at[0] for p, at in sides[1].items() if at}, index)",
+    "old": "        _refuse_own(root, args, {p: at[0] for p, at in sides[1].items() if at}, index, to if ahead else None)",
     "new": "        pass",
     "fails": "own_kept: switch to"
   },
@@ -10899,23 +10899,23 @@
     "id": "own_sparse_passed",
     "group": "own",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    lost = {**_from_git_read(root, git_read.written_over, puts, index), **own_lost(root, puts, index=index)}",
-    "new": "    lost = own_lost(root, puts, index=index)",
+    "old": "    lost.update({**_from_git_read(root, git_read.written_over, puts, index), **own_lost(root, puts, index=index)})",
+    "new": "    lost.update(own_lost(root, puts, index=index))",
     "fails": "own_sparse:"
   },
   {
     "id": "moves_bring_sparse",
     "group": "own",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    if held is None and not _from_git_read(root, git_read.loose_in_sparse):",
-    "new": "    if held is None:",
+    "old": "    if held is None and not loose and git(root, \"diff\", \"--cached\", \"--quiet\", \"HEAD\", check=False).returncode == 0:",
+    "new": "    if held is None and git(root, \"diff\", \"--cached\", \"--quiet\", \"HEAD\", check=False).returncode == 0:",
     "fails": "own_treeless_sparse:"
   },
   {
     "id": "moves_bring_sparse_all",
     "group": "own",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    if held is None and not _from_git_read(root, git_read.loose_in_sparse):",
+    "old": "    if held is None and not loose and git(root, \"diff\", \"--cached\", \"--quiet\", \"HEAD\", check=False).returncode == 0:",
     "new": "    if False:",
     "fails": "own_treeless_sparse:"
   },
@@ -11259,7 +11259,7 @@
     "id": "own_at_the_gate_line",
     "group": "rom_repair",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": " + [_own_line(ctx, p, x) for p, x in own.items()]",
+    "old": " + [_own_line(ctx, p, x) for p, x in own.items() if p not in staged]",
     "new": "",
     "fails": "rr_own:"
   },
@@ -11491,9 +11491,273 @@
     "id": "own_named_pull",
     "group": "own",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "                refs = [there] if \"pull\" in words[3:6] else",
-    "new": "                refs = [there, \"refs/remotes/origin/HEAD\"] if \"pull\" in words[3:6] else",
+    "old": "                refs = [there] if verb == \"pull\" else",
+    "new": "                refs = [there, \"refs/remotes/origin/HEAD\"] if verb == \"pull\" else",
     "fails": "own_named_not:"
+  },
+  {
+    "id": "own_named_chain",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "sb.taken_by(tree, end, how, start))",
+    "new": "sb.taken_by(tree, end, how, None))",
+    "fails": "own_named_chain:"
+  },
+  {
+    "id": "own_named_merge",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "git_read.taken_by, commit, merges and start is None)",
+    "new": "git_read.taken_by, commit, False)",
+    "fails": "own_named_chain:"
+  },
+  {
+    "id": "own_named_said",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if not line.cmds or not set(line.cmds) <= set(rows):",
+    "new": "        if True:",
+    "fails": "own_named_sparse: a line whose command the call prints already"
+  },
+  {
+    "id": "own_named_bare",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if not line.cmds or not set(line.cmds) <= set(rows):",
+    "new": "        if not set(line.cmds) <= set(rows):",
+    "fails": "own_named_staged: where git makes no stash"
+  },
+  {
+    "id": "own_named_top",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "found.setdefault(tree if sb.same_folder(tree, top) else top, {})",
+    "new": "found.setdefault(tree, {})",
+    "fails": "own_named_sparse: from a folder of the checkout"
+  },
+  {
+    "id": "own_named_sparse",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    lost = _from_git_read(root, git_read.taken_by, commit, merges and start is None)",
+    "new": "    lost = {p: own for p, own in _from_git_read(root, git_read.taken_by, commit, merges and start is None).items() if own.holds != git_read.SPARSE}",
+    "fails": "own_named_sparse:"
+  },
+  {
+    "id": "own_staged_look",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    lost = _from_git_read(root, git_read.staged_lost, staged, puts) if staged else {}",
+    "new": "    lost = {}",
+    "fails": "own_staged:"
+  },
+  {
+    "id": "own_staged_refused",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": " and (args[0] != \"merge\" or is_ancestor(root, head, to))",
+    "new": " and args[0] != \"merge\"",
+    "fails": "own_staged: merge"
+  },
+  {
+    "id": "own_staged_unlisted",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "and git(root, \"diff\", \"--cached\", \"--quiet\", \"HEAD\", check=False).returncode == 0:",
+    "new": "and True:",
+    "fails": "own_staged_unlisted:"
+  },
+  {
+    "id": "own_named_refused",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "lost = {**_from_git_read(root, git_read.put_back, commit, None, None, start), **lost}",
+    "new": "pass",
+    "fails": "own_named_refused:"
+  },
+  {
+    "id": "own_named_by_hand",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        tid = \"rom.own.staged.hand\" if not way else",
+    "new": "        tid = \"rom.own.staged\" if not way else",
+    "fails": "own_named_staged: where git makes no stash"
+  },
+  {
+    "id": "rr_staged_above",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "way |= {p for p in dirty if any(p[:i] in moves for i, c in enumerate(p) if c == \"/\")} | ",
+    "new": "way |= ",
+    "fails": "rr_staged:"
+  },
+  {
+    "id": "rr_staged_below",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": " | dirty & {m[:i] for m in moves for i, c in enumerate(m) if c == \"/\"}",
+    "new": "",
+    "fails": "rr_staged:"
+  },
+  {
+    "id": "own_named_start",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "switched[tree] = [ends[-1] if ends[-1] != sb.rev(tree, \"HEAD\") else None]",
+    "new": "switched[tree] = [None]",
+    "fails": "own_named_refused: behind a switch to the branch that holds it"
+  },
+  {
+    "id": "own_named_outermost",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "sorted(sb.git_read._outermost(lost).items())",
+    "new": "sorted(lost.items())",
+    "fails": "own_named_refused: one line for a folder"
+  },
+  {
+    "id": "own_named_reset",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if how == \"reset\":",
+    "new": "    if False:",
+    "fails": "own_named_gone: reset"
+  },
+  {
+    "id": "own_named_rebase",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if how == \"rebase\" or how == \"merge\"",
+    "new": "    if how == \"merge\"",
+    "fails": "own_named_gone: a line where a reset keeps it"
+  },
+  {
+    "id": "own_named_gone",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "else \"rom.own.staged.gone\" if gone else \"rom.own.staged\"",
+    "new": "else \"rom.own.staged\"",
+    "fails": "own_named_gone: moved"
+  },
+  {
+    "id": "own_staged_puts",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "git_read.staged_lost, staged, puts)",
+    "new": "git_read.staged_lost, staged, {})",
+    "fails": "own_staged_gone:"
+  },
+  {
+    "id": "own_staged_unborn",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "if not head and args[0] == \"switch\" and to:",
+    "new": "if False:",
+    "fails": "own_staged_unborn:"
+  },
+  {
+    "id": "rr_staged_gone",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "(set(unread) - staged) | _off_disk(root, new)",
+    "new": "(set(unread) - staged)",
+    "fails": "rr_staged:"
+  },
+  {
+    "id": "rr_ways_commit",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    adds = [f for f in files if f not in taken | dropped | out]",
+    "new": "    adds = [f for f in files if f not in dropped | out]",
+    "fails": "rr_ways: staged, commit"
+  },
+  {
+    "id": "rr_ways_discard",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    tracked = [f for f in files if f not in untracked | under]",
+    "new": "    tracked = [f for f in files if f not in untracked]",
+    "fails": "rr_ways: staged, discard"
+  },
+  {
+    "id": "rr_ways_stash",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "for g in bars) for f in dropped) and _stash_takes(ctx, files):",
+    "new": "for g in bars) for f in dropped):",
+    "fails": "rr_ways: beside add -N"
+  },
+  {
+    "id": "own_named_either",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "switched = {tree: dict.fromkeys([*starts, None]) for tree, starts in switched.items()}",
+    "new": "pass",
+    "fails": "own_named_either:"
+  },
+  {
+    "id": "own_named_held",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if merges and start and is_ancestor(root, commit, start):",
+    "new": "    if False:",
+    "fails": "own_named_held:"
+  },
+  {
+    "id": "own_named_barred",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "way = None if barred else read.told(",
+    "new": "way = read.told(",
+    "fails": "own_named_barred:"
+  },
+  {
+    "id": "rr_ways_dropped",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    adds = [f for f in files if f not in taken | dropped | out]",
+    "new": "    adds = [f for f in files if f not in taken | out]",
+    "fails": "rr_ways_more: a removal, commit"
+  },
+  {
+    "id": "rr_ways_out",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    adds = [f for f in files if f not in taken | dropped | out]",
+    "new": "    adds = [f for f in files if f not in taken | dropped]",
+    "fails": "rr_ways_more: staged out, commit"
+  },
+  {
+    "id": "rr_ways_dropped_stash",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if all(any(f.startswith(g + \"/\") for g in bars) for f in dropped) and _stash_takes(ctx, files):",
+    "new": "    if _stash_takes(ctx, files):",
+    "fails": "rr_ways_more: a removal"
+  },
+  {
+    "id": "rr_ways_bars",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    first = [f for f in files if f in untracked and f in under | bars]",
+    "new": "    first = [f for f in files if f in untracked and f in under]",
+    "fails": "rr_ways_more: a file, discard"
+  },
+  {
+    "id": "rr_ways_taken",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    taken = {f for f in above if os.path.isdir(os.path.join(root, f))",
+    "new": "    taken = {f for f in above if True or os.path.isdir(os.path.join(root, f))",
+    "fails": "rr_ways_more: a file"
+  },
+  {
+    "id": "rr_ways_ahead",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    fix = [_own_line(ctx, p, own[p]) for p in staged] + fix",
+    "new": "    staged = []",
+    "fails": "rr_ways_more: gone"
   },
   {
     "id": "notice_unread",
@@ -11798,5 +12062,21 @@
     "old": "        if yes or fast and all(fast.values()):",
     "new": "        if yes:",
     "fails": "tn_concerns: a run judges what names its key"
+  },
+  {
+    "id": "tn_linked",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "    return os.path.relpath(_real(path), os.path.realpath(specs))",
+    "new": "    return os.path.relpath(path, os.path.realpath(specs))",
+    "fails": "tn_linked:"
+  },
+  {
+    "id": "tn_linked_kept",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "took, root = {_real(f[\"path\"]) for f",
+    "new": "took, root = {f[\"path\"] for f",
+    "fails": "tn_linked:"
   }
 ]

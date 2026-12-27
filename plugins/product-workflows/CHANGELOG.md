@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.132.1] — 2026-12-27
+
+No command of this plugin does anything differently. Update the five plugins together, `workflows-core` 1.195.1, `dev-workflows` 4.94.1, `docs-workflows` 1.74.4, `product-workflows` 3.132.1 and `security-workflows` 0.16.5, then restart Claude Code. The scripts were run, no session was.
+
+### Changed
+
+- `scripts/git-read.py`, the same as `workflows-core`'s, whose changelog says what is new.
+- The help page on resume pointers says what happens where a pointer's name is taken.
+
 ## [3.132.0] — 2026-12-27
 
 **`/create-ard` asks you once about threats that came back from the designs because of one and the same line.** Update `workflows-core` 1.195.0, `dev-workflows` 4.94.0 and `product-workflows` 3.132.0 together, then restart Claude Code. The scripts were run, no session was.

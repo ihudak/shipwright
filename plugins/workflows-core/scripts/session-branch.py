@@ -926,16 +926,22 @@ def _move_from(root, args):
     ignored file and a repository of its own too, and besides each path the index hides from git status, assume-unchanged or
     skip-worktree, and each submodule: git writes at no other path, so no other is looked for. None for any other call, on
     a HEAD with no commit, and where one of these cannot be read, so that _move_ended then puts nothing back. WouldTake
-    where the move, a read-tree's too, would take what a repository of its own holds (own_lost)."""
+    where the move, a read-tree's too, would take what a repository of its own holds (own_lost), what a sparse checkout does not
+    track, or what is staged, but in a merge that is no fast-forward, which git refuses for it. That is told against HEAD: a
+    read-tree starts there, or goes back there, where it finds none."""
     if args[0] not in ("switch", "merge") and (args[0] != "read-tree" or "-u" not in args) or not os.path.isdir(root):
         return None
     try:
         root = git(root, "rev-parse", "--show-toplevel").stdout.decode("utf-8", "surrogateescape").removesuffix("\n")  # a blank can end it
         head, to = rev(root, args[-2] if args[0] == "read-tree" else "HEAD"), _goes_to(root, args)
+        if not head and args[0] == "switch" and to:  # no commit yet: whatever is staged is held against nothing
+            _refuse_own(root, args, _from_git_read(root, git_read.brings, to), _index(root), to)
         if not head:
             return None
         still = args[0] == "merge" and to and is_ancestor(root, to, head)  # it has nothing to bring, and moves nothing
         index = _index(root)
+    except WouldTake:
+        raise
     except NotRun:
         return None
     try:
@@ -943,7 +949,8 @@ def _move_from(root, args):
     except NotRun as e:
         sides = _sides_brought(root, args, head, to, index, e)
     if sides:
-        _refuse_own(root, args, {p: at[0] for p, at in sides[1].items() if at}, index)
+        ahead = to not in (None, head) and not still and (args[0] != "merge" or is_ancestor(root, head, to))
+        _refuse_own(root, args, {p: at[0] for p, at in sides[1].items() if at}, index, to if ahead else None)
     if args[0] == "read-tree":
         return None
     try:
@@ -1008,8 +1015,8 @@ def _one_file(root, a, b):
 
 
 class WouldTake(NotRun):
-    """A move that is not made, since git would take away without a word what a repository of its own holds (own_lost), or, in a
-    sparse checkout, a file it does not track."""
+    """A move that is not made, since git would take away without a word what a repository of its own holds (own_lost), what is staged,
+    or, in a sparse checkout, a file it does not track."""
 
 
 # What git takes away without a word with a move is git-read.py's to tell, which the runs' moves of other repositories ask too.
@@ -1023,11 +1030,37 @@ def own_lost(root, paths, ends=None, index=None):
     return _from_git_read(root, git_read.own_lost, paths, ends, index)
 
 
-def _refuse_own(root, args, puts, index):
+def taken_by(root, commit, how="switch", start=None):
+    """git-read's taken_by at <root>, from the work tree's top level: {path: Own} for what a move to <commit> would take away without a
+    word, a file git does not track in a sparse checkout and what is staged too, less what lies in a folder named itself. <how> is the
+    move: a switch; a merge, which may make a commit, so what git takes away where it refuses it counts too (git-read's put_back); a
+    merge that is to be a fast-forward, "ff"; a pull that rebases, which git refuses with anything staged; or a reset --keep,
+    which also takes a staged text the disk has no longer. <start> is the commit a switch made ahead of it ends at, where HEAD names
+    another: all that <commit> holds otherwise than HEAD counts then, but in a merge of what <start> holds already, which brings
+    nothing."""
+    merges = how in ("merge", "ff")
+    if merges and start and is_ancestor(root, commit, start):
+        return {}
+    lost = _from_git_read(root, git_read.taken_by, commit, merges and start is None)
+    if how == "rebase" or how == "merge" and start and not is_ancestor(root, start, commit):
+        lost = {p: own for p, own in lost.items() if own.holds != git_read.STAGED}
+    if how == "merge":
+        lost = {**_from_git_read(root, git_read.put_back, commit, None, None, start), **lost}
+    if how == "reset":
+        listed = _from_git_read(root, lambda read: git_read.changes(git_read._top(read, None)))[0]
+        lost.update((at[0], Own(at[0], False, git_read.STAGED)) for xy, at in listed if xy[0] in "MARCT" and xy[1] in "MTD")
+    return lost
+
+
+def _refuse_own(root, args, puts, index, staged=None):
     """WouldTake where `git <args>` would take what own_lost, or in a sparse checkout git-read's written_over, finds for <puts>, {path:
-    the mode it puts there}."""
-    lost = {**_from_git_read(root, git_read.written_over, puts, index), **own_lost(root, puts, index=index)}
+    the mode it puts there}, or, where it goes from HEAD to the commit <staged>, what git-read's staged_lost does."""
+    lost = _from_git_read(root, git_read.staged_lost, staged, puts) if staged else {}
+    lost.update({**_from_git_read(root, git_read.written_over, puts, index), **own_lost(root, puts, index=index)})
     for path, (within, module, holds) in sorted(lost.items())[:1]:
+        if holds == git_read.STAGED:
+            raise WouldTake("%s changes what lies at %s, and git would remove what is staged there, which no commit holds, without a word%s" % (
+                _shown_end(args), path, "; and %d more" % (len(lost) - 1) if len(lost) > 1 else ""))
         if holds == git_read.SPARSE:
             raise WouldTake("%s puts a file where %s stands, which git does not track, and in a sparse checkout git writes over it without a word%s" % (
                 _shown_end(args), path, "; and %d more" % (len(lost) - 1) if len(lost) > 1 else ""))
@@ -1044,17 +1077,21 @@ BRING_CAP = 60  # seconds: _sides_brought's fetch, a move's own being next
 def _sides_brought(root, args, head, to, index, e):
     """_sides of <head> and <to>, whose reading <e> ended, as in a clone that lacks the folders of the commit `git <args>` goes to:
     None where no submodule here holds a thing, nor a file stands for one, nor a sparse checkout holds a file git does not track,
-    since the move fetches them itself, and else once git has fetched them. WouldTake where that fails too: nothing says then
-    that no file comes in that place."""
+    nor anything is staged, since the move fetches them itself, and else once git has fetched them. WouldTake where that fails too:
+    nothing says then that no file comes in that place."""
     modules = [(p, _stands(root, p)) for p, (_, mode) in sorted(index.items()) if mode == "160000"]
     held = next(((p, holds) for p, holds in ((p, git_read.only_here(_inert(root), p) if isinstance(at, int) else INSTEAD) for p, at in modules if at)
                  if holds is not None), None)
-    if held is None and not _from_git_read(root, git_read.loose_in_sparse):
+    loose = held is None and _from_git_read(root, git_read.loose_in_sparse)
+    if held is None and not loose and git(root, "diff", "--cached", "--quiet", "HEAD", check=False).returncode == 0:
         return None
     try:
         _git_bounded(root, BRING_CAP, "diff-tree", "-r", *RAW, head, to or head, bring=True)
         return _sides(root, head, to or head)
     except NotRun:
+        if held is None and not loose:
+            raise WouldTake("whether %s changes what lies where something is staged here, which git would remove without a word, cannot be read: %s" % (
+                _shown_end(args), " ".join(str(e).split()))) from None
         if held is None:
             raise WouldTake("whether %s puts a file where one stands that git does not track, which it writes over in a sparse checkout, cannot be read: %s" % (
                 _shown_end(args), " ".join(str(e).split()))) from None
