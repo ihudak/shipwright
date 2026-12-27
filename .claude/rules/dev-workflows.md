@@ -37,6 +37,7 @@ The `dev-workflows` commands' lines of the family workflow map — all but `/con
                       └── design-threat-modeler                 (used by /design)
                       └── readiness-reviewer                    (used by /ready)
                       └── conformance-tracer                    (used by /conformance)
+                      └── surface-reader                        (used by /conformance, on a PRD run)
 ```
 
 ## Invariants

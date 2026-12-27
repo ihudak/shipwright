@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.97.0] — 2026-12-27
+
+**`/conformance` on a PRD now notices that a page another Epic added has broken a requirement on *every list* or *no route*.** Until now it took such a requirement for met as long as the files its evidence lies in had not changed. Update `dev-workflows` alone, then restart Claude Code; if you have not taken 4.96.0 yet, update the two plugins it names as well. The script that checks the answers was run. The texts were read, no session was run.
+
+### Fixed
+
+- **An agent looks through these requirements first, and only what is doubtful is traced again.** `surface-reader` goes through the files that have changed since the Epic's run and says for each requirement whether one of them touches what it speaks of. Where one does, or the agent cannot tell, the requirement is traced in full, starting from that file. Tracing them all again would have come close to tracing the whole PRD. What it does not answer, or answers with a file that has not changed, is traced too, and so is a requirement on which an Epic's record holds an entry: a defect mended in one list was called resolved though a list added later has it again.
+- **You see what was done**: `Whole surfaces: 41 held against what has changed since their Epic's run — 6 traced again, 35 passed over.` stands above the traces, in the report and in `_conformance.md`.
+- **Where a requirement on a whole surface concerns several repositories, one that falls short is no longer hidden by one that meets it.** `/conformance` took the better of the two answers, on an Epic and on a PRD, so the bad list in one repository went unnamed. It now reads the place that falls short itself and asks you, which can mean a question more.
+
+The agent can be wrong, so new code elsewhere can still break a requirement that is passed over. To have everything traced, say so when you start the run: `/dev-workflows:conformance <PRD-KEY> check everything again`. An Epic's requirement is still held against the code of that Epic's own repositories alone, so a page that another Epic added in a repository of its own is not seen, by such a run either.
+
+### Changed
+
+- A run of `/conformance` that you stopped while it traced, and resume after this update, makes its saved traces again, since the agent that traces has a new instruction. Where there are more than ten, it asks first. A PRD run that had begun to trace goes on from its old list of requirements, without the new look at whole surfaces: choose *Start over* to have it.
+
 ## [4.96.0] — 2026-12-27
 
 **A design that a stopped `/design` left half written is no longer sent to the default branch as if it were finished.** Update `workflows-core` 1.197.0, `dev-workflows` 4.96.0 and `product-workflows` 3.133.0 together, then restart Claude Code. The scripts were run, no session was.

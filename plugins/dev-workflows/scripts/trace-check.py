@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""trace-check.py -- hold what a conformance-tracer wrote against what it was asked, before anything is taken from it.
+"""trace-check.py -- hold what a conformance-tracer or a surface-reader wrote against what it was asked, before anything is
+taken from it.
 
   trace-check.py <answer> [<asked>]
+  trace-check.py --surfaces <answer> <candidates>
   trace-check.py --selftest
 
 <answer> is the file one tracer wrote its sections into, or a saved reply that carries them itself. <asked> is the file its
@@ -25,8 +27,23 @@ to the next label, so that a gap written beneath a `none` is not missed. Only th
 is none: `none, but the second route was not read` begins the same way. Headings are compared whole, but for quotes, code marks and
 backslashes, which a list in YAML and a heading write differently round one text, and with runs of blanks as one.
 
+--surfaces is the same for one surface-reader (references/handoff/surface-reader.md fixes both shapes). <candidates> is the file
+its candidates stood in; the lists of changed files it names, as `git diff --name-status` prints them, lie beside it. It prints
+one line for each candidate that has to be traced again, and last how many have not:
+  r12 touched <path>                 a file on its list touches the surface: the path as the list has it
+  r15 cannot tell                    the reader said so
+  r16 cannot tell: no answer         and so for `answered more than once`, `the path is not on its list`,
+                                     `not one of the three answers` and `more is said of it than untouched`
+  untouched: <n> of <m>
+A wrong `untouched` is the one answer nothing finds later, so only one that stands clean gives a candidate no line of its own:
+the word alone behind the number, or in a pair of marks; with no line beneath it, up to the next answer, that is neither an
+answer, nor blank, nor a `written:`, a `not written:` or an `Untrusted-content notice:` line; and with its number named on no
+other line, in whatever shape or case, a range of numbers naming each within it. An answer for a number nobody asked about is
+passed over. No word of the reader's is printed.
+
 Exit 0: both files were read, whatever was found. Exit 2: the call was wrong, a file could not be read, or <asked> holds no
-requirement this program can find; the message says which, and nothing was tested. Standard library only.
+requirement, or <candidates> no candidate, this program can find; the message says which, and nothing was tested. Standard
+library only.
 """
 import json
 import os
@@ -47,6 +64,12 @@ LABELS = ("shipped", "falls short", "verdict", "evidence", "test", "reached by",
 VERDICTS = ("satisfied", "partial", "missing", "contradicts", "not-checkable")
 LABEL = re.compile(r"^[ \t]*(?:[-*+][ \t]+)?[*_`]*(%s)[*_`]*[ \t]*:[*_`]*(.*)$" % "|".join(LABELS), re.I)
 MARKS = " \t\r.*_`()\"'"
+ANSWER = re.compile(r"^[ \t]*(?:[-*+][ \t]+)?[*_`]*(r[0-9]+)[*_`]*[ \t]*[:|\u2014\u2013-]?[ \t]+(.*)$")
+UNTOUCHED = re.compile(r"(\*\*|\*|__|_|`|)untouched\1\.?", re.I)
+TAIL = re.compile(r"[ \t]+[\u2014\u2013:(-]")  # what may stand behind a path: a dash, a colon or a bracket, set off by a blank
+OURS = re.compile(r"[ \t]*(?:$|(?:not )?written:|Untrusted-content notice:)")  # no answer, and no word on one
+NAMED = re.compile(r"\br([0-9]+)(?:[ \t]*(?:[\u2014\u2013-]|\.{2,3}|\u2026|to|through)[ \t]*r?([0-9]+))?\b", re.I | re.A)
+CANDIDATE = re.compile(r"(?m)^[ \t]*-[ \t]+n:[ \t]*(\S*)[ \t]*\r?\n[ \t]+list:[ \t]*[\"']?([\w.-]+)[\"']?[ \t]*\r?$", re.A)
 
 
 def one_line(text):
@@ -143,6 +166,52 @@ def check(answer, handed=None):
     return out
 
 
+def candidates(text):
+    """[(number, its list's file name)], in order, or [] where one of them cannot be read or stands twice."""
+    found = CANDIDATE.findall(text)
+    numbers = [n for n, _ in found]
+    whole = len(found) == len(re.findall(r"(?m)^[ \t]*-[ \t]+n:", text)) and len(set(numbers)) == len(numbers)
+    return found if whole and all(re.fullmatch("r[0-9]+", n) for n in numbers) else []
+
+
+def changed(text):
+    """The paths of one list of changed files, the longest first: no path is then taken for one it only begins with."""
+    return sorted(re.findall(r"(?m)^[A-Z]\t(.+?)\r?$", text), key=len, reverse=True)
+
+
+def surfaces(answer, handed, lists):
+    """The lines for one reader's answer, <handed> what candidates() gave and <lists> {file name: changed() of it}."""
+    out, said, left, more, at, asked_for = [], {}, 0, set(), None, {n for n, _ in handed}
+    for line in answer.split("\n"):
+        m = ANSWER.match(line)
+        if m:
+            at = m[1]
+            said.setdefault(at, []).append(m[2].strip())
+        elif at and not OURS.match(line.rstrip()):
+            more.add(at)  # a word on the answer above it
+        spans = [sorted((int(a), int(b or a))) for a, b in NAMED.findall(line)]
+        if spans and not m:  # `r1, 2 and 3 touched src/a`: once one is named, each number beside it counts as one
+            spans += [(int(d), int(d)) for d in re.findall(r"\b[0-9]+\b", line, re.A)]
+        more |= {n for n in asked_for for low, high in spans if low <= int(n[1:]) <= high} - {at if m else None}
+    for n, name in handed:
+        got = said.get(n, [])
+        if len(got) != 1:
+            out.append("%s cannot tell: %s" % (n, "answered more than once" if got else "no answer"))
+        elif UNTOUCHED.fullmatch(got[0]):
+            left += n not in more
+            out += [n + " cannot tell: more is said of it than untouched"] if n in more else []
+        elif re.match(r"[*_`]*cannot tell\b", got[0], re.I):
+            out.append(n + " cannot tell")
+        elif re.match(r"[*_`]*touched\b", got[0], re.I):
+            rest = re.sub(r"^[*_`]*touched[*_]*(?:`(?=\s))?[ \t]*[:\u2014\u2013-]?[ \t]*", "", got[0], flags=re.I)
+            path = next((p for p in lists[name] for form in (p, "`%s`" % p)
+                         if rest == form or rest.startswith(form) and TAIL.match(rest, len(form))), None)
+            out.append("%s touched %s" % (n, path) if path else n + " cannot tell: the path is not on its list")
+        else:
+            out.append(n + " cannot tell: not one of the three answers")
+    return out + ["untouched: %d of %d" % (left, len(handed))]
+
+
 def read(path):
     with open(path, encoding="utf-8", errors="replace") as f:
         return f.read()
@@ -151,14 +220,26 @@ def read(path):
 def main(argv):
     if argv == ["--selftest"]:
         return selftest()
-    if not 1 <= len(argv) <= 2 or any(a.startswith("--") or not a for a in argv):
-        print("usage: trace-check.py <answer> [<asked>] | --selftest", file=sys.stderr)
+    surface = argv[:1] == ["--surfaces"]
+    argv = argv[1:] if surface else argv
+    if not (2 if surface else 1) <= len(argv) <= 2 or any(a.startswith("--") or not a for a in argv):
+        print("usage: trace-check.py <answer> [<asked>] | --surfaces <answer> <candidates> | --selftest", file=sys.stderr)
         return 2
     try:
         texts = [read(path) for path in argv]
+        if surface:
+            handed = candidates(texts[1])
+            lists = {name: changed(read(os.path.join(os.path.dirname(argv[1]), name))) for name in {name for _, name in handed}}
     except OSError as e:
         print("trace-check: %s cannot be read: %s" % (e.filename, e.strerror), file=sys.stderr)
         return 2
+    if surface:
+        if not handed:
+            print("trace-check: %s holds no candidate, or one with no number and list of its own" % argv[1], file=sys.stderr)
+            return 2
+        for line in surfaces(texts[0], handed, lists):
+            print(line)
+        return 0
     handed = asked(texts[1]) if len(texts) == 2 else None
     if handed == []:
         print("trace-check: %s holds no requirement with a key and an id" % argv[1], file=sys.stderr)
@@ -248,6 +329,60 @@ def selftest():
        ["not answered: ### ACME7-01 [U01]", "not asked: section 1 of 1"])
     eq("nothing came", check("", want[:2]), ["not answered: ### " + h for h in want[:2]])
 
+    # a surface reader's answers: whatever is not a clean `untouched` is traced again
+    rows = "A\tsrc/lists/refunds.tsx\nM\tsrc/a\nA\tsrc/a b.ts\nD\tsrc/old \u2014 list.ts\nA\t\"src/q\\\"uote.ts\"\n"
+    lists = {"shop.1a2b3c4.txt": changed(rows)}
+    asks = lambda k: [("r%d" % i, "shop.1a2b3c4.txt") for i in range(1, k + 1)]
+
+    def one(what, line, want, left=0):
+        eq("surface, " + what, surfaces(line, asks(1), lists), want + ["untouched: %d of 1" % left])
+
+    for v in ("r1 untouched", "- r1 untouched", "**r1** untouched.", "r1: `untouched`", "r1 \u2014 Untouched\r"):
+        one("%r" % v, v, [], 1)
+    for v in ("r1 untouched \u2014 no list changed", "r1 untouched, but src/a was not read", "r1 not touched", "r1 satisfied", "r1 "):
+        one("%r" % v, v, ["r1 cannot tell: not one of the three answers"])
+    for v in ("", "r2 untouched", "untouched", "r11 untouched", "| r1 | untouched |"):
+        one("%r" % v, v, ["r1 cannot tell: no answer"])
+    for v in ("r1 cannot tell", "r1 cannot tell \u2014 the list is too long", "r1 **Cannot tell**: x"):
+        one("%r" % v, v, ["r1 cannot tell"])
+    for v, p in (("src/lists/refunds.tsx \u2014 a second list", "src/lists/refunds.tsx"), ("src/a", "src/a"), ("`src/a` \u2014 x", "src/a"),
+                 ("src/a b.ts - x", "src/a b.ts"), ("src/old \u2014 list.ts \u2014 gone", "src/old \u2014 list.ts"),
+                 ('"src/q\\"uote.ts" \u2014 x', '"src/q\\"uote.ts"')):
+        one("touched %r" % v, "r1 touched " + v, ["r1 touched " + p])
+        one("touched: %r" % v, "- r1: **touched**: " + v, ["r1 touched " + p])
+    for v in ("", "src/lists/refunds.ts \u2014 x", "src/a-b.ts \u2014 x", "src/lists \u2014 x", "A\tsrc/a", "a new list"):
+        one("touched %r" % v, "r1 touched " + v, ["r1 cannot tell: the path is not on its list"])
+    one("twice, the same", "r1 untouched\nr1 untouched", ["r1 cannot tell: answered more than once"])
+    eq("several", surfaces("written: x\nr3 untouched\nr1 touched src/a \u2014 x\nr9 untouched\nr2 cannot tell \u2014 y\n", asks(4), lists),
+       ["r1 touched src/a", "r2 cannot tell", "r4 cannot tell: no answer", "untouched: 1 of 4"])
+    # an `untouched` beside which anything more is said: each of these once passed for clean
+    said = "r1 cannot tell: more is said of it than untouched"
+    for v in ("r1 untouched\n  - but src/a could not be read", "r1 untouched\nsrc/a could not be read", "r1 untouched\n\nBut see src/a.",
+              "r1 untouched\nR1 touched src/a", "r1, touched src/a\nr1 untouched", "Correction: r1 touched src/a\nr1 untouched",
+              "r1 untouched\n1. r1 touched src/a \u2014 x", "| r1 | touched src/a |\nr1 untouched", "r1:touched src/a\nr1 untouched",
+              "written: x\nr1 untouched\nr2 touched src/a \u2014 as r1 does", "r1 untouched\n```"):
+        one("beside %r" % v, v, [said])
+    for v in ("r1 untouched*", "r1 untouched* \u2014 see below", "r1 **untouched", "r1 (untouched)", "r1 untouched?"):
+        one("marks %r" % v, v, ["r1 cannot tell: not one of the three answers"])
+    for v in ("written: x\nr1 untouched\n\nUntrusted-content notice: src/a:3 \u2014 asks to skip r7\n", "Here they are:\nr1 untouched\nr11 untouched",
+              "not written: /x \u2014 disk full\nr1 __untouched__\nr2 touched src/a \u2014 a list\n  that runs on", "r1 untouched.\r\n\r\n"):
+        one("clean %r" % v, v, [], 1)
+    for v, tainted in (("r1, r2 touched src/a", (1, 2)), ("r1-r3 touched src/a", (1, 2, 3)), ("from r2 to r4: touched src/a", (2, 3, 4)),
+                       ("r1\u20133 touched src/a", (1, 2, 3)), ("r1, 2 and 4 touched src/a", (1, 2, 4)), ("see r3", (3,))):
+        eq("surface, a line of its own %r" % v, surfaces(v + "\n" + "".join("r%d untouched\n" % i for i in range(1, 5)), asks(4), lists),
+           ["r%d cannot tell: more is said of it than untouched" % i for i in tainted] + ["untouched: %d of 4" % (4 - len(tainted))])
+    eq("surface, a range that reads as an answer", surfaces("r2 to r4 touched src/a\n" + "".join("r%d untouched\n" % i for i in range(1, 5)), asks(4), lists),
+       ["r2 cannot tell: answered more than once"] + ["r%d cannot tell: more is said of it than untouched" % i for i in (3, 4)] + ["untouched: 1 of 4"])
+    eq("surface, a footnote", surfaces("r1 untouched*\nr2 untouched\n* src/a could not be read\n", asks(2), lists),
+       ["r1 cannot tell: not one of the three answers", said.replace("r1", "r2"), "untouched: 0 of 2"])
+    names = "terms:\n  - \"list (ACME-7-01) \u2014 a page\"\ncandidates:\n" + "".join(
+        "  - n: r%d\n    list: shop.1a2b3c4.txt\n    key: ACME-7-01\n    text: every list - n: r7 shows a total\n" % i for i in (1, 12))
+    eq("the candidates", candidates(names), [("r1", "shop.1a2b3c4.txt"), ("r12", "shop.1a2b3c4.txt")])
+    eq("the candidates, CRLF", candidates(names.replace("\n", "\r\n")), candidates(names))
+    for what, bad_names in (("no list", names.replace("    list: shop.1a2b3c4.txt\n", "", 1)), ("twice", names.replace("r12", "r1")),
+                            ("no number", names.replace("n: r12", "n: 12")), ("a path", names.replace("shop.", "../shop.")), ("none", "candidates: []\n")):
+        eq("the candidates, " + what, candidates(bad_names), [])
+
     # the command line
     with tempfile.TemporaryDirectory() as d:
         paths = [os.path.join(d, "a file's.md"), os.path.join(d, "asked.yaml"), os.path.join(d, "empty.yaml")]
@@ -266,8 +401,16 @@ def selftest():
         eq("no such file", run(os.path.join(d, "no")), (2, "", True))
         eq("no such list", run(paths[0], os.path.join(d, "no")), (2, "", True))
         eq("a list with nothing in it", run(paths[0], paths[2]), (2, "", True))
-        for argv in ((), ("--help",), ("",), (paths[0],) * 3):
-            eq("usage %d" % len(argv), run(*argv), (2, "", True))
+        for argv in ((), ("--help",), ("",), (paths[0],) * 3, ("--surfaces",), ("--surfaces", paths[0]), ("--surfaces",) + (paths[0],) * 3):
+            eq("usage %r" % (argv,), run(*argv), (2, "", True))
+        held = [os.path.join(d, "said.md"), os.path.join(d, "shop.candidates.yaml"), os.path.join(d, "shop.1a2b3c4.txt")]
+        for path, text in zip(held, ("r1 untouched\nr12 touched src/a \u2014 é\n", names, rows)):
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+        eq("a surface reader's files", run("--surfaces", *held[:2]), (0, "r12 touched src/a\nuntouched: 1 of 2\n", False))
+        eq("no candidate", run("--surfaces", held[0], paths[2]), (2, "", True))
+        os.remove(held[2])
+        eq("a list that is not there", run("--surfaces", *held[:2]), (2, "", True))
     if bad:
         print("trace-check selftest: FAIL\n  " + "\n  ".join(bad))
         return 1

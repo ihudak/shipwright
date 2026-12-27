@@ -1452,6 +1452,18 @@ Install the five together. Not run live: the scripts were run.
 - **STAGED-KEPT-NO-CASE — a staged new file `n` on macOS, where the default branch has `n/x`.** `/dev-workflows:vuln`: expect `Not moved: …` with the way to keep the file beneath it, and the file still there and staged.
 - **What a miss looks like**: a file gone after a run. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## A requirement on a whole surface that a new file has broken — `dev-workflows` 4.97.0
+
+Install it alone. Not run live: the script was run, and the texts were read.
+
+- **SURFACE-TOUCHED — `/dev-workflows:conformance <PRD>`** on a PRD whose first Epic's record lists a criterion such as *every list shows a total* as satisfied, and whose second Epic has since added a list without one: expect the line `Whole surfaces: …` above the traces, the criterion traced again with the new file read, and a discrepancy on it.
+- **SURFACE-LEFT — the same run**, a criterion on a surface no changed file belongs to: expect it passed over, and named so in the report.
+- **SURFACE-ENTRY — the same run**, where the first Epic's record holds the criterion as an entry that was fixed, at the list it named: expect the entry not called fixed while the new list falls short.
+- **SURFACE-TWO-REPOSITORIES — `/dev-workflows:conformance`** on a unit over two repositories that both hold lists, one of them with a list that falls short: expect a question on it, naming that list. With no list at all in the second repository, expect none.
+- **SURFACE-RESUMED — the run stopped right after the surface read, and resumed**: expect the reader's answer reused, and `surface-reader` in the report's `Resumed:` line.
+- **To measure on that run**: how many of the requirements it read were traced again, and what the reader cost beside the traces it saved.
+- **What a miss looks like**: a requirement passed over though a file on its list plainly belongs to its surface. A miss is a defect for `docs/superpowers/to-fix.md`.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.
