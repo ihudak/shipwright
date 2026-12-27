@@ -288,6 +288,13 @@ which option is right depends entirely on why the repo is absent.
 into (`/document` Phase 6.2's two, `/docs-profile` Phase 5, `/docs-init` Phase 2.5, `/docs-brand` Phase 7, `/docs-write` Phase 3, `/docs-verify` Phase 4 and `/docs-capture` Phase 4, through `docs-workflows:finish-and-handoff` §6.2). `/implement` and `/upgrade` keep their own: each records a `stash_ref` that
 `dev-workflows:code-handoff` reads; `/vuln` and `/fix` never stash, `/fix` stopping on a tracked change instead.
 
+**What no stash reaches.** The changes in a submodule are in no stash of the repository around it: git says `No local changes to save`, or stashes the rest and leaves them. The `changes` read says so behind such a path, `(a submodule, which no stash reaches)`. So where a question that offers a Stash option names one, `/implement`'s and `/upgrade`'s own among them:
+
+- **where every path it names is one**, that option does nothing: `I have committed it there — look again` stands in its place;
+- **where there are others beside it**, the option stays, and the question's own text says which paths the stash leaves as they are.
+
+Either way no choice is marked `(Recommended)`, and that text says for each such path: `<path> is a submodule. Commit its changes there, and put them and every commit made there on a branch (git -C '<repo>/<path>' switch -c <name>), then run git -C '<repo>' restore --staged -- ':(literal)<path>' and git -C '<repo>' submodule update --recursive --checkout -- '<path>': git keeps the branch, and the tree is clean.` Where the changes lie in a submodule of the submodule, the text says to do the same there first. *Look again* makes the question's read once more: where it prints nothing, the run goes on as after a stash, and otherwise the question is asked by what it prints. An option that goes on with the changes in the tree needs no warning: a move that would take a submodule's work away is not made (`${CLAUDE_PLUGIN_ROOT}/references/read-only-repos.md` §3, *The look before a move*).
+
 1. **Stash under a name no other run shares**, reading the stash ref on both sides of it:
    `git -C '<repo>' rev-parse -q --verify refs/stash` (empty where there is none), then
    `git -C '<repo>' stash push -u -m '<command> <KEY>: <why> <UTC timestamp>'`, untracked files
@@ -321,7 +328,7 @@ into (`/document` Phase 6.2's two, `/docs-profile` Phase 5, `/docs-init` Phase 2
 
 The question's own text names the repository and each dirty path, one line each of
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' changes` (`workflows-core:read-only-repos` §9), read by the run itself since `DIRTY_TREE` carries no paths, with, beside a path whose line ends `(in doubt: …)`, that a filter such as git-lfs covers it and it may hold nothing new, which one `git status` there settles; where that read exits other than 0, the text says that git could not read which paths they are: every choice turns on them
-(`${CLAUDE_PLUGIN_ROOT}/references/epic-picker.md`'s *The cap*).
+(`${CLAUDE_PLUGIN_ROOT}/references/epic-picker.md`'s *The cap*). A submodule among them changes the Stash option (§ *Stashing the user's changes*, *What no stash reaches*).
 
 **A walkthrough or a capture record is no change this question is about**: the folder
 `.dev-workflows/walkthroughs/` or `.dev-workflows/records/`, or a path under either, in a clone that also holds the documentation,

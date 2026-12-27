@@ -1401,6 +1401,16 @@ Install the three together, and `security-workflows` 0.16.2 with them. Not run l
 - **GROUND-ELSEWHERE — two sessions on one PRD's findings**: let `/update-prd` mark some and merge while `/prd-ground` works: expect `PRD_GROUND_FILES_MOVED` before its first write, and the second start to go on from what was saved.
 - **What a miss looks like**: a line of the program that is wrong and was followed; a request named as met by words that do not meet it; a finding called old that the update caused. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## A run looks before it moves a checkout — `workflows-core` 1.193.1, `dev-workflows` 4.93.1, `docs-workflows` 1.74.2, `product-workflows` 3.131.1, `security-workflows` 0.16.3
+
+Install the five together. Not run live: the scripts were run, and the commands were taken out of the texts and played.
+
+- **BISECT-APART — a slowdown with a known good commit.** `/dev-workflows:implement` on a performance regression, in a repository that ignores a `.env` which an old commit tracked: expect the `Bisection:` line in the plan, `.env` as it was, and `git status` and the branch as before.
+- **SUBMODULE-KEPT — work in a submodule that the other branch replaces by a file.** `/dev-workflows:fix` on such a branch: expect `Not moved: …` with the command beneath it, the folder still there, and after that command the run going on.
+- **SPARSE-KEPT — the same in a sparse checkout**, with a file git does not track at a path the other branch brings.
+- **STASH-HONEST — changes in a submodule alone.** `/dev-workflows:implement`: expect a question without a stash, which says how to keep them, and *look again* to go on once they are committed on a branch there.
+- **What a miss looks like**: a file gone after a run with no line about it; a stop where nothing would have been lost. A miss is a defect for `docs/superpowers/to-fix.md`, which has one already: STAGED-NOT-SEEN, a new file that is staged and not committed.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.

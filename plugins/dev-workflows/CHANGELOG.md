@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.93.1] — 2026-12-27
+
+**A run now looks before it moves your checkout, since git can take files of yours away there without a word.** Such cases are rare. Update the five plugins together, `workflows-core` 1.193.1, `dev-workflows` 4.93.1, `docs-workflows` 1.74.2, `product-workflows` 3.131.1 and `security-workflows` 0.16.3, then restart Claude Code. The scripts were run, no session was.
+
+**One case is not seen yet:** a new file you have staged and not committed, where the other branch has a file in the place of its folder. git removes it without a word. The next release mends this; until then commit or stash such a file before a run. `/implement` and `/upgrade` ask about uncommitted changes, and there *Stash* keeps the file, *Proceed anyway* does not. `/vuln` does not ask, nor does a resumed `/upgrade` ask again. `/fix` stops on such a file.
+
+### Fixed
+
+- **`/implement` no longer runs `git bisect` in your checkout.** Where a plan looked for the commit that had made something slow, git could write an old version over a file you ignore today and an older commit tracked, such as `.env`, and remove it at the end. The search now runs in a temporary copy outside your repository. It needs no clean tree any more, and every later step knows what it found. A measurement that breaks off at a commit is passed over, and no longer taken for a slow one. **If a run of yours has looked for such a commit before, check your ignored files.**
+- **Your work in a submodule stays.** Where the other branch has a file or a link in the submodule's place, git removes the submodule's folder without asking, uncommitted and ignored files with it. `/implement`, `/fix`, `/upgrade` and `/vuln` look first now, also when they resume. They do not make such a switch or fast-forward, they name the submodule, and they print the command that brings the work to safety.
+- **In a sparse checkout, a file git does not track stays too.** git writes over it there without a word, where it refuses in any other checkout.
+- **The question about uncommitted changes offers no stash for changes in a submodule**, since no stash takes them. The run said that it had set them aside, and went on. Now it says what lies there and how to keep it.
+- Where you have git's `submodule.recurse` on, a run's switch no longer takes your submodules along, and with them a file of yours in one.
+
 ## [4.93.0] — 2026-12-27
 
 **`/design` looks again at the code it read before each review, and settles once how your product is put into operation.** Real runs showed the need. Update `workflows-core` 1.193.0, `product-workflows` 3.131.0, `dev-workflows` 4.93.0 and `security-workflows` 0.16.2 together, then restart Claude Code. The scripts were run, no session was.

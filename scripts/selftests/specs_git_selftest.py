@@ -41579,6 +41579,16 @@ exit 3
         got = MOVES["switch"](r)
         check(os.path.isdir(os.path.join(r.path, "d/sub")) and "with what it holds, which could not be read" in said(got),
               "own_unread: a submodule git cannot read is lost (%r)" % said(got))
+        # own_refused: where git-read.py can make no read, own_lost's callers get this script's own NotRun, not git-read.py's
+        r = world({"d/sub": "file"})
+        r.write(".git/index", "no index\n")
+        got = []
+        for ask in (lambda: sb.own_lost(r.path, ["d/sub"], ["next"]), lambda: sb.own_lost(r.path, {"d/sub": "100644"}), lambda: sb._index(r.path)):
+            try:
+                got.append(ask())
+            except Exception as e:
+                got.append(type(e) is sb.NotRun)
+        check(got == [True] * 3, "own_refused: %r" % got)
         # own_clean: one that holds nothing is in nothing's way, nor is one no file comes in the place of
         for how in MOVES:
             r = world({"d/sub": "file"})
@@ -41703,6 +41713,18 @@ exit 3
         if got:
             subprocess.run(["bash", "-c", commands(got[0])[0]], stdout=subprocess.DEVNULL)
             check(MOVES["switch"](r).returncode == 0 and os.path.isdir(os.path.join(r.path, "d/sub")), "own_instead_named: the switch goes through after it")
+        # own_sparse: in a sparse checkout git writes over what it does not track, and refuses it in any other; no move here does
+        for how in MOVES:
+            for sparse in (True, False):
+                r = world({"kept/new": "file", "kept/i.log": "file"})
+                r.write(".git/info/exclude", "*.log\n")
+                if sparse:
+                    r.git("sparse-checkout", "set", "--no-cone", "/*")
+                r.write("kept/new", "mine\n")
+                r.write("kept/i.log", "mine\n")
+                was, got = head(r), MOVES[how](r)
+                check(stands_at(r, "kept/new") == stands_at(r, "kept/i.log") == "mine\n" and got.returncode != 0 and head(r) == was
+                      and ("in a sparse checkout git writes over it" in said(got)) == sparse, "own_sparse: %s, %r (%d, %r)" % (how, sparse, got.returncode, said(got)))
         # own_tracked: a folder whose files the checkout tracks, and that is a repository too, is moved as any other
         r = new_repo(base, "own tracked")
         r.write("doc/a.md", "one\n")
@@ -41752,6 +41774,31 @@ exit 3
             check(kept(o) and got.returncode == 1 and head(o) == was and ("whether origin/main has a file where d/sub, a submodule, stands, with work no commit holds, cannot be read: "
                   if gone else "origin/main has a file or a link where d/sub, a submodule, stands") in said(got) if work and "q" not in puts
                   else got.returncode == 0 and (kept(o) if work else os.path.isfile(os.path.join(there, "d/sub"))), "own_treeless: %r, %r, %r (%r)" % (work, puts, gone, said(got)))
+
+        # own_treeless_sparse: the same in a sparse checkout with no submodule, where git writes over what it does not track: the folders are
+        # fetched for the look; where they cannot be, the move is not made; and where nothing stands there, none is asked for
+        for mine, gone in (("q", False), ("q", True), ("else", False), (None, False), (None, True)):
+            r = new_repo(base, "treeless sparse %s %s" % (mine, gone))
+            r.write("a.md", "one\n")
+            r.commit_all("one")
+            r.git("branch", "old")
+            r.write("q", "theirs\n")
+            r.commit_all("two")
+            r.git("config", "uploadpack.allowFilter", "true")
+            there = os.path.join(base, "treeless-sparse-%s-%s" % (mine, gone))
+            subprocess.run(["git", "clone", "-q", "--filter=tree:0", "--sparse", "-b", "old", "file://" + r.path, there], check=True, stderr=subprocess.DEVNULL)
+            o = Repo(there)
+            if mine:
+                o.write(mine, "mine\n")
+            if gone:
+                o.git("remote", "set-url", "origin", os.path.join(base, "nowhere.git"))
+            was, got = head(o), sb.git(there, "switch", "--no-track", "-c", "main", "refs/remotes/origin/main", check=False)
+            stays = mine is None or stands_at(o, mine) == "mine\n"
+            if mine == "q":
+                want = "whether origin/main puts a file where one stands that git does not track, which it writes over in a sparse checkout, cannot be read: " if gone else "origin/main puts a file where q stands"
+                check(stays and got.returncode == 1 and head(o) == was and want in said(got), "own_treeless_sparse: %r, %r (%d, %r)" % (mine, gone, got.returncode, said(got)))
+            else:
+                check(stays and (got.returncode == 0) == (not gone) and "in a sparse checkout" not in said(got), "own_treeless_sparse: %r, %r (%d, %r)" % (mine, gone, got.returncode, said(got)))
 
         # case_*: on a disk that takes two cases of a letter for one, what stands in a move's way counts under the name the disk
         # finds it by, and is named as it stands; a file git tracks under that name is in no way

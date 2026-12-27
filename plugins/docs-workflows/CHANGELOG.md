@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.74.2] — 2026-12-27
+
+**A run now looks before it moves a checkout, since git can take files of yours away there without a word.** Such cases are rare. Update the five plugins together, `workflows-core` 1.193.1, `dev-workflows` 4.93.1, `docs-workflows` 1.74.2, `product-workflows` 3.131.1 and `security-workflows` 0.16.3, then restart Claude Code. The scripts were run, no session was.
+
+**One case is not seen yet:** a new file you have staged and not committed, where the other branch has a file in the place of its folder. git removes it without a word. The next release mends this; until then commit or stash such a file before a run. `/document` switches to the base branch before it asks about uncommitted changes. The other commands ask first, and there *Stash* keeps the file, *Proceed anyway* does not.
+
+### Fixed
+
+- **Your work in a submodule stays.** Where the default branch has a file or a link in the submodule's place, git removes the submodule's folder without asking, uncommitted and ignored files with it. A run looks first now, before the switch and the pull ahead of its documentation branch, and in each clone it brings up to date to read it. It does not make such a move, it names the submodule, and it prints the command that brings the work to safety.
+- **In a sparse checkout, a file git does not track stays too.** git writes over it there without a word, where it refuses in any other checkout.
+- **The question about uncommitted changes offers no stash for changes in a submodule**, since no stash takes them. The run said that it had set them aside, and went on. Now it says what lies there and how to keep it.
+- **Where a run tells you to merge, it names more of what git would take away without a word**: work in a submodule, an ignored file in a folder that one side has renamed, and one in the place where git writes the second file of a conflict.
+- Where you have git's `submodule.recurse` on, a run's switch no longer takes your submodules along, and with them a file of yours in one.
+
 ## [1.74.1] — 2026-12-27
 
 **One sentence on a page.** `/release-notes`' page says that its handoff does not ask what you have said already in the run. `tree-snapshot.py`, of which this plugin carries a copy, notes the commit too where another plugin asks for that. Nothing else changes, and nothing has to be updated with it.

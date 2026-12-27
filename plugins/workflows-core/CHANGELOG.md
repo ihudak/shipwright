@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.193.1] — 2026-12-27
+
+**A run now looks before it moves a checkout, since git can take files of yours away there without a word.** Such cases are rare. The changelog of `dev-workflows` has the one that matters most: `git bisect` in your own checkout. Update the five plugins together, `workflows-core` 1.193.1, `dev-workflows` 4.93.1, `docs-workflows` 1.74.2, `product-workflows` 3.131.1 and `security-workflows` 0.16.3, then restart Claude Code. The scripts were run, no session was.
+
+### Fixed
+
+- **In a sparse checkout of your specs repository, no switch or pull of a run writes over a file git does not track.** git refuses that in any other checkout, and there it does it without a word. The run stops and names the file.
+- **A clone that a scan switches or pulls keeps the work in its submodules**, and in a sparse checkout the files git does not track.
+- **A question about uncommitted changes offers no stash for changes in a submodule**, since no stash takes them. It says what lies there and how to keep it.
+- Where you have git's `submodule.recurse` on, a run's switch no longer takes your submodules along, and with them a file of yours in one.
+
 ## [1.193.0] — 2026-12-27
 
 **A program checks your documents for what a program can tell, and an Epic that needs something of another says so in its own document.** Real runs showed the need. Update `workflows-core` 1.193.0, `product-workflows` 3.131.0, `dev-workflows` 4.93.0 and `security-workflows` 0.16.2 together, then restart Claude Code. The scripts were run, no session was.

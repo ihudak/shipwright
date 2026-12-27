@@ -387,7 +387,7 @@ def _blocking(host, root, default, ref, remote, mode, path):
     refuses to carry, or to overwrite -- a change to a tracked one against HEAD, staged or not; an untracked one; and one an
     ignore rule hides, save the gated <path>, which the rows read for themselves -- and an untracked or hidden one that
     stands where the move needs a folder, or in one where it needs a file; and what a repository of its own holds that one of
-    them would take away (session-branch.py's own_lost). In session-branch mode not the session files,
+    them would take away (git-read.py's own_lost). In session-branch mode not the session files,
     which the repair lifts, save the hidden ones. A path a filter driver applies to that no read could tell was changed is not counted, unless what is staged
     there differs from HEAD: git, which runs the filter, refuses a changed one. Read from SPECS_PATH (--relative), sorted."""
     changed, unread = _changed(host, root, "HEAD", [], relative=True)
@@ -1388,7 +1388,7 @@ def _keep_out(ctx, path, rule, tree=None):
 
 
 def _own_line(ctx, path, own, tree=None):
-    """The line for <path>, which session-branch.py's own_lost says a move takes away without a word, as <own> has it, in the
+    """The line for <path>, which git-read.py's own_lost says a move takes away without a word, as <own> has it, in the
     checkout at <tree> -- SPECS_PATH's where None --: rom.own for a repository of its own, whose folder git removes, rom.own.in
     for a path inside one, rom.own.instead for a file in a submodule's place. It keeps all of it: the command moves it out, and
     leaves a folder where a submodule stood, so that git status shows nothing of it."""

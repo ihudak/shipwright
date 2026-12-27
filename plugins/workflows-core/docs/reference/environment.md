@@ -118,6 +118,8 @@ Where a filter such as one that encrypts covers the files a run keeps in your sp
 
 **When unset.** The default applies. A repository that is simply not mounted is reported as unresolvable rather than guessed at.
 
+**When a clone has work in a submodule.** A run that brings a clone up to date before it reads it makes no switch and no pull that would take that work away, as git does without a word where the default branch has a file or a link in the submodule's place. It names the submodule, gives the command that brings the work to safety, and asks how to go on. In a sparse checkout, where git writes over a file it does not track, the same holds of such a file.
+
 **When it points somewhere unreadable.** The scan reports the miss; a mount that is readable but not writable is a narrower case and is scanned at a pinned ref rather than refused.
 
 ### A repository that came with its `.git` folder

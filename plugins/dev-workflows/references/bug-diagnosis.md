@@ -27,8 +27,8 @@ it, since it never runs one against the working tree; it lists each run with its
 never runs a test the run itself created or changed, in any tree, since that test is unreviewed
 change: a step that runs one is the caller's, after the review (below). Whatever build that repro
 itself needs is part of running it there; in the working tree `code-writer` runs no lint, build,
-type-check or test at any class. A plan's bisect, which moves `HEAD`, and the checks after the
-review gate are the orchestrator's own (below). An agent without `Bash` (`code-review` among them)
+type-check or test at any class. A plan's bisection, which runs in a clone of its own, and the checks
+after the review gate are the orchestrator's own (below). An agent without `Bash` (`code-review` among them)
 is never held to the completion criterion and must not be asked to satisfy it — it consumes the
 evidence the criterion produced.
 
@@ -152,6 +152,52 @@ change included. Nor is a build output (`dist`, `target`) brought in: it may hol
   with the source folder of every package of the repository's own on `PYTHONPATH` before it, each as
   it lies in the checkout, `"$d"/'tree/<source folder>'`, a `:` between two.
 
+**A bisection runs in a clone of its own**, never in the user's checkout: `git bisect` moves `HEAD`
+from commit to commit and looks at nothing it writes over, so a file git ignores today and an older
+commit tracks, an `.env` for one, is replaced on the way and gone after `git bisect reset`. One Bash
+call makes a clone that borrows the repository's objects, runs in it and removes it, whatever it exits
+with — its `mktemp` call written as the scratch checkout's is, with `dw-bisect-` for `dw-bug-`, and
+the call made in the background where it may need more than ten minutes, since the measurement runs
+once at each of the two commits and then once for each halving of the commits between them:
+
+```bash
+( d=$(command mktemp -d -t dw-bisect-XXXXXX) || exit 1
+  trap 'case "$d" in */dw-bisect-*) command rm -rf -- "$d" ;; esac' EXIT
+  export d
+  none() { printf 'Bisection: no finding -- %s\n' "$1"; exit 1; }
+  command cat > "$d/run" <<'DW_RUN'
+cd -- '<the directory the run needs>' || exit 125
+( <the build the measurement needs> ) || exit 125
+( <the measurement> ); case $? in 0) exit 0 ;; 1) exit 1 ;; *) exit 125 ;; esac
+DW_RUN
+  git clone --quiet --shared --no-checkout -c core.hooksPath=/dev/null -c submodule.recurse=false -- '<top level>' "$d/tree" && cd -- "$d/tree" && git checkout --quiet --detach '<bad>' || none 'the clone could not be made'
+  <each dependency directory the run needs, copied in as below> || none 'a dependency directory could not be copied in'
+  sh "$d/run"; [ $? -eq 1 ] || none 'the measurement is not red at the bad commit'
+  git checkout --quiet --detach '<good>' && sh "$d/run" || none 'the measurement is not green at the good commit, or that commit could not be checked out'
+  git bisect start '<bad>' '<good>' && git bisect run sh "$d/run" && f=$(git rev-parse -q --verify refs/bisect/bad) || none 'git bisect named no single commit'
+  printf 'Bisection: %s is the first bad commit\n' "$f" )
+```
+
+- **What each place takes.** `<bad>` and `<good>` are the two commits' full ids, and `<the directory
+  the run needs>` is given from the top level, `.` for the top level itself. The build's line is left
+  out where the measurement needs none, and the dependencies' line where the run needs none.
+- **The measurement's exit says what it saw**: `0` within the expected time, `1` above it, and any
+  other where that commit could not be measured, which the file turns into `125`, so git passes the
+  commit over, as it does one whose build fails; git itself takes most other exits for a bad commit.
+  A program can end in `1` by its own failure too, as Python does on a traceback, so the measurement
+  takes the program's exit first and ends in `125` where that is not `0`.
+- **Both ends run first.** Only a measurement that is red at the one and green at the other works in
+  the clone at all; without that proof a missing dependency would read as a slow commit.
+- **The clone holds whole commits, and the dependency directories copied into it as below.** No other
+  file that git does not track is brought in: never a settings file such as `.env`, which can hold
+  secrets, nor a build output. No uncommitted work is in it, and a submodule's directory stands empty.
+- **It writes nothing into the repository** — no ref, no worktree, no `BISECT_LOG` — so it needs no
+  clean tree and no writable `.git`, and a run that dies in it leaves a temporary folder and nothing
+  for a resumed run to end or to remove.
+
+It prints one line that opens `Bisection:`, with the commit or with why there is none; a call that ends
+without that line is `Bisection: no finding -- the call ended without one`.
+
 **What such a run proves.** An outcome the working tree does not give counts by itself: the red
 check's failure on its assertion, a lint that passes. **One the working tree gives too** — a red check
 that passes, a lint or a type-check that fails — **counts only where the run shows which code it
@@ -186,13 +232,14 @@ is not installed: the run is not made, and what reports it says so.
    **A performance regression takes a different repro.** Logs usually mislead about time, so the
    repro is a **measurement** — a timing harness, a profiler, a query plan — run on the current code,
    and it is red when the time exceeds the expected figure by more than its own run-to-run spread.
-   Measure first, fix second. Finding where the time went in by bisecting between a good and a bad
-   state moves `HEAD`, so it is the plan's first step, which the `/implement` orchestrator carries out
-   itself from a clean tree before the run's first edit — before any patch is applied — ending in
-   `git bisect reset`; never something `risk-planner` or `code-writer` runs, and never in the scratch
-   checkout, which holds no history. Where the tree
-   is not clean or the run already has edits, the plan omits the bisection and says why among its risks.
-   `/fix`, which has no plan and never moves `HEAD` to diagnose, runs no bisection: a cause only a
+   Measure first, fix second. Finding where the time went in, by bisecting between a good and a bad
+   commit, is the plan's first step, since the steps after it rest on what it finds. The `/implement`
+   orchestrator carries it out itself, never `risk-planner` or `code-writer`, in a clone of its own
+   (*A bisection runs in a clone of its own*, above), never in the scratch checkout, which holds no
+   history. It measures commits alone, so uncommitted work is not in its way, nor in what it finds.
+   Where the measurement cannot run in that clone — it needs a submodule's content or a settings file
+   git does not track — or only the uncommitted work is slow, the plan omits the bisection and says
+   why among its risks. `/fix`, which has no plan, runs no bisection: a cause only a
    bisection would find is one it cannot pin down (its Phase 1b).
 
    **Completion criterion — one command, already run.** Step 1 is not finished until you can name

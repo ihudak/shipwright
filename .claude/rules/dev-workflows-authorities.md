@@ -9,7 +9,7 @@ Loaded with `.claude/rules/dev-workflows.md`, whose `paths:` it shares. Split ou
 
 ## Authorities
 
-`plugins/dev-workflows/references/bug-diagnosis.md` is the **single source of truth** for the bug-diagnosis discipline: its opening names its consumers (`/implement` Phase 2B, `risk-planner` on `task_shape: bug`, `code-writer` on `scratch_checkout: HEAD`, `/fix` Phases 1b and 7), and its *When a run may happen — the review gate* says which run falls on which side of the review gate and whose it is. It pairs with `/implement`'s spec/design-conformance ("converge") check — `code-review`'s conditional 10th dimension, tracing in-scope `[Uxx]`/`[ACxx]`/`[TCxx]` against shipped code.
+`plugins/dev-workflows/references/bug-diagnosis.md` is the **single source of truth** for the bug-diagnosis discipline: its opening names its consumers (`/implement` Phase 2B, `risk-planner` on `task_shape: bug`, `code-writer` on `scratch_checkout: HEAD`, `/fix` Phases 1b and 7), and its *When a run may happen — the review gate* says which run falls on which side of the review gate and whose it is. No run bisects in the user's checkout, where `git bisect` writes over a file git ignores: a plan's bisection has a clone of its own, by the recipe there, which `backlog-lines-selftest.py`'s `case_a_bisection_has_its_own_clone` (in `docs-workflows`) reads out of the reference and plays. It pairs with `/implement`'s spec/design-conformance ("converge") check — `code-review`'s conditional 10th dimension, tracing in-scope `[Uxx]`/`[ACxx]`/`[TCxx]` against shipped code.
 
 `plugins/dev-workflows/references/install-time-code.md` is the **single source of truth** for how this plugin installs a dependency without its install-time code; check 21 holds the install references to it.
 

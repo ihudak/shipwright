@@ -34,6 +34,20 @@ The module. Nothing runs at import; a script loads it by path (importlib.util.sp
       later look whether anything became of them. Raises NotRun.
   settled(read, was, untracked=None, timeout=None, content=None)  of those, by noted()'s answer, the ones that git has looked
       at since and found nothing in, so that they had no change then either. Raises NotRun.
+  brings(read, commit, merge=False, timeout=None)  what a switch of the checkout to the commit, or with `merge` a merge of it,
+      writes: {path: its mode there}. A merge is tried in a store of its own, so a conflict's second file and a file that goes
+      along with a renamed folder count, and one of what HEAD holds already writes nothing. Raises NotRun.
+  own_lost(read, paths, ends=None, index=None)  of what such a move writes, {path: Own} for each path where git would take
+      away without a word what a repository of its own holds, a submodule's folder first of all. Raises NotRun.
+  is_sparse(read), loose_in_sparse(read)  whether the checkout is a sparse one, and one that holds anything git does not track
+  written_over(read, paths, index=None)  in a sparse checkout, of what such a move writes, {path: Own} for each file here that git does
+      not track and would write over or take away without a word, as it does in no other. Raises NotRun.
+  all_lost(read, paths, index=None)    the two together, less what lies in a folder that is named itself. Raises NotRun.
+  taken_by(read, commit, merge=False, timeout=None)  all_lost() of what brings() gives. Raises NotRun.
+  Own, HOLDS, INSTEAD, SPARSE          what own_lost() says of a path, and its words
+  told(top, path, own, commit)         of such a path, for a person: why, and the command that brings to safety what stands there
+  only_here(read, path)                what goes with the folder of one such repository, as a place in HOLDS, or None
+  index_of(read, timeout=None), stands(root, path)  what the index says of each path, and what tells that one was written since
   links_out(folder, within=20.0, index=False)  ([the symbolic links below the folder that lead out of the repository it is in, or
       into a .git, by their paths from it], why there may be more, or "", whether those are links git does not track). The
       real path of each decides, so one that stays inside is not among them, whatever it is reached through, save one that
@@ -73,7 +87,9 @@ One more read is the module's changes(), as a list to read:
       last; nothing where there is none:
         XY "<path>"                 the two status letters, and the path from the work tree's top level as a JSON string
         XY "<old>" -> "<new>"       in UTF-8, so that no name reads as two; a renamed or copied file has both
-      and after the path, on a line that is in doubt:  (in doubt: <what FILTERED says>)
+      and after the path, on the line of a submodule that is changed inside or stands at another commit,
+        (a submodule, which no stash reaches)
+      and last, on a line that is in doubt:  (in doubt: <what FILTERED says>)
       Without --untracked-files, status.showUntrackedFiles decides, as for a plain status. Exit 0 where it was read.
 
 Two more answer a question a caller has about names it did not choose:
@@ -96,6 +112,13 @@ Two more answer a question a caller has about names it did not choose:
         "<path>": not counted            no file there, or one this clone has not fetched
         "<line>": not understood         not of that form
       Both exit 0 where they were read.
+
+And one stands right before a move of the checkout:
+  git-read.py -C <repo> taken-by [--merge] <commit>
+      taken_by(): nothing, and exit 0, where the switch to <commit>, or with --merge the merge of it, a fast-forward too, takes
+      nothing of what a repository of its own holds here, and, in a sparse checkout, writes over nothing git does not track. Exit 1 where it would: for each path a line that says why the
+      move must not be made, and beneath it the command that moves the work out of the repository, after which the move
+      can be. git makes such a move without a word, and no option stops it.
 
 Exit codes: git's own where the read is made; 125 where nothing is read, with a line on stderr for each reason:
   git-read: usage: <why>
@@ -155,6 +178,7 @@ import json
 import os
 import pty
 import re
+import shlex
 import shutil
 import signal
 import stat
@@ -345,6 +369,7 @@ def filtered(read: Inert, paths: Sequence[str], timeout: "float | None" = None) 
     return [path for path, value in zip(paths, fields[2::3]) if value in read.drivers]
 
 
+MODULE = "a submodule, which no stash reaches"  # what the command's `changes` says behind a submodule's path
 FILTERED = "a filter driver applies to it and was not run, so it can read as changed though its content did not change"
 
 
@@ -358,6 +383,11 @@ def changes(read: Inert, *pathspecs: str, untracked: "str | None" = None,
     git last looked at it, as the times and the size in the index say, or has another mode than the index holds. In the
     first case it is in doubt, as is a submodule in which nothing else changed. NotRun where git makes no status here, where one of the submodules cannot be read, and where an
     ignore file, or with a driver defined an attributes file, is neither here nor fetched."""
+    return _changes(read, pathspecs, untracked, timeout)[:2]
+
+
+def _changes(read, pathspecs, untracked, timeout):
+    """changes(), and behind its two the submodules among the paths, those whose folder is not as the index has it."""
     top = Inert(_answer(read, "rev-parse", "--show-toplevel", timeout=timeout).removesuffix("\n"), read.env, read.drivers)
     if not pathspecs:
         read = top  # ls-files, unlike status, lists the folder it is run in
@@ -368,7 +398,7 @@ def changes(read: Inert, *pathspecs: str, untracked: "str | None" = None,
         _here(top, ".gitignore", timeout)
     doubt = set(filtered(top, [paths[0] for xy, paths in records if xy[1] == "M"], timeout))
     doubt -= _other_mode(read, pathspecs, timeout) if doubt else set()
-    hidden, inside = _submodules(read, top, pathspecs, untracked, timeout)
+    modules, hidden, inside = _submodules(read, top, pathspecs, untracked, timeout)
     unchanged = hidden | (_unwritten(read, top.repo, pathspecs, timeout) & doubt if doubt else set())
     doubt -= unchanged
     for record in records:
@@ -384,7 +414,7 @@ def changes(read: Inert, *pathspecs: str, untracked: "str | None" = None,
         else:
             continue  # at another commit: listed for certain
         doubt |= {path} if unsure else set()
-    return [(xy, paths) for xy, paths in records], doubt
+    return [(xy, paths) for xy, paths in records], doubt, {paths[0] for xy, paths in records if "M" in xy and paths[0] in modules}
 
 
 def _here(read, name, timeout, paths=None):
@@ -438,13 +468,13 @@ def _unwritten(read, top, pathspecs, timeout):
 
 
 def _submodules(read, top, pathspecs, untracked, timeout):
-    """Of the submodules under the pathspecs: ({those the settings hide altogether, at another commit or gone}, [(path,
-    whether each change in it is in doubt) for each that has a change inside])."""
+    """Of the submodules under the pathspecs: ({their paths}, {those the settings hide altogether, at another commit or gone},
+    [(path, whether each change in it is in doubt) for each that has a change inside])."""
     entries = _answer(read, "ls-files", "-s", "-v", "-z", "--full-name", "--", *pathspecs, timeout=timeout).split("\0")
     # H: not one marked for git to pass over, as assume-unchanged and skip-worktree do.
     paths = [entry.partition("\t")[2] for entry in entries if entry.startswith("H 160000 ")]
     if not paths:
-        return set(), []
+        return set(), set(), []
     ignore, shown = _ignore_settings(top, timeout)
     inside = []
     for path, sub, env, new in _asked(top, paths, untracked, ignore, shown, timeout):
@@ -452,7 +482,7 @@ def _submodules(read, top, pathspecs, untracked, timeout):
             records, doubt = changes(inert(sub, env, timeout), timeout=timeout, untracked=None if new else "no")
         if records:
             inside.append((path, all(xy == " M" and inner[0] in doubt for xy, inner in records)))
-    return {path for path in paths if ignore.get(path, ignore.get(None)) == "all"}, inside
+    return set(paths), {path for path in paths if ignore.get(path, ignore.get(None)) == "all"}, inside
 
 
 def _of_its_own(read, timeout):
@@ -610,6 +640,289 @@ def settled(read: Inert, was: "Mapping[str, list]", untracked: "str | None" = No
                     and settled(its, was[path][-1], how, timeout) == set(was[path][-1]):
                 out.add(path)
     return out
+
+
+# What goes with the folder of a repository of its own, by only_here(); and what own_lost() says of a path: the repository it is or
+# stands in, whether that is a submodule, and a place in HOLDS, None for a path in one, and INSTEAD for a file or a link that
+# stands where the index has a submodule. SPARSE is written_over()'s: what git does not track, in a sparse checkout.
+INSTEAD, SPARSE = -1, -2
+HOLDS = ("work no commit holds", "the repository in it, its commits too", "files of yours", "what it holds, which could not be read")
+Own = collections.namedtuple("Own", "within module holds")
+
+
+def index_of(read: Inert, timeout: "float | None" = None) -> "dict[str, tuple[str, str]]":
+    """{path: (its tag in ls-files -v, "H" but where the index hides it from git status, its mode)} of the index."""
+    out = {}
+    for entry in _answer(read, "ls-files", "-s", "-v", "-z", timeout=timeout).split("\0"):  # <tag> <mode> <id> <stage>\t<path>
+        meta, tab, p = entry.partition("\t")
+        if tab:
+            out[p] = (meta[:1], meta[2:8])
+    return out
+
+
+def stands(root: str, path: str):
+    """What tells that `path` was written since: its kind, size and time, a folder's kind alone; None where it is gone."""
+    try:
+        st = os.lstat(os.path.join(root, path))
+    except OSError:
+        return None
+    return st.st_mode if stat.S_ISDIR(st.st_mode) else (st.st_mode, st.st_size, st.st_mtime_ns)
+
+
+def only_here(read: Inert, path: str, part: "str | None" = None, timeout: "float | None" = None) -> "int | None":
+    """What would be lost with the folder of the repository of its own at `path`, a submodule's too, as a place in HOLDS, or, given
+    `part`, a path in it, with what stands there; None where nothing would: git keeps a submodule's commits under the outer
+    .git, and what stands beside them nowhere. What cannot be read counts, and so does a file git status is told to pass over."""
+    at = os.path.join(read.repo, path)
+    dot = os.path.join(at, ".git")
+
+    def meant(p):
+        p = p.rstrip("/")  # a repository of its own has a slash behind it
+        return bool(p) and (part is None or (p + "/").startswith(part + "/") or (part + "/").startswith(p + "/"))
+    try:
+        if not os.path.lexists(dot):
+            return 2 if os.listdir(at) else None
+        if part is None and os.path.isdir(dot) and not os.path.islink(dot):
+            return 1  # its commits too, and those nobody has
+        its = inert(at, _of_its_own(read, timeout), timeout)
+        if any(meant(p) for _, paths in changes(its, untracked="all", timeout=timeout)[0] for p in paths):
+            return 0
+        if any(map(meant, _answer(its, "ls-files", "--others", "--ignored", "--exclude-standard", "-z", timeout=timeout).split("\0"))):
+            return 0
+        for p, (tag, mode) in index_of(its, timeout).items():
+            if meant(p) and os.path.lexists(os.path.join(at, p)) and (only_here(its, p, None, timeout) is not None if mode == "160000" else tag != "H"):
+                return 0
+    except (NotRun, OSError):
+        return 3  # not told is no none
+    return None
+
+
+def own_lost(read: Inert, paths, ends: "Sequence[str] | None" = None, index: "Mapping[str, tuple[str, str]] | None" = None,
+             timeout: "float | None" = None) -> "dict[str, Own]":
+    """What git takes away without a word where a move of the checkout changes `paths`, relative to read.repo, each one the commit it
+    goes to holds something at: {path: its mode there}, or, given `ends`, commits, any paths, and what one of these holds
+    counts: {path: Own}. git looks into no repository of its own that stands in the checkout, a submodule or not: for a file
+    or a link at its path, or at a folder above it, it removes its folder with all in it, and for a file inside it, writes
+    there. Nor does it look at a file or a link somebody has put in the place of a submodule's folder: whatever comes there, or
+    beneath, another commit of the submodule too, and a file above it, takes its place. So a path is one of these: a
+    repository of its own that holds something nothing else does (only_here); inside one, what stands at a path or in its way
+    that neither that repository has committed nor the index here, `index` (index_of's, read where None), holds; or such a
+    file. The disk is asked, so a name counts as it takes one, and git only of what stands so."""
+    read = Inert(read.repo, {k: v for k, v in read.env.items() if not k.endswith("_PATHSPECS")}, read.drivers)
+    index, folders, met = index_of(read, timeout) if index is None else index, {}, []
+
+    def folder(at):
+        if at not in folders:
+            folders[at] = isinstance(stands(read.repo, at), int)
+        return folders[at]
+
+    def own(at):
+        return folder(at) and (index.get(at, " ")[1:] == ("160000",) or os.path.lexists(os.path.join(read.repo, at, ".git")))
+
+    for p in paths:
+        names = p.split("/")
+        above = ["/".join(names[:n]) for n in range(1, len(names))]
+        bar = next((n for n, at in enumerate(above) if not folder(at) or own(at)), None)
+        there = p if bar is None else above[bar]
+        if not folder(there):
+            if index.get(there, " ")[1:] == ("160000",) and stands(read.repo, there) is not None:
+                met.append((p, there, None))
+        elif bar is not None:
+            stood = next((at for at in above[bar + 1:] if not folder(at)), p)
+            if stood not in index and p not in index and stands(read.repo, stood) is not None:
+                met.append((p, stood, there))
+        else:
+            met += [(p, at, None) for at, (_, mode) in index.items() if mode == "160000" and at.startswith(p + "/")
+                    and not folder(at) and stands(read.repo, at) is not None]
+            for at, inner, _files in os.walk(os.path.join(read.repo, p)):
+                at = os.path.relpath(at, read.repo)
+                if own(at):
+                    inner.clear()
+                    met.append((p, at, at))
+    puts = paths if ends is None else {}
+    for end in ends or () if met else ():
+        for i in range(0, len(met), 500):
+            for p, mode in _modes_at(read, end, [p for p, _, _ in met[i:i + 500]], timeout):
+                puts[p] = mode if puts.get(p, "160000") == "160000" else puts[p]  # of several, the one that takes more
+    out = {}
+    for p, stood, within in met:
+        if puts.get(p) in (None, "040000") or puts[p] == "160000" and (stood == within or stood.startswith(p + "/")):  # a folder stays for a submodule
+            continue
+        if within is None:
+            out[stood] = Own(stood, True, INSTEAD)
+            continue
+        inside_ = stood != within
+        holds = only_here(read, within, stood[len(within) + 1:] if inside_ else None, timeout)
+        if holds is not None:
+            out[stood] = Own(within, index.get(within, " ")[1:] == ("160000",), None if inside_ else holds)
+    return out
+
+
+def is_sparse(read: Inert, timeout: "float | None" = None) -> bool:
+    """Whether the checkout is a sparse one."""
+    r = run(read, "config", "--type=bool", "--get", "core.sparseCheckout", capture_output=True, timeout=timeout)
+    return r.stdout.strip() == b"true"
+
+
+def loose_in_sparse(read: Inert, timeout: "float | None" = None) -> bool:
+    """Whether the checkout is a sparse one that holds anything git does not track, an ignored file too: something a move can write
+    over there (written_over). For a caller that cannot read what the move writes."""
+    return is_sparse(read, timeout) and bool(_answer(read, "ls-files", "--others", "-z", "--", ":/", timeout=timeout))
+
+
+def written_over(read: Inert, paths: "Mapping[str, str]", index: "Mapping[str, tuple[str, str]] | None" = None,
+                 timeout: "float | None" = None) -> "dict[str, Own]":
+    """What git writes over or takes away without a word where a move of the checkout writes `paths`, {path: its mode there}, relative to
+    read.repo, and the checkout is a sparse one: {path: Own} for each file or link here that the index does not hold, at a
+    path or where a folder is needed, and for each folder of such files that stands where a file comes, or, where it holds
+    others too, each of them. In any other checkout git refuses such a move, and {} is the answer; here it refuses none,
+    --no-overwrite-ignore given or not (git 2.56.1), save where the patterns leave the path out, which it does not write then.
+    git tells those from 2.41 on; before, each counts. A path that lies in a repository of its own, a submodule too, is own_lost()'s."""
+    if not is_sparse(read, timeout):
+        return {}
+    index, met = index_of(read, timeout) if index is None else index, {}  # {what stands in the way: every path that meets it}
+    r = run(read, "config", "--type=bool", "--get", "core.ignoreCase", capture_output=True, timeout=timeout)
+    fold = str.casefold if r.stdout.strip() == b"true" else str
+    held = set(map(fold, index))
+
+    def mine(path):
+        return fold(path) not in held
+
+    def meets(found, p):
+        for at in found:
+            met.setdefault(at, set()).add(p)
+
+    def own(at):
+        return index.get(at, " ")[1:] == ("160000",) or os.path.lexists(os.path.join(read.repo, at, ".git"))
+
+    for p, mode in paths.items():
+        names = p.split("/")
+        above = ["/".join(names[:n]) for n in range(1, len(names))]
+        there = next((at for at in above if not isinstance(stands(read.repo, at), int)), p)
+        kind = stands(read.repo, there)
+        if kind is None or isinstance(kind, int) and mode in ("160000", "040000") or any(own(at) for at in above if len(at) < len(there)):
+            continue
+        if not isinstance(kind, int):
+            meets([there] if mine(there) else [], p)
+            continue
+        inner, whole = [], True
+        for at, folders, files in os.walk(os.path.join(read.repo, there)):
+            if os.path.lexists(os.path.join(at, ".git")):
+                folders.clear()
+                continue
+            files = [os.path.relpath(os.path.join(at, name), read.repo) for name in files + [d for d in folders if os.path.islink(os.path.join(at, d))]]
+            inner += filter(mine, files)
+            whole = whole and all(map(mine, files))
+        meets([there] if inner and whole else inner, p)
+        meets([there] if inner and whole else inner, p + "/x")  # git writes it under a pattern for the folder that stands there, `/q/`, too
+    if met:
+        listed = b"".join(os.fsencode(p) + b"\0" for p in set().union(*met.values()))
+        r = run(read, "sparse-checkout", "check-rules", "-z", input=listed, capture_output=True, timeout=timeout)
+        if r.returncode == 0:
+            inside_ = set(os.fsdecode(r.stdout).split("\0"))
+            met = {at: every for at, every in met.items() if every & inside_}  # one of them is enough
+    return {at: Own(at, False, SPARSE) for at in met}
+
+
+def all_lost(read: Inert, paths: "Mapping[str, str]", index: "Mapping[str, tuple[str, str]] | None" = None, timeout: "float | None" = None) -> "dict[str, Own]":
+    """own_lost() and written_over() of {path: its mode where the move goes}, less what lies in a folder that is named itself: the
+    command that brings the folder to safety takes it along."""
+    index = index_of(read, timeout) if index is None else index
+    lost = {**written_over(read, paths, index, timeout), **own_lost(read, paths, index=index, timeout=timeout)}
+    return {p: x for p, x in lost.items() if not any(p[:i] in lost for i, c in enumerate(p) if c == "/")}
+
+
+def _modes_at(read, end, paths, timeout):
+    """(path, mode) of what the commit `end` holds at each of the paths. On macOS git composes a path ls-tree is given: a tree can
+    hold it decomposed. So one is asked for as it is spelled, and where that finds nothing as the clone's own setting has it."""
+    said, ways = "", [("-c", "core.precomposeunicode=false"), ()]
+    for settings in ways[all(p.isascii() for p in paths):]:
+        try:
+            said = _answer(read, "ls-tree", "-z", end, "--", *(":(literal)./" + p for p in paths), timeout=timeout, settings=settings)
+        except NotRun:
+            if settings:
+                continue
+            raise
+        if said:
+            break
+    return [(x.partition("\t")[2], x[:6]) for x in said.split("\0") if x]
+
+
+def _top(read, timeout):
+    """`read` at the work tree's top level."""
+    return Inert(_answer(read, "rev-parse", "--show-toplevel", timeout=timeout).removesuffix("\n"), read.env, read.drivers)
+
+
+def _named(read, commit, timeout):
+    """The id of the commit so named; NotRun where there is none."""
+    if not commit.startswith("-") and re.fullmatch(r"[^\s\0:]+", commit):
+        r = run(read, "rev-parse", "-q", "--verify", commit + "^{commit}", capture_output=True, timeout=timeout)
+        if r.returncode == 0:
+            return r.stdout.decode().strip()
+    raise NotRun("%s names no commit here" % _line(commit))
+
+
+def brings(read: Inert, commit: str, merge: bool = False, timeout: "float | None" = None) -> dict[str, str]:
+    """What a switch of the checkout to `commit`, or with `merge` a merge of it, writes, from the work tree's top level: {path: its mode
+    there} for each path that HEAD's commit holds otherwise or lacks. A merge of what HEAD holds already writes nothing; one of a
+    commit HEAD is behind of writes what a switch does; and any other is made in a store of its own, which leaves nothing behind,
+    so that a file that goes along with a folder one side has renamed is among its paths, and a conflict's second file, by the name
+    `git merge <commit>` gives it, `~HEAD` or the branch's behind it, and by git pull's, the commit's id. Where git
+    cannot make it, as one before 2.38 cannot, what the switch writes stands for it. NotRun where a side cannot be read."""
+    top = _top(read, timeout)
+    to, here = _named(top, commit, timeout), _commit(top, timeout).strip()
+    here = here or _answer(top, "hash-object", "-t", "tree", "/dev/null", timeout=timeout).strip()
+
+    def between(read, end):
+        said = _answer(read, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", here, end, timeout=timeout).split("\0")
+        return {p: meta.split(" ")[1] for meta, p in zip(said[::2], said[1::2]) if meta.split(" ")[1] != "000000" and _git_writes(p)}
+
+    def holds(a, b):  # whether <b> holds the commit <a>
+        return run(top, "merge-base", "--is-ancestor", a, b, capture_output=True, timeout=timeout).returncode == 0
+    if merge and holds(to, here):
+        return {}
+    if merge and not holds(here, to):
+        objects = _answer(top, "rev-parse", "--git-path", "objects", timeout=timeout).removesuffix("\n")
+        with tempfile.TemporaryDirectory(prefix="git-read-") as store:
+            lent = [os.path.abspath(os.path.join(top.repo, objects)), top.env.get("GIT_ALTERNATE_OBJECT_DIRECTORIES", "")]
+            if re.search('[:"\\\\]', lent[0]):  # git reads one in quotes as C writes it
+                lent[0] = '"%s"' % re.sub(r'(["\\])', r"\\\1", lent[0])
+            apart = Inert(top.repo, {**top.env, "GIT_OBJECT_DIRECTORY": store, "GIT_ALTERNATE_OBJECT_DIRECTORIES": ":".join(filter(None, lent))}, top.drivers)
+            r = run(apart, "merge-tree", "--write-tree", here, to, capture_output=True, timeout=timeout)
+            tree = r.stdout.split(b"\n")[0].decode("ascii", "replace")
+            if r.returncode in (0, 1) and re.fullmatch("[0-9a-f]{40,64}", tree):
+                puts = between(apart, tree)
+                label = re.sub("^refs/(?:heads|remotes|tags)/", "", commit).replace("/", "_")
+                puts.update({p[:-len(oid)] + name: mode for p, mode in list(puts.items()) for oid, name in ((here, "HEAD"), (to, label)) if p.endswith("~" + oid)})
+                return puts
+    return between(top, to)
+
+
+def _git_writes(path):
+    """Whether git writes at a path a tree holds: not where a part of it is empty, `.`, `..` or `.git`."""
+    return not any(name in ("", ".", "..") or name.lower() == ".git" for name in path.split("/"))
+
+
+def taken_by(read: Inert, commit: str, merge: bool = False, timeout: "float | None" = None) -> "dict[str, Own]":
+    """all_lost() of what brings() gives: what a switch to the commit, or with `merge` a merge of it, would take away without a word.
+    Where a side cannot be read, as in a clone that lacks the folders of the commit, nothing is lost where no submodule here
+    holds a thing, nor a sparse checkout a file git does not track; and else NotRun, since nothing says then that no file
+    comes in its place."""
+    top = _top(read, timeout)
+    index = index_of(top, timeout)
+    _named(top, commit, timeout)  # a commit nobody has here is no side that cannot be read
+    try:
+        paths = brings(top, commit, merge, timeout)
+    except NotRun as e:
+        for p, (_, mode) in index.items():
+            if mode == "160000" and stands(top.repo, p) is not None:
+                holds = only_here(top, p, None, timeout) if isinstance(stands(top.repo, p), int) else INSTEAD
+                if holds is not None:
+                    raise NotRun(_line("%s, and %s, a submodule, holds %s" % (e, p, "a file in its place" if holds == INSTEAD else HOLDS[holds]))) from None
+        if loose_in_sparse(top, timeout):
+            raise NotRun(_line("%s, and this sparse checkout holds files git does not track" % e)) from None
+        return {}
+    return all_lost(top, paths, index, timeout)
 
 
 _LOOK = 20.0  # the seconds one look takes, unless its caller gives it others: it must not outlast the call it stands in
@@ -954,11 +1267,11 @@ def _ignore_settings(top, timeout):
     return {None: default, **{s["path"]: s["ignore"] for s in named.values() if "path" in s and "ignore" in s}}, shown
 
 
-def _answer(read, sub, *args, timeout, input=None):
+def _answer(read, sub, *args, timeout, input=None, settings=()):
     """What a git call this module makes for itself prints; NotRun where it does not exit 0, or where other bytes would
     read as the same text."""
     try:
-        r = run(read, sub, *args, input=input, capture_output=True, timeout=timeout)
+        r = run(read, sub, *args, input=input, capture_output=True, timeout=timeout, settings=settings)
     except subprocess.TimeoutExpired:
         raise NotRun("git %s did not answer within %g s" % (sub, timeout)) from None
     except OSError as e:
@@ -1065,10 +1378,11 @@ def _print_changes(repo, args):
             untracked = value
         else:
             raise _Usage("changes takes no %s here" % _line(arg))
-    listed, doubt = changes(inert(repo), *pathspecs, untracked=untracked)
+    listed, doubt, modules = _changes(inert(repo), pathspecs, untracked, None)
     # git's order: changes() has a submodule changed inside after the untracked files.
     listed.sort(key=lambda entry: (entry[0] == "??", os.fsencode(entry[1][0])))
-    return _print("%s %s%s\n" % (xy, " -> ".join(map(_quoted, reversed(paths))), " (in doubt: %s)" % FILTERED if paths[0] in doubt else "")
+    return _print("%s %s%s%s\n" % (xy, " -> ".join(map(_quoted, reversed(paths))), " (%s)" % MODULE if paths[0] in modules else "",
+                                  " (in doubt: %s)" % FILTERED if paths[0] in doubt else "")
                   for xy, paths in listed)
 
 
@@ -1132,8 +1446,44 @@ def _print_past_end(repo, args):
         + ["%s: not understood\n" % _quoted(line) for line in other])
 
 
+def told(top: Inert, path: str, lost: Own, commit: str) -> "tuple[str, str | None]":
+    """For a person, of one path own_lost() names for a move to `commit`: why the move takes work away, and the command that brings
+    what stands there to safety, all of it, in a folder of its own; None for one whose name no line can show."""
+    to = re.sub("^refs/(?:heads|remotes)/", "", commit)
+    to = to[:7] if re.fullmatch("[0-9a-f]{40,64}", to) else _line(to)
+    kind, folder = "a submodule" if lost.module else "a repository of its own", lost.holds not in (None, SPARSE)
+    if lost.holds == SPARSE:
+        why = "%s puts a file where %s stands, which git does not track, and in a sparse checkout git writes over it without a word" % (to, _quoted(path))
+    elif lost.holds == INSTEAD:
+        why = "%s changes the submodule %s, in whose place a file or a link stands here, and git would write over that without a word" % (to, _quoted(path))
+    elif folder:
+        why = "%s has a file or a link where %s stands, %s, and git would remove its folder without a word, with %s" % (
+            to, _quoted(path), kind, HOLDS[lost.holds])
+    else:
+        why = "%s has a file that takes the place of %s in the folder of %s, %s, and git would write over it or remove it without a word" % (
+            to, _quoted(path), _quoted(lost.within), kind)
+    at = shlex.quote(os.path.join(top.repo, path))
+    return why, "d=$(mktemp -d ~/kept-XXXXXX) && mv -n -- %s \"$d\"/ &&%s printf 'kept in %%s\\n' \"$d\"" % (
+        at, " mkdir -- %s &&" % at if folder else "") if at.isprintable() else None
+
+
+def _print_taken_by(repo, args):
+    """The command's `taken-by`: 0 and nothing, or 1 and told() of each path."""
+    merge = args[:1] == ["--merge"]
+    if len(args) != 1 + merge or args[-1].startswith("-"):
+        raise _Usage("taken-by takes --merge, where the move is a merge or a fast-forward, and one commit")
+    top = _top(inert(repo), None)
+    lost, lines = taken_by(top, args[-1], merge), []
+    for path in sorted(lost, key=os.fsencode)[:_MOST]:
+        why, way = told(top, path, lost[path], args[-1])
+        lines += ["Not moved: %s. %s\n" % (why, "The command beneath moves it out of the repository, and nothing of it is lost." if way
+                                           else "Move it out by hand: its name holds a character that no line can show.")] + [line + "\n" for line in [way] if line]
+    _print(lines + ["Not moved: and %d more of this kind.\n" % (len(lost) - _MOST)] * (len(lost) > _MOST))
+    return 1 if lost else 0
+
+
 def main(args: list[str]) -> int:
-    """The command: becomes the git read, or prints what `changes`, `links-out` or `past-end` asks for; NOT_READ, its
+    """The command: becomes the git read, or prints what `changes`, `links-out`, `past-end` or `taken-by` asks for; NOT_READ, its
     reasons on stderr, where it does neither."""
     try:
         if len(args) < 3 or args[0] != "-C":
@@ -1145,6 +1495,8 @@ def main(args: list[str]) -> int:
             return _print_links_out(repo, rest)
         if sub == "past-end":
             return _print_past_end(repo, rest)
+        if sub == "taken-by":
+            return _print_taken_by(repo, rest)
         if sub not in _READS:
             raise _Usage("%s is not a read this command makes" % _line(sub))
         _check(sub, rest)
@@ -2041,6 +2393,336 @@ def _other_cases(lab):
             globals()["_unwritten"] = real
         return _problem(not wrong, wrong)
 
+    def a_move_that_takes_work_away():
+        """own_lost(), brings() and taken_by(), and the command's `taken-by`: a submodule's folder with work in it is named where the
+        commit has a file or a link in its place or above it, for each kind of work, and by nothing else; plain git takes that
+        work, so the row is no dead letter; the command printed keeps all of it, and the move goes through after it."""
+        wrong, sub = [], "d/it's caf\u00e9"
+        lab.git(lab.tmp, "init", "-q", "in-lib")
+        lab.put("in-lib/x", b"theirs\n")
+        lab.put("in-lib/.gitignore", b"*.log\n")
+        lab.commit("in-lib", "lib")
+        base = "way0"
+        lab.git(lab.tmp, "init", "-q", "-b", "main", base)
+        lab.put(base + "/a", b"a\n")
+        lab.git(base, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", lab.path("in-lib"), sub)
+        lab.commit(base, "main")
+        text = lab.git(base, "hash-object", "-w", "a").stdout.decode().strip()
+        targets = {"file": ({sub: "100644"}, True), "link": ({sub: "120000"}, True), "above": ({"d": "100644"}, True), "gone": ({}, False),
+                   "folder": ({sub + "/z": "100644"}, False), "module": ({sub: "160000"}, False), "beside": ({"b": "100644"}, False)}
+        env = {**lab.env, "GIT_INDEX_FILE": lab.path(base, ".git", "next")}
+        for name, (puts, _) in targets.items():
+            lab.git(base, "read-tree", "HEAD", env=env)
+            if name != "beside":
+                lab.git(base, "rm", "-q", "--cached", sub, env=env)
+            for p, mode in puts.items():
+                lab.git(base, "update-index", "--add", "--cacheinfo", "%s,%s,%s" % (mode, "1" * 40 if mode == "160000" else text, p), env=env)
+            tree = lab.git(base, "write-tree", env=env).stdout.decode().strip()
+            lab.git(base, "update-ref", "refs/heads/" + name, lab.git(base, "commit-tree", tree, "-p", "HEAD", "-m", name).stdout.decode().strip())
+        made = [0]
+
+        def world():
+            made[0] += 1
+            shutil.copytree(lab.path(base), lab.path("way%d" % made[0]), symlinks=True)
+            for config in (".git/config", ".git/modules/%s/config" % sub):  # no program runs, here or there
+                lab.put("way%d/%s" % (made[0], config), b"[core]\n\tfsmonitor = mark-fsmonitor\n", "ab")
+            return "way%d" % made[0]
+
+        def edited(r):
+            lab.put("%s/%s/x" % (r, sub), b"mine\n")
+
+        def passed_over(r):
+            edited(r)
+            lab.git(r + "/" + sub, "update-index", "--assume-unchanged", "x")
+
+        def setting(r):
+            edited(r)
+            lab.git(r, "config", "submodule.%s.ignore" % sub, "all")
+        works = {"changed": (edited, "x"), "untracked": (lambda r: lab.put("%s/%s/new" % (r, sub), b"mine\n"), "new"),
+                 "ignored": (lambda r: lab.put("%s/%s/i.log" % (r, sub), b"mine\n"), "i.log"), "passed over": (passed_over, "x"),
+                 "its setting ignores all": (setting, "x")}
+
+        def told(r, *args):
+            lab.before("none")
+            got = lab.cli("-C", lab.path(r), "taken-by", *args, env={**lab.env, "LC_ALL": "C.UTF-8"})
+            return got.returncode, os.fsdecode(got.stdout).splitlines(), lab.marks()
+
+        def kept(at, name):
+            with contextlib.suppress(OSError):
+                with open(os.path.join(at, name), "rb") as fh:
+                    return fh.read() == b"mine\n"
+            return False
+
+        def seen(r, *args):
+            return taken_by(inert(lab.path(r), lab.env), *args)
+        for target, (_, takes) in targets.items():
+            for work, (do, name) in works.items():
+                if work != "ignored" and target in ("above", "link", "module", "beside"):
+                    continue
+                r = world()
+                do(r)
+                want = {sub: Own(sub, True, 0)} if takes else {}
+                got = [seen(r, "refs/heads/" + target, merge) for merge in (False, True)]
+                code, lines, ran = told(r, "refs/heads/" + target)
+                if got != [want] * 2 or code != takes or ran or len(lines) != 2 * takes or takes and not lines[0].startswith(
+                        'Not moved: %s has a file or a link where "%s" stands, a submodule, and git would remove its folder without a word, with work no commit holds. ' % (target, sub)):
+                    wrong.append((target, work, got, code, lines, ran))
+                again = r
+                if takes and lines:  # what the printed command does, and plain git without it
+                    again = world()
+                    do(again)
+                    done = lab.start(["sh", "-c", lines[1]])
+                    where = done.stdout.decode().strip().replace("kept in ", "")
+                    if not kept(os.path.join(where, os.path.basename(sub)), name) or told(r, "refs/heads/" + target) != (0, [], []) \
+                            or target != "above" and lab.git(r, "status", "--porcelain").stdout:  # an empty folder is what git has of one nobody checked out
+                        wrong.append((target, work, "the command", done))
+                    if lab.git(r, "switch", "-q", "--no-overwrite-ignore", target, check=False).returncode:
+                        wrong.append((target, work, "the switch after it"))
+                gone = lab.git(again, "switch", "-q", "--no-overwrite-ignore", target, check=False)
+                if kept(lab.path(again, sub), name) == takes or gone.returncode:
+                    wrong.append((target, work, "plain git", gone))
+        # what holds nothing is in nothing's way; a file in a submodule's place, one that cannot be read and a clone are
+        r = world()
+        if (got := [told(r, "file"), told(r, "--merge", "file")]) != [(0, [], [])] * 2:
+            wrong.append(("clean", got))
+        shutil.rmtree(lab.path(r, sub))
+        lab.put(r + "/" + sub, b"mine\n")
+        if (got := seen(r, "module")) != {sub: Own(sub, True, INSTEAD)} or "in whose place" not in told(r, "module")[1][0]:
+            wrong.append(("a file in its place", got))
+        r = world()
+        lab.put("%s/%s/.git" % (r, sub), b"gitdir: ../nowhere\n")
+        if (got := seen(r, "file")) != {sub: Own(sub, True, 3)}:
+            wrong.append(("unreadable", got))
+        r = world()
+        lab.git(lab.tmp, "init", "-q", r + "/b")
+        if (got := seen(r, "beside")) != {"b": Own("b", False, 1)}:
+            wrong.append(("a clone", got))
+        # by a caller whose environment names the outer repository, and with a filter in the submodule's own configuration, which is not run
+        r = world()
+        lab.put("%s/.git/modules/%s/config" % (r, sub), b'[filter "evil"]\n\tclean = mark-clean\n', "ab")
+        lab.put("%s/.git/modules/%s/info/attributes" % (r, sub), b"* filter=evil\n")
+        works["changed"][0](r)
+        lab.before("none")
+        got = taken_by(inert(lab.path(r), {**lab.env, "GIT_DIR": lab.path(r, ".git"), "GIT_WORK_TREE": lab.path(r)}), "file"), lab.marks()
+        works["ignored"][0](again := world())
+        got += (taken_by(inert(lab.path(again), {**lab.env, "GIT_DIR": lab.path(again, ".git"), "GIT_WORK_TREE": lab.path(again)}), "file"),)
+        if got != ({sub: Own(sub, True, 0)}, [], {sub: Own(sub, True, 0)}):
+            wrong.append(("a caller's own environment, and a filter", got))
+        # a tree somebody made by hand, with a name git writes nowhere: nothing outside the repository is looked at
+        made_by_hand = lab.git(r, "mktree", input=b"100644 blob %s\t..\n100644 blob %s\t.git\n" % ((text.encode(),) * 2)).stdout.decode().strip()
+        lab.git(r, "update-ref", "refs/heads/by-hand", lab.git(r, "commit-tree", made_by_hand, "-p", "HEAD", "-m", "by hand").stdout.decode().strip())
+        if (got := (brings(inert(lab.path(r), lab.env), "by-hand"), seen(r, "by-hand"))) != ({}, {}):
+            wrong.append(("by hand", got))
+        # a merge: what HEAD holds already, what it has parted from, a folder renamed on one side, a conflict's second file, and its store
+        r = world()
+        works["ignored"][0](r)
+        lab.git(r, "commit", "-q", "--allow-empty", "-m", "on")
+        if (got := [seen(r, rev, True) for rev in ("main~1", "file", "beside")]) != [{}, {sub: Own(sub, True, 0)}, {}]:
+            wrong.append(("merges", got))
+        lab.git(lab.tmp, "init", "-q", "-b", "main", "way-moved")
+        for n in range(4):
+            lab.put("way-moved/old/f%d" % n, b"text %d\n" % n * 9)
+        lab.commit("way-moved", "one")
+        lab.git("way-moved", "switch", "-q", "-c", "theirs")
+        lab.put("way-moved/old/more", b"theirs\n")
+        lab.put("way-moved/two", b"theirs\n")
+        lab.commit("way-moved", "theirs")
+        lab.git("way-moved", "switch", "-q", "main")
+        lab.git("way-moved", "mv", "old", "new")
+        lab.put("way-moved/two/x", b"ours\n")
+        lab.commit("way-moved", "ours")
+        store = lab.path("way-moved/.git/objects")
+        lab.git("way-moved", "update-ref", "refs/remotes/origin/theirs", "theirs")
+        objects, got = sorted(os.listdir(store)), [brings(inert(lab.path("way-moved"), lab.env), rev, True) for rev in ("refs/remotes/origin/theirs", "refs/heads/theirs")]
+        lab.git("way-moved", "switch", "-q", "theirs")
+        got.append(brings(inert(lab.path("way-moved"), lab.env), "refs/heads/main", True))
+        both = {rev: "two~" + lab.id("way-moved", rev) for rev in ("main", "theirs")}  # a pull's name for it
+        want = [["new/more", both["theirs"], "two~origin_theirs"], ["new/more", both["theirs"], "two~theirs"]]
+        if lab.version >= (2, 38) and ([sorted(x) for x in got[:2]] != [sorted(x) for x in want] or not {"two/x", both["theirs"], "two~HEAD"} <= set(got[2])
+                                       or sorted(os.listdir(store)) != objects):
+            wrong.append(("a renamed folder and a second file", got))
+        # a clone that lacks the folders of the commit: nothing where nothing is held, and no answer where something is
+        lab.git(base, "config", "uploadpack.allowFilter", "true")
+        lab.git(lab.tmp, "clone", "-q", "--filter=tree:0", "file://" + lab.path(base), "way-treeless")
+        lab.git("way-treeless", "-c", "protocol.file.allow=always", "submodule", "--quiet", "update", "--init")
+        got = [told("way-treeless", "origin/file")[:2]]
+        works["ignored"][0]("way-treeless")
+        got.append(told("way-treeless", "origin/file")[:2])
+        if got != [(0, []), (NOT_READ, [])]:
+            wrong.append(("treeless", got))
+        for args in ((), ("--merge",), ("file", "main"), ("--file",), ("nowhere",), ("main:a",)):
+            if told(base, *args)[:2] != (NOT_READ, []):
+                wrong.append(("usage", args, told(base, *args)))
+        return _problem(not wrong, *wrong)
+
+    def a_move_in_a_sparse_checkout():
+        """There git writes over what it does not track, where it refuses to in any other checkout: taken_by() names each such file, an
+        ignored one too, and a folder, by its own path; none the sparse patterns leave out, which git leaves alone, and none where
+        the checkout is whole. The command printed keeps it, and the move goes through after it."""
+        wrong = []
+        shapes = {"q/new.md": ("q/new.md", "q/new.md"), "q/n.log": ("q/n.log", "q/n.log"), "top.md": ("top.md", "top.md"), "q/fold": ("q/fold/mine.md", "q/fold"),
+                  "q/build": ("q/build/deep/mine.log", "q/build"), "q/a/b.md": ("q/a", "q/a"), "q/mixed": ("q/mixed/mine.md", "q/mixed/mine.md"),
+                  "z/new.md": ("z/new.md", None), "q/f.md": ("q/f.md", None)}
+        for theirs, (mine, named) in shapes.items():
+            for how in ((), ("set", "q"), ("set", "--no-cone", "/q/", "/*.md", "/.gitignore")):
+                r = "sparse-%d" % len(os.listdir(lab.tmp))
+                lab.git(lab.tmp, "init", "-q", "-b", "main", r)
+                for name in ("q/f.md", "z/f.md", "t.md", *(("q/mixed/kept.md",) if theirs == "q/mixed" else ())):
+                    lab.put(r + "/" + name, b"x\n")
+                lab.put(r + "/.gitignore", b"*.log\nbuild/\n")
+                lab.commit(r, "one")
+                lab.git(r, "switch", "-q", "-c", "other")
+                if theirs == "q/mixed":
+                    lab.git(r, "rm", "-q", "-r", theirs)
+                lab.put(r + "/" + theirs, b"theirs\n")
+                lab.git(r, "add", "-A", "-f")
+                lab.git(r, "commit", "-q", "-m", "two")
+                lab.git(r, "switch", "-q", "main")
+                if how:
+                    lab.git(r, "sparse-checkout", *how)
+                lab.put(r + "/" + mine, b"mine\n")
+                want = {named: Own(named, False, SPARSE)} if how and named else {}
+                got = [taken_by(inert(lab.path(r), lab.env), "refs/heads/other", merge) for merge in (False, True)]
+                if got != [want] * 2 and (named or lab.version >= (2, 41)):  # before it git does not tell what the patterns leave out
+                    wrong.append((theirs, how, got))
+                if how and named:
+                    said = os.fsdecode(lab.cli("-C", lab.path(r), "taken-by", "refs/heads/other").stdout).splitlines()
+                    done = lab.start(["sh", "-c", said[1]]) if len(said) == 2 else None
+                    where = done.stdout.decode().strip().replace("kept in ", "") if done else "nowhere"
+                    held = os.path.join(where, os.path.basename(named), os.path.relpath(mine, named)) if mine != named else os.path.join(where, os.path.basename(named))
+                    if not os.path.isfile(held) or lab.git(r, "switch", "-q", "--no-overwrite-ignore", "other", check=False).returncode or not os.path.isfile(lab.path(r, theirs)):
+                        wrong.append((theirs, how, said, done))
+        # a clone in such a folder is own_lost's to name; a submodule that comes to a folder takes nothing in it; and a tracked file that
+        # goes to capitals is none git does not track, on a disk that finds it by both names
+        r = "sparse-more"
+        lab.git(lab.tmp, "init", "-q", "-b", "main", r)
+        lab.put(r + "/t.md", b"x\n")
+        lab.commit(r, "one")
+        blob, env = lab.git(r, "hash-object", "-w", "t.md").stdout.decode().strip(), {**lab.env, "GIT_INDEX_FILE": lab.path(r, ".git", "next")}
+        for name, entry in (("file", "100644,%s,d" % blob), ("module", "160000,%s,d" % ("1" * 40)), ("capitals", "100644,%s,T.md" % blob)):
+            lab.git(r, "read-tree", "HEAD", env=env)
+            lab.git(r, "-c", "core.ignorecase=false", *(("rm", "-q", "--cached", "t.md") if name == "capitals" else ("status",)), env=env)
+            lab.git(r, "-c", "core.ignorecase=false", "update-index", "--add", "--cacheinfo", entry, env=env)
+            tree = lab.git(r, "write-tree", env=env).stdout.decode().strip()
+            lab.git(r, "update-ref", "refs/heads/" + name, lab.git(r, "commit-tree", tree, "-p", "HEAD", "-m", name).stdout.decode().strip())
+        lab.git(r, "sparse-checkout", "set", "--no-cone", "/*")
+        lab.git(lab.tmp, "init", "-q", r + "/d/clone")
+        lab.put(r + "/d/clone/mine", b"mine\n")
+        got = [taken_by(inert(lab.path(r), lab.env), "refs/heads/" + name) for name in ("file", "module", "capitals")]
+        if got != [{"d/clone": Own("d/clone", False, 1)}, {}, {}]:
+            wrong.append(("a clone, a submodule, capitals", got))
+        lab.put(r + "/d/mine", b"mine\n")
+        if (got := taken_by(inert(lab.path(r), lab.env), "refs/heads/module")) != {} or lab.git(r, "switch", "-q", "module", check=False).returncode or not os.path.isfile(lab.path(r, "d/mine")):
+            wrong.append(("a submodule comes to a folder", got))
+        # a file that comes where a folder stands is written under a pattern for that folder too, `/q/`, which `check-rules` says leaves a file out
+        for n, (pattern, mine) in enumerate((("/q/", "q/sub/mine.md"), ("q/", "q/i.log"), ("/q/", None))):
+            r = "sparse-slash-%d" % n
+            lab.git(lab.tmp, "init", "-q", "-b", "main", r)
+            lab.put(r + "/q/f.md", b"x\n")
+            lab.put(r + "/t.md", b"x\n")
+            lab.put(r + "/.gitignore", b"*.log\n")
+            lab.commit(r, "one")
+            lab.git(r, "switch", "-q", "-c", "other")
+            lab.git(r, "rm", "-q", "-r", "q")
+            lab.put(r + "/q", b"theirs\n")
+            lab.commit(r, "two")
+            lab.git(r, "switch", "-q", "main")
+            lab.git(r, "sparse-checkout", "set", "--no-cone", pattern, "/*.md", "/.gitignore")
+            if mine:
+                lab.put(r + "/" + mine, b"mine\n")
+            if (got := taken_by(inert(lab.path(r), lab.env), "refs/heads/other")) != ({mine: Own(mine, False, SPARSE)} if mine else {}):
+                wrong.append(("a folder's own pattern", pattern, mine, got))
+        # a clean submodule whose files the commit holds itself: nothing is lost with it; a changed file in it is own_lost's to name
+        r = "sparse-vendored"
+        lab.git(lab.tmp, "init", "-q", r + "-lib")
+        lab.put(r + "-lib/x", b"one\n")
+        lab.commit(r + "-lib", "one")
+        lab.git(lab.tmp, "init", "-q", "-b", "main", r)
+        lab.git(r, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", lab.path(r + "-lib"), "s")
+        lab.commit(r, "one")
+        lab.git(r, "switch", "-q", "-c", "other")
+        lab.git(r, "rm", "-q", "-f", "s")
+        lab.put(r + "/s/x", b"vendored\n")
+        lab.commit(r, "two")
+        shutil.rmtree(lab.path(r, "s"))
+        lab.git(r, "switch", "-q", "-f", "main")
+        lab.git(r, "-c", "protocol.file.allow=always", "submodule", "--quiet", "update", "--init")
+        lab.git(r, "sparse-checkout", "set", "--no-cone", "/*")
+        got = [taken_by(inert(lab.path(r), lab.env), "refs/heads/other")]
+        lab.put(r + "/s/x", b"mine\n")
+        got.append(taken_by(inert(lab.path(r), lab.env), "refs/heads/other"))
+        if got != [{}, {"s/x": Own("s", True, None)}]:
+            wrong.append(("a submodule's files", got))
+        # a loose folder with a clone in it: the one command moves both, so there is one
+        r = "sparse-more"
+        lab.git(r, "switch", "-q", "main")
+        lab.put(r + "/d/mine", b"mine\n")
+        got = lab.cli("-C", lab.path(r), "taken-by", "refs/heads/file")
+        if (got.returncode, got.stdout.count(b"Not moved: "), got.stdout.count(b"mv -n -- ")) != (1, 1, 1):
+            wrong.append(("a clone in a loose folder", got))
+        # a name no line can show: the reason stands all the same, and says to move it by hand
+        shutil.rmtree(lab.path(r, "d"))
+        odd = "my\u00a0notes.md"
+        lab.git(r, "update-ref", "refs/heads/odd", lab.git(r, "commit-tree", lab.git(r, "mktree", input=("100644 blob %s\t%s\n" % (blob, odd)).encode()).stdout.decode().strip(),
+                                                          "-p", "HEAD", "-m", "odd").stdout.decode().strip())
+        lab.put(r + "/" + odd, b"mine\n")
+        got = lab.cli("-C", lab.path(r), "taken-by", "refs/heads/odd")
+        if (got.returncode, got.stderr, got.stdout.count(b"\n")) != (1, b"", 1) or not got.stdout.startswith(b"Not moved: odd puts a file where ") or b"Move it out by hand" not in got.stdout:
+            wrong.append(("a name no line can show", got))
+        # one file in the way of several paths, of which the patterns leave some out: it counts where one of them is written, whichever is last
+        for n, (patterns, names) in enumerate(((("/*", "!/a/z.md"), ["a/b.md", "a/z.md"]), (("/*", "!/a/b.md"), ["a/b.md", "a/z.md"]), (("/*", "!/a/"), ["a/b.md", "a/z.md"]))):
+            r = "sparse-several-%d" % n
+            lab.git(lab.tmp, "init", "-q", "-b", "main", r)
+            lab.put(r + "/t.md", b"x\n")
+            lab.commit(r, "one")
+            lab.git(r, "switch", "-q", "-c", "other")
+            for name in names:
+                lab.put(r + "/" + name, b"theirs\n")
+            lab.commit(r, "two")
+            lab.git(r, "switch", "-q", "main")
+            lab.git(r, "sparse-checkout", "set", "--no-cone", *patterns)
+            lab.put(r + "/a", b"mine\n")
+            got = taken_by(inert(lab.path(r), lab.env), "refs/heads/other")
+            if got != ({} if n == 2 else {"a": Own("a", False, SPARSE)}) and (n < 2 or lab.version >= (2, 41)):
+                wrong.append(("several", patterns, got))
+        # a clone that lacks the folders of the commit: no answer where it holds what git does not track, an ignored file too, and nothing where it does not
+        lab.git(r, "config", "uploadpack.allowFilter", "true")
+        lab.git(lab.tmp, "clone", "-q", "--filter=tree:0", "--sparse", "-b", "main", "--single-branch", "file://" + lab.path(r), "sparse-treeless")
+        lab.git("sparse-treeless", "fetch", "-q", "--filter=tree:0", "origin", "+refs/heads/other:refs/remotes/origin/other")
+        for held in (None, "a", "i.log"):
+            if held:
+                lab.put("sparse-treeless/" + held, b"mine\n")
+                lab.put("sparse-treeless/.git/info/exclude", b"*.log\n")
+            code = lab.cli("-C", lab.path("sparse-treeless"), "taken-by", "origin/other")
+            if (code.returncode, code.stdout) != (NOT_READ if held else 0, b""):
+                wrong.append(("treeless", held, code))
+            if held:
+                os.remove(lab.path("sparse-treeless", held))
+        lab.put("sparse-treeless/a", b"mine\n")
+        lab.git("sparse-treeless", "sparse-checkout", "disable")
+        if (code := lab.cli("-C", lab.path("sparse-treeless"), "taken-by", "origin/other").returncode) != 0:  # git refuses there by itself
+            wrong.append(("treeless, a whole checkout", code))
+        return _problem(not wrong, *wrong)
+
+    def a_submodule_is_marked():
+        """`changes` says of a submodule that no stash reaches it: changed inside, at another commit, and staged at one."""
+        lab.git(lab.tmp, "init", "-q", "mark-lib")
+        lab.put("mark-lib/x", b"one\n")
+        lab.commit("mark-lib", "one")
+        lab.git(lab.tmp, "init", "-q", "-b", "main", "marked")
+        lab.git("marked", "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", lab.path("mark-lib"), "s")
+        lab.commit("marked", "one")
+        seen, step = [], lambda: seen.append(os.fsdecode(lab.cli("-C", lab.path("marked"), "changes").stdout))
+        step()
+        lab.git("marked/s", "commit", "-q", "--allow-empty", "-m", "two")
+        step()
+        lab.git("marked", "add", "s")
+        step()
+        lab.put("marked/s/x", b"mine\n")
+        step()
+        want = ["", *('%s "s" (%s)\n' % (xy, "a submodule, which no stash reaches") for xy in (" M", "M ", "MM"))]
+        return _problem(seen == want, seen)
+
     def changes_of_a_mode():
         """A file under a filter whose times and size are the index's and whose mode is not, as `git add --chmod` leaves
         one: changed, for certain, and not where git is told to pass over modes."""
@@ -2251,6 +2933,10 @@ def _other_cases(lab):
             got = lab.cli("-C", lab.path("told"), "changes", *asked, env=utf8)
             lines = [back(line) for line in os.fsdecode(got.stdout).split("\n")[:-1]]
             # Touched, the file under the filter is listed, in doubt; plain git runs the filter and does not list it.
+            mark = " (%s)" % MODULE  # on a submodule's line, and on no other
+            if any(rest.startswith(mark) != (line[1][0] == "sub") for line, rest in lines):
+                wrong.append((asked, "the mark of a submodule", lines))
+            lines = [(line, rest.replace(mark, "")) for line, rest in lines]
             if (got.returncode, got.stderr) != (0, b"") or [line for line, rest in lines if not rest] != want or lab.marks() \
                     or [line for line, rest in lines if rest == " (in doubt: %s)" % FILTERED] != unsure or len(lines) != len(want + unsure):
                 wrong.append((asked, got, want))
@@ -2671,7 +3357,8 @@ def _other_cases(lab):
         caller_count_kept, caller_parameters_refused, odd_names, no_keys, config_unreadable, git_not_answering,
         old_git_refused, old_git_runs, repo_held_absolute, changes_in_submodules, inside_a_submodule,
         changes_with_the_work_tree_elsewhere, an_include_the_listing_misses, a_moved_work_tree_answers_as_plain_git,
-        changes_under_a_filter, what_became_of_a_file_in_doubt, changes_of_a_mode,
+        changes_under_a_filter, what_became_of_a_file_in_doubt, a_move_that_takes_work_away, a_submodule_is_marked, a_move_in_a_sparse_checkout,
+        changes_of_a_mode,
         rules_never_fetched, module_by_path, cli_names, cli_hash_object, cli_refused, cli_accepted,
         cli_becomes_git, cli_changes, cli_links_out, links_of_a_repository_inside, a_link_that_leads_out_in_two_steps,
         a_look_that_is_not_complete, a_look_that_runs_out_of_time, a_look_that_goes_on_by_the_index, a_link_before_an_install,

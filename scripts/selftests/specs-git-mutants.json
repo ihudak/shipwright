@@ -10883,9 +10883,33 @@
     "id": "moves_bring_instead",
     "group": "own",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    held = next(((p, holds) for p, holds in ((p, _only_here(root, p) if isinstance(at, int) else INSTEAD) for p, at in modules if at)",
-    "new": "    held = next(((p, holds) for p, holds in ((p, _only_here(root, p)) for p, at in modules if isinstance(at, int))",
+    "old": "    held = next(((p, holds) for p, holds in ((p, git_read.only_here(_inert(root), p) if isinstance(at, int) else INSTEAD) for p, at in modules if at)",
+    "new": "    held = next(((p, holds) for p, holds in ((p, git_read.only_here(_inert(root), p)) for p, at in modules if isinstance(at, int))",
     "fails": "own_treeless: a file in its place"
+  },
+  {
+    "id": "own_sparse_passed",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    lost = {**_from_git_read(root, git_read.written_over, puts, index), **own_lost(root, puts, index=index)}",
+    "new": "    lost = own_lost(root, puts, index=index)",
+    "fails": "own_sparse:"
+  },
+  {
+    "id": "moves_bring_sparse",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if held is None and not _from_git_read(root, git_read.loose_in_sparse):",
+    "new": "    if held is None:",
+    "fails": "own_treeless_sparse:"
+  },
+  {
+    "id": "moves_bring_sparse_all",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if held is None and not _from_git_read(root, git_read.loose_in_sparse):",
+    "new": "    if False:",
+    "fails": "own_treeless_sparse:"
   },
   {
     "id": "moves_still",
@@ -10906,7 +10930,7 @@
   {
     "id": "own_instead_passed",
     "group": "own",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "file": "plugins/workflows-core/scripts/git-read.py",
     "old": "                met.append((p, there, None))",
     "new": "                pass",
     "fails": "own_instead:"
@@ -10914,7 +10938,7 @@
   {
     "id": "own_instead_above",
     "group": "own",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "file": "plugins/workflows-core/scripts/git-read.py",
     "old": "        if puts.get(p) in (None, \"040000\") or puts[p] == \"160000\" and (stood == within or stood.startswith(p + \"/\")):  # a folder stays for a submodule",
     "new": "        if puts.get(p) in (None, \"040000\") or puts[p] == \"160000\" and stood == within:",
     "fails": "own_instead: switch to {'d': 'module'}"
@@ -10922,7 +10946,7 @@
   {
     "id": "own_instead_module",
     "group": "own",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "file": "plugins/workflows-core/scripts/git-read.py",
     "old": "        if puts.get(p) in (None, \"040000\") or puts[p] == \"160000\" and (stood == within or stood.startswith(p + \"/\")):  # a folder stays for a submodule",
     "new": "        if puts.get(p) in (None, \"040000\", \"160000\"):",
     "fails": "own_instead: switch to {'d/sub': 'module'}"
@@ -10938,39 +10962,39 @@
   {
     "id": "own_hidden_passed",
     "group": "own",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "(_only_here(at, p) is not None if mode == \"160000\" else tag != \"H\")",
-    "new": "(_only_here(at, p) is not None if mode == \"160000\" else False)",
+    "file": "plugins/workflows-core/scripts/git-read.py",
+    "old": "(only_here(its, p, None, timeout) is not None if mode == \"160000\" else tag != \"H\")",
+    "new": "(only_here(its, p, None, timeout) is not None if mode == \"160000\" else False)",
     "fails": "own_hidden:"
   },
   {
     "id": "own_deep_passed",
     "group": "own",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "(_only_here(at, p) is not None if mode == \"160000\" else tag != \"H\")",
+    "file": "plugins/workflows-core/scripts/git-read.py",
+    "old": "(only_here(its, p, None, timeout) is not None if mode == \"160000\" else tag != \"H\")",
     "new": "(False if mode == \"160000\" else tag != \"H\")",
     "fails": "own_deep:"
   },
   {
     "id": "own_ignored_passed",
     "group": "own",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if any(map(meant, nul_list(git(at, \"ls-files\", \"--others\", \"--ignored\", \"--exclude-standard\", \"-z\")))):",
+    "file": "plugins/workflows-core/scripts/git-read.py",
+    "old": "        if any(map(meant, _answer(its, \"ls-files\", \"--others\", \"--ignored\", \"--exclude-standard\", \"-z\", timeout=timeout).split(\"\\0\"))):",
     "new": "        if False:",
     "fails": "own_each: d/sub/i.log"
   },
   {
     "id": "own_status_passed",
     "group": "own",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if any(meant(p) for r in status_records(at) for p in (r.path, r.original) if p):",
+    "file": "plugins/workflows-core/scripts/git-read.py",
+    "old": "        if any(meant(p) for _, paths in changes(its, untracked=\"all\", timeout=timeout)[0] for p in paths):",
     "new": "        if False:",
     "fails": "own_each: d/sub/new"
   },
   {
     "id": "own_repository_passed",
     "group": "own",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "file": "plugins/workflows-core/scripts/git-read.py",
     "old": "            return 1  # its commits too, and those nobody has",
     "new": "            return None",
     "fails": "own_repository:"
@@ -10978,7 +11002,7 @@
   {
     "id": "own_strays_passed",
     "group": "own",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "file": "plugins/workflows-core/scripts/git-read.py",
     "old": "            return 2 if os.listdir(at) else None",
     "new": "            return None",
     "fails": "own_strays:"
@@ -10986,7 +11010,7 @@
   {
     "id": "own_unread_passed",
     "group": "own",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "file": "plugins/workflows-core/scripts/git-read.py",
     "old": "        return 3  # not told is no none",
     "new": "        return None",
     "fails": "own_unread:"
@@ -10994,23 +11018,23 @@
   {
     "id": "own_clean_stopped",
     "group": "own",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        holds = _only_here(root, within, stood[len(within) + 1:] if inside else None)",
+    "file": "plugins/workflows-core/scripts/git-read.py",
+    "old": "        holds = only_here(read, within, stood[len(within) + 1:] if inside_ else None, timeout)",
     "new": "        holds = 0",
     "fails": "own_clean:"
   },
   {
     "id": "own_within_whole",
     "group": "own",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        holds = _only_here(root, within, stood[len(within) + 1:] if inside else None)",
-    "new": "        holds = _only_here(root, within)",
+    "file": "plugins/workflows-core/scripts/git-read.py",
+    "old": "        holds = only_here(read, within, stood[len(within) + 1:] if inside_ else None, timeout)",
+    "new": "        holds = only_here(read, within, None, timeout)",
     "fails": "own_within_clean:"
   },
   {
     "id": "own_within_passed",
     "group": "own",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "file": "plugins/workflows-core/scripts/git-read.py",
     "old": "                met.append((p, stood, there))",
     "new": "                pass",
     "fails": "own_within:"
@@ -11034,15 +11058,15 @@
   {
     "id": "own_tracked",
     "group": "own",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            if stood not in index and p not in index and _stands(root, stood) is not None:",
-    "new": "            if _stands(root, stood) is not None:",
+    "file": "plugins/workflows-core/scripts/git-read.py",
+    "old": "            if stood not in index and p not in index and stands(read.repo, stood) is not None:",
+    "new": "            if stands(read.repo, stood) is not None:",
     "fails": "own_tracked:"
   },
   {
     "id": "own_within_module",
     "group": "own",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "file": "plugins/workflows-core/scripts/git-read.py",
     "old": "        if puts.get(p) in (None, \"040000\") or puts[p] == \"160000\" and (stood == within or stood.startswith(p + \"/\")):  # a folder stays for a submodule",
     "new": "        if puts.get(p) in (None, \"040000\") or puts[p] == \"160000\" and (within or stood.startswith(p + \"/\")):",
     "fails": "own_within_module:"

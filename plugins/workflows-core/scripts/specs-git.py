@@ -2116,7 +2116,7 @@ def looked_lines():
 
 def own_named(specs, printed):
     """phase-handoff §4.4's lines on a repository of its own in the way of a move that a command among <printed>, the lines a call
-    prints, has a person make: _own_line's for each that session-branch.py's own_lost finds, by every commit a word of the
+    prints, has a person make: _own_line's for each that git-read.py's own_lost finds, by every commit a word of the
     command names here: a switch goes to the branch here, or, where there is none, origin's, and a pull to origin's. The scripts' own moves are refused instead (WouldTake). None
     where git cannot read them: the call has done its work by then."""
     lines, found = _load_module("specs_git_lines"), {}

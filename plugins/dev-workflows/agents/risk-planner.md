@@ -208,9 +208,13 @@ _or_ "none — checked"
   `dev-workflows:code-writer`, `/implement`'s coding subagent, in the scratch checkout of `HEAD`,
   never in the working tree, on every dispatch, before the first edit as after it — save a step that
   runs a test the run itself writes, which `code-writer` never runs: the caller runs it after the
-  review, as the red-capability check where the step expects the test to fail. A bisect, which moves
-  `HEAD`, is your first step, carried out by the caller itself from the clean tree before any edit,
-  never by `code-writer`; and the repro's re-run after the fix and the regression test's
+  review, as the red-capability check where the step expects the test to fail. A bisection is your
+  first step, since the steps after it rest on what it finds, carried out by the caller itself, never
+  by `code-writer`, in a clone of its own (`bug-diagnosis.md`, *A bisection runs in a clone of its
+  own*); where its measurement cannot run there, as that reference's step 1 says, leave the bisection
+  out and say why among the risks. The step names the good and the bad commit by their full ids, the
+  measurement with the exits that section gives it, the build and the dependency directories it
+  needs, and the directory it runs from; and the repro's re-run after the fix and the regression test's
   red-capability check are steps after the review, never before it — the caller runs them itself once
   the review gate clears, reports a red check that fails on anything but the bug's assertion as
   inconclusive, and its verify run is the green check.
