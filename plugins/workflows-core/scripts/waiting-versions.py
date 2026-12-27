@@ -91,9 +91,7 @@ git-read.py. Python standard library only, 3.9 or newer.
 """
 
 import argparse
-import ast
 import collections
-import concurrent.futures
 import contextlib
 import functools
 import importlib.util
@@ -109,7 +107,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import traceback
 import unicodedata
 
 # Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
@@ -233,6 +230,13 @@ def _one(a, b):
     return False
 
 
+def _alike(root, a, b):
+    """Whether two spellings of a path below <root> are one, asked at each folder on the way: a link that has the one name and
+    leads to the folder that has the other is another thing."""
+    ways = ([os.path.join(root, *path.split("/")[:n]) for n in range(1, path.count("/") + 2)] for path in (a, b))
+    return all(map(_one, *ways))
+
+
 def _forms(root, path):
     """A path below <root> as it is given, then composed, then decomposed. git on a Mac composes a path it commits, while the folder
     on disk keeps the spelling it was made with; elsewhere a tree can hold either. SETTINGS has git take each as it is spelled. Of what
@@ -248,7 +252,7 @@ def _forms(root, path):
     found = [path]
     for form in ("NFC", "NFD"):
         f = unicodedata.normalize(form, head)
-        if f == head or _one(os.path.join(root, f), os.path.join(root, head)):
+        if f == head or _alike(root, f, head):
             found += [(f + rest).lstrip("/") for rest in (tail, unicodedata.normalize(form, tail))]
     return list(dict.fromkeys(found))
 
@@ -413,7 +417,7 @@ class Repo:
         self.into = self.full.removeprefix(LOCAL).removeprefix(ORIGIN)
         if not _branch(self.into):
             raise NotRun("the default branch's name is not one a command may hold")
-        self.graph, self.rows, self.lost, self.at, self.data, self.odd, self.globs = {}, {}, set(), {}, {}, set(), ()
+        self.graph, self.rows, self.lost, self.at, self.data, self.odd, self.globs, self.wrote = {}, {}, set(), {}, {}, set(), (), {}
         listed = self.run("for-each-ref", "--format=%(objectname) %(refname) %(upstream) %(symref)", LOCAL, ORIGIN)
         try:
             self.here = (self.words("rev-parse", "--verify", "--quiet", "HEAD^{commit}", codes=(0, 1)) or [None])[0]
@@ -516,7 +520,7 @@ class Repo:
                     self.lost.add(oid)
         for held in tips.values():
             for t in held:
-                t.touched = self.touched(t.oid)
+                t.touched = self.wrote[t.oid] = self.touched(t.oid)
 
     def _parents(self, *revs):
         return {ids[0]: ids[1:] for ids in (line.split() for line in self.said("rev-list", "--parents", *revs).split("\n")) if ids}
@@ -575,10 +579,45 @@ class Repo:
     def history(self, rev):
         return self._log(rev)
 
-    def versions(self, rev, fork, paths):
-        """[(seconds, blob or None)] of the document at one of <paths>, one for each commit since <fork> that touched it."""
-        rows = [r for r in self.history(rev) if any(p in r[3] for p in paths) and not (fork and r[0] in self.before(fork))]
-        return [(r[1], next((r[3][p] for p in paths if r[3].get(p)), None)) for r in rows[:VERSIONS]]
+    @functools.lru_cache(maxsize=None)
+    def _line(self, rev, paths):
+        """The commits <rev> has what stands at <paths> from: git's own walk, which leaves out the side line of a merge that kept
+        nothing of it. A change that was there alone was never on <rev>. The walk is of the whole of <rev>: git takes that side line
+        in again where the merge's first parent is among commits it is told to leave out."""
+        return frozenset(self.words("rev-list", rev, "--", *("./" + p for p in paths)))
+
+    @functools.lru_cache(maxsize=None)
+    def _trunk(self):
+        """The commits the default branch itself stood on, one after the other: of a merge, the first parent."""
+        found, commit = set(), self.tip
+        while commit and commit not in found:
+            found.add(commit)
+            commit = next(iter(self.landed().get(commit, ())), None)
+        return found
+
+    @functools.lru_cache(maxsize=None)
+    def _where(self):
+        """{blob: [(commit, path)]} of what the commits of the default branch wrote."""
+        found = {}
+        for commit, _, _, files in self.history(self.tip):
+            for path, blob in files.items():
+                found.setdefault(blob, []).append((commit, path))
+        return found
+
+    def stood(self, blob, path=None):
+        """Whether the default branch has held <blob>, at <path> or, without one, at any: on a commit of its own, or by a merge that
+        kept something of the line it was on (_line). One that was written and taken out again on such a line never stood there."""
+        at = [(commit, p) for commit, p in self._where().get(blob, ()) if path in (None, p)]
+        return any(commit in self._trunk() for commit, _ in at) or any(commit in self._line(self.tip, (p,)) for commit, p in at)
+
+    def versions(self, rev, fork, paths, mine=None):
+        """[(seconds, blob or None)] of the document at one of <paths>, one for each commit since <fork> that touched it. <mine>
+        says whether a file at one of them is the document."""
+        line = self._line(rev, tuple(dict.fromkeys(paths)))
+        rows = [r for r in self.history(rev) if r[0] in line and any(p in r[3] for p in paths) and not (fork and r[0] in self.before(fork))][:VERSIONS]
+        if mine:
+            self.load([r[3].get(p) for r in rows for p in paths])
+        return [(r[1], next((r[3][p] for p in paths if r[3].get(p) and (not mine or mine(p, r[3][p]))), None)) for r in rows]
 
     def renames(self):
         """[(old, new)] of the default branch's renames of the files of the names, the newest first, (None, path) for one it
@@ -618,6 +657,7 @@ class Repo:
                 lines = []
             if len(lines) == len(rest) + 1:
                 self.at.update((p, line[5:] if line.startswith("blob ") else None) for p, line in zip(rest, lines))
+                alone += [(rev, path) for rev, path in rest if not self.at[rev, path] and path in self.wrote.get(rev, ())]  # taken away, or a text git lacks
             else:
                 alone += rest
         for rev, path in alone:
@@ -676,9 +716,107 @@ class Entry:
         self.kind, self.branch, self.asked, self.why, self.folder, self.word, self.docs, self.tips = kind, branch, asked, why, folder, word, [], []
 
 
-class _Look:
+class Versions:
+    """The versions of a document in a repository, and which of them holds another's change: for a look here, and for
+    open-copies.py's."""
+    lines = staticmethod(_close)  # a text as the lines two versions are compared by
+
+    def __init__(self, repo):
+        self.repo = repo
+
+    def _key(self, blob):
+        return _fields(self.repo.text(blob)).get("key") or None
+
+    def _at(self, rev, d, more=()):
+        """(path, blob) of the document on a commit, or (None, None)."""
+        for n in dict.fromkeys(d.names + tuple(more)):
+            blob = self.repo.blob(rev, n)
+            if blob and self._is_it(d, n, blob):
+                return n, blob
+        return None, None
+
+    def _is_it(self, d, path, blob):
+        """Whether a file at a path the document has had is the document, and not another one, under its own key."""
+        return path == d.path or not d.key or self._key(blob) in (None, d.key)
+
+    @functools.lru_cache(maxsize=None)
+    def _text(self, blob, d):
+        """(a version of the document as it is compared, its lines, the set of them): whole for a --base, whose notes the run
+        settles."""
+        text = self.repo.text(blob)
+        text = text if d.how in WHOLE else _plain(d.path, text)
+        lines = self.lines(text)
+        return text, lines, frozenset(lines)
+
+    @functools.lru_cache(maxsize=None)
+    def _added(self, base, theirs, d):
+        return self._text(theirs, d)[2] - self._text(base, d)[2]
+
+    @functools.lru_cache(maxsize=None)
+    def _dropped(self, base, theirs, d):
+        """Up to three lines <base> holds once and <theirs> not at all, each with the three lines before it and after it: the line
+        alone can stand in another record too."""
+        lines, held = self._text(base, d)[1], self._text(theirs, d)[2]
+        counts = collections.Counter(lines)
+        gone = [n for n, line in enumerate(lines) if counts[line] == 1 and line not in held][:3]
+        return [_run(lines[max(0, n - 3):n + 4]) for n in gone]
+
+    @functools.lru_cache(maxsize=None)
+    def _whole(self, blob, d):
+        return _run(self._text(blob, d)[1])
+
+    def _can_hold(self, version, base, theirs, d):
+        """Whether <version> may hold the change that made <theirs> of <base>, told with no merge: not where a line it added is
+        missing, nor where one it took away still stands in its place."""
+        return self._added(base, theirs, d) <= self._text(version, d)[2] and not any(run in self._whole(version, d) for run in self._dropped(base, theirs, d))
+
+    def _merge_of(self, ours, base, theirs, d):
+        """The lines of git's merge of <theirs> into <ours>, or None where it does not merge."""
+        with tempfile.TemporaryDirectory(prefix="waiting-versions-") as tmp:
+            names = [os.path.join(tmp, n) for n in ("ours", "base", "theirs")]
+            for name, blob in zip(names, (ours, base, theirs)):
+                with open(name, "wb") as fh:
+                    fh.write(self._text(blob, d)[0])
+            r = self.repo.run("merge-file", "-p", *names)
+        return self.lines(r.stdout) if r.returncode == 0 else None
+
+    def _takes_in(self, version, base, theirs, d):
+        """Whether <version> holds the change that made <theirs> of <base>: merging it in changes nothing."""
+        lines = self._text(version, d)[1]
+        return self._can_hold(version, base, theirs, d) and (self._text(theirs, d)[1] == lines or self._merge_of(version, base, theirs, d) == lines)
+
+    def _brought(self, version, older, base, theirs, d):
+        """Whether merging that change into <older>, the version before it, made <version>. In a register whose records are alike,
+        git lines the merged version up with <base> another way, and finds a conflict where the change landed."""
+        lines = self._text(version, d)[1]
+        return self._can_hold(version, base, theirs, d) and lines != self._text(older, d)[1] and self._merge_of(older, base, theirs, d) == lines
+
+    def _has(self, rev, t, d):
+        """Whether <rev> has held the version of <t>, or <t> changed nothing in it since the two parted. Unread where it
+        cannot be told."""
+        repo, (at, theirs) = self.repo, t.place[d]
+        if theirs == self._at(rev, d, (at,))[1]:
+            return True
+        since = repo.fork(rev, t.oid)
+        base = self._at(since, d, (at,))[1] if since else None
+        if since and theirs == base:
+            return True
+        rows = [b for b in [self._at(rev, d, (at,))[1]] + [b for _, b in repo.versions(rev, since, d.names + (at,), functools.partial(self._is_it, d))] if b]  # the newest first
+        versions = list(dict.fromkeys(rows))
+        if theirs in versions:
+            return True
+        if not since:
+            raise Unread()
+        repo.load([theirs, base] + versions)
+        return (d.how not in WHOLE and self._text(theirs, d)[1] == self._text(base, d)[1]
+                or any(self._takes_in(v, base, theirs, d) for v in versions)
+                or any(self._brought(v, older, base, theirs, d) for v, older in dict.fromkeys(zip(rows, rows[1:] + [base])) if older))
+
+
+class _Look(Versions):
     def __init__(self, repo, given, own, ard, answered, record):
-        self.repo, self.ard, self.answered, self.record = repo, ard, answered, record
+        super().__init__(repo)
+        self.ard, self.answered, self.record = ard, answered, record
         gone, self.mine = _gone(record), self._mine(own)
         self.docs, self.folders = [], {}  # folder: how, of each whose ard.md is given
         self.renamed = None
@@ -779,9 +917,6 @@ class _Look:
                 names.append(old)
         return tuple(dict.fromkeys(names))
 
-    def _key(self, blob):
-        return _fields(self.repo.text(blob)).get("key") or None
-
     # ---- where each stands on each branch ----
 
     def find(self):
@@ -852,14 +987,6 @@ class _Look:
                     return p, blob
         return None
 
-    def _at(self, rev, d, more=()):
-        """(path, blob) of the document on a commit, or (None, None)."""
-        for n in dict.fromkeys(d.names + tuple(more)):
-            blob = self.repo.blob(rev, n)
-            if blob and (n == d.path or not d.key or self._key(blob) in (None, d.key)):
-                return n, blob
-        return None, None
-
     def _place(self, t, d):
         """Finds where <t> holds the document, and notes one it took away."""
         path, blob = self._at(t.oid, d)
@@ -911,84 +1038,12 @@ class _Look:
 
     # ---- what has landed ----
 
-    @functools.lru_cache(maxsize=None)
-    def _text(self, blob, d):
-        """(a version of the document as it is compared, its lines, the set of them): whole for a --base, whose notes the run
-        settles."""
-        text = self.repo.text(blob)
-        text = text if d.how in WHOLE else _plain(d.path, text)
-        return text, _close(text), frozenset(_close(text))
-
-    @functools.lru_cache(maxsize=None)
-    def _added(self, base, theirs, d):
-        return self._text(theirs, d)[2] - self._text(base, d)[2]
-
-    @functools.lru_cache(maxsize=None)
-    def _dropped(self, base, theirs, d):
-        """Up to three lines <base> holds once and <theirs> not at all, each with the three lines before it and after it: the line
-        alone can stand in another record too."""
-        lines, held = self._text(base, d)[1], self._text(theirs, d)[2]
-        counts = collections.Counter(lines)
-        gone = [n for n, line in enumerate(lines) if counts[line] == 1 and line not in held][:3]
-        return [_run(lines[max(0, n - 3):n + 4]) for n in gone]
-
-    @functools.lru_cache(maxsize=None)
-    def _whole(self, blob, d):
-        return _run(self._text(blob, d)[1])
-
-    def _can_hold(self, version, base, theirs, d):
-        """Whether <version> may hold the change that made <theirs> of <base>, told with no merge: not where a line it added is
-        missing, nor where one it took away still stands in its place."""
-        return self._added(base, theirs, d) <= self._text(version, d)[2] and not any(run in self._whole(version, d) for run in self._dropped(base, theirs, d))
-
-    def _merge_of(self, ours, base, theirs, d):
-        """The lines of git's merge of <theirs> into <ours>, or None where it does not merge."""
-        with tempfile.TemporaryDirectory(prefix="waiting-versions-") as tmp:
-            names = [os.path.join(tmp, n) for n in ("ours", "base", "theirs")]
-            for name, blob in zip(names, (ours, base, theirs)):
-                with open(name, "wb") as fh:
-                    fh.write(self._text(blob, d)[0])
-            r = self.repo.run("merge-file", "-p", *names)
-        return _close(r.stdout) if r.returncode == 0 else None
-
-    def _takes_in(self, version, base, theirs, d):
-        """Whether <version> holds the change that made <theirs> of <base>: merging it in changes nothing."""
-        lines = self._text(version, d)[1]
-        return self._can_hold(version, base, theirs, d) and (self._text(theirs, d)[1] == lines or self._merge_of(version, base, theirs, d) == lines)
-
-    def _brought(self, version, older, base, theirs, d):
-        """Whether merging that change into <older>, the version before it, made <version>. In a register whose records are alike,
-        git lines the merged version up with <base> another way, and finds a conflict where the change landed."""
-        lines = self._text(version, d)[1]
-        return self._can_hold(version, base, theirs, d) and lines != self._text(older, d)[1] and self._merge_of(older, base, theirs, d) == lines
-
-    def _has(self, rev, t, d):
-        """Whether <rev> has held the version of <t>, or <t> changed nothing in it since the two parted. Unread where it
-        cannot be told."""
-        repo, (at, theirs) = self.repo, t.place[d]
-        if theirs == self._at(rev, d, (at,))[1]:
-            return True
-        since = repo.fork(rev, t.oid)
-        base = self._at(since, d, (at,))[1] if since else None
-        if since and theirs == base:
-            return True
-        rows = [b for b in [self._at(rev, d, (at,))[1]] + [b for _, b in repo.versions(rev, since, d.names + (at,))] if b]  # the newest first
-        versions = list(dict.fromkeys(rows))
-        if theirs in versions:
-            return True
-        if not since:
-            raise Unread()
-        repo.load([theirs, base] + versions)
-        return (d.how not in WHOLE and self._text(theirs, d)[1] == self._text(base, d)[1]
-                or any(self._takes_in(v, base, theirs, d) for v in versions)
-                or any(self._brought(v, older, base, theirs, d) for v, older in dict.fromkeys(zip(rows, rows[1:] + [base])) if older))
-
     def _has_first(self, rev, t, d):
         """The same of a file the default branch lacks: by its very text, an ARD's wherever it stood, or by the branch's commit."""
         at, theirs = t.place[d]
         if rev == self.repo.tip:
             self.repo.text(theirs)  # whether it is finished is told by its text
-            return any(theirs in (r[3].values() if _ard(d.path) else [r[3].get(d.path)]) for r in self.repo.history(rev))
+            return self.repo.stood(theirs, None if _ard(d.path) else d.path)
         return t.oid in self.repo.beyond(rev) or theirs in (self.repo.blob(rev, d.path), self.repo.blob(rev, at))
 
     def _read_ahead(self):
@@ -1595,7 +1650,7 @@ def first(specs, default_ref, key, path, areas=False):
     repo.read_branches([base] + ["ard-*.md"] * areas, tips)
     every = [t for held in tips.values() for t in held]
     repo.look_up([(t.oid, p) for t in every for p in t.touched])
-    landed = {blob for row in repo.history(repo.tip) for blob in row[3].values()} if any(t.touched for t in every) else set()
+    landed = {blob for blob in {repo.at[t.oid, p] for t in every for p in t.touched} if blob and repo.stood(blob)}
     repo.load([repo.at[t.oid, p] for t in every for p in t.touched if repo.at[t.oid, p] and repo.at[t.oid, p] not in landed])
     out, unnamed, unfit, left, more = {"copies": [], "unread": [], "unnamed": None}, 0, [], 0, set()  # more: the branches with more than are read
     dark = 0  # the branches that could not be read, past the first MOST
@@ -2160,6 +2215,22 @@ def group_landed(lab):
     r.land("main", then=theirs)
     r.branch("brd/A-1-x", {DEC: _lines()})
     same(_by(r.look(**asked)), {"brd/A-1-x": ["decisions.md"]}, "a branch that brings back a version the default one held before the two parted")
+
+    for off, name in (("main", "main"), ("brd/A-1-x", "the first one's branch")):
+        r = lab(BARE)
+        r.branch("brd/A-1-x", {"other.md": "x\n"}, push=False)
+        r.branch("brd/A-1-own", {"own.md": "x\n"}, theirs, off=off)
+        r("switch", "-q", "brd/A-1-x")
+        for text in (theirs, both, {DEC: BARE[DEC], LED: BARE[LED]}):
+            r.put(text)
+        r.land("--no-ff", "-m", "m", "brd/A-1-x")
+        same(_by(r.look(**asked)), {"brd/A-1-own": ["decisions.md"]}, "a change taken out of a merged branch into one of its own, cut from " + name)
+
+    r = lab()
+    r.branch("spec/A-1-01-x", {SPEC: _spec(l10="theirs")})
+    r.move(P, OLD)
+    r.land("main", then={SPEC: _doc("specification", "A-9-01", l10="theirs")})
+    same(_by(r.look(doc=SPEC.replace(P, OLD), own="design")), {"spec/A-1-01-x": ["specification.md"]}, "a change that only the document now at its old path holds")
 
     r = lab(BARE)
     r.branch("brd/A-1-x", {"other.md": "x\n"})
@@ -2741,6 +2812,16 @@ def group_odd_names(lab):
         r.write({two: _doc("ard", "A-1", l9="another document")})
         same((asks(one), asks(two)), ([one], []), "two files are two")
         same((bool(r.look(doc=one, own="prd")["docs"]), r.look(doc=two, own="prd")), (True, QUIET), "and a look takes neither for the other")
+        for held, asked in (("NFC", "NFD"), ("NFD", "NFC")):
+            folder, link = ("specifications/" + unicodedata.normalize(form, "PRD-Z-3-l\u00f6sung") for form in (held, asked))
+            r = lab({"notes.txt": "x\n"})
+            r("config", "core.precomposeunicode", "false")
+            r.put({folder + "/ard.md": _doc("ard", "Z-3")})
+            r("push", "-q", "origin", "main")
+            r.branch("ard/Z-3-shop", {folder + "/ard.md": _doc("ard", "Z-3", l5="theirs")})
+            os.symlink(os.path.basename(folder), os.path.join(r.specs, link))
+            same([[e["path"] for e in pending(r.specs, "origin/main", (at + "/ard.md",), ("ard",))["pending"]] for at in (folder, link)], [[folder + "/ard.md"], []],
+                 "held as %s: a link to a folder, under the other spelling, is not that folder" % held)
 
 
 def _folds(r):
@@ -3046,14 +3127,20 @@ def group_bounds(lab):
     out = r.first(path=P + "/prd.md", key="A-1", specs=r.at + "/far")
     same((out["copies"], len(out["unread"]), out["unread"][-1]["line"], out["unnamed"]), ([], MOST + 1, "Whether 5 more branches hold the prd.md of A-1 could not be read here.", None), "branches that could not be read are no copies")
 
-    # the time runs out
-    was, said = SECONDS, io.StringIO()
+    # the time runs out. Python swallows an alarm that falls into a destructor, so this look, its work done, waits for the next one
+    was, said, looks, loud = SECONDS, io.StringIO(), look, sys.unraisablehook
+
+    def waits(*given):
+        looks(*given)
+        end = time.monotonic() + 60
+        while time.monotonic() < end:
+            time.sleep(0.01)
     try:
-        SECONDS = 0.01
+        SECONDS, globals()["look"], sys.unraisablehook = 0.01, waits, lambda _: None
         with contextlib.redirect_stderr(said):
             code = globals()["main"]([*["look", "--specs", r.top, "--default-ref", "origin/main", "--command", "/design"], "--own", "design", "--writes", "design", "--doc=" + SPEC])
     finally:
-        SECONDS = was
+        SECONDS, globals()["look"], sys.unraisablehook = was, looks, loud
     same((code, said.getvalue()), (2, "waiting-versions: not run (it took longer than 0.01 seconds)\n"), "out of time, it says so")
     try:
         SECONDS, ended = 0.2, None
@@ -3707,6 +3794,27 @@ def group_first(lab):
         r("push", "-q", "origin", "main")
         same(r.first(), quiet, "landed, renamed, and taken out on purpose: " + how[0])
 
+    # a first copy written and taken out again on a branch that merged, and made in the same words on one of its own
+    new, old, own = {ARD: _doc("ard", "A-1"), DEC: _lines()}, "ard/A-1-old", "ard/A-1-own"
+    for off, name in (("main", "main"), (old, "the first one's branch")):
+        r = lab(FIRST)
+        r.branch(old, {"other.md": "x\n"}, push=False)
+        r.branch(own, {"own.md": "x\n"}, new, off=off)
+        r("switch", "-q", old)
+        r.put(new)
+        r.drop(*new)
+        r.land("--no-ff", "-m", "m", old)
+        same(got(r.first(ARD)), [(own, ARD, True)], "taken out ahead of the merge, and on a branch cut from " + name)
+        same((_by(r.look(doc=ARD, ard="ask")), _by(r.look(work=DEC, own="brd", writes="round"))), ({own: ["ard.md"]}, {own: ["decisions.md"]}), "and to a look, cut from " + name)
+
+    r = lab(FIRST)
+    r.branch(old, new, {ARD: _doc("ard", "A-1", l4="reviewed"), DEC: _lines(l4="reviewed")})
+    r.branch(own, {"own.md": "x\n"}, new)
+    r.land("--no-ff", "-m", "m", old, then={ARD: _doc("ard", "A-1", l4="written over"), DEC: _lines(l4="written over")})
+    r.drop(*new)
+    r("push", "-q", "origin", "main")
+    same((r.first(ARD), r.look(doc=ARD, ard="ask"), r.look(work=DEC, own="brd", writes="round")), (quiet, QUIET, QUIET), "the first version of one that landed, was changed since, and taken out on purpose")
+
     r = lab(FIRST)
     r.branch("ard/A-1-shop", {P + "/ard.md": _doc("ard", "A-1")})
     r("switch", "-q", "ard/A-1-shop")
@@ -3846,14 +3954,12 @@ def group_calls(lab):
     wrong("--areas with another document", *copies[:-1], "--path=specifications/x/prd.md", "--areas", says="usage: --areas goes with an ard.md")
     wrong("first with no such ref", *copies[:4], "none", *copies[5:], says=r"the repository at SPECS_PATH holds no such ref, or git could not read it")
 
+    import ast
+
     def held(name, script):
         with open(os.path.join(HERE, script), encoding="utf-8") as fh:
             return re.search(r"(?m)^%s = (.+?)(?:  #.*)?$" % name, fh.read())[1]
-    for script in ("specs-git.py", "open-copies.py"):
-        same(ast.literal_eval(held("PREFIXES", script)), PREFIXES, "the family's prefixes, as %s has them" % script)
-    copies = _load("open-copies")
-    for name in ("SAFE_BRANCH", "HIDDEN", "RESERVED", "PATH", "BRANCH"):
-        same(getattr(copies, name), globals()[name], "the class of a name, as open-copies.py has it: " + name)
+    same(ast.literal_eval(held("PREFIXES", "specs-git.py")), PREFIXES, "the family's prefixes, as specs-git.py has them")
 
     r("remote", "set-url", "origin", "https://ada:secret@example.invalid/x.git")
     done = r.script(*base, *doc)
@@ -3928,6 +4034,8 @@ AT_MOST = 4  # groups side by side
 def selftest(args):
     """--selftest: every group in a process of its own, AT_MOST at once; with --group <name>, each named one here. A group counts
     by its own last line, held against its exit code."""
+    import concurrent.futures  # not at the top: a run, open-copies.py's too, starts sooner without them
+    import traceback
     names = [g.__name__[len("group_"):] for g in GROUPS]
     if args and (args[::2] != ["--group"] * (len(args) // 2) or len(args) % 2 or set(args[1::2]) - set(names)):
         print("waiting-versions: not run (usage: --selftest [--group <name>]..., one of: %s)" % ", ".join(names), file=sys.stderr)

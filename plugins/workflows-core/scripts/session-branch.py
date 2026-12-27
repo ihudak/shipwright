@@ -3071,12 +3071,6 @@ def _as_held(line):
 _JSON_BREAKS = {"\\n": "\x1e", "\\r": "\x1d", "\\t": "\x1f"}
 
 
-# What a run writes in the place of a secret it left out itself (feedback-emission §1.1). The look would take one behind a name for
-# the secret, so it sees a stand-in of a form it passes, `<SECRET-1>`, which is turned back. Never the mark of a host or of a mail
-# address: a password in an address is known by the host behind it, and `[HOST-1]` reads as one where `<HOST-1>` does not.
-_LEFT_OUT = re.compile(r"\[(SECRET-[0-9]+)\]")
-
-
 def _less_json(path, was, now):
     """Whether <now>, what a look has made of <was>, a file of JSON by its name <path>, reads as less JSON than that did: the whole
     of a .json or a .sarif, and each line of a .jsonl, of which a run or a killed program can have left one that is broken already."""
@@ -3106,10 +3100,7 @@ def take_out_new(net, text, held, as_json=False):
     already. The look sees a line of ours in its place, so that nothing can be read out of it, save that its name for a secret
     still stands before a value on the next line. A private key goes whole where one line of its body is new, since the first
     line of every key reads the same. net.CouldNotLook where the look was not made."""
-    given, own = text, next(x for x in ("", "A-", "THE-", "ONE-" * 9) if "<%sSECRET-" % x not in text)
-    text = _LEFT_OUT.sub(r"<%s\1>" % own, text)
-    if text != given:
-        held = {_LEFT_OUT.sub(r"<%s\1>" % own, x) for x in held}
+    given = text
     if as_json and not any(c in text for c in _JSON_BREAKS.values()):
         text, held = (re.sub(r"\\.", lambda m: _JSON_BREAKS.get(m[0], m[0]), x) for x in (text, "\n".join(held)))
         held = set(held.split("\n"))
@@ -3162,43 +3153,7 @@ def take_out_new(net, text, held, as_json=False):
     if as_json:
         for pair, one in _JSON_BREAKS.items():
             new = new.replace(one, pair)
-    return re.sub("<%s(SECRET-[0-9]+)>" % own, r"[\1]", new), found
-
-
-_JSON_TEXT = r'"(?:[^"\\]|\\.)*"'
-_JSON_TEXTS, _JSON_PAIR = re.compile(_JSON_TEXT), re.compile(r"(%s)(\s*:\s*)(%s)" % (_JSON_TEXT, _JSON_TEXT))
-
-
-def _take_out_of_json(net, text, held, found):
-    """take_out_new's answer for a file of JSON whose quotes or brackets its look over whole lines would take along, as with a key
-    that is cut off, which goes to the end of its line, or a value behind an escaped quote: each text of a new line is looked
-    through as what it says, and written as JSON again where something goes; then each behind its name. <found> is that look's
-    own, given back where this one finds nothing."""
-    mine, until = {}, time.monotonic() + net.SECONDS
-
-    def looked(said):
-        if time.monotonic() > until:
-            raise net.CouldNotLook("it took longer than %d s" % net.SECONDS)
-        new, got = net.take_out(said)
-        mine.update(_added(mine, got))
-        return new if got else None
-
-    def one(m):
-        try:
-            new = looked(json.loads(m[0], strict=False))
-        except ValueError:  # no text of JSON after all, in a line that is none
-            new = None
-        return m[0] if new is None else json.dumps(new, ensure_ascii=m[0].isascii())
-
-    def pair(m):
-        name, value = (json.loads(m[i], strict=False).replace("\n", " ").replace('"', "'") for i in (1, 3))
-        new = looked('%s: "%s"' % (name, value))
-        return m[0] if new is None else m[1] + m[2] + json.dumps(new[len(name) + 3:-1], ensure_ascii=m[3].isascii())
-    lines = text.split("\n")
-    for i, line in enumerate(lines):
-        if _as_held(line) not in held:
-            lines[i] = _JSON_PAIR.sub(pair, _JSON_TEXTS.sub(one, line))
-    return "\n".join(lines), mine or found
+    return new, found
 
 
 _NO_TEXT = re.compile(rb"[\x00-\x07\x0e-\x1a\x1c-\x1f\x7f]")
@@ -3304,11 +3259,7 @@ class Look:
                 if got and not whole:
                     raise self.net.CouldNotLook("it is no text, so that a mark would break it")
                 if got and as_json and _less_json(p, was, new):
-                    new, more = _take_out_of_json(self.net, was, stays, got)
-                    if _less_json(p, was, new) or take_out_new(self.net, new, stays, True)[1]:
-                        raise self.net.CouldNotLook("without it the file would be no JSON any more")
-                    found.clear()
-                    found.update(more)
+                    raise self.net.CouldNotLook("without it the file would be no JSON any more")
                 return new.encode("utf-8", "surrogateescape") if got else data
             over(make)
             return found, None

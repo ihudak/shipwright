@@ -3940,8 +3940,9 @@ class _Scan:
         return hits
 
     def _as_copied(self, scan, root, hit, stored):
-        """<hit>'s key. A file of secrets, whose whole content an answer is bound to, has one key by its copy and another by its
-        blob: the copy's, by which the first look asked, where the blob is what the copy holds."""
+        """<hit>'s key. An answer on a file of secrets is bound to its whole content, and where git converts it on its way in, by a
+        filter or its line ends, the blob's is another than the copy's: the copy's key, by which the first look asked, where the
+        blob is what git makes of the copy."""
         entry = stored.get(hit["path"])
         if hit["rule"] != "key-file" or not entry:
             return hit["key"]

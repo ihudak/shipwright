@@ -14,15 +14,15 @@ its place, and one line says what went, by kind and count. It is a net under the
 own words (workflows-core:feedback-emission 1.2), never that rule's replacement.
 
 What goes: a private key, whole or cut off; tokens of a known form; a password or a token in an address and in an address's
-query; an authorization header, a cookie; what is given to a name such as DB_PASSWORD, by a sign, a flag, an element or on the
-next line, unless the whole of it is written as a word, a path, a piece of a program or a stand-in is; and near such a name,
-with nothing to tie the two, what is long and clearly made; and whatever secret-scan.py would report. What stays: a password
-made of words alone, or shorter than six characters; one in a sentence that is short, or reads as a digest or a uuid; a secret
-of no known form with no name near it; one in user:password@host:path, which reads as a line of an AUTHORS file does; one that
-is encoded, or broken over lines; a person, a host, a folder. A secret in the name of a file or a folder goes out with the
-commit whatever the text says: this program does not look there. How much goes and how much is left alone is measured by the
-self-test over sets it makes itself (_must_go, _must_stay, _of_any_kind, _bent): a rule changes only with those numbers beside
-it, and secret-scan.py's self-test holds this program to that scan's own reports.
+query; an authorization header, a cookie; what is given to a name such as DB_PASSWORD, by a sign, a flag, an element, in the
+next cell of a table or on the next line, unless the whole of it is written as a word, a path, a piece of a program or a
+stand-in is; and near such a name, with nothing to tie the two, what is long and clearly made; and whatever secret-scan.py
+would report. What stays: a password made of words alone, or shorter than six characters; one in a sentence that is short, or
+reads as a digest or a uuid; a secret of no known form with no name near it; one in user:password@host:path, which reads as a
+line of an AUTHORS file does; one that is encoded, or broken over lines; a person, a host, a folder. A secret in the name of a
+file or a folder goes out with the commit whatever the text says: this program does not look there. How much goes and how much
+is left alone is measured by the self-test over sets it makes itself (_must_go, _must_stay, _of_any_kind, _bent): a rule
+changes only with those numbers beside it, and secret-scan.py's self-test holds this program to that scan's own reports.
 
 For another script: take_out(text) gives (the text without them, {kind: count}), said() and not_said() the person's lines by
 the templates in LINES. take_out reads no file, writes none and runs nothing; given its own output it changes nothing; where
@@ -103,9 +103,14 @@ PLACEHOLDER_EXACT = {"password", "passwd", "pass", "pwd", "secret", "token", "no
 TOKEN_PLACEHOLDER = ("example", "sample", "dummy", "fake", "placeholder", "xxxx", "redacted")
 
 
+REDACTED = re.compile(r"\[(?:SECRET|EMAIL|HOST)-\d{1,4}\]")  # what workflows-core:feedback-emission 1.1 has a run write in a value's place
+
+
 def is_placeholder(value):
     v = value.strip().strip("\"'")
     low = v.lower()
+    if REDACTED.fullmatch(v):
+        return True
     if low in PLACEHOLDER_EXACT:
         return True
     if any(w in low for w in PLACEHOLDER_WORDS):
@@ -175,11 +180,15 @@ _MORE_TOKENS = re.compile(
     r"shp(?:at|ca|pa|ss)_[a-fA-F0-9]{32}|glsa_[A-Za-z0-9]{32}_[a-f0-9]{8}|(?:key-|SK)[a-f0-9]{32}(?![A-Za-z0-9])|AGE-SECRET-KEY-1[A-Z0-9]{50,}|[A-Za-z0-9]{14}\.atlasv1\.[A-Za-z0-9_-]{60,})")
 _NAME = (r"(?:password|passwort|kennwort|passwd|passphrase|passcode|[_-]pass|[_-]pwd?|secret|api[_ -]?key|access[_ -]?key|account[_-]?key|private[_-]?key|(?:signing|hmac|shared|master|encryption)[_-]?key|"
          r"secret[_ -]?key(?:[_-]base)?|token)")
-_SIGN = r"(?:\\?[\"'`*]){0,3}"
+_SIGN = r"(?:\\{0,7}[\"'`*]){0,3}"  # seven backslashes: a text of JSON within one within one within one
 _TYPED = (r"(?P<type>(?:\s{0,3}:\s{0,3}|\s{1,3})&?(?:'[a-z_]{1,20}\s{1,3})?\w[\w.<>?\[\]]{0,40}(?:\s{0,3}\|\s{0,3}[A-Za-z_][\w.<>?\[\]]{0,40}){0,3}"
           r"(?=\s{0,5}(?::=|=|:(?:\s|\\?[\"'`]))))?")  # `password: str = `, `String apiKey := `, as ASSIGN_QUOTED has it
 _NAMED = re.compile(r"(?i)(?<![\w.-])(?:[\w.-]{0,64}?" + _NAME + r"|pwd?|pass(?=\s?=|[\"']?\s?:\s?[\"'])|(?<![A-Za-z0-9])_auth(?=\s?=)|auth(?=\\?[\"']\s?:))" + _SIGN + _TYPED
-                    + r"\s{0,5}(?P<sign>:=|=>|={1,2}|:(?!:|//)|value\s?=|for [\w.@-]{1,40}:)[ \t]{0,5}[*]{0,2}")
+                    + r"\s{0,5}(?P<sign>:=|=>|={1,2}|:(?!:|//)|value\s?=|for [\w.@-]{1,40}:)(?:[*_]{1,2}(?=[ \t]))?[ \t]{0,5}[*]{0,2}")
+_DASHED = re.compile(r"(?i)(?<![\w.-])(?:[\w.-]{0,64}?" + _NAME + r"|pwd?)" + _SIGN + r"[ \t]{1,3}(?:[\u2014\u2013\u2192]|-{1,2}>?)[ \t]{1,3}[*_]{0,2}(?=\S)")  # `Password \u2014 x`
+_ROW = re.compile(r"[\s>+*-]{0,12}\|")
+_CELL = re.compile(r"(?i)\|\s{0,20}[*_`]{0,3}(?:[\w. -]{0,40}?" + _NAME + r"|pwd?)[*_`]{0,3}:?\s{0,20}\|([^|]{1,400})(?=\||$)")  # `| Password | x |`
+_CELL_PART = re.compile(r"(?<!\S)([\[*_`]{0,5})([^\s\[*_`]\S*)")
 _TOLD = re.compile(r"(?i)(?<![\w.-])(?:password|passwort|kennwort|pwd?|passphrase|token|secret|api key) (?:(?:is|was|of|now reads|ist|war|lautet) (?=\S)|(?=[\"'`]))")
 _FLAG = re.compile(r"(?i)(?<![\w-])--?(?:[\w-]{0,40}?" + _NAME + r")\s{1,3}(?=\S)")
 _USER = re.compile(r"(?<!\S)(?:-u|--user|--proxy-user)[ =]?[\"']?([A-Za-z0-9._@\\-]{1,64}):(?=\S)")
@@ -189,6 +198,9 @@ _ELEMENT = re.compile(r"(?i)<[\w:.-]{0,40}?" + _NAME + r"(?:\s[^<>]{0,100})?>(?=
 _KEY_BLOCK = re.compile(r"-----BEGIN (?:[A-Z0-9]+ ){0,6}PRIVATE KEY(?: BLOCK)?-----")
 _KEY_END = re.compile(r"-----END (?:[A-Z0-9]+ ){0,6}PRIVATE KEY(?: BLOCK)?-----")
 _KEY_BOUND = 30000  # characters from a key's first line to its last, whatever stands before each line of it
+# The next piece of a key given in quotes, line by line: only quotes and what joins texts before it, and no field's name, which a colon follows.
+_KEY_PIECE = re.compile(r"(?:\\{1,2}[nrt])*\\?[\"'`](?:[\s,+]|\\[nrt]?)*[\"'`]([A-Za-z0-9+/=]{4,})(?=(?:\\{1,2}[nrt])*\\?[\"'`](?!\s*:))")
+_KEY_LAST = re.compile(r"([A-Za-z0-9+/=]{4,})(?=(?:\\{1,2}[nrt])*[\"'`,;)\]+\\\s]*\Z)")  # the short last line of one, with what closes it
 _KEY_BODY = re.compile(r"[A-Za-z0-9+/=]{24,}")
 _DOTTED = re.compile(r"(?<![A-Za-z0-9_-])[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){2,}")
 
@@ -229,7 +241,7 @@ def _stands_for_none(value):
     """Whether <value>, where a secret would stand, is a stand-in for one: `<password>`, `$TOKEN`, `****`, `changeme`."""
     v = value.strip("\"'`")
     low = v.lower()
-    if not v or low in PLACEHOLDER_EXACT or len(set(v)) <= 2 or v == "\u2026" or re.fullmatch(r"\.{3,}\w{0,3}", v):
+    if not v or low in PLACEHOLDER_EXACT or len(set(v)) <= 2 or REDACTED.fullmatch(v) or v == "\u2026" or re.fullmatch(r"\.{3,}\w{0,3}", v):
         return True
     if re.search(r"\[\^?[^\]\[]{0,40}(?:a-z|A-Z|0-9)", v):  # a pattern, whose [A-Za-z0-9] is no word
         v = low = re.sub(r"\[\^?[^\]\[]{1,60}\]", "", v)
@@ -332,12 +344,29 @@ def _run_end(line, at, most):
         i += 1
 
 
+def _closing(line, sign, at, most):
+    """Where <sign>, a quote with a backslash before it or without, closes what it opened right before <at>: a quote that is a part of
+    the value has more of them before it, and so has none that closes, but by a value's own backslash. The first one, where none does."""
+    for m in re.compile(r"\\*" + sign[-1]).finditer(line, at, most):
+        if (len(m[0]) - 1) % (2 * len(sign)) == len(sign) - 1:
+            return m.end() - len(sign)
+    return line.find(sign, at, most)
+
+
+# Among other words these say what a secret is like, and are none: a figure with its unit, a method with its number. Two closed lists.
+_MEASURE = re.compile(r"(?i)\(?(?:\d{1,6}-?(?:ms|s|secs?|seconds?|min|mins|minutes?|h|hours?|d|days?|weeks?|months?|years?|bits?|bytes?|[kmg]i?b|chars?|characters?|digits?|x)"
+                      r"|sha-?(?:[123]|224|256|384|512)|aes-?(?:128|192|256)|rsa-?(?:1024|2048|3072|4096)|md-?[245]|[hrep]s-?(?:256|384|512)|argon2(?:id?|d)?"
+                      r"|base-?(?:16|32|58|62|64)|utf-?(?:8|16|32)|uuid-?v?[1-8]|oauth-?[12](?:\.\d)?|http/?[123](?:\.\d)?|tls-?v?1(?:\.[0-3])?|v\d{1,3}(?:\.\d{1,4}){0,3})\)?")
+_BEHIND_IT = re.compile(r"\w")
+_LOUD = re.compile(r"(?:[.?!]{0,8}!)?")  # behind a value, `Pass1!`: a sentence can end so, and a password does; it is judged with it and without
+
+
 def _given(line, at, assigned, kind, spans, judge=_judge):
     """The value that starts at <at>: in quotes or backticks up to the same sign, else up to a blank or a quote that ends it, less the
     signs that end a sentence and what a further name opens."""
-    opened = re.compile(r"\\?[\"'`]").match(line, at)
+    opened = re.compile(r"\\{0,7}[\"'`]").match(line, at)
     if opened:
-        end = line.find(opened[0], opened.end(), opened.end() + 400)
+        end = _closing(line, opened[0], opened.end(), opened.end() + 400)
         if end >= 0:
             if judge(line[opened.end():end], assigned, True):
                 spans.append((opened.end(), end, kind))
@@ -354,8 +383,11 @@ def _given(line, at, assigned, kind, spans, judge=_judge):
     value = (value[:more.start()] if more else value).rstrip(".,;:!?|\\\"'`")
     while value[-1:] in (")", "]", "}") and value.count("([{"[")]}".index(value[-1])]) < value.count(value[-1]):
         value = value[:-1].rstrip(".,;:!?|\\\"'`")
-    if value and judge(value, assigned, False):
-        spans.append((at, at + len(value), kind))
+    written = value + _LOUD.match(line, at + len(value), end)[0]
+    if not assigned and _MEASURE.fullmatch(written) and _BEHIND_IT.search(line, end, end + 80):
+        return
+    if value and (judge(written, assigned, False) or judge(value, assigned, False)):
+        spans.append((at, at + len(written), kind))
 
 
 _LOOPBACK = re.compile(r"(?i)(?:localhost|127\.0\.0\.1|\[::1\])(?![\w-]|\.\w)")  # `postgres:postgres@localhost`, a sample; on any other host it can be real
@@ -461,7 +493,9 @@ def _as_the_scan(line, spans):
     given = [m.span(1) for m in line.each(ASSIGN_QUOTED)]
     if not given:  # as in a file of settings: a text can hold a line of one, or a program's, which has no quotes there
         given = [m.span(1) for m in line.each(ASSIGN_BARE) if not (_PROGRAM.match(m[1]) and _code(m[1]))]
-    spans += [(a, b, "named-value") for a, b in given if not is_placeholder(line[a:b])]
+    for a, b in given:
+        if not is_placeholder(line[a:b]):  # less the backslash of an escaped quote behind it
+            spans.append((a, b - (b - a - len(line[a:b].rstrip("\\"))) % 2, "named-value"))
 
 
 def _in_queries(line, spans):
@@ -492,6 +526,92 @@ def _in_encoded(line, spans):
         spans += [(at[a], at[b], kind) for a, b, kind in here]
 
 
+_BEHIND = re.compile(r"(?i)\](?=\()|<br\s?/?>|[\u00a0\u2007\u202f]")  # the end of a link's text, a break, a blank a word processor keeps
+
+
+def _as_read(line):
+    """<line> with what a document has right behind a value, or between it and its name, as blanks, sign for sign: every place holds."""
+    return _Line(_BEHIND.sub(lambda m: " " * len(m[0]), line), line.until) if _BEHIND.search(line) else line
+
+
+def _in_names(line, spans):
+    """What a sign ties to a secret's name."""
+    out, parameters = 0, {a for a, _, kind in spans if kind == "address-token"}
+    for m in line.each(_NAMED):
+        if m.start() >= out and m.end() not in parameters:
+            had = len(spans)
+            if m["type"]:  # it can be the value itself, `password: <value> = text`; a type is a word or a piece of a program to _judge
+                _given(line, m.end("type") - len(m["type"].lstrip(": \t")), False, "named-value", spans)
+            _given(line, m.end(), "=" in m["sign"], "named-value", spans)
+            out = spans[-1][1] if len(spans) > had else out
+    for m in line.each(_DASHED):
+        _given(line, m.end(), False, "named-value", spans)
+
+
+def _in_cells(line, written, spans):
+    """What stands in the cell beside a secret's name, in a row of a table. <written>: the line before _as_read, which tells a link's address."""
+    if _ROW.match(line):
+        for m in line.each(_CELL):
+            parts = list(_CELL_PART.finditer(m[1]))
+            for part in parts:  # a cell can hold a note or a link beside the value
+                value, quoted, at = part[2], "`" in part[1], part.start(2)
+                if part[1][-1:] == "[" and "]" in value:  # no link's text, whose end is a blank here: `[SECRET-1]`
+                    value, at = "[" + value, at - 1
+                value = value.split("`")[0] if quoted else value.rstrip("*_")
+                bare = value if quoted or len(parts) == 1 else value.rstrip(".,;:!?")  # all a cell holds is no sentence
+                value = value if bare == value else bare + _LOUD.match(value, len(bare))[0]
+                at += m.start(1)
+                if len(parts) > 1 and _MEASURE.fullmatch(value):
+                    continue
+                if "://" not in value and written[max(0, at - 1):at + 1] != "](" and (_judge(value, False, quoted) or _judge(bare, False, quoted)):
+                    spans.append((at, at + len(value), "named-value"))
+
+
+_BADGE = re.compile(r"(?i)(?<![\w+.-])(https?://[^\s\"'`<>()?]{1,400})\?(?:[^\s\"'`<>()?]{0,400}&(?:amp;)?)?(token=[^\s\"'`<>()\[\]&#]+)")
+_PICTURE = re.compile(r"(?i)\.(?:svg|png|gif|jpe?g|webp)\Z")
+_SHOWN = re.compile(r"(?i)(?:!\[[^\[\]]{0,200}\]\(<?|<img\s(?:[^<>]{0,200}\s)?src\s?=\s?[\"']?)\Z")
+
+
+_LAST_OF_A_QUERY = re.compile(r"(?i)[?&;#](?:[\w.-]{0,64}?" + _NAME + r"|pwd?)=[^\s\"'`<>()\[\]&#]{1,400}(?=[)\]>])")
+_IN_AN_ADDRESS = re.compile(r"://[^\s\"'`<>()\[\]]*\Z")
+
+
+def _without_badges(text):
+    """<text> with the `token` of each picture's address written over, sign for sign, as a badge has one on many a page, for all to read:
+    the address of a picture shown there, or one whose path ends as a picture's name does. That parameter alone, to its own end: what
+    stands before and behind it, a link around the badge for one, is read as if it were not there. The bracket behind a secret's
+    name and value that end an address is a blank, so that the value ends there and not in the next link."""
+    parts, done = [], 0
+    for m in _BADGE.finditer(text):
+        if _PICTURE.search(m[1]) or _SHOWN.search(text, max(0, m.start() - 300), m.start()):
+            parts += [text[done:m.start(2)], "xxxxx=", "x" * (len(m[2]) - 6)]
+            done = m.end(2)
+    text, parts, done = "".join(parts) + text[done:], [], 0
+    for m in _LAST_OF_A_QUERY.finditer(text):
+        at = text.rfind("://", max(0, m.start() - 2000), m.start())
+        if at >= 0 and _IN_AN_ADDRESS.match(text, at, m.start()):
+            parts += [text[done:m.end()], " "]
+            done = m.end() + 1
+    return "".join(parts) + text[done:]
+
+
+_ID = re.compile(r"\[[A-Z]{1,6}[#-]\d{1,6}(?:\.\d+)*\]|(?:RFC|ISO|CWE|CVE|NIST|[HREP]S)-?\d{2,6}(?:-\d+)?")  # `[US#4]`; `CWE-89`, `RFC7519`
+_ASSIGNED = re.compile(r"=[\s\"'`*]{0,6}\Z")
+
+
+def named_values(text):
+    """[(start, end)] of what is given to a secret's name in <text>, a line of a document, for the scan of a commit's lines: by a sign,
+    or in the next cell of a table. Not the token of a badge."""
+    written, spans, found = _Line(_without_badges(text), float("inf")), [], []
+    line = _as_read(written)
+    _in_names(line, spans)
+    _in_cells(line, written, spans)
+    for a, b, _ in sorted(spans):
+        if not (found and a < found[-1][1]) and not (_ID.fullmatch(line[a:b].rstrip(".,;:!?")) and not _ASSIGNED.search(line, max(0, a - 8), a)):
+            found.append((a, b))
+    return found
+
+
 def _in_line(line, spans):
     if "://" in line:
         _in_addresses(line, spans)
@@ -511,14 +631,9 @@ def _in_line(line, spans):
                 spans.append((*m.span(group), "token"))
     for m in line.each(_MORE_TOKENS):
         spans.append((*m.span(), "token"))
-    out, parameters = 0, {a for a, _, kind in spans if kind == "address-token"}
-    for m in line.each(_NAMED):
-        if m.start() >= out and m.end() not in parameters:
-            had = len(spans)
-            if m["type"]:  # it can be the value itself, `password: <value> = text`; a type is a word or a piece of a program to _judge
-                _given(line, m.end("type") - len(m["type"].lstrip(": \t")), False, "named-value", spans)
-            _given(line, m.end(), "=" in m["sign"], "named-value", spans)
-            out = spans[-1][1] if len(spans) > had else out
+    read = _as_read(line)
+    _in_names(read, spans)
+    _in_cells(read, line, spans)
     for m in line.each(_TOLD):
         _given(line, m.end(), False, "named-value", spans, lambda v, *_: len(v) > 7 and _mixed(v) and not _plain(v))
     for rule in (_FLAG, _ELEMENT, _SHORT_FLAG) + ((_USER,) if "curl" in line else ()):
@@ -541,7 +656,7 @@ def _in_line(line, spans):
                     for a, b, _ in spans:
                         taken[a:b] = b"\1" * (b - a)
                 if taken.find(1, m.start(), m.end()) < 0:
-                    a, b = m.start(), m.start() + len(m[0].rstrip(".:!?"))
+                    a, b = m.start(), m.start() + len(m[0].rstrip(".:!?\\"))
                     spans.append((a, b, "named-value"))
                     taken[a:b] = b"\1" * (b - a)
         seen = near.end() + _NEAR_WITHIN // 2
@@ -570,13 +685,21 @@ def _key_blocks(text, spans, until):
             stop = text.find("\n", at, bound)
             stop = bound if stop < 0 else stop
             got = text[at:stop].rstrip()
-            body = next((b for b in _KEY_BODY.finditer(got) if b[0].lower() != b[0] and b[0].upper() != b[0] and re.search(r"\d", b[0])), None)
-            if body:
-                end, column = at + len(got), body.start()
+            parts = [b for b in _KEY_BODY.finditer(got) if b[0].lower() != b[0] and b[0].upper() != b[0] and re.search(r"\d", b[0])]
+            if parts:  # through the quote that closes it, where there is one, as in a file of JSON: a key holds none
+                quote = re.compile(r"[\"'`]").search(got, parts[-1].end())
+                stops = quote.start() if quote else len(got)
+                while quote and got[stops - 1] in "\\,;: \t":
+                    stops -= 1
+                more = _KEY_PIECE.match(got, stops)
+                while more and re.search(r"[0-9+/=]", more[1]):
+                    stops = more.end(1)
+                    more = _KEY_PIECE.match(got, stops)
+                end, column = at + stops, parts[0].start()
             else:
-                last = got[column:].rstrip("\"',\\")
-                if end and re.fullmatch(r"[A-Za-z0-9+/=]{4,}", last) and re.search(r"[0-9+/=]", last):
-                    end = at + len(got)
+                last = _KEY_LAST.match(got, column)
+                if end and last and re.search(r"[0-9+/=]", last[1]):
+                    end = at + last.end(1)
                 without += 1
                 if end or without > 5:
                     break
@@ -837,6 +960,11 @@ def _must_go(seed=7):
         for size in (11, 16):
             v = m.word(size)
             add("pw, as in a chat", form % v, v)
+    # as a document shows one: the sign inside the bold, a cell beside the name
+    for form in (_n("**Pa¤ssword:** %s"), _n("**Pa¤ssword:** `%s`"), _n("__To¤ken:__ %s"), _n("- *AP¤I key:* %s"), _n("| Pa¤ssword | %s |"), _n("| `DB_PA¤SSWORD` | `%s` | the shop |"), _n("> | **Se¤cret** | **%s** |"), _n("|Pa¤ssword |%s")):
+        for size in (9, 16):
+            v = m.word(size)
+            add("as a document shows one", form % v, v, plain=True)
     # forms of programs that have a shape
     for form in (_n("au¤th: { user: 'jane', pa¤ss: '%s' }"), "DB_PW=%s", _n("_au¤th=%s"), _n("//npm.example.org/:_au¤th=%s"), _n("Au¤thorization: %s"), _n('"Au¤thorization": "Api-To¤ken %s"'), "docker login -u jane -p %s r.example.org", "podman login r.example.org -p %s", "redis-cli -h db -a %s ping", "twine upload -u jane -p %s dist"):
         for size in (14, 24):
@@ -894,6 +1022,9 @@ def _must_stay(seed=7):
         "https://jane@git.example.org/x.git", "https://example.org/?q=password&lang=en1", "mailto:jane.doe1@example.org", "redis://cache1:6379/0", "2014-09-19:20140919102345.GA1234@mail.example.org: a patch", "postgres://localhost:5432/orders1", _n("https://example.org/reset?to¤ken=<to¤ken>"), "https://user:" + "password@host/x", "see https://a.example/x:y@z", "as its [authentication token](../API%20Context%20Information.md#tokens), it must")
     add("a program's own line", _n("se¤cret=se¤crets.to¤ken_hex(16)"), _n("pa¤ssword = settings.DB_PA¤SSWORD"), _n("pa¤ssword: process.env.DB_PA¤SSWORD"), _n("  se¤cret: config.auth.se¤cret1"), _n("to¤ken=self.read_to¤ken(path1)"), _n("ap¤i_key = os.environ[\"AP¤I_KEY_V2\"]"))
     add("an address without a secret", "postgres://postgres:" + "postgres@localhost:5432/app", "amqp://guest:" + "guest@127.0.0.1/x", "mysql://root:" + "root@[::1]:3306/x", "guest:" + "guest@localhost", _n("the to¤ken is read in lib/git.py#L10 and [here](docs/a-b/auth_v2.md#L7-L9)"), "see the token in [its file](../src/git.py#L10-L20)")
+    add("a table's cell", *["| %s | %s |" % (n, w) for n in _n("Pa¤ssword|`to¤ken`|**AP¤I key**|DB_PA¤SSWORD").split("|") for w in (
+        "required", "string", "8 to 64 characters", "expires after 90days", "hashed with sha-256, then base64", "at least 12 characters<br>one digit", "[see the vault](https://h.example.org/a/b2c3d4e5)", "RS256 or ES256, valid for 3600s", "header `X-Api-Key`", "RS256", "HS256/RS256", "`changeme`", _n("`<pa¤ssword>`"), _n("$DB_PA¤SSWORD"), "VARCHAR(255)", "string(64)", "see the vault", "", "none", "`null`", "3600", "yes", "db-credentials-v2", "X-Api-Key", "`Bearer`", "n/a")],
+        _n("cat f | to¤ken | x1y2z3a4"), _n("| user | pa¤ssword |"), _n("| --- | --- |"), _n("**Pa¤ssword:** required, 8 to 64 characters"), _n("**To¤ken:** see `docs/auth2.md`"), _n("To¤ken: 90days at most"), _n("- **To¤ken:** SHA256, as before"))
     add("a sentence, German", _n("Pa¤sswort: siehe Tresor"), _n("Ke¤nnwort: Pflichtfeld"), _n("Das Pa¤sswort ist abgelaufen, das Ke¤nnwort war falsch"), _n("Pa¤sswort vergessen? Ke¤nnwort: mindestens 12 Zeichen"))
     add("a sentence", _n("The access to¤ken is read once; the se¤cret: rotate it yearly."), _n("AP¤I key required, pa¤ssword (hashed) and pa¤ss: 12 of 14."), "The password must have 12 characters, one of them a digit.", _n("to¤ken: 12 of 14 tests, 3 skipped"), _n("a key is (^|[^A-Za-z0-9_-])<to¤ken>($|[^A-Za-z0-9_-]), to¤ken=[A-Za-z0-9]{36}"), _n("max_to¤kens=4096, to¤ken_count: 1234567"), "Bearer authentication, Basic Authentication and Bearer tokens2",
         "fix(auth): the token expires after 3600s [ACME-7]", _n("se¤cret: db-cr¤edentials-v2 is mounted twice"), _n("se¤cretName: app-tls-2024"), _n("with existingSe¤cret=pg-auth-1"), _n("def f(pa¤ssword: Optional[str] = None, to¤ken: str = REQUIRED, se¤cret: list[Field] | None = None)"), _n("pa¤ssword: required, 8 to 64 characters"), "The key: value pairs of the header1", "passwords1.md and secrets2.md are gone", _n("the se¤cret is that nobody reads line2"),
@@ -1044,6 +1175,22 @@ def selftest():
         ("a parameter at the end of a link", _n("see [this](https://example.org/x?to¤ken="), word(12), ") again", "address-token"),
         ("a made value with a link's end in it", "the token for the build is now here " + "", word(9) + "#L" + "4" + word(6), " in use", "named-value"),
         ("a made value ahead of a link's end", "the token for it: see ", word(16) + ".py#L10", " in use", "named-value"),
+        ("a cell in bold", "| **" + pw + "** | **", word(12), "** | the shop |", "named-value"),
+        ("a name in bold, its sign inside", "**" + pw + ":** `", word(12), "` for the shop", "named-value"),
+        # as a document gives one, short: a dash, an arrow, a hard blank; a break or a link's end behind it; a cell of several parts
+        ("a dash for a sign", pw + " \u2014 ", word(7), " for the shop", "named-value"),
+        ("an arrow for a sign", "**" + pw + "** -> `", word(7), "`", "named-value"),
+        ("a break behind it", pw + ": ", word(7), "<br>for the shop", "named-value"),
+        ("the text of a link", "[" + pw + ": ", word(7), "](https://h.example.org/x) there", "named-value"),
+        ("a hard blank behind the colon", pw + ":\u00a0", word(7), " for the shop", "named-value"),
+        ("hard blanks around the colon", pw + "\u202f:\u202f", word(7), "\u00a0for the shop", "named-value"),
+        ("a cell with a break", "| " + pw + " | ", word(7), "<br>for the shop |", "named-value"),
+        ("a cell with a link", "| " + pw + " | [", word(7), "](https://h.example.org/x) |", "named-value"),
+        ("a cell with words around it", "| " + pw + " | now ", word(7), ", the old one is gone |", "named-value"),
+        ("a sign at its end, alone in a cell", "| " + pw + " | ", "Prod-" + "2024!", " |", "named-value"),
+        ("a sign at its end, in a list", "- " + pw + ": ", "Prod-" + "2024!", ", for the shop", "named-value"),
+        ("a sign at its end, bold before it", "**" + pw + ":** ", "Pa" + "ss1!", " for the shop.", "named-value"),
+        ("digits with a sign at their end", pw + " = ", "47110" + "81542!", " for the shop.", "named-value"),
         ("told in words", "the " + pw + " is ", word(8), " for now", "named-value"),
         ("a short element of XML", "<" + pw + ">", word(7), "</" + pw + ">", "named-value"),
         ("a value on the next line, behind its name's line", "- name: DB_" + pw.upper() + "\n  value: ", word(8), "\n", "named-value"),
@@ -1136,6 +1283,59 @@ def selftest():
     bent = _bent(1500, broken=False)
     n = sum(not _left(text, secrets, take_out(text)[0]) for text, secrets in bent)
     check("bent lines, a type, a sign, something harmless beside the value: %d of %d, 97 of 100 at least" % (n, len(bent)), n >= 0.97 * len(bent))
+    for text in ("DB_" + pw.upper() + eq + "[SECRET-1]", pw + ': "[SECRET-12]"', "https://jane:[SECRET-2]" + at + "[HOST-1]/x", "| " + pw + " | `[SECRET-1]` |", "--" + pw + " [SECRET-3]", "Bearer [SECRET-1]", pw + " [EMAIL-1], [SECRET-1]"):
+        check("a mark of feedback-emission 1.1 stands for none", take_out(text) == (text, {}) and take_out("it said " + text + ", twice") == ("it said " + text + ", twice", {}))
+    import json
+
+    def read(text):
+        try:
+            return json.loads(text)
+        except ValueError:
+            return {}
+    cut = [block, *body[:2], body[2][:30]]
+    for name, joined, more in (("a file of JSON", "\n", '"n"'), ("a file of JSON, its last line short", "\n", '"n"')):
+        lines_ = cut + (["Ab3+x9"] if "short" in name else [])
+        held = json.dumps({"key": joined.join(lines_), "n": [1, "b"]}) + "\n" + json.dumps({"o": 2})
+        got, found = take_out(held)
+        rows = [read(x) for x in got.split("\n")]
+        check("a private key cut off in %s leaves the file one" % name, found == {"private-key": 1} and not any(x[:20] in got for x in lines_[1:4]) and "Ab3+x9" not in got
+              and rows == [{"key": MARK % KEY, "n": [1, "b"]}, {"o": 2}])
+    twice = take_out(json.dumps({"t": json.dumps({"key": "\n".join(cut), "n": 1}), "m": 2}))[0]
+    check("nor does one in a text within a file of JSON", read(twice).get("m") == 2 and read(read(twice)["t"]) == {"key": MARK % KEY, "n": 1})
+    check("the quote behind a cut key's short last line stays", take_out('k = "' + "\n".join(cut + ["Ab3+x9"]) + '",\nb = 1') == ('k = "' + MARK % KEY + '",\nb = 1', {"private-key": 1}))
+    short = json.dumps([block, body[0], "Zz8/", "Ab3+x9"])
+    check("two short pieces behind the last long one go", take_out(short) == ('["%s"]' % (MARK % KEY), {"private-key": 1}))
+    short = "k = '" + "\\n' + '".join([block, body[0], "Zz8/", "Ab3+x9"]) + "'"
+    check("so do two with a written newline in each", take_out(short) == ("k = '%s'" % (MARK % KEY), {"private-key": 1}))
+    note = json.dumps({"t": json.dumps({"note": "the " + pw + " beside " + v[28], "n": 1})})
+    check("a value near a name, in a text within a file of JSON, leaves the file one", read(read(take_out(note)[0]).get("t", "")) == {"note": "the " + pw + " beside " + MARK % PASSWORD, "n": 1})
+    # a value that holds a quote or a backslash itself: whole, and the text around it stays one, however deep it lies
+    for at_, value in ((4, word(4) + '"' + word(9)), (8, word(8) + '"' + word(9)), ("two", word(5) + '"' + word(4) + "'" + word(5) + '"' + word(5)), ("a backslash and", word(5) + '\\"' + word(8)), ("no quote but a backslash at its end, and", word(9) + "\\")):
+        for depth in (1, 2, 3):
+            text = json.dumps({"DB_" + pw.upper(): value, "n": "b c"})
+            for _ in range(depth - 1):
+                text = json.dumps({"t": text, "z": 2})
+            got, found = take_out(text)
+            inner = read(got)
+            for _ in range(depth - 1):
+                inner = read(inner.get("t", "")) if inner.get("z") == 2 else {}
+            check("a value with an escaped quote after %s signs, JSON within JSON %d deep: whole, and it parses" % (at_, depth), inner == {"DB_" + pw.upper(): MARK % PASSWORD, "n": "b c"} and found == {"named-value": 1})
+        plain = pw + ' = "' + value.replace("\\", "\\\\").replace('"', '\\"') + '"; b = 1'
+        check("a value with an escaped quote after %s signs, in a program: whole" % at_, take_out(plain)[0] == pw + ' = "' + MARK % PASSWORD + '"; b = 1')
+    text = json.dumps({pw: 'violet-otter"coral', "n": "b c"})
+    check("a value of words with an escaped quote, which the scan's rule finds the first half of: the text parses", read(take_out(text)[0]).get("n") == "b c")
+    # a key given as pieces, each in quotes: every piece goes, the short last one too, and what is no piece stays
+    tail_ = "Ab3+x9"
+    for name, before, joined, after in (
+            ("a list", '["', '", "', '"]'), ("a list with a word at its end", '["', '", "', '", "done"]'), ("a list in a list", '{"k": ["', '","', '"], "n1ab": ["Zz9+"]}'), ("texts joined by +", "k = '", "\\n' + '", "\\n'; b = 1"), ("texts one behind the other", 'k = "', '\\n" "', '\\n";'),
+            ("a list, a line each", '["', '",\n  "', '"]\nb1cd'), ("texts joined by +, a line each", "k = '", "\\n' +\n    '", "\\n'\nb1cd"), ("lines joined by a backslash", 'k = "', "\\n\\\n", '"\nb1cd'),
+            ("one text in a line, a next field with a digit in its name", '{"k": "', "\\n", '", "sha256": "ab12cd34"}'), ("one text in a line, a next field", '{"k": "', "\\n", '", "next": "Ab3+"}'), ("one text in a line, words behind it", 'it read "', "\\n", '" and "then 4 more"'),
+            ("one text on lines, a field of the next line", '{\n  "k": "', "\\n", '",\n  "n1": "Ab3x9y8z"\n}')):
+        for whole in (False, True):
+            given = [block, *body[:2], tail_] + ([ending] if whole else [])
+            got, found = take_out(before + joined.join(given) + after)
+            check("a private key as %s, %s: every piece goes, and nothing else" % (name, "whole" if whole else "cut off"),
+                  found == {"private-key": 1} and got in [before + MARK % KEY + x for x in ([after, after[2:]] if after.startswith("\\n") else [after])])
     drawn = "the " + pw + " beside " + "gh" + "p_" + word(90) + " and " + word(14)
     got, found = take_out(drawn)
     check("what a mark draws near a name goes in the same call", found != {} and take_out(got) == (got, {}))

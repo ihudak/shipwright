@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check-inline-python.py [--root <repository>] | --selftest -- every inline Python program a plugin's text runs is isolated,
-every script a plugin ships reads its arguments as UTF-8, and no markdown of a plugin shows a path or a search word in a
-command between double quotes.
+every script a plugin ships reads its arguments as UTF-8, no markdown of a plugin shows a path or a search word in a
+command between double quotes, and the scripts that ask the disk about a name's other spelling do it by one text.
 
 Python started on a program from its command line (-c) or from stdin (-, <<, <) looks for each module it imports in the
 working folder first. A command typed in a cloned repository that holds a json.py then runs that file, with nothing to
@@ -43,6 +43,13 @@ a codec that is not UTF-8, a script stops on 3.9 with Python's own error. Where 
 One program stands in many texts: the path test of workflows-core's read-only-repos section 10, which each command carries at
 its own call. So each quoted program that prints `stopped at %r`, or resolves its first argument by that program's own
 `o.realpath(sys.argv[1])`, is the one that section holds, character for character. A copy that does neither is not seen as one.
+One function stands in several programs too, `def below(p, top)`, which asks the disk where a path lies: it has one text in each,
+less the blanks its program is set in by. scripts/selftests/text_paths_selftest.py runs these programs and the path test.
+
+One rule stands in several scripts, since a plugin carries its own: a path spelled with its accents the other way counts only where
+the disk finds the very same file by it, asked at each folder on the way. Its functions, _one, _alike, _spellings and _forms, are
+each held to one text in every script that holds an _alike; a script without one, as adoc-page.py, whose _one takes more, is not
+looked at.
 
 A path or a search word in a command is somebody's own, and a shell runs what a name holds where it stands between double quotes. An
 agent that runs a line puts the value in for its <placeholder>, so a command shows such a one in single quotes: '<path>',
@@ -53,7 +60,8 @@ a file mention's, one after two blanks, which is git's own output, and what the 
 word between double quotes in markdown, and nothing else.
 
 Prints `<file>:<line>: <the text>` for each program without the lead, `<file>: <what>` for each script without START,
-`<file>:<line>: ...` for each path test unlike the section's and each path or search word between double quotes, then a line that counts each kind. Exit 0 where each has its own, 1 where one has not or where the scan finds no program or no
+`<file>:<line>: ...` for each path test unlike the section's and each path or search word between double quotes, `<files>: its
+def <function> is not the one of <file>` for each function of that rule that has two texts, and for `below`, then a line that counts each kind. Exit 0 where each has its own, 1 where one has not or where the scan finds no program or no
 script at all, 2 on a wrong call. Standard library only, Python 3.11 or newer.
 """
 import ast
@@ -73,6 +81,9 @@ PYTHON = re.compile(r"""(?:%s|%s|\b%s)(?=(?:%s|["'],\s*["'])+["']?[-<>\d&]|["']?
 LED = re.compile(r"python3 -I -X utf8(?=[ `\"')]|$)")
 PATH_TEST = re.compile(r"'(import [^'\n]*(?:stopped at %r|\bo\.realpath\(sys\.argv\[1\]\))[^'\n]*)'")
 SECTION = os.path.join("plugins", "workflows-core", "references", "read-only-repos.md")  # the text that owns the path test
+BELOW = re.compile(r"(?:^|(?<='))([ \t]*)(def below\(.*\n(?:\1[ \t]+.*\n)+)", re.M)
+ALIKE = "\ndef _alike(root, a, b):\n"
+SHARED = re.compile(r"^(def (?:_one\(a, b\)|_alike\(root, a, b\)|_spellings\(root, path\)|_forms\(root, path\))):\n((?:[ \t].*\n|\n(?=[ \t]))+)", re.M)
 WINDOW = 400  # characters read after a python for its flags; no lead is near that long
 # What stands before a python that a pipe feeds: |, |&, and an env with its settings.
 FED = re.compile(r'\|&?%s*(?:(?:[\w./-]*/)?env%s+)?(?:\w+=\S*%s+)*"?(?:[\w./-]*/)?$' % (BLANK, BLANK, BLANK))
@@ -193,10 +204,14 @@ def _start(text):
 
 def check(root):
     found, bare, tests, shown = 0, 0, [], 0
+    apart = {}  # {a function: {its text: the files that hold it}}: one rule in each program that asks the disk about a spelling
     for path, text in texts(root):
         for m in OPEN.finditer(text) if path.endswith(".md") else ():
             shown += 1
             print("%s:%d: a path or a search word in a command between double quotes: %s" % (path, text.count("\n", 0, m.start()) + 1, m[0]))
+        for m in BELOW.finditer(text):
+            whole = re.sub("(?m)^" + m[1], "", m[2])
+            apart.setdefault("def below(p, top)", {}).setdefault(whole, []).append("%s:%d" % (path, text.count("\n", 0, m.start(2)) + 1))
         tests += [(path, text.count("\n", 0, m.start()) + 1, m[1]) for m in PATH_TEST.finditer(text)]
         for line, run, led in programs(text):
             found += 1
@@ -216,6 +231,15 @@ def check(root):
         print("check-inline-python: no script found in any plugin's scripts or references folder, so none was checked")
     else:
         print("check-inline-python: %d scripts, %d without the start in UTF-8 mode" % (len(shipped), unready))
+    for path, _ in shipped:
+        with open(os.path.join(root, path), encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+        if ALIKE in text:
+            for name, body in SHARED.findall(text):
+                apart.setdefault(name, {}).setdefault(body, []).append(path)
+    apart = {name: held for name, held in apart.items() if len(held) > 1}
+    for name, held in sorted(apart.items()):
+        print("%s: its %s is not the one of %s" % (", ".join(min(held.values(), key=len)), name, max(held.values(), key=len)[0]))
     owned = {program for path, _, program in tests if path == SECTION}
     unlike = [(path, line) for path, line, program in tests if len(owned) != 1 or program not in owned]
     for path, line in unlike:
@@ -223,7 +247,7 @@ def check(root):
     if tests:
         print("check-inline-python: %d path tests, %d unlike the one in %s" % (len(tests), len(unlike), SECTION))
     print("check-inline-python: %d paths or search words in a command between double quotes" % shown)
-    return 1 if bare or unready or not shipped or unlike or shown else 0
+    return 1 if bare or unready or not shipped or unlike or shown or apart else 0
 
 
 # --- self-test: each row of ROWS is a text and, for each program in it, whether it opens with the lead ----
@@ -426,6 +450,33 @@ def selftest():
                                                        "check-inline-python: 1 scripts, 0 without the start in UTF-8 mode", none]))
         for name in where:
             os.remove(os.path.join(tmp, *name.split("/")))
+        rule = ("\ndef _one(a, b):\n    return a\n\n\ndef _alike(root, a, b):\n    x = a\n\n    return x == b\n\n\ndef _spellings(root, path):\n    return [path]\n"
+                "\n\ndef _forms(root, path):\n    return [path]\n\n\nLATER = 1\n")
+        held = {n: "plugins/%s/scripts/%s.py" % (n[0], n) for n in ("a1", "a2", "b1")}
+        for name in held.values():
+            put(name, ("import os\nimport sys\n\n" + START + rule).encode())
+        put("plugins/a/scripts/other.py", ("import os\nimport sys\n\n" + START + "\ndef _one(a, b):\n    return b\n").encode())
+        expect("one rule in one text, and a script without it", (said()[0], said()[1][2:]), (0, [none]))
+        for name, was, now in (("_one(a, b)", "return a\n", "return a  # b\n"), ("_alike(root, a, b)", "return x == b", "return x != b"),
+                               ("_spellings(root, path)", "[path]\n\n\ndef _forms", "[path, path]\n\n\ndef _forms"), ("_forms(root, path)", "[path]\n\n\nLATER", "path\n\n\nLATER"),
+                               (None, "LATER = 1", "LATER = 2")):
+            put(held["b1"], ("import os\nimport sys\n\n" + START + rule.replace(was, now)).encode())
+            line = ["%s: its def %s is not the one of %s" % (held["b1"], name, held["a1"])] if name else []
+            expect("one rule, its %s in two texts" % name, (said()[0], said()[1][2:]), (1 if name else 0, line + [none]))
+        for name in [*held.values(), "plugins/a/scripts/other.py"]:
+            os.remove(os.path.join(tmp, *name.split("/")))
+        lies = "def below(p, top):  # one\n%s    return p\n%s"
+        texts_ = {"plugins/a/commands/ok.md": "", "plugins/a/agents/a.md": "       ", "plugins/b/references/r.md": "    "}
+        for name, blanks in texts_.items():
+            put(name, ("python3 -I -X utf8 -c 'import json\n" + blanks + lies % (blanks, blanks) + "print(1)'\n").encode())
+        expect("one function in three programs, each set in as it stands", (said()[0], said()[1][2:]), (0, [none]))
+        put("plugins/b/references/r.md", ("python3 -I -X utf8 -c 'import json\n" + (lies % ("", "")).replace("return p", "return top") + "print(1)'\n").encode())
+        expect("one function, in two texts", (said()[0], said()[1][2:3]), (1, ["plugins/b/references/r.md:2: its def below(p, top) is not the one of plugins/a/agents/a.md:2"]))
+        put("plugins/b/references/r.md", ("python3 -I -X utf8 -c '" + (lies % ("", "")).replace("return p", "return top") + "print(1)'\n").encode())
+        expect("one that opens the program", (said()[0], said()[1][2:3]), (1, ["plugins/b/references/r.md:1: its def below(p, top) is not the one of plugins/a/agents/a.md:2"]))
+        for name in list(texts_)[1:]:
+            os.remove(os.path.join(tmp, *name.split("/")))
+        put("plugins/a/commands/ok.md", b"python3 -I -X utf8 -c 'import json'\n")
         put("plugins/a/hooks/h.sh", b'cat "<path>"\n')
         put("plugins/a/commands/ok.md", b"python3 -I -X utf8 -c 'import json'\nRead\nit: `cat -- \"<path>\"`.\n")
         expect("a path between double quotes, in a script and in a text", (said()[0], said()[1][:1] + said()[1][-1:]),

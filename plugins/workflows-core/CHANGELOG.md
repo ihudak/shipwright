@@ -5,6 +5,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.192.0] — 2026-12-27
+
+**One more question before a commit, and a set of rare faults mended.** Update `workflows-core` and `product-workflows` 3.130.0 together, then restart Claude Code. The scripts were run, no session was.
+
+### Changed
+
+- **Before a run commits a document, it also asks about a password that stands there without quotes**: `password: <value>`, `**Password:** <value>`, a value in backticks, or in the table's cell beside the name. A login in the query of an address counts too. Stand-ins such as `changeme`, `<password>` or `$DB_PASSWORD` pass, and so does the token of a badge.
+- **It asks about a token in the name of a new file or folder**, and shows its first four characters alone.
+- **`/prompt`, `/prompt-brainstorm` and `/prompt-grill-me` are several times faster in a specs repository with many branches.** The first call after this update takes a third of a second longer, once.
+
+### Fixed
+
+- **A decision register with a branch that was merged by squash:** the three `/prompt` commands still sent you to that branch, where somebody had added another record meanwhile. They no longer do.
+- **A change that a merge left out is asked about now.** It was on a merged branch and never reached the default branch, and a run went on without a word. The same holds where a folder was renamed and another document took its old name, and for a first PRD, ARD or specification that was taken out of a merged branch and stands on an open one.
+- **With git-lfs, git-crypt or another filter:** a file that nobody changed no longer reads as changed in the middle of a run, where a `git status` looked at it between two looks of the run. Where such a document cannot be recorded, the message says that your own `git status` settles it.
+- **On a Mac, with an accent in a folder's name:** a run no longer stops at a file of the specs repository because the letter can be written in two ways.
+- **A symbolic link and a folder whose names differ only in how an accent is written** are no longer taken for one, in the looks for a newer version on another branch and for the Epics beside one.
+- **When you answer *Stop* to the question about a possible secret** before a commit to your architecture repository, only the files that hold it leave git's index, also one you have moved or copied meanwhile. The rest stays staged, and the report names what left it.
+- The marks a run writes in a secret's place, such as `[SECRET-1]`, are no longer taken for a password. A private key that is cut off no longer takes the quote behind it along, so a JSON file stays readable.
+- A password in a table, or as `**Password:** <value>`, is taken out of a commit message and a pull request too.
+- A path that leads through a folder which is not there is tested to its end.
+
 ## [1.191.0] — 2026-12-27
 
 **A move of your specs checkout no longer takes work with it that git takes without a word, a file you save at that moment is not committed as deleted, and what you have said about the push counts.** Update `workflows-core`, `dev-workflows` 4.91.1 and `product-workflows` 3.129.1, then restart Claude Code; nothing breaks where one of them is older. The scripts were run, no session was.

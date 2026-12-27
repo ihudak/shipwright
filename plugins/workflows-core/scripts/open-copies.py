@@ -10,12 +10,13 @@ to run where it is not; the rule, and what a run does with the answer, is the pr
 
 A branch holds an open copy of <path>, relative to --specs, where it changed the file since it left the default branch and
 neither the default branch nor HEAD has held that change: merging the branch's version into any version either has held since
-would change it. So a branch that merged is passed over however it merged -- a squash, a rebase, another branch's pull
-request -- and whatever was written over it since, and so is one that only carries another's version along, as a branch
-stacked on it does; one whose conflict a person settled by hand is not. A note counts, since a correction is a new version of
-the document. The document is followed where its folder was renamed: over the renames git sees, on the default branch or on
-the branch itself, and by its own key: to a file of its name below specifications/ whose frontmatter holds that key, whole. It
-is never followed over a copy, nor to a file under another key: that is another document, written after the same template.
+would change it, and no such merge made one of the version before. So a branch that merged is passed over however it merged --
+a squash, a rebase, another branch's pull request -- and whatever was written over it since, and so is one that only carries
+another's version along, as a branch stacked on it does; one whose conflict a person settled by hand is not. A note counts,
+since a correction is a new version of the document. The document is followed where its folder was renamed: over the renames
+git sees, on the default branch or on the branch itself, and by its own key: to a file of its name below specifications/ whose
+frontmatter holds that key, whole. It is never followed over a copy, nor to a file under another key: that is another
+document, written after the same template.
 <path> is found in either spelling of an accented letter, one character or two, as this checkout's commit or the default branch
 holds it, else a branch, save where this disk has two files under the two: on a Mac, git holds the one and a folder on disk can
 have the other.
@@ -23,8 +24,9 @@ Local branches and origin's are read as this clone holds them, less those whose 
 longer: nothing is fetched and no remote is asked. A local branch that was pushed, is on origin no longer and was pruned here
 is passed over: its pull request was closed.
 
-waiting-versions.py asks the same of the documents a run builds on, and of a first document that another branch holds. The two
-say one state in one sentence, and hold a name to one class: change it in both.
+waiting-versions.py asks the same of the documents a run builds on, and of a first document that another branch holds. Its reader
+of the branches, its test of what has landed and its classes of names are used here, on the whole text of the document, blank
+lines too. The two say one state in one sentence: change it in both.
 
 reach prints the commands and the name below alone, for a branch known to hold <path>, a file or a folder this checkout lacks.
 
@@ -53,7 +55,6 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import functools
 import importlib.util
 import json
 import os
@@ -74,23 +75,6 @@ if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" 
     except (AttributeError, OSError, TypeError, ValueError):
         pass  # the script runs as it is
 
-SAFE_BRANCH = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*\Z")  # specs-repo-git section 3.2's safe class
-HIDDEN = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u3164\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]")  # letters and marks nobody sees
-RESERVED = re.compile(r"(?:brd|grounding|interview|dev-workflows|design|attachments|revisions|bundle-[0-9]{8}|customer-sent-[0-9]{8}|Doc screenshots)\Z")  # addressing section 2
-PATH, BRANCH = 300, 200  # the longest path and branch's name that is shown
-PREFIXES = ("idea", "prd", "ard", "spec", "epics", "design", "ready", "brd", "frames", "kb", "conformance")  # specs-repo-git section 3.5's
-LOCAL, ORIGIN = "refs/heads/", "refs/remotes/origin/"
-SETTINGS = ("--literal-pathspecs", "-c", "core.quotePath=false", "-c", "core.precomposeunicode=false", "-c", "log.follow=false")
-VERSIONS = 200  # of the document on one branch since another left it, the newest first
-
-
-class NotRun(Exception):
-    """The look cannot be made: exit 2."""
-
-
-class Unread(Exception):
-    """git did not make a read of one branch."""
-
 
 def _load(name):
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py")
@@ -101,166 +85,57 @@ def _load(name):
     return mod
 
 
-def _seen(text, signs):
-    """Whether <text> holds letters, digits and combining marks of any script that are seen, and <signs>, alone."""
-    return bool(text) and not HIDDEN.search(text) and all(c.isalnum() or c in signs or unicodedata.category(c)[0] == "M" for c in text)
+wv = _load("waiting-versions")  # its reader of the branches, its test of what has landed, and its classes of names
+NotRun, Unread = wv.NotRun, wv.Unread
+LOCAL, ORIGIN = wv.LOCAL, wv.ORIGIN
+UNBORN = "SPECS_PATH is no git repository, its default branch or this checkout holds no commit yet, or git could not read one of them"
 
 
-def _fit(path):
-    """Whether each part of a path is in workflows-core:addressing section 2's class of a folder's name."""
-    return len(path) <= PATH and all(_seen(p, "._@+-") and ".." not in p and (p[0] == "_" or p[0].isalnum()) for p in path.split("/"))
+class Copies(wv.Versions):
+    """The copies of one document in one repository, each read from <specs>, which can lie below its top level."""
+    lines = staticmethod(lambda data: data.split(b"\n"))  # a blank line is a change too
 
-
-def _one(a, b):
-    """Whether two paths are one file on this disk: a Mac's finds a name under either spelling of its accents, another holds two."""
-    with contextlib.suppress(OSError):
-        return os.path.samestat(os.lstat(a), os.lstat(b))
-    return False
-
-
-def _forms(root, path):
-    """A path below <root> as it is given, then composed, then decomposed. git on a Mac composes a path it commits, while the folder
-    on disk keeps the spelling it was made with; elsewhere a tree can hold either. SETTINGS has git take each as it is spelled. Of what
-    stands on this disk another spelling counts only where the disk finds the very same file by it: elsewhere it is another file. Of
-    a path that is not here, the part that is, and the rest in either: a caller takes another than the first only where git holds
-    none under that."""
-    if path.isascii():
-        return [path]
-    head, tail = path, ""
-    while head and not _one(os.path.join(root, head), os.path.join(root, head)):
-        head, _, last = head.rpartition("/")
-        tail = "/" + last + tail
-    found = [path]
-    for form in ("NFC", "NFD"):
-        f = unicodedata.normalize(form, head)
-        if f == head or _one(os.path.join(root, f), os.path.join(root, head)):
-            found += [(f + rest).lstrip("/") for rest in (tail, unicodedata.normalize(form, tail))]
-    return list(dict.fromkeys(found))
-
-
-def _branch(name):
-    """Whether a branch's name may be shown and put in a command."""
-    return len(name) <= BRANCH and bool(SAFE_BRANCH.match(name))
-
-
-def _key(data):
-    """The value of a document's own key:, or None."""
-    lines = data.decode("utf-8-sig", "replace").replace("\r\n", "\n").split("\n")
-    if lines[0].strip() == "---" and "---" in (row.strip() for row in lines[1:]):
-        for line in lines[1:]:
-            if line.strip() == "---":
-                break
-            m = re.match(r"key[ \t]*:(.*)", line)
-            if m:
-                return re.sub(r"\s#.*", "", m[1]).strip().strip("\"'") or None
-    return None
-
-
-class Copies:
-    """The versions of one document in one repository, each read from <specs>, which can lie below its top level."""
-
-    def __init__(self, specs, path):
-        self.gr, self.path = _load("git-read"), path
-        self.asked = _forms(specs, path)  # in each spelling that is this very file
-        self.names = (path,)  # each path the document has had, or has on a branch; the first one a commit holds is its place there
-        self.key = None  # the document's own key: a file at another of those paths under another key is another document
+    def __init__(self, specs, ref, path):
         try:
-            self.read = self.gr.inert(specs)
-        except self.gr.NotRun:
-            raise NotRun("git is not run at SPECS_PATH")
+            super().__init__(wv.Repo(specs, ref))
+        except (NotRun, wv.NoBranch) as e:
+            raise NotRun("git is not run at SPECS_PATH" if str(e).startswith("git is not run") else str(e) if "branch" in str(e) else UNBORN) from e
+        self.asked = wv._forms(specs, path)  # in each spelling that is this very file
+        # names: each path the document has had, or has on a branch; the first one a commit holds is its place there. key: its own;
+        # a file at another of those paths under another key is another document
+        self.doc = wv.Doc(path, "whole")
+        self.tips = {}  # {commit: its wv.Tip} of each branch that is read
 
-    def git(self, *args, codes=(0,), settings=SETTINGS):
-        r = self.gr.run(self.read, *args, settings=settings, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        if r.returncode not in codes:
-            raise Unread()
-        return r.stdout
-
-    def said(self, *args, **kw):
-        return self.git(*args, **kw).decode("utf-8", "surrogateescape")
-
-    def words(self, *args, codes=(0,)):
-        """The words of an answer that holds ids, counts and dates alone: a name can hold what split() takes for a space."""
-        return self.said(*args, codes=codes).split()
-
-    @functools.lru_cache(maxsize=None)
-    def _held(self, rev, names):
-        rows = (row.partition("\t") for row in self.said("ls-tree", "-z", rev, "--", *("./" + n for n in names)).split("\0") if row)
-        found = {path: what.split()[2] for what, _, path in rows if what.startswith("100")}
-        if self.key:
-            found = {path: oid for path, oid in found.items() if path == self.path or _key(self.text(oid)) in (None, self.key)}
-        return next(((found[n], n) for n in names if n in found), (None, None))
+    @property
+    def path(self):
+        return self.doc.path
 
     def spell(self, *revs):
         """Takes the document's path as the first of <revs> that holds it spells it; as it was given, where none does, or it has one
         spelling."""
-        if len(self.asked) == 1:
-            return
-
-        def holds(rev, form):
-            with contextlib.suppress(Unread):  # what git cannot read here is said where the branch itself is looked at
-                return self._held(rev, (form,))[0]
-        self.path = next((form for rev in revs for form in self.asked if holds(rev, form)), self.path)
-        self.names = (self.path,)
+        if len(self.asked) > 1:
+            self.repo.look_up([(rev, form) for rev in revs for form in self.asked])
+            path = next((form for rev in revs for form in self.asked if self.repo.at[rev, form]), self.path)
+            self.doc = wv.Doc(path, "whole")
 
     def held(self, rev):
         """The document's blob on <rev>, or None."""
-        return self._held(rev, self.names)[0]
+        return self._at(rev, self.doc)[1]
 
     def place(self, rev):
-        return self._held(rev, self.names)[1]
+        return self._at(rev, self.doc)[0]
 
-    @functools.lru_cache(maxsize=None)
-    def fork(self, a, b):
-        found = self.words("merge-base", a, b, codes=(0, 1))
-        return found[0] if found else None
-
-    @functools.lru_cache(maxsize=None)
-    def text(self, oid):
-        return self.git("cat-file", "blob", oid) if oid else b""
-
-    def takes_in(self, version, base, theirs):
-        """Whether <version> holds the change that made <theirs> of <base>: merging it in changes nothing."""
-        ours, was, now = (self.text(oid) for oid in (version, base, theirs))
-        if set(now.split(b"\n")) - set(was.split(b"\n")) - set(ours.split(b"\n")):
-            return False  # a line the change added is not there: no merge has to be made to tell
-        with tempfile.TemporaryDirectory(prefix="open-copies-") as tmp:
-            names = [os.path.join(tmp, n) for n in ("ours", "base", "theirs")]
-            for name, data in zip(names, (ours, was, now)):
-                with open(name, "wb") as fh:
-                    fh.write(data)
-            r = self.gr.run(self.read, "merge-file", "-p", *names, settings=SETTINGS, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        return r.returncode == 0 and r.stdout == ours
-
-    @functools.lru_cache(maxsize=None)
-    def _has(self, reader, tip, names):
-        theirs = self.held(tip)
-        if theirs in (None, self.held(reader)):
-            return True
-        since = self.fork(reader, tip)
-        base = self.held(since) if since else None
-        if since and theirs == base:
-            return True
-        commits = self.words("rev-list", "--max-count=%d" % VERSIONS, reader, *(["^" + since] if since else []), "--", *("./" + n for n in names))
-        versions = list(dict.fromkeys(b for b in map(self.held, [reader, *commits]) if b))
-        if theirs in versions or since and any(self.takes_in(v, base, theirs) for v in versions):
-            return True
-        if not since:
-            raise Unread()
-        return False
-
-    def has(self, reader, tip):
-        """Whether <reader> has held the version of <tip>, or <tip> changed nothing in it since the two parted."""
-        return self._has(reader, tip, self.names)
-
-    def within(self, a, b):
-        """Whether <b> holds the commit <a>."""
-        return self.fork(a, b) == a
+    def has(self, reader, oid):
+        """Whether <reader> has held the version of <oid>, or <oid> changed nothing in it since the two parted."""
+        t = wv.Tip("", oid)
+        t.place[self.doc] = self._at(oid, self.doc)
+        return t.place[self.doc][1] is None or self._has(reader, t, self.doc)
 
     def follow(self, *revs):
         """Takes in each path git's renames gave the document on <revs>. --follow goes on over a copy too, to the file a new
         one was written after, which is another document and can stand yet: nothing is taken from there on."""
         for rev in revs:
-            words = iter(self.said("log", "--follow", "--name-status", "--format=", "--relative", "-z", rev, "--", "./" + self.path).split("\0"))
+            words = iter(self.repo.said("log", "--follow", "--name-status", "--format=", "--relative", "-z", rev, "--", "./" + self.path).split("\0"))
             for what in words:
                 what = what.lstrip("\n")
                 if what.startswith("C") or not what:
@@ -270,43 +145,70 @@ class Copies:
                     next(words, "")
 
     def _also(self, paths):
-        self.names = tuple(dict.fromkeys([*self.names, *(p for p in paths if p)]))
+        self.doc.names = tuple(dict.fromkeys([*self.doc.names, *(p for p in paths if p)]))
 
-    def moved(self, tip, default, key):
-        """Whether the branch <tip>, which holds the document at none of its paths, holds it at another, which is taken in: a
+    def read(self, there):
+        """Reads what the branches of <there>, {name: {ref: commit}}, changed in a file of one of the document's names."""
+        self.files = {os.path.basename(p) for p in self.doc.names}
+        self.repo.history.cache_clear()
+        self.repo.rows.clear()
+        self.tips = self.tips or {oid: wv.Tip(name, oid) for name, held in there.items() for oid in held.values()}
+        self.repo.read_branches(sorted(self.files), {"": list(self.tips.values())})
+        self.repo.look_up([(oid, n) for oid, t in self.tips.items() if t.touched for n in self.doc.names])
+
+    def touched(self, oid):
+        """The files of one of the document's names that the branch at <oid> changed since it left the default branch."""
+        if oid in self.repo.lost:
+            raise Unread()
+        return self.tips[oid].touched
+
+    def changed(self, oid):
+        """Whether the document is one of them."""
+        return not self.touched(oid).isdisjoint(self.doc.names)
+
+    def read_ahead(self):
+        """Reads in a few calls, for every branch at once, what has() would else read branch by branch. What git cannot read here is
+        said where the branch itself is looked at."""
+        repo, names = self.repo, self.doc.names
+        with contextlib.suppress(Unread):
+            near = {oid: repo.fork(repo.tip, oid) for oid in self.tips if oid not in repo.lost and self.changed(oid)}
+            repo.look_up([(rev, n) for rev in dict.fromkeys([repo.tip, *near, *(f for f in near.values() if f)]) for n in names])
+            blobs = {b for b in (repo.at.get((rev, n)) for rev in [*near, *near.values()] for n in names) if b}
+            rows = [row[3] for row in repo.history(repo.tip) if not row[3].keys().isdisjoint(names)] if near else []
+            repo.load(sorted(blobs | {row[n] for row in rows[:wv.VERSIONS] for n in names if row.get(n)}))
+
+    def moved(self, oid):
+        """Whether the branch at <oid>, which holds the document at none of its paths, holds it at another, which is taken in: a
         path, "" where it does not and once did, None where it never held it."""
-        since = self.fork(default, tip)
-        had = since and self.held(since)
-        if had:
-            rows = self.said("diff", "--name-status", "-z", "-M", "--diff-filter=R", "--relative", since, tip).split("\0")
+        repo, since = self.repo, self.repo.fork(self.repo.tip, oid)
+        was = since and self.place(since)
+        if was:
+            rows = repo.said("diff", "--name-status", "-z", "-M", "--diff-filter=R", "--relative", since, oid).split("\0")
             for old, new in zip(rows[1::3], rows[2::3]):
-                if old == self.place(since) and self._held(tip, (new,))[0]:
+                if old == was and self._at(oid, self.doc, (new,))[1]:
                     self._also([new])
                     return new
-        if key:
-            out = self.said("log", "-m", "--no-renames", "--diff-filter=AM", "--format=", "--name-only", "--relative", "-z", tip, "^" + default,
-                            "--", ":(glob)specifications/**/" + re.sub(r"([\[\]*?\\])", r"\\\1", os.path.basename(self.path)), settings=SETTINGS[1:])
-            for path in sorted({p.lstrip("\n") for p in out.split("\0")} - {""}):
-                blob = self._held(tip, (path,))[0]
-                if blob and not any(RESERVED.match(p) for p in path.split("/")[:-1]) and _key(self.text(blob)) == key:
-                    self._also([path])
-                    return path
-        return "" if had else None
+        for path in sorted(p for p in self.tips[oid].touched if self.doc.key and p.startswith("specifications/") and not wv._aside(p)):
+            blob = os.path.basename(path) == os.path.basename(self.path) and repo.blob(oid, path)
+            if blob and self._key(blob) == self.doc.key:
+                self._also([path])
+                return path
+        return "" if was else None
 
-    def folder(self, tip, name):
+    def folder(self, oid, name):
         """The name to type for a run to stay on branch <name>: that of a folder on it, the branch named after it, in ASCII
         where the folder's name is not (specs_git_handoff.py's _bc_ascii, which puts `folder` behind a key left bare)."""
         prefix, _, rest = name.partition("/")
-        if prefix not in PREFIXES or not rest:
+        if prefix not in wv.PREFIXES or not rest:
             return ""
         top = self.path.partition("/")[0]
         own_path = {part for form in self.asked for part in form.split("/")}
-        folders = sorted({os.path.basename(p) for p in self.said("ls-tree", "-r", "-d", "-z", "--name-only", tip, "--", "./" + top + "/").split("\0") if p})
+        folders = sorted({os.path.basename(p) for p in self.repo.said("ls-tree", "-r", "-d", "-z", "--name-only", oid, "--", "./" + top + "/").split("\0") if p})
         for wanted in (rest, re.sub(r"-[0-9]+\Z", "", rest)):  # phase-handoff section 2.2 adds -<n> where a name is taken
             key = wanted[:-len("-folder")] if wanted.endswith("-folder") else None
             for folder in sorted(folders, key=lambda f: f not in own_path):
                 own = re.sub(r"\A(?:BRD|PRD|EPIC)-", "", folder)
-                if own == wanted or not own.isascii() and _fit(folder) and _load("specs_git_handoff")._bc_ascii(own, key) == wanted:
+                if own == wanted or not own.isascii() and wv._fit(folder) and _load("specs_git_handoff")._bc_ascii(own, key) == wanted:
                     return folder
         return None
 
@@ -324,45 +226,46 @@ def _reach(copies, specs, name, local, remote):
         commands = [git + "--no-track --no-overwrite-ignore -c %s %s%s" % (name, ORIGIN, name)]
     else:
         commands = [git + "--no-overwrite-ignore " + name]
-        if remote and not copies.within(remote, local):
+        if remote and copies.repo.words("merge-base", remote, local, codes=(0, 1))[:1] != [remote]:
             commands.append(_bring(specs, name))
     return {"commands": commands, "name": copies.folder(remote or local, name)}
 
 
 def reach(specs, path, name):
-    copies = Copies(specs, path)
-    refs = [(copies.words("rev-parse", "--verify", "--quiet", side + name + "^{commit}", codes=(0, 1)) or [None])[0] for side in (LOCAL, ORIGIN)]
-    if not any(refs):
-        raise NotRun("this clone holds no such branch")
-    return _reach(copies, specs, name, *refs)
+    why = ""
+    for side in (LOCAL, ORIGIN):
+        try:
+            copies = Copies(specs, side + name, path)
+        except NotRun as e:
+            why = str(e) if "not run" in str(e) else "this clone holds no such branch" if "no such ref" in str(e.__cause__) else ""
+            continue
+        return _reach(copies, specs, name, *(copies.repo.oids.get(side + name) for side in (LOCAL, ORIGIN)))
+    raise NotRun(why)
 
 
 def look(specs, default_ref, path, gone=()):
-    copies = Copies(specs, path)
-    default = re.sub(r"\A(?:refs/heads/|refs/remotes/origin/|origin/)", "", default_ref)
-    full = "refs/remotes/" + default_ref if default_ref.startswith("origin/") else default_ref  # a tag or a branch can have that name too
+    copies = Copies(specs, default_ref, path)
+    repo, default = copies.repo, copies.repo.into
+    tip, here, head, refs, ours = repo.tip, repo.here, repo.head, repo.oids, repo.ours
+    if not here:
+        raise NotRun(UNBORN)
     try:
-        tip = copies.words("rev-parse", "--verify", "--quiet", "--end-of-options", full + "^{commit}")[0]
-        here = copies.words("rev-parse", "--verify", "--quiet", "HEAD^{commit}")[0]
-        head = copies.said("symbolic-ref", "-q", "HEAD", codes=(0, 1)).rstrip("\n")
-        listed = copies.gr.run(copies.read, "for-each-ref", "--format=%(objectname) %(refname) %(upstream) %(symref)", LOCAL, ORIGIN,
-                               settings=SETTINGS, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        origin = bool(copies.git("config", "--get-regexp", r"^remote\.origin\.", codes=(0, 1)))
-        copies.spell(here, tip, *(row.split(b" ")[0].decode("ascii") for row in listed.stdout.split(b"\n") if row))
+        copies.spell(here, tip, *refs.values())
         path = copies.path
-        dirty = bool(copies.gr.changes(copies.read, ":(literal)" + path)[0])
-        copies.follow(here, tip)
-    except (Unread, IndexError):
-        raise NotRun("SPECS_PATH is no git repository, its default branch or this checkout holds no commit yet, or git could not read one of them")
-    except copies.gr.NotRun:
+        dirty = bool(repo.gr.changes(repo.read, ":(literal)" + path)[0])
+        copies.follow(*dict.fromkeys((here, tip)))
+    except Unread:
+        raise NotRun(UNBORN)
+    except repo.gr.NotRun:
         raise NotRun("git could not read the state of the file")
-    if listed.returncode or listed.stderr:
-        raise NotRun("git could not read one of this clone's branches")
-    head = head[len(LOCAL):] if head.startswith(LOCAL) else None
-    # a ref's name holds no space and no line feed; never splitlines(), since one can hold U+2028
-    rows = [row.split(" ") for row in listed.stdout.decode("utf-8", "surrogateescape").split("\n") if row]
-    refs = {full: oid for oid, full, _, symbolic in rows if not symbolic}
-    ours = refs.get(LOCAL + default) if full.startswith(ORIGIN) else None
+    there = {}  # each other branch: its refs, less one that was pushed, is on origin no longer and was pruned here
+    for oid, full, upstream, symbolic in repo.refs:
+        name = full[len(LOCAL):] if full.startswith(LOCAL) else full[len(ORIGIN):]
+        if not (symbolic or name in (default, head) or full.startswith(LOCAL) and upstream == ORIGIN + name and upstream not in refs):
+            there.setdefault(name, {})[full] = oid
+    there = {name: held for name, held in there.items() if not set(held) <= set(gone)}
+    mine = {head: {ORIGIN + head: refs[ORIGIN + head]}} if head and ORIGIN + head in refs else {}  # read too, or it would pass for merged
+    copies.read({**there, **mine})
     out = {"state": "edit", "also": [], "branch": None, "others": [], "lines": [], "at": None, "commands": [], "name": None, "dirty": dirty, "notes": []}
     what, uncounted, unfit = os.path.basename(path), set(), []
 
@@ -371,7 +274,7 @@ def look(specs, default_ref, path, gone=()):
             out["notes"].append(line)
 
     def unread(name):
-        if _branch(name):
+        if wv._branch(name):
             note("Whether branch %s holds a newer %s that no merge has carried into %s could not be read here." % (name, what, default))
         else:
             uncounted.add(name)
@@ -379,41 +282,37 @@ def look(specs, default_ref, path, gone=()):
     if head and ORIGIN + head in refs and ORIGIN + head not in gone:
         try:
             if not copies.has(here, refs[ORIGIN + head]):
-                if _branch(head):
+                if wv._branch(head):
                     keep = ["git -C %s commit -m 'Keep what stood uncommitted' -- %s" % (shlex.quote(specs), shlex.quote(":(literal)" + path))] if dirty else []
                     return {**out, "state": "behind", "branch": head, "commands": keep + [_bring(specs, head)]}
                 uncounted.add(head)
         except Unread:
             unread(head)
-    there = {}  # each other branch: its refs, less one that was pushed, is on origin no longer and was pruned here
-    for oid, full, upstream, symbolic in rows:
-        name = full[len(LOCAL):] if full.startswith(LOCAL) else full[len(ORIGIN):]
-        if not (symbolic or name in (default, head) or full.startswith(LOCAL) and upstream == ORIGIN + name and upstream not in refs):
-            there.setdefault(name, {})[full] = oid
-    there = {name: held for name, held in there.items() if not set(held) <= set(gone)}
     try:
-        text = next((copies.text(b) for b in (copies.held(here), copies.held(tip)) if b), b"")
-        key = copies.key = _key(text)
-        copies._held.cache_clear()  # what was read before the key was known
+        text = next((b for b in (copies.held(here), copies.held(tip)) if b), None)
+        copies.doc.key = text and copies._key(text)
     except Unread:
-        key = None
+        pass
     # first where the document stands on each branch, since a path one of them gives it is read on all
     for name, held in there.items():
         try:
             for oid in held.values():
-                if copies.held(oid) is None:
-                    at = copies.moved(oid, tip, key)
-                    if at == "" and not _branch(name):
+                if copies.touched(oid) and copies.held(oid) is None:
+                    at = copies.moved(oid)
+                    if at == "" and not wv._branch(name):
                         uncounted.add(name)
                     elif at == "":
                         note("Branch %s removed %s, or holds it where it cannot be found from here, and no merge has carried that into %s." % (name, what, default))
         except Unread:
             unread(name)
+    if not {os.path.basename(p) for p in copies.doc.names} <= copies.files:
+        copies.read(there)  # a branch gave the file itself another name
+    copies.read_ahead()
     found, unpushed = {}, {}
     for name, held in there.items():
         for full, oid in held.items():
             try:
-                if copies.held(oid) is None or copies.has(tip, oid):
+                if not copies.changed(oid) or copies.has(tip, oid):
                     continue
                 if ours and copies.has(ours, oid):
                     if head == default or not copies.has(here, oid):
@@ -425,10 +324,10 @@ def look(specs, default_ref, path, gone=()):
     for group in (found, unpushed):
         for name in list(group):
             places = {copies.place(oid) for oid in group[name].values()}
-            if not _branch(name):
+            if not wv._branch(name):
                 uncounted.add(name)
                 del group[name]
-            elif not all(at == path or _fit(at) for at in places):
+            elif not all(at == path or wv._fit(at) for at in places):
                 unfit.append(name)
                 del group[name]
     if uncounted:
@@ -441,7 +340,7 @@ def look(specs, default_ref, path, gone=()):
 
     def when(oids):
         try:
-            days = [copies.words("log", "-1", "--format=%cs", oid, "--", "./" + copies.place(oid)) for oid in oids]
+            days = [repo.words("log", "-1", "--format=%cs", oid, "--", "./" + copies.place(oid)) for oid in oids]
             return max(d[0] for d in days if d and re.fullmatch(r"\d{4}-\d\d-\d\d", d[0]))
         except (Unread, ValueError):
             return "a date git could not read"
@@ -453,11 +352,11 @@ def look(specs, default_ref, path, gone=()):
                 name, what, when(oids), default, default)
         if name == default:
             return "Branch %s holds a newer %s, last changed there on %s, in this clone only: it is not on origin's %s yet." % (name, what, when(oids), default)
-        only = ", in this clone only," if origin and ORIGIN + name not in refs else ""
+        only = ", in this clone only," if repo.origin and ORIGIN + name not in refs else ""
         said = "Branch %s%s holds a newer %s, last changed there on %s, that no merge has carried into %s" % (name, only, what, when(oids), default)
         at = next((p for p in map(copies.place, oids) if p != path), None)
         if at:
-            since = copies.fork(tip, oids[0])
+            since = repo.fork(tip, oids[0])
             said += ", in %s: %s" % (os.path.dirname(at), "the branch was cut before the folder was renamed" if since and copies.place(since) == at else "the branch moved it")
         return said + "."
 
@@ -471,8 +370,8 @@ def look(specs, default_ref, path, gone=()):
         unread(default)
     # a branch cut from one that is open carries its version along: the pull request to correct is the first one's
     carried = {b for b, theirs in found.items() for a, held in found.items() if a != b and any(
-        x != y and copies.within(x, y) and copies.held(x) == copies.held(y) for x in held.values() for y in theirs.values())}
-    ahead = {name: len(copies.words("rev-list", "^" + tip, *held.values())) for name, held in found.items()}
+        x != y and copies.held(x) == copies.held(y) and x in repo.before(y) for x in held.values() for y in theirs.values())}
+    ahead = {name: len(frozenset().union(*map(repo.beyond, held.values()))) for name, held in found.items()}
     names = sorted(set(found) - carried, key=lambda name: (ahead[name], name))
     if not names:
         return out
@@ -496,7 +395,7 @@ def _path(value):
 
 
 def _name(value):
-    if not _branch(value):
+    if not wv._branch(value):
         raise argparse.ArgumentTypeError("not a branch name a command may hold")
     return value
 
@@ -520,7 +419,7 @@ def main(argv):
     if not a.cmd:
         ap.error("a call is look or reach")
     try:
-        if len(a.path) > PATH or not a.path.isprintable() or HIDDEN.search(a.path):
+        if len(a.path) > wv.PATH or not a.path.isprintable() or wv.HIDDEN.search(a.path):
             raise NotRun("the document's path is too long, or holds a character nobody sees")
         said = look(a.specs, a.default_ref, a.path, a.gone) if a.cmd == "look" else reach(a.specs, a.path, a.branch)
         print(json.dumps(said, indent=2, ensure_ascii=False))
@@ -784,6 +683,18 @@ def selftest():
         if os.path.exists(first):
             r.write("another\n", two, commit=False)
             check("two files are two", [r.look(path)["state"] for path in (one, two)] == ["elsewhere", "edit"], r.look(two))
+            for held, asked in (("NFC", "NFD"), ("NFD", "NFC")):
+                folder, link = (ROOT + "/" + unicodedata.normalize(form, "PRD-BOOK-2-1-l\u00f6sung") for form in (held, asked))
+                r = lab()
+                r("config", "core.precomposeunicode", "false")
+                r.write(lines(), folder + "/prd.md")
+                r.push("main")
+                r("switch", "-q", "-c", "prd/BOOK-2-1-theirs")
+                r.write(lines(l5="theirs"), folder + "/prd.md")
+                r("switch", "-q", "main")
+                os.symlink(os.path.basename(folder), os.path.join(r.top, link))
+                got = [r.look(at + "/prd.md")["state"] for at in (folder, link)]
+                check("held as %s: a link to a folder, under the other spelling, is not that folder" % held, got == ["elsewhere", "edit"], got)
 
         # two folders whose branches would have one name: the document's own is named, though the other sorts before it
         r = lab()
@@ -814,6 +725,25 @@ def selftest():
         r.write(lines(l25="the default branch's own"))
         r.squash("prd/BOOK-2-1-orders", then=lines(l5="written over since", l25="the default branch's own"))
         check("squash-merged into a copy that had moved on, and written over since", is_(r.look(), "edit", also=[]), r.look())
+
+        # a register, whose records are alike but for their ids: a line that changed in one stands in another too
+        def register(*status):
+            return "# Decisions\n\n" + "".join("- id: [VD#%d]\n  statement: Line %d.\n  status: %s\n  round: 1\n\n" % (n, n, what) for n, what in enumerate(status, 1))
+        for how in ("--squash", "--no-ff"):
+            r = lab()
+            r.write(register("open"))
+            r.push("main")
+            r.branch("brd/BOOK-2-1-orders", register("decided"))
+            r.write(register("open", "open"))
+            r("merge", "-q", how, "brd/BOOK-2-1-orders")
+            if how == "--squash":
+                r("commit", "-q", "-m", "squash")
+            r.push("main")
+            check("a record decided there and merged by %s, while another was added" % how, is_(r.look(), "edit", also=[], notes=[]), r.look())
+            r.branch("brd/BOOK-2-1-more", register("decided", "decided"))
+            check("and one that did not merge is open", is_(r.look(), "elsewhere", branch="brd/BOOK-2-1-more", others=[]), r.look())
+            r.squash("brd/BOOK-2-1-more", then=register("superseded", "superseded"))
+            check("and both once they were written over since, by %s" % how, is_(r.look(), "edit", also=[], notes=[]), r.look())
 
         # a branch stacked on another carries its version along
         r = lab()
@@ -1014,6 +944,84 @@ def selftest():
         check("a shallow clone says what it cannot tell", is_(out, "edit") and out["notes"] == ["Whether branch prd/BOOK-2-1-orders holds a newer prd.md that no merge has carried into main could not be read here.",
             "1 branch whose name is too long, or outside the class a command may hold, may carry a newer version of a document this run reads: look at it by hand."], out)
 
+        # what stood on the side line of a merge alone, or in another document, was never held by the default branch
+        r = lab()
+        r("branch", "-q", "early")
+        r.branch("prd/BOOK-2-1-orders", lines(l5="theirs"))
+        r("switch", "-q", "prd/BOOK-2-1-orders")
+        r.write(lines())
+        r.write("x\n", ROOT + "/PRD-BOOK-2-1-orders/other.md")
+        r("switch", "-q", "-c", "prd/BOOK-2-1-own", "early")
+        r.write("x\n", ROOT + "/PRD-BOOK-2-1-orders/own.md", commit=False)  # else git makes the very commit of the other branch, within one second
+        r.write(lines(l5="theirs"))
+        r.push("prd/BOOK-2-1-own")
+        r("switch", "-q", "main")
+        r("merge", "-q", "--no-ff", "-m", "merged", "prd/BOOK-2-1-orders")
+        r.push("main")
+        check("a change taken out of a merged pull request into one of its own", is_(r.look(), "elsewhere", branch="prd/BOOK-2-1-own", others=[]), r.look())
+
+        r = lab()
+        r("switch", "-q", "-c", "prd/BOOK-2-1-orders")
+        r.write("x\n", ROOT + "/PRD-BOOK-2-1-orders/other.md")
+        r.branch("prd/BOOK-2-1-own", lines(l5="theirs"), off="prd/BOOK-2-1-orders")
+        r("switch", "-q", "prd/BOOK-2-1-orders")
+        r.write(lines(l5="theirs", l9="more"))
+        r.write(lines(l5="theirs"))
+        r.write(lines())
+        r("switch", "-q", "main")
+        r("merge", "-q", "--no-ff", "-m", "merged", "prd/BOOK-2-1-orders")
+        r.push("main")
+        check("the same, its own one cut from the first one's branch", is_(r.look(), "elsewhere", branch="prd/BOOK-2-1-own", others=[]), r.look())
+
+        r = lab()
+        keyed, moved = lambda key, **changed: "---\nkey: %s\n---\n" % key + lines(**changed), ROOT + "/PRD-BOOK-2-1-moved"
+        r.write(keyed("BOOK-2-1"))
+        r.push("main")
+        r.branch("prd/BOOK-2-1-orders", keyed("BOOK-2-1", l5="theirs"))
+        r.move(moved)
+        r.write(keyed("BOOK-2-9", l5="theirs"))
+        r.push("main")
+        out = r.look(moved + "/prd.md")
+        check("a change that only the document now at its old path holds", is_(out, "elsewhere", branch="prd/BOOK-2-1-orders", others=[]), out)
+
+        r = lab()
+        r.branch("prd/BOOK-2-1-orders", lines(l5="theirs"))
+        lost = r("commit-tree", "-p", "main", "-m", "lost", "main^{tree}").stdout.decode().strip()
+        r("update-ref", "refs/heads/a/lost", lost)
+        os.remove(os.path.join(r.top, ".git", "objects", lost[:2], lost[2:]))
+        r("switch", "-q", "prd/BOOK-2-1-orders")
+        r("reset", "-q", "--hard", "main")
+        check("behind origin's with nothing of its own, beside a branch git cannot read", is_(r.look(), "behind", branch="prd/BOOK-2-1-orders"), r.look())
+
+        r = lab()
+        r.branch("prd/BOOK-2-1-orders", lines(l5="line 5\n"))
+        check("a blank line alone", is_(r.look(), "elsewhere", branch="prd/BOOK-2-1-orders"), r.look())
+
+        r = lab()
+        late = ROOT + "/PRD-BOOK-2-2-late/"
+        r("switch", "-q", "-c", "prd/BOOK-2-2-second")
+        r.write("---\nkey: BOOK-2-2\n---\ntheirs\n", late + "needs.md", commit=False)
+        r.write(lines(l7="other"))
+        r("switch", "-q", "main")
+        r.write("---\nkey: BOOK-2-2\n---\n" + lines(), late + "prd.md")
+        r.push("main")
+        r("switch", "-q", "-c", "prd/BOOK-2-2-first")
+        r("mv", late + "prd.md", late + "needs.md")
+        r.write("---\nkey: BOOK-2-2\n---\n" + lines(l5="theirs"), late + "needs.md")
+        r("switch", "-q", "main")
+        out = r.look(late + "prd.md")
+        check("a branch that holds it under the name another branch gave the file", is_(out, "elsewhere", branch="prd/BOOK-2-2-first", others=["prd/BOOK-2-2-second"]), out)
+
+        r = lab()
+        r.branch("prd/BOOK-2-1-orders", lines(l5="theirs"))
+        r.branch("prd/x$(id)", lines(l7="odd"))
+        blob = r("rev-parse", "prd/BOOK-2-1-orders:" + DOC).stdout.decode().strip()
+        os.remove(os.path.join(r.top, ".git", "objects", blob[:2], blob[2:]))
+        out = r.look()
+        check("nor is a document removed whose text git lacks", is_(out, "edit") and out["notes"][0].startswith("Whether branch prd/BOOK-2-1-orders holds a newer prd.md"), out)
+        r = lab()
+        r.branch("prd/BOOK-2-1-orders", lines(l5="theirs"))
+
         def run(*args):
             return subprocess.run([sys.executable, "-I", "-B", os.path.abspath(__file__), *args], env=r.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
@@ -1028,7 +1036,9 @@ def selftest():
         said = json.loads(run("reach", "--specs", r.top, "--path=" + new, "--branch=brd/BOOK-2-shop").stdout)
         check("the way to a folder that is on a branch alone", said["name"] == "BRD-BOOK-2-shop" and len(said["commands"]) == 1
               and r.follow(said)["state"] != "failed" and os.path.isdir(os.path.join(r.top, new)), said)
-        check("reach: a branch this clone lacks", run("reach", "--specs", r.top, "--path=" + new, "--branch=brd/none").returncode == 2)
+        lack = [run("reach", "--specs", at, "--path=" + new, "--branch=brd/none") for at in (r.top, tmp)]
+        check("reach: a branch this clone lacks, and no repository", [d.returncode for d in lack] == [2, 2] and b"(this clone holds no such branch)" in lack[0].stderr
+              and b"(git could not read a branch)" in lack[1].stderr, lack)
         check("reach: a name no command may hold", run("reach", "--specs", r.top, "--path=" + new, "--branch=$(id)").returncode == 2)
         check("the command line", done.returncode == 0 and json.loads(done.stdout)["branch"] == "prd/BOOK-2-1-orders", done)
         for sign in ("\u3164", "\u202e", "\u00a0", "w" * 300):
@@ -1039,6 +1049,10 @@ def selftest():
         for args in (("--specs", tmp), ("--default-ref", "origin/none")):
             done = run(*base, "--path=" + DOC, *args)
             check("not run: %s" % args[0], done.returncode == 2 and re.fullmatch(rb"open-copies: not run \([^\n]+\)\n", done.stderr) and not done.stdout, done)
+        r("push", "-q", "origin", "main:refs/heads/main$(id)")
+        r("fetch", "-q", "origin")
+        done = run(*base, "--path=" + DOC, "--default-ref", "origin/main$(id)")
+        check("a default branch whose name no command may hold", done.returncode == 2 and b"name" in done.stderr and b"$(id)" not in done.stdout + done.stderr, done)
         subprocess.run(["git", "init", "-q", os.path.join(tmp, "new")], check=True, env=r.env)
         done = run(*base, "--path=" + DOC, "--specs", os.path.join(tmp, "new"), "--default-ref", "main")
         check("a new repository's line says that no commit is there yet", done.returncode == 2 and b" holds no commit yet" in done.stderr, done)

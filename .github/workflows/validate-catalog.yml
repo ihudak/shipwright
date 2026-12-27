@@ -523,6 +523,11 @@ jobs:
         # docs-workflows' changelog reminder to what a plain git status says of a page in each state.
         run: python3 scripts/selftests/hook_isolation_selftest.py
 
+      - name: The programs in the texts that ask where a path lies find a folder under either spelling of its accents
+        # scripts/selftests/text_paths_selftest.py runs each of them out of its text, with the disk stood in for as a
+        # Mac's; macos.yml runs it on a Mac's own.
+        run: python3 scripts/selftests/text_paths_selftest.py
+
       - name: Self-test the inline-Python gate
         # scripts/check-inline-python.py reads each plugin's text for a Python program started by -c or
         # from stdin without `python3 -I -X utf8`. Its failure mode is silent: a form its pattern does
@@ -536,6 +541,7 @@ jobs:
         # stand: commands, agents, references, skills and docs, and the hooks' text again. And it fails a
         # script that lacks the block, which decodes an argument by the locale's codec, and a markdown that
         # shows a path or a search word in a command between double quotes, where a shell runs what the name holds.
+        # And it holds the functions that ask the disk about a name's other spelling to one text in each script that has them.
         run: python3 scripts/check-inline-python.py --root .
 
       - name: Self-test the commands that read origin's URL

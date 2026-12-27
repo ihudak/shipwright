@@ -5010,6 +5010,299 @@ def case_id_class_matches_walkthrough_flag(tmp):
             "%r: edit --walkthrough agrees" % v)
 
 
+def case_in_the_way(tmp):
+    """Before a line names a merge, a switch or a pull, the command backlog-run.md section 4 gives for it names each file the
+    repository ignores that git then takes away: at a path the other side brings, where it needs a folder, or in a folder
+    where it needs a file. Each is made here, asked about, and merged; and workflows-core's test of its own stops, where
+    that plugin lies beside this one, gives the same."""
+    with open(BR_PATH, encoding="utf-8") as fh:
+        text = fh.read().split("**A merge a line names in words.**", 1)[1].split("\n## 5. ", 1)[0]
+    command = re.search(r"```bash\n(.*?)\n```", text, re.S).group(1)
+
+    def put(top, path, content):
+        os.makedirs(os.path.dirname(os.path.join(top, path)), exist_ok=True)
+        with open(os.path.join(top, path), "w", encoding="utf-8") as fh:
+            fh.write(content)
+
+    def asked(top, ref="refs/remotes/origin/main"):
+        for old, new in (("<plugin root>", os.path.dirname(HERE)), ("<top>", top.replace("'", "'\\''")), ("<base ref>", ref)):
+            command_now = (command if old == "<plugin root>" else command_now).replace(old, new)
+        r = subprocess.run(["bash", "-c", command_now], capture_output=True, encoding="utf-8")
+        _true(r.returncode == 0 and r.stdout[:1] == "{", "the text's command prints an object: %r %r" % (r.stdout[:80], r.stderr[:200]))
+        return json.loads(r.stdout)
+    core = None
+    beside = os.path.join(HERE, os.pardir, os.pardir, "workflows-core", "scripts", "specs-git.py")
+    if os.path.isfile(beside):
+        spec = importlib.util.spec_from_file_location("specs_git_beside", beside)
+        core = importlib.util.module_from_spec(spec)
+        sys.path.insert(0, os.path.dirname(beside))
+        try:
+            spec.loader.exec_module(core)
+        finally:
+            sys.path.remove(os.path.dirname(beside))
+    a = "caf\u00e9 au lait"
+
+    def met(name, shapes):
+        """A clone in which each of `shapes`, (theirs, mine, want), stands in the way of one merge: the clone."""
+        origin, top = os.path.join(tmp, name + " origin"), os.path.join(tmp, "it's " + name)
+        os.mkdir(origin)
+        _fx(origin, "init", "-q")
+        put(origin, ".gitignore", "*.log\nbuild/\nelsewhere/\n")
+        _fx(origin, "add", "-A")
+        _fx(origin, "commit", "-q", "-m", "first")
+        _fx(tmp, "clone", "-q", origin, top)
+        _fx(top, "switch", "-q", "-c", "work")
+        put(top, "mine.md", "x\n")
+        _fx(top, "add", "mine.md")
+        _fx(top, "commit", "-q", "-m", "mine")
+        for theirs, mine, _ in shapes:
+            put(origin, theirs, "theirs\n")
+            for path in mine:
+                put(top, path, "MINE\n")
+        _fx(origin, "add", "-f", "-A")
+        _fx(origin, "commit", "-q", "-m", "theirs")
+        _fx(top, "fetch", "-q")
+        return top
+
+    def merged(top, paths):
+        """The exit of a plain merge, and those of `paths` that still hold what stood there before."""
+        r = subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a@example.invalid", "merge", "-q", "--no-edit", "origin/main"],
+                           cwd=top, capture_output=True, env={**os.environ, "GIT_CONFIG_NOSYSTEM": "1"})
+        kept = []
+        for path in paths:
+            with contextlib.suppress(OSError), open(os.path.join(top, path), encoding="utf-8") as fh:
+                kept += [path] * (fh.read() == "MINE\n")
+        return r.returncode, kept
+    ways = (  # what main has, what stands here that an ignore rule hides, what is named for it
+        ("notes.log", ["notes.log"], ["notes.log"]),                                        # at its path
+        ("it's.log", ["it's.log"], ["it's.log"]),
+        ("data.log/page.md", ["data.log"], ["data.log"]),                                   # where it needs a folder
+        ("deep.log/x/page.md", ["deep.log"], ["deep.log"]),
+        (a + ".log/page.md", [a + ".log"], [a + ".log"]),
+        ("out", ["out/run.log"], ["out/run.log"]),                                          # in a folder in its place
+        ("two", ["two/run.log", "two/x/b.log"], ["two"]),
+        ("build", ["build/a.txt"], ["build/a.txt"]),
+        (a, [a + "/mon journal.log"], [a + "/mon journal.log"]),
+        ("new.md", ["else.log", "far/run.log"], []))                                        # beside, and in no way
+    top = met("all", ways)
+    put(top, "elsewhere/page.md", "MINE\n")
+    os.symlink("elsewhere", os.path.join(top, "link.log"))
+    moves = _fx(top, "diff", "--name-only", "--no-renames", "--diff-filter=d", "-z", "HEAD", "origin/main").split("\0")[:-1]
+    got, want = asked(top), sorted(p for *_, named in ways for p in named)
+    _eq((sorted(got["in_the_way"]), got["untold"]), (want, False), "what stands in the way")
+    if core is not None:
+        _eq(list(core._load_module("specs_git_handoff").in_the_way(core._handoff_host(), top, moves, ["origin/main"])), got["in_the_way"],
+            "the core's answer, in its order")
+    every = [p for _, mine, _ in ways for p in mine]
+    _eq(merged(top, every), (0, ["else.log", "far/run.log"]), "git takes each of them, and no other")
+    top = met("mixed", (("out", ["out/run.log", "out/b.log", "out/mine.txt"], None), ("link.log/page.md", [], None)))
+    put(top, "elsewhere/page.md", "MINE\n")
+    os.symlink("elsewhere", os.path.join(top, "link.log"))
+    _eq(asked(top), {"in_the_way": ["link.log", "out/b.log", "out/run.log"], "untold": False}, "a link, and a folder that holds one more")
+    code, kept = merged(top, ["out/run.log", "out/mine.txt"])
+    _eq((code != 0, kept), (True, ["out/run.log", "out/mine.txt"]), "for which git stops by itself")
+    put(tmp, "Case", "")
+    if os.path.exists(os.path.join(tmp, "cASE")):  # a disk that ignores case, a Mac's: what stands here has a name in another
+        for name, theirs, mine, want in (("file", "Notes.log", ["notes.log"], ["Notes.log"]), ("folder", "Data.log/page.md", ["data.log"], ["Data.log"]),
+                                         ("filled", "Out", ["out/run.log"], ["out/run.log"]), ("two", "Two", ["two/a.log", "two/b.log"], ["Two"])):
+            top = met("case " + name, ((theirs, mine, None),))
+            _eq(asked(top), {"in_the_way": want, "untold": False}, "in another case: " + name)
+            _eq(merged(top, mine), (0, []), "which git takes: " + name)
+    _eq(asked(top, "refs/remotes/origin/none"), {"in_the_way": [], "untold": True}, "a ref git cannot read")
+    for argv in (["in-the-way", "--repo", top], ["in-the-way", "--repo", top, "--ref", "main"], ["in-the-way", "--repo", top, "--ref", "refs/x y"],
+                 ["in-the-way", "--ref", "refs/heads/main"], ["in-the-way", "--repo", top, "--ref", "refs/heads/a", "--ref", "refs/heads/b"]):
+        _eq(_call(argv)[:2], (2, ""), " ".join(argv[2:]))
+    for word in ("`in_the_way`", "`untold`", "First move away", "This run could not tell"):
+        _true(word in text, "the text says " + word)
+
+
+def case_staged_meanwhile_stays(tmp):
+    """A commit by its paths, as finish-and-handoff.md section 7 makes it for a docs repository and, where dev-workflows lies
+    beside this plugin, code-handoff.md section 2.3 for a code one: what a hook changed is brought back in step, what somebody
+    stages right after the commit stays, and so does what they had staged before. The commands are the texts' own; which
+    paths the last one takes is the texts' rule, written out here."""
+    with open(FH_PATH, encoding="utf-8") as fh:
+        docs = fh.read().split("\n## 7. ", 1)[1]
+    texts = [("docs", docs.split("\n3. ", 1)[1].split("\n**The scan, ", 1)[0], "<plugin root>")]
+    beside = os.path.join(HERE, os.pardir, os.pardir, "dev-workflows", "references", "code-handoff.md")
+    if os.path.isfile(beside):
+        with open(beside, encoding="utf-8") as fh:
+            texts.append(("code", fh.read().split("\n### 2.3 ", 1)[1].split("\n**Where the set holds a removal", 1)[0], "${CLAUDE_PLUGIN_ROOT}"))
+    fix, change = "sed -i.x s/run/FIXED/ a.md && rm a.md.x && git add a.md", "c=$(sed s/run/FIXED/ a.md | git hash-object -w --stdin); git update-index --cacheinfo 100644,$c,a.md"
+    hooks = (("no hook", None, []), ("a hook that mends a file", fix, ["a.md"]), ("one that mends the commit alone", change, ["a.md"]),
+             ("one that adds a file", "echo made > extra.md; git add extra.md", ["extra.md"]),
+             ("one that makes a file executable", "chmod +x a.md; git add a.md", ["a.md"]))
+
+    def put(top, path, text):
+        with open(os.path.join(top, path), "w", encoding="utf-8") as fh:
+            fh.write(text)
+
+    def raw(text):
+        """{path: (mode, id, letter)}, the second mode and id, of a read's records."""
+        f = text.split("\0")[:-1]
+        return {p: (m.split()[1], m.split()[3], m.split()[4]) for m, p in zip(f[::2], f[1::2])}
+    for form, text, root in texts:
+        calls = {name: re.search(pattern, text) for name, pattern in (
+            ("before", r"`(python3 [^`]*git-read\.py['\"] -C '<repo>' diff --cached [^`]*)`"), ("handed", r"`(git -C '<repo>' hash-object -- '<path>' …)`"),
+            ("made", r"`(python3 [^`]*git-read\.py['\"] -C '<repo>' diff-tree [^`]*HEAD)`"), ("back", r"`(git -C '<repo>' restore --staged -- ':\(literal\)<path>' …)`"))}
+        _true("--raw --no-abbrev" in calls["made"].group(1), form + ": the commit's own ids are read")
+        _true(("--raw --no-abbrev" in calls["before"].group(1)) != (calls["handed"] is not None), form + ": and what it was handed")
+        for what, hook, theirs in hooks:
+            for hand in ("nobody", "adds") + ("adds in part", "takes out") * (hook is None):
+                top = os.path.join(tmp, "%s %s %s" % (form, what, hand))
+                os.mkdir(top)
+
+                def run(name, paths=()):
+                    command = calls[name].group(1).replace("<repo>", top.replace("'", "'\\''")).replace(root, os.path.dirname(HERE))
+                    for shape in ("':(literal)<path>' …", "'<path>' …"):
+                        command = command.replace(shape, " ".join(shape.split(" …")[0].replace("<path>", p) for p in paths))
+                    r = subprocess.run(["bash", "-c", command], capture_output=True, encoding="utf-8", env=dict(os.environ, HOME=tmp))
+                    _eq((r.returncode, r.stderr), (0, ""), "%s: %s" % (form, command[:90]))
+                    return r.stdout
+                _fx(top, "init", "-q")
+                for path in ("a.md", "b.md", "c.md"):
+                    put(top, path, "base\n")
+                _fx(top, "add", "-A")
+                _fx(top, "commit", "-q", "-m", "first")
+                put(top, "c.md", "staged before\n")
+                _fx(top, "add", "c.md")
+                put(top, "a.md", "by the run\n")
+                put(top, "new.md", "new by the run\n")
+                ours = ["a.md", "new.md"]
+                _fx(top, "add", *(["--"] if form == "docs" else ["-N", "--"]), *(ours if form == "docs" else ["new.md"]))
+                if hook:
+                    os.makedirs(os.path.join(top, ".git/hooks"), exist_ok=True)
+                    put(top, ".git/hooks/pre-commit", "#!/bin/sh\n%s\n" % hook)
+                    os.chmod(os.path.join(top, ".git/hooks/pre-commit"), 0o755)
+                before = run("before")
+                if form == "docs":
+                    handed, listed = {p: e[:2] for p, e in raw(before).items() if p in ours}, set(raw(before))
+                else:
+                    ids, modes = run("handed", ours).split(), ["100755" if os.access(os.path.join(top, p), os.X_OK) else "100644" for p in ours]
+                    handed, listed = dict(zip(ours, zip(modes, ids))), set(before.split("\0")[:-1])
+                _fx(top, "commit", "-q", "-m", "second", "--", *ours)
+                if hand in ("adds", "adds in part"):
+                    put(top, "new.md", "somebody's\n")
+                    _fx(top, "add", "new.md")
+                    if hand == "adds in part":
+                        put(top, "new.md", "somebody's, and more\n")
+                elif hand == "takes out":
+                    _fx(top, "rm", "-q", "--cached", "new.md")
+                made = raw(run("made"))
+                now = _fx(top, "diff", "--cached", "--name-only", "-z", "--no-renames").split("\0")[:-1]
+                both = [p for p in made if p in now and not (p in listed and p not in ours)]
+                told = 0 if "whose second mode and second id" in text else 1  # the mode beside the id, or the id alone
+                both = [p for p in both if p not in handed or handed[p][told:] != made[p][:2][told:]]
+                if both:
+                    run("back", both)
+                _eq(sorted(both), sorted(theirs), "%s, %s, somebody %s: what is brought back" % (form, what, hand))
+                staged = _fx(top, "diff", "--cached", "--name-only", "-z", "--no-renames").split("\0")[:-1]
+                _eq(sorted(staged), sorted(["c.md"] + ["new.md"] * (hand != "nobody")), "%s, %s, somebody %s: what is still staged" % (
+                    form, what, hand))
+
+
+def case_stop_leaves_what_was_mended_since(tmp):
+    """After a Stop at the look for secrets no copy that holds the find stays staged, whoever staged it and under whatever name,
+    since the next plain commit would take it; and what somebody has mended and staged while the question stood stays. So say
+    finish-and-handoff.md section 7 and, each where its plugin lies beside this one, code-handoff.md section 2.2 and
+    workflows-core's architecture-promotion.md. Every command is the text's own, the scan the real one, whose self-test
+    holds the whole table; here stands that each text calls it so, and what it falls back to where the call fails."""
+    def read(*path):
+        path = os.path.join(HERE, os.pardir, *path)
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as fh:
+                return fh.read()
+        return None
+    texts = [("docs", read("references", "finish-and-handoff.md").split("\n## 7. ", 1)[1], "'<plugin root>/scripts/", "<repo>")]
+    code = read(os.pardir, "dev-workflows", "references", "code-handoff.md")
+    core = read(os.pardir, "workflows-core", "references", "architecture-promotion.md")
+    if code is not None:
+        texts.append(("code", code.split("**The secret scan ", 1)[1].split("\n### 2.3 ", 1)[0], '"${CLAUDE_PLUGIN_ROOT}/scripts/', "<repo>"))
+    if core is not None:
+        texts.append(("core", core.split("\n4. **Scan.**", 1)[1].split("\n5. **Commit**", 1)[0], '"<scripts>/', "<root>"))
+    find = "-----BEGIN " + "PRIVATE KEY-----\nMII%s\n-----END " + "PRIVATE KEY-----\n"
+
+    def after(form, text, scripts, repo, hand, first=True):
+        """What the index holds, {path: its text}, once somebody has done `hand` while the question stood, and it was a Stop."""
+        top = os.path.join(tmp, "it's %s %s %s" % (form, hand, first))
+        answers = top + " answers"
+        os.mkdir(top)
+        os.mkdir(answers, 0o700)  # as mktemp -d makes one: the scan remembers nothing in a folder others can read
+        _fx(top, "init", "-q")
+
+        def put(path, content, add=True):
+            with open(os.path.join(top, path), "w", encoding="utf-8") as fh:
+                fh.write(content)
+            if add:
+                _fx(top, "add", path)
+
+        def run(command, *codes):
+            for old, new in ((scripts, scripts[0] + HERE + "/"), (repo, top.replace("'", "'\\''")), ("<answers>", answers.replace("'", "'\\''"))):
+                command = command.replace(old, new)
+            r = subprocess.run(["bash", "-c", command], capture_output=True, encoding="utf-8", env=dict(os.environ, HOME=tmp))
+            _true(r.returncode in (codes or (0,)), "%s, %s: %s: %d %s" % (form, hand, command[:110], r.returncode, r.stderr[:200]))
+            return r.stdout
+
+        def given(pattern):
+            return re.search(pattern, text).group(1)
+        if first:
+            put("a.md", "base\n")
+            put("b.md", "base\n")
+            _fx(top, "commit", "-q", "-m", "first")
+        if form == "docs":
+            put("theirs.md", find % "z")  # staged before the run began, and none of its paths
+        ours = {"a.md": "by the run\n" + find % "x", "b.md": "by the run\n"}
+        for path, content in ours.items():
+            put(path, content)
+        paths = " ".join("'%s'" % p for p in ours)
+        scan = given(r"(python3 %ssecret-scan\.py['\"] --repo '%s'(?: --words)? --answers '<answers>')" % (re.escape(scripts), re.escape(repo)))
+        asked = scan + (" -- " + paths if form == "docs" else "")
+        _true("a.md" in run(asked, 1), form + ": the scan finds it")
+        if hand == "is asked twice":  # the first is no secret; b.md is mended meanwhile, and c.md brings the second
+            run(given(r"`(python3 %ssecret-scan\.py['\"] --answers '<answers>' --answer )" % re.escape(scripts)) + "commit")
+            put("b.md", "mended\n")
+            put("c.md", find % "y")
+            run(scan + (" -- %s 'c.md'" % paths if form == "docs" else ""), 1)
+        elif hand == "moves it":
+            _fx(top, "mv", "a.md", "z.md")
+        elif hand == "copies it":
+            put("z.md", ours["a.md"])
+        elif hand == "mends it":
+            put("a.md", "mended\n")
+        elif hand == "copies it and holds the index":
+            put("z.md", ours["a.md"])
+        elif hand in ("changes another line", "holds the index"):
+            put("a.md", "changed\n" + find % "x")
+            put("a.md", "mended on the disk alone\n", False)
+        stop = given(r"`(python3 %ssecret-scan\.py['\"] [^`]*--unstage)`" % re.escape(scripts))
+        if form == "docs":
+            stop += " " + given(r"Add `(--leave='<path>')`").replace("<path>", "theirs.md")
+        if hand.endswith("holds the index"):
+            lock = os.path.join(top, ".git", "index.lock")
+            open(lock, "w").close()
+            run(stop, 2)
+            os.remove(lock)
+            back = given(r"exits other than `?0`?, [^`]*`(git [^`]*)`" if first else r"\(`(git [^`]*)` on a branch with no commit yet")
+            run(back.replace("':(literal)<path>' …", " ".join("':(literal)%s'" % p for p in ours)))
+        else:
+            run(stop)
+        _eq("theirs.md" in _fx(top, "ls-files").split(), form == "docs", form + ": what somebody had staged before stays")
+        return {p: _fx(top, "show", ":" + p) for p in _fx(top, "ls-files", "-z").split("\0")[:-1] if p != "theirs.md"}
+    clean = {"a.md": "base\n", "b.md": "by the run\n"}
+    for form, *rest in texts:
+        for hand in ("does nothing", "changes another line", "moves it", "copies it"):
+            _eq(after(form, *rest, hand), clean, "%s, somebody %s" % (form, hand))
+        _eq(after(form, *rest, "mends it"), dict(clean, **{"a.md": "mended\n"}), form + ", somebody mends it")
+        _eq(after(form, *rest, "is asked twice"), {"a.md": "by the run\n" + find % "x", "b.md": "mended\n"}, form + ", somebody is asked twice")
+        _eq(after(form, *rest, "holds the index"), {"a.md": "base\n", "b.md": "base\n"}, form + ", the call fails, and all goes out")
+        # by paths in the documentation repository, whose index can hold what somebody staged before the run: the report says so
+        _eq(after(form, *rest, "copies it and holds the index"), {"a.md": "base\n", "b.md": "base\n", **({"z.md": "by the run\n" + find % "x"} if form == "docs" else {})},
+            form + ", the call fails, and a copy goes out by the texts whose index is the run's alone")
+        if form == "code":
+            _eq(after(form, *rest, "moves it", False), {"b.md": "by the run\n"}, "with no commit yet")
+            _eq(after(form, *rest, "holds the index", False), {}, "with no commit yet, the call fails, and all goes out")
+
+
 def case_id_class_bad_args(tmp):
     """id-class takes one --id and nothing else."""
     for argv in (["id-class"], ["id-class", "--id", "a", "--id", "b"], ["id-class", "--id=a"],
@@ -15096,6 +15389,48 @@ def _inline_scan(text):
     return outside, found
 
 
+def case_discard_content_test(tmp):
+    """The test /docs-capture --discard makes on each file before it removes it, taken out of the command's text: it holds
+    where the file is the commit's by git's own filter, and fails where it holds other text though its time and size are the
+    ones git noted, where the filter fails, which it says, and where the filter stores another form each time."""
+    with open(DC_PATH, encoding="utf-8") as fh:
+        found = re.findall(r"is held to the commit\*\*[^`]*`(h=\$\(.*?)` exits 0\.", fh.read())
+    _eq(len(found), 1, "the command holds the test once")
+    git, env = lambda *args: _fx(top, *args), {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+    def write(name, data):
+        with open(os.path.join(top, name), "wb") as fh:
+            fh.write(data)
+
+    upper, lower = ("filter.f.clean", "tr a-z A-Z"), ("filter.f.smudge", "tr A-Z a-z")
+    broken = ("filter.f.clean", "false"), ("filter.f.required", "true")
+    varied = ("filter.f.clean", "cat; echo $$"), ("filter.f.smudge", "head -1")
+    for name, rule, config, after, code, says in (
+            ("no filter", "", (), None, 0, ""), ("a filter", "filter=f", (upper, lower), None, 0, "stored as "),
+            ("line endings", "text eol=crlf", (), None, 0, "stored as "), ("other text", "filter=f", (upper, lower), "text", 1, "stored as "),
+            ("a filter that fails", "filter=f", (upper, lower), broken, 1, "stored as nothing"), ("another form each time", "filter=f", varied, None, 1, "stored as ")):
+        top = os.path.join(tmp, "it's " + name)
+        os.mkdir(top)
+        git("init", "-q")
+        for key, value in config:
+            git("config", key, value)
+        write(".gitattributes", b"w.yml %s\n" % rule.encode())
+        write("w.yml", b"one\r\n" if "eol" in rule else b"one\n")
+        git("add", "-A")
+        git("commit", "-qm", "one")
+        if after == "text":
+            write("w.yml", b"two\n")
+            GR._as_seen(top, "w.yml")  # as where it was written again within the instant of git's own write
+            _eq(GR.changes(GR.inert(top))[0], [], "git-read.py lists nothing there")
+        elif after:
+            for key, value in after:
+                git("config", key, value)
+        held = git("hash-object", "--no-filters", "--", "w.yml").strip()
+        command = found[0].replace("<top>", top.replace("'", "'\\''")).replace("<its path>", "w.yml").replace("<its held blob>", held)
+        r = subprocess.run(["bash", "-c", command], env=dict(env, CLAUDE_PLUGIN_ROOT=os.path.join(HERE, os.pardir)), capture_output=True, text=True)
+        _eq((r.returncode, r.stdout.startswith(says) if says else r.stdout == ""), (code, True), "%s: %r %r" % (name, r.stdout, r.stderr))
+
+
 def case_inline_programs_utf8(tmp):
     """ARGV-LOCALE: every inline program in docs-workflows' commands, references, agents, skills and hooks runs in
     UTF-8 mode -- each python, python3 or python3.<n> there followed, past blanks or a line continuation, by a flag
@@ -15267,7 +15602,8 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_byte_order_mark, case_unpro
          case_walk_new_no_hard_link, case_walk_new_from_refused, case_walk_append_after_last, case_walk_append_no_steps,
          case_walk_symlink_refused, case_walk_bad_args, case_walk_changed_while_reading,
          case_walk_changed_after_write, case_walk_counts, case_id_class_matches_walkthrough_flag,
-         case_id_class_bad_args, case_walk_stamp_page_bounded, case_walk_flow_duplicate_key_out,
+         case_id_class_bad_args, case_in_the_way, case_staged_meanwhile_stays, case_stop_leaves_what_was_mended_since,
+         case_walk_stamp_page_bounded, case_walk_flow_duplicate_key_out,
          case_walk_too_large_and_overflow, case_walk_whitespace_is_no_text, case_constants_assigned_once,
          case_export_blob_line_pinned, case_capture_export_line_pinned, case_walk_many_keys_read_in_time,
          case_walk_shape_paragraph_pinned,
@@ -15340,7 +15676,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_byte_order_mark, case_unpro
          case_release_drafts_out_exclusive, case_release_drafts_rnt_pinned, case_release_drafts_argv_utf8,
          case_release_page_frontmatter, case_release_page_conventions, case_release_page_order,
          case_release_page_internal_and_marker, case_release_page_hash_refused, case_release_page_surface_on_one_line, case_release_page_exclusive,
-         case_release_page_yaml_quoting, case_release_page_argv_utf8, case_inline_programs_utf8,
+         case_release_page_yaml_quoting, case_release_page_argv_utf8, case_discard_content_test, case_inline_programs_utf8,
          case_utf8_restart)
 
 

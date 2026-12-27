@@ -30,6 +30,10 @@ The module. Nothing runs at import; a script loads it by path (importlib.util.sp
   inside(read, paths, untracked=None, timeout=None)  {path: id} for each path changes() lists that is a submodule, under the
       same `untracked`: another id is another state of what it holds uncommitted, which its one record does not tell. It
       ends in "?" where FILTERED is true of a file in it. Raises NotRun.
+  noted(read, doubt, untracked=None, timeout=None, content=None)  for the paths changes() has in doubt, what tells at a
+      later look whether anything became of them. Raises NotRun.
+  settled(read, was, untracked=None, timeout=None, content=None)  of those, by noted()'s answer, the ones that git has looked
+      at since and found nothing in, so that they had no change then either. Raises NotRun.
   links_out(folder, within=20.0, index=False)  ([the symbolic links below the folder that lead out of the repository it is in, or
       into a .git, by their paths from it], why there may be more, or "", whether those are links git does not track). The
       real path of each decides, so one that stays inside is not among them, whatever it is reached through, save one that
@@ -137,7 +141,7 @@ What stays outside: a program the caller itself names (a git on PATH, and grep -
 run under the same settings (git describe for %(describe), git submodule for status.submoduleSummary). A program git
 learns to run later is added here, with its row in _Lab.vectors().
 
-Standard library only, Python 3.11 or newer. `python3 git-read.py --selftest` builds hostile repositories in a temporary
+Standard library only, Python 3.9 or newer. `python3 git-read.py --selftest` builds hostile repositories in a temporary
 directory and checks that each program runs under plain git and not under the inert read.
 """
 import ast
@@ -159,7 +163,7 @@ import sys
 import tempfile
 import time
 import unicodedata
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Callable, NamedTuple
 
@@ -520,6 +524,91 @@ def inside(read: Inert, paths: Sequence[str], untracked: "str | None" = None, ti
                     capture_output=True, timeout=timeout).stdout
         told = [head, index, [(xy, [(p, below.get(p) or _held(os.path.join(base, p))) for p in both]) for xy, both in records]]
         out[path] = hashlib.sha256(ascii(told).encode()).hexdigest() + "?" * bool(doubt or any(v.endswith("?") for v in below.values()))
+    return out
+
+
+def _commit(read, timeout):
+    """The commit HEAD names, or "" where it names none yet."""
+    try:
+        r = run(read, "rev-parse", "-q", "--verify", "HEAD", capture_output=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        raise NotRun("git did not say what HEAD names") from None
+    if r.returncode > 1:
+        raise NotRun("git could not say what HEAD names")
+    return r.stdout.decode()
+
+
+def _entries(top, paths, timeout):
+    """{path: [what the index holds of it, behind the letter that says whether git is told to pass over it, what HEAD holds]}."""
+    top = Inert(top.repo, {k: v for k, v in top.env.items() if not k.endswith("_PATHSPECS")}, top.drivers)
+    born = _commit(top, timeout)
+    out = {path: ["", ""] for path in paths}
+    for at in range(0, len(paths), 200):  # as many as an argument list takes anywhere, the longest names among them
+        some = paths[at:at + 200]
+        for i, said in enumerate((_answer(top, "ls-files", "-s", "-v", "-z", "--", *(":(top,literal)" + p for p in some), timeout=timeout),
+                                  _answer(top, "ls-tree", "-z", "--full-tree", "HEAD", "--", *(":(literal)" + p for p in some), timeout=timeout)
+                                  if born else "")):
+            for entry, _, path in (e.partition("\t") for e in said.split("\0") if e):
+                if path in out:  # where a folder stands at one of them now, git lists what is in it
+                    out[path][i] += entry + "\n"  # a path in conflict has several
+    return out
+
+
+def _stands(top, path, content):
+    """Of a file, what a write, or anything else done to it, changes."""
+    try:
+        st = os.lstat(os.path.join(top.repo, path))
+    except OSError:
+        return []
+    return [st.st_mtime_ns, st.st_ctime_ns, st.st_ino, st.st_size, st.st_mode, content(path) if content else _held(os.path.join(top.repo, path))]
+
+
+def _doubtful(read, paths, untracked, timeout, content):
+    """For noted() and settled(), of these paths: ({file: all that is asked of it}, {submodule: all that is asked of it but of
+    what is in it}, {submodule: (its own read, the `untracked` it is asked under)})."""
+    top = Inert(_answer(read, "rev-parse", "--show-toplevel", timeout=timeout).removesuffix("\n"), read.env, read.drivers)
+    entries = _entries(top, sorted(paths), timeout)
+    subs, own, at = [path for path, (held, _) in entries.items() if " 160000 " in held], {}, {}
+    for path, sub, env, new in _asked(top, subs, untracked, *_ignore_settings(top, timeout), timeout) if subs else ():
+        with _in_submodule(path):
+            its, how = inert(sub, env, timeout), "all" if new else "no"
+            commit, index = _commit(its, timeout), _answer(its, "ls-files", "-s", "-v", "-z", timeout=timeout)
+        # changes() lists no file git is told to pass over, whatever it holds, so of a submodule with one it is not told; nor an
+        # untracked one that a setting hides, so whether they count is asked too.
+        if all(entry.startswith("H ") for entry in index.split("\0") if entry):
+            own[path], at[path] = (its, how), [entries[path], commit, how, hashlib.sha256(os.fsencode(index)).hexdigest()]
+    return {path: [entries[path], _stands(top, path, content)] for path in entries if path not in subs}, at, own
+
+
+def noted(read: Inert, doubt: "Iterable[str]", untracked: "str | None" = None, timeout: "float | None" = None,
+          content: "Callable[[str], str] | None" = None) -> dict[str, list]:
+    """For the paths changes() has in doubt under this `untracked`, what settled() is given at a later look, fit for JSON.
+    `content` gives a file's sum by its path, for a caller that has made one; otherwise the file is read here."""
+    files, at, own = _doubtful(read, doubt, untracked, timeout, content)
+    for path, (its, how) in own.items():
+        with _in_submodule(path):
+            files[path] = [*at[path], noted(its, changes(its, timeout=timeout, untracked=how)[1], how, timeout)]
+    return files
+
+
+def settled(read: Inert, was: "Mapping[str, list]", untracked: "str | None" = None, timeout: "float | None" = None,
+            content: "Callable[[str], str] | None" = None) -> set[str]:
+    """Of the paths in noted()'s answer, those that had no change in the work tree at that look: nothing has written, staged,
+    committed or marked the file since, and the index now holds its times, which git enters only where it has found, by the
+    filter, that the file holds what the index does. A submodule is one where that is true of each file that was in doubt in
+    it, it stands at its commit with its index and its settings as they were, and changes() lists nothing in it. Of any other
+    path it is not told, and a caller counts it as changed. The arguments are those noted() had."""
+    top = Inert(_answer(read, "rev-parse", "--show-toplevel", timeout=timeout).removesuffix("\n"), read.env, read.drivers)
+    asked, seen = [":(top,literal)" + path for path in was], set()
+    for n in range(0, len(asked), 200):  # ahead of the rest, which then tells of what another git writes meanwhile
+        seen |= _unwritten(top, top.repo, asked[n:n + 200], timeout)
+    files, at, own = _doubtful(read, was, untracked, timeout, content)
+    out = {path for path, now in files.items() if now == was[path] and path in seen}
+    for path, (its, how) in own.items():
+        with _in_submodule(path):
+            if at[path] == was[path][:-1] and not changes(its, timeout=timeout, untracked=how)[0] \
+                    and settled(its, was[path][-1], how, timeout) == set(was[path][-1]):
+                out.add(path)
     return out
 
 
@@ -1155,6 +1244,20 @@ class _Vector(NamedTuple):
     tty: bool = False            # stdout is a terminal
     env: Mapping[str, str] = {}
     skip: str = ""               # why this git cannot show the vector
+
+
+def _as_seen(root, path):
+    """For a self-test: git's index at `root` holds the file's times and size as they are, whatever the file holds, as where a
+    program wrote it again within the tick of the disk's clock in which git wrote it."""
+    index = os.path.join(root, os.fsdecode(subprocess.run(["git", "-C", root, "rev-parse", "--git-path", "index"], check=True, capture_output=True).stdout).rstrip("\n"))
+    st = os.lstat(os.path.join(root, path))
+    with open(index, "rb") as fh:
+        held = bytearray(fh.read()[:-20])  # the rest is the sum of it all
+    at = held.index(b"\0" + bytes([len(path)]) + path.encode() + b"\0") - 60  # where the entry of a file of that name begins
+    held[at:at + 16] = b"".join(n.to_bytes(4, "big") for ns in (st.st_ctime_ns, st.st_mtime_ns) for n in divmod(ns, 10**9))
+    held[at + 36:at + 40] = st.st_size.to_bytes(4, "big")
+    with open(index, "wb") as fh:
+        fh.write(bytes(held) + hashlib.sha1(held).digest())
 
 
 class _Lab:
@@ -1885,6 +1988,59 @@ def _other_cases(lab):
         return _problem(alone == b" M a.bin\n" and seen == [([], set()), ([sub], {"sub"}), ([sub], set()), ([own, sub], {"a.bin"})]
                         and (sorted(certain[0]), certain[1]) == (sorted(want), set()), alone, seen, certain)
 
+    def what_became_of_a_file_in_doubt():
+        """noted() and settled(): of a file that was only touched, once plain git has looked at it; not before that, and of none
+        that was written, staged, committed, or put out of git's sight since, whose record is gone too. In a submodule alike,
+        and by a read that runs nothing."""
+        def in_place(at):  # put back, and edited again before the disk's clock moved on
+            lab.git(at, "checkout", "--", "a.bin")
+            lab.put(at + "/a.bin", b"two\n")
+            _as_seen(lab.path(at), "a.bin")
+
+        edit, touch = (lambda at: lab.put(at + "/a.bin", b"two\n")), (lambda at: os.utime(lab.path(at, "a.bin"), ns=(2 * 10**9 + 1,) * 2))
+        look = lambda at: lab.git(at, "status")
+        acts = [("touched", touch, look, True), ("touched, not looked at", touch, lambda at: None, False), ("touched twice", touch, lambda at: (
+                    os.utime(lab.path(at, "a.bin"), ns=(3 * 10**9 + 1,) * 2), look(at)), False),
+                ("staged, then committed", lambda at: (edit(at), lab.git(at, "add", "a.bin"), touch(at)), lambda at: lab.git(at, "commit", "-q", "-m", "two"), False),
+                ("committed", edit, lambda at: lab.git(at, "commit", "-q", "-m", "two", "a.bin"), False), ("put back", edit, lambda at: lab.git(at, "checkout", "--", "a.bin"), False),
+                ("in one instant", edit, in_place, False), *((mark, edit, lambda at, mark=mark: lab.git(at, "update-index", "--" + mark, "a.bin"), False)
+                                                             for mark in ("assume-unchanged", "skip-worktree"))]
+        wrong = []
+        for n, (name, before, between, want) in enumerate(acts):
+            top = "became%d" % n
+            for root in (top, top + "/sub"):
+                lab.git(lab.tmp, "init", "-q", root)
+                lab.git(root, "config", "filter.up.clean", "mark-clean | tr a-z A-Z")
+                lab.git(root, "config", "filter.up.smudge", "tr A-Z a-z")
+                lab.put(root + "/.gitattributes", b"*.bin filter=up\n")
+                lab.put(root + "/a.bin", b"one\n")
+                os.utime(lab.path(root, "a.bin"), ns=(1, 1))
+            for root in (top + "/sub", top):
+                lab.commit(root, "one")
+            read = inert(lab.path(top), lab.env)
+            for at, path in ((top + "/sub", "sub"), (top, "a.bin")):
+                before(at)
+                lab.before("none")
+                doubt = changes(read, untracked="all")[1]
+                was = json.loads(json.dumps(noted(read, doubt, "all")))
+                between(at)
+                ran = lab.marks() if want else []
+                lab.before("none")
+                got = settled(read, was, "all")
+                if (path in got) != want or (path not in was) != (at != top and name.startswith("staged")) or lab.marks() or want and not ran:
+                    wrong.append((at, name, doubt, sorted(was), got, ran, lab.marks()))
+        # An edit that another git stages while settled() asks: what is read of the file afterwards tells.
+        read, real = inert(lab.path("became0"), lab.env), _unwritten
+        touch("became0")
+        was = noted(read, {"a.bin"}, "all")
+        look("became0")
+        globals()["_unwritten"] = lambda *args: (edit("became0"), lab.git("became0", "add", "a.bin"), real(*args))[-1]
+        try:
+            wrong += [("staged meanwhile", got)] if (got := settled(read, was, "all")) else []
+        finally:
+            globals()["_unwritten"] = real
+        return _problem(not wrong, wrong)
+
     def changes_of_a_mode():
         """A file under a filter whose times and size are the index's and whose mode is not, as `git add --chmod` leaves
         one: changed, for certain, and not where git is told to pass over modes."""
@@ -2515,7 +2671,7 @@ def _other_cases(lab):
         caller_count_kept, caller_parameters_refused, odd_names, no_keys, config_unreadable, git_not_answering,
         old_git_refused, old_git_runs, repo_held_absolute, changes_in_submodules, inside_a_submodule,
         changes_with_the_work_tree_elsewhere, an_include_the_listing_misses, a_moved_work_tree_answers_as_plain_git,
-        changes_under_a_filter, changes_of_a_mode,
+        changes_under_a_filter, what_became_of_a_file_in_doubt, changes_of_a_mode,
         rules_never_fetched, module_by_path, cli_names, cli_hash_object, cli_refused, cli_accepted,
         cli_becomes_git, cli_changes, cli_links_out, links_of_a_repository_inside, a_link_that_leads_out_in_two_steps,
         a_look_that_is_not_complete, a_look_that_runs_out_of_time, a_look_that_goes_on_by_the_index, a_link_before_an_install,

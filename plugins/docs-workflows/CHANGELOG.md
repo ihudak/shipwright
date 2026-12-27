@@ -5,6 +5,31 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.74.0] — 2026-12-27
+
+**One more question before a commit, and a set of rare faults mended, most of them on a Mac or with ignored files in the way.** `docs-workflows` can be updated alone; restart Claude Code after it. The scripts were run, no session was.
+
+### Changed
+
+- **Before a run commits, it also asks about a password that stands on a page without quotes**: `password: <value>`, `**Password:** <value>`, a value in backticks, or in the table's cell beside the name. Stand-ins such as `changeme`, `<password>` or `$DB_PASSWORD` pass, and so does the token of a badge. It asks about a token in the name of a new file or folder too.
+- **After a *Stop* at that question, only the files that hold the find leave git's index**, also one you have moved or copied meanwhile. The rest stays staged, and the report names what left it: mend those, `git add` them, and `git commit` finishes the work.
+
+### Fixed
+
+- **Before `/docs-write`, `/docs-verify` or `/docs-capture` tells you to merge, switch or pull, it names each ignored file that stands in the way of one the branch brings.** git takes such a file away without a word. Until now the run named only those at the very path of a file that comes.
+- **On a Mac, with an accent in a folder's or a page's name:**
+  - An old dead link on such a page no longer holds your pull request as a fault of the run.
+  - A repository in such a folder is known for itself. A run could ask whether it may read a clone it was allowed to read, offer the specs repository as product code, or refuse a screenshot as if its page lay outside.
+  - The reminder about a page's owners and changelog comes there too.
+- **With git-lfs, git-crypt or another filter:**
+  - A file that nobody changed no longer reads as changed in the middle of a run. A backlog run ended the page's unit for it.
+  - `/docs-capture --discard` compares every file with the commit by its content before it removes the first, and removes nothing where one differs.
+- **What you stage right after a run's commit stays staged.** A `git add` in the seconds behind the commit was undone; the file itself was never touched.
+- A documentation page that a scan reaches through a symbolic link is no evidence for itself either.
+- A symbolic link and a folder whose names differ only in how an accent is written are no longer taken for one when a run sorts documentation commits from code.
+- A password in a table, or as `**Password:** <value>`, is taken out of a commit message and a pull request too.
+- A path that leads through a folder which is not there is tested to its end.
+
 ## [1.73.0] — 2026-12-27
 
 **`/document` and `/release-notes` read the clone your session stands in.** Real runs showed the need. Update `workflows-core` 1.190.0, `product-workflows` 3.129.0, `dev-workflows` 4.91.0, `docs-workflows` 1.73.0 and `security-workflows` 0.16.0 together, then restart Claude Code. No session was run with it.

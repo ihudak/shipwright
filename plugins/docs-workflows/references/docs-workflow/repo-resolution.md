@@ -28,7 +28,7 @@ The **signal-positive** form. It answers *"which existing docs repository am I w
 1. **The first positional token**, if the invocation carries one. Taken as given; the operator named it.
 2. **Else the current working directory**, *when it carries ≥ 1 signal from §3* — asked about first where that is a script's name alone (below).
 3. **Else `${DOCS_PATH:-/workspace/docs}`**, *when it carries ≥ 1 signal from §3*. In a container the docs clone is mounted here, which makes this the common fast path rather than the exotic one.
-4. **Else search each folder of `$REPOS_PATH`, one level deep** — the directories §7's listing gives — for a directory carrying ≥ 1 signal that passes `workflows-core:read-only-repos` §0's clone test: it holds a `.git`, which the listing tests before any git call names the directory, and `git -c safe.bareRepository=explicit -C '<dir>' rev-parse --show-toplevel` prints its resolved path, `<dir>` single-quoted, each `'` it holds written `'\''`. A directory that carries a signal and fails the test is no hit: a directory laid out as a git directory and committed inside another repository holds no `.git`, and every command run in the repository this ladder resolves runs git there. The listing is unbounded and so is the hit count, so the choice takes `workflows-core:epic-picker` *The cap*'s shape (`Skill(skill: "workflows-core:reference", args: "epic-picker")`) and never one option per hit, which `AskUserQuestion` rejects past four. Print every hit as prose first, one line each, its absolute path, in the listing's order, then:
+4. **Else search each folder of `$REPOS_PATH`, one level deep** — the directories §7's listing gives — for a directory carrying ≥ 1 signal that passes `workflows-core:read-only-repos` §0's clone test: it holds a `.git`, which the listing tests before any git call names the directory, and `test "$(git -c safe.bareRepository=explicit -C '<dir>' rev-parse --show-toplevel)" -ef '<dir>'` succeeds, `<dir>` single-quoted, each `'` it holds written `'\''`. A directory that carries a signal and fails the test is no hit: a directory laid out as a git directory and committed inside another repository holds no `.git`, and every command run in the repository this ladder resolves runs git there. The listing is unbounded and so is the hit count, so the choice takes `workflows-core:epic-picker` *The cap*'s shape (`Skill(skill: "workflows-core:reference", args: "epic-picker")`) and never one option per hit, which `AskUserQuestion` rejects past four. Print every hit as prose first, one line each, its absolute path, in the listing's order, then:
    - **One hit** — no picker: take it, with a one-line notice naming it as the only clone in the folders searched that carries a signal — asked about first where that is a script's name alone (below).
    - **Two or three hits** — `choices: ["<hit-1>", "<hit-2>", "Cancel"]` or `choices: ["<hit-1>", "<hit-2>", "<hit-3>", "Cancel"]`, one row per hit.
    - **Four or more hits** — the first two plus the overflow row: `choices: ["<hit-1>", "<hit-2>", "Another directory (you'll be prompted for its name)", "Cancel"]`, the overflow row's `description` naming every hit the array leaves out — its absolute path, in the prose list's order, after `Not shown as an option:` — so each is named in the dialog whether or not the prose list was printed. Choosing the overflow row asks for the name in plain text; the answer, or a free-text answer to the array, is resolved against the hits — the array's and that description's, a hit's name or its path — and never parsed out of the text; one that names none of them is asked again, and *Cancel* or a blank answer there resolves nothing (below).
@@ -139,9 +139,14 @@ Keeping resolution free of policy is what lets every command named at the head o
 
 ```bash
 python3 -I -X utf8 -c 'import os, sys
+def below(p, top):  # the path of p below top, "" for top itself, None elsewhere: the disk says which folder on the way is top,
+    way = [""] + [x for x in p.split("/") if x]  # since a Mac finds one folder under either spelling of its accents
+    for n in range(1, len(way) + 1):
+        at = "/".join(way[:n]) or "/"
+        if at == top or os.path.exists(at) and os.path.exists(top) and os.path.samefile(at, top): return "/".join(way[n:])
 if len(sys.argv) != 3 or sys.argv[2] == "": sys.exit(2)
-p, R = os.path.realpath(sys.argv[2]), [os.path.realpath(e) for e in sys.argv[1].split(":") if e] or ["/workspace"]
-print("inside" if any(p != r and p.startswith(r.rstrip("/") + "/") for r in R) else "equal" if p in R else "outside")' "${REPOS_PATH:-/workspace}" '<path>'
+W = [below(os.path.realpath(sys.argv[2]), os.path.realpath(e)) for e in [e for e in sys.argv[1].split(":") if e] or ["/workspace"]]
+print("inside" if any(W) else "equal" if "" in W else "outside")' "${REPOS_PATH:-/workspace}" '<path>'
 ```
 
 **The listing** prints the directories one level under each folder that hold a `.git`:

@@ -1478,6 +1478,11 @@ def case_docs_content_accents(tmp):
         if apart:
             out = discover(["ACME-7"], [r], "head", github=False, docs_root=r, docs_content=[given])
             assert out["docs"]["docs_only"] == [] and len(out["commits"]) == 2, (held, out)
+            # a link under the one spelling is not the folder under the other, to which it leads
+            os.symlink(unicodedata.normalize(held, given), os.path.join(r, given))
+            os.makedirs(os.path.join(r, given, "sub"))
+            told = [_spellings(r, unicodedata.normalize(form, given) + "/sub") for form in (held, asked)]
+            assert told == [[unicodedata.normalize(form, given) + "/sub"] for form in (held, asked)], (held, told)
 
 
 def case_docs_content_whole_repository(tmp):
@@ -2604,6 +2609,13 @@ def _one(a, b):
     return False
 
 
+def _alike(root, a, b):
+    """Whether two spellings of a path below <root> are one, asked at each folder on the way: a link that has the one name and
+    leads to the folder that has the other is another thing."""
+    ways = ([os.path.join(root, *path.split("/")[:n]) for n in range(1, path.count("/") + 2)] for path in (a, b))
+    return all(map(_one, *ways))
+
+
 def _spellings(root, path):
     """<path>, below <root>, as it stands, then in each other spelling of its accents under which this disk finds the very same
     file: git on macOS writes a name composed into a tree, and the disk can hold it decomposed. Of a path that is not there, the
@@ -2613,7 +2625,7 @@ def _spellings(root, path):
         head, _, last = head.rpartition("/")
         tail = "/" + last + tail
     forms = dict.fromkeys(unicodedata.normalize(form, head) for form in ("NFC", "NFD"))
-    return [path] + [f + tail for f in forms if f != head and _one(os.path.join(root, f), os.path.join(root, head))]
+    return [path] + [f + tail for f in forms if f != head and _alike(root, f, head)]
 
 
 def documentation_set(root, content=(), named=False):

@@ -12,6 +12,10 @@ the shell self-tests beside this file that SHELL names. So a new script's self-t
 name is a file's base name; one matching no script is a usage error, as is a selection that leaves none, so a renamed
 script cannot drop out of a selection unseen.
 
+The Python that runs this file runs the tests, and linux.yml gives it 3.9 as well, the oldest a script may meet: a Mac's
+own python3 is one. A script whose docstring says that it needs a newer one ("Python 3.11 or newer") is left out there, with
+a line that names it and what it says, and again in the last line; nothing else is left out.
+
 --check runs no test. It fails where a self-test, a shipped script's, one in a file beside that script, or one beside
 this file, makes a commit and nowhere switches git's automatic maintenance off. A recent git (2.56.1 was measured)
 leaves it running after the commit, the merge, the fetch or the push that started it, and for some milliseconds it
@@ -26,6 +30,7 @@ fail. Exit 0 where all passed, 1 where any failed, 2 on a usage error. --selftes
 making and none of the shipped ones; validate-catalog.yml runs it, and --check.
 """
 import argparse
+import ast
 import concurrent.futures
 import glob
 import hashlib
@@ -60,6 +65,16 @@ def shipped(root=ROOT):
     return found
 
 
+def needs(path):
+    """The (major, minor) of the Python a script's docstring says it needs, or None where it names none."""
+    if not path.endswith(".py"):
+        return None
+    with open(path, encoding="utf-8") as fh:
+        found = NEEDS.search(ast.get_docstring(ast.parse(fh.read())) or "")
+    return (3, int(found[1])) if found else None
+
+
+NEEDS = re.compile(r"\bPython\b[^.;:]*?\b3\.(\d+) (?:or newer|on\b)")
 COMMITS = re.compile(rb"""["']commit["'],\s*["']-|\bcommit -[a-z]""")  # in a program's list of arguments, or in a shell
 OFF = re.compile(rb"""maintenance\.auto(=|["'], ?["'])false|\[maintenance\]\\n\\tauto = false""")
 
@@ -166,6 +181,20 @@ def selftest():
         code, out = run_main("--only", "good.py")
         check(code == 0 and "run-shipped: 1 of 1 self-tests passed\n" in out and "bad.py" not in out, "all passed exits 0: %r %r" % (code, out))
         check(run_main("--except", "slow.py,bad.py,silent.py,blank.py", "--list") == (0, "good.py\n"), "--except and --list")
+        said = {"new.py": '"%s"', "stated.py": '"Standard library only, Python 3.%d or newer."', "list.py": '"Python standard library only, 3.%d on."',
+                "other.py": '"Taken on Python 3.%d, where it failed."', "far.py": '"Runs Python. 3.%d or newer git."'}
+        for name, text in said.items():
+            with open(os.path.join(tmp, name), "w") as fh:
+                fh.write((text % 99 if "%d" in text else text) + "\nprint('ran')\n")
+        got = {name: needs(os.path.join(tmp, name)) for name in said}
+        check(got == {"new.py": None, "stated.py": (3, 99), "list.py": (3, 99), "other.py": None, "far.py": None}, "what a docstring says of the Python it needs: %r" % got)
+        check(needs(os.path.join(tmp, "on.sh")) is None, "a shell test names no Python")
+        tests.clear()
+        tests.update({name: [sys.executable, os.path.join(tmp, name)] for name in ("new.py", "stated.py")})
+        code, out = run_main()
+        check(code == 0 and "==== new.py: ok, " in out and "==== stated.py: left out, it says that it needs Python 3.99 or newer, and this is %d.%d\n" % sys.version_info[:2] in out
+              and "run-shipped: 1 of 1 self-tests passed; left out, by the Python they need: stated.py\n" in out, "a script that needs a newer Python is left out by name: %r %r" % (code, out))
+        check(run_main("--only", "stated.py")[0] == 2, "a selection that leaves none for this Python is a usage error")
         for args in (("--only", "nope.py"), ("--except", ",".join(tests)), ("--jobs", "0")):
             check(run_main(*args)[0] == 2, "a usage error exits 2: %r" % (args,))
     if failures:
@@ -199,7 +228,15 @@ def main():
     if a.list:
         print("\n".join(chosen))
         return 0
-    failed = []
+    failed, left = [], []
+    for name in list(chosen):
+        least = needs(found[name][1])
+        if least and least > sys.version_info[:2]:
+            print("==== %s: left out, it says that it needs Python %d.%d or newer, and this is %d.%d" % (name, *least, *sys.version_info[:2]), flush=True)
+            left.append(name)
+            chosen.remove(name)
+    if not chosen:
+        p.error("nothing to run: each of these needs a newer Python")
     signal.signal(signal.SIGINT, stop)
     signal.signal(signal.SIGTERM, stop)
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
@@ -210,8 +247,9 @@ def main():
             sys.stdout.flush()
             if bad:
                 failed.append(name)
-    print("run-shipped: %d of %d self-tests passed%s" % (
-        len(chosen) - len(failed), len(chosen), "; failed: " + ", ".join(sorted(failed)) if failed else ""))
+    print("run-shipped: %d of %d self-tests passed%s%s" % (
+        len(chosen) - len(failed), len(chosen), "; failed: " + ", ".join(sorted(failed)) if failed else "",
+        "; left out, by the Python they need: " + ", ".join(sorted(left)) if left else ""))
     return 1 if failed else 0
 
 

@@ -166,6 +166,13 @@ def _one(a, b):
     return False
 
 
+def _alike(root, a, b):
+    """Whether two spellings of a path below <root> are one, asked at each folder on the way: a link that has the one name and
+    leads to the folder that has the other is another thing."""
+    ways = ([os.path.join(root, *path.split("/")[:n]) for n in range(1, path.count("/") + 2)] for path in (a, b))
+    return all(map(_one, *ways))
+
+
 def _spellings(root, path):
     """<path>, below <root>, as it stands, then in each other spelling of its accents under which this disk finds the very same
     file: git on macOS writes a name composed into a tree, and the disk can hold it decomposed. Of a path that is not there, the
@@ -175,7 +182,7 @@ def _spellings(root, path):
         head, _, last = head.rpartition("/")
         tail = "/" + last + tail
     forms = dict.fromkeys(unicodedata.normalize(form, head) for form in ("NFC", "NFD"))
-    return [path] + [f + tail for f in forms if f != head and _one(os.path.join(root, f), os.path.join(root, head))]
+    return [path] + [f + tail for f in forms if f != head and _alike(root, f, head)]
 
 
 def git(root, *args, raw=False):
@@ -1373,6 +1380,10 @@ def selftest():
             other = unicodedata.normalize("NFD" if held == "\u00f6" else "NFC", mine)
             if not os.path.exists(os.path.join(w.root, other)):  # on another disk the two are two folders, and that one is not there
                 check(w.run(epic=other)["documents"] == [], "%a: a folder of the other spelling is another" % held)
+                (area, own), link = mine.rsplit("/", 1), other.rpartition("/")[0]
+                os.symlink(os.path.basename(area), os.path.join(w.root, link))
+                got = [_spellings(w.root, at + "/" + own) for at in (area, link)]
+                check(got == [[area + "/" + own], [link + "/" + own]], "%a: and so is a link to it: %a" % (held, got))
         w = World(tmp, "alone", {folder("02") + "/epic.md": "x\n"})
         o = w.run()
         check((o["documents"], o["names"], o["shared"], o["threats"]) == ([], [], [], []), "an Epic alone: %r" % o)

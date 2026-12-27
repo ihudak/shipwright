@@ -323,6 +323,9 @@ def _check_at(at):
 
 # ---- git, on the code repository ----
 
+sys.dont_write_bytecode = True  # so loading git-read.py leaves no __pycache__ beside it
+
+
 @functools.cache
 def _git_read():
     """git-read.py, the copy beside this script, as a module; loaded where git is first asked, so a rebuild needs none."""
@@ -5596,6 +5599,29 @@ def case_decisions_follow_their_finding_through_a_race(tmp):
     fs = rebuild(a, "code")["findings"]
     assert [(n, fs[n]["plugin_id"], fs[n]["status"]) for n in sorted(fs)] == [
         (1, "v3:p0", "open"), (2, "v3:pa", "open"), (3, "v3:pb", "fix"), (4, "v3:px", "open"), (5, "v3:py", "open")], fs
+
+
+def case_a_call_leaves_no_compiled_copy_beside_the_script(tmp):
+    specs, repo, _ = _setup(tmp)
+    here, there = os.path.dirname(os.path.abspath(__file__)), os.path.join(tmp, "scripts")
+    os.mkdir(there)
+    for name in ("register.py", "git-read.py"):
+        shutil.copy(os.path.join(here, name), there)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+    r = subprocess.run([sys.executable, os.path.join(there, "register.py"), "verify-scope", "--specs", specs, "--slug", "code",
+                        "--repo", repo, "--ref", "main"], env=env, capture_output=True, text=True)
+    assert r.returncode == 0 and json.loads(r.stdout)["files"] == [], (r.returncode, r.stdout, r.stderr)
+    assert sorted(os.listdir(there)) == ["git-read.py", "register.py"], os.listdir(there)
+
+
+def case_a_time_at_utc_is_read_on_every_python(tmp):
+    # git writes a time at UTC with a Z or with +00:00, by its version, and Python before 3.11 refuses the Z: every squash
+    # dated so was then no squash, so a merged fix was never proposed closed, nor one that did not hold asked for again.
+    utc = datetime.datetime(2026, 10, 15, 10, 30, tzinfo=datetime.timezone.utc)
+    for text in ("2026-10-15T10:30:00Z", "2026-10-15T10:30:00+00:00", "2026-10-15T12:30:00+02:00"):
+        assert _instant(text) == utc, text
+    for text in ("2026-10-15T10:30:00", "2026-10-15", "Z", "", "no time", None, 5):
+        assert _instant(text) is None, text
 
 
 def case_earlier_squash_of_the_unit_never_closes(tmp):

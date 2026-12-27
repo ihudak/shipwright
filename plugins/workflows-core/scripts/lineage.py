@@ -817,7 +817,7 @@ class _Adder:
         if covered:
             blob = self._unwritten(path)
             if blob is None:
-                raise LineageError(f"{path}: a filter driver applies to it, and it was written since git last looked at it, or is not tracked, so the blob a commit would store for it cannot be told without running that driver; commit it, and start again")
+                raise LineageError(f"{path}: a filter driver applies to it, and it was written since git last looked at it, or is not tracked, so the blob a commit would store for it cannot be told without running that driver; a git status of your own there settles a file that did not change; where it lists the file, commit it, and start again")
             return blob
         held = self._staged(path) if b"\r" in data else None
         if held and _cat_blob(self.specs, held) is None:

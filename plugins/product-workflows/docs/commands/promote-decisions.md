@@ -71,14 +71,16 @@ What looks like a password or a token is taken out of the commit message and the
 - one with nothing beside it that says what it is: a user and a password written `admin / <password>`, an argument such as `login('jane', '<password>')`, a value in a table under a heading, or what a mail server or a database prints of a login;
 - one whose name stands lines above it, or is in another language than English and German;
 - one handed to a program by a short option it does not know, such as `-w <password>`;
-- one in the name of a file or a folder, which goes out with the commit whatever the text says.
+- one in the name of a file or a folder, which goes out with the commit whatever the text says (before a commit, a token of a known form there is asked about).
 
 ### A question about what a commit adds
 
 Before the run commits to the architecture repository, it looks through the lines the commit adds and the names of its files for what looks like a secret: a private key, a token of a known form, a password in an address, a password or a key given a value, an added `.env` or keystore file. Where it finds one, it names each place, never the value, and asks once for the whole commit:
 
-- **Stop — leave it uncommitted so I can remove it (Recommended).** The commit is not made, and nothing is pushed. The files stay on the run's branch, no mark is written in the specs repository, and the stop names the two ways on.
+- **Stop — leave it uncommitted so I can remove it (Recommended).** The commit is not made, and nothing is pushed. The files stay on the run's branch, staged save what holds the find, so the next `git commit` you type takes them; no mark is written in the specs repository, and the stop names the two ways on.
 - **Not a secret — commit it.** The report names the place, and the run does not ask about it again as long as it stays as it is. It looks once more right before it commits, and asks about what has changed since.
+
+**What it asks about in a page.** `password: <value>`, `**Password:** <value>`, `Password — <value>`, `` `DB_PASSWORD=<value>` `` and a table's row `| Password | <value> |`, with quotes or without, where the value could be real. One in the query of an address counts too, `https://…?api_key=<value>`; the `token` of a badge or another picture passes, a private picture's too. It does not see a password made of plain words, or of digits alone, nor a value under a table's heading, on the line after its name, or in a sentence without a sign. A token of a known form in the name of a file or a folder is asked about, and shown by its first four characters.
 
 A line that carries `gitleaks:allow` is not asked about. Where nobody can be asked, as in a run started with `claude -p`, the work stays uncommitted, and the report opens with that. Where the look cannot run, or cannot read a file, one that git-lfs keeps for instance, the run commits and says so. What a commit hook of the repository writes into the commit is not looked at. It knows a secret by its shape alone, so it does not replace reading what you commit.
 

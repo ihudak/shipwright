@@ -3096,6 +3096,13 @@ def _one(a, b):
     return False
 
 
+def _alike(root, a, b):
+    """Whether two spellings of a path below <root> are one, asked at each folder on the way: a link that has the one name and
+    leads to the folder that has the other is another thing."""
+    ways = ([os.path.join(root, *path.split("/")[:n]) for n in range(1, path.count("/") + 2)] for path in (a, b))
+    return all(map(_one, *ways))
+
+
 def _spellings(root, path):
     """<path>, below <root>, as it stands, then in each other spelling of its accents under which this disk finds the very same
     file: git on macOS writes a name composed into a tree, and the disk can hold it decomposed. Of a path that is not there, the
@@ -3105,7 +3112,7 @@ def _spellings(root, path):
         head, _, last = head.rpartition("/")
         tail = "/" + last + tail
     forms = dict.fromkeys(unicodedata.normalize(form, head) for form in ("NFC", "NFD"))
-    return [path] + [f + tail for f in forms if f != head and _one(os.path.join(root, f), os.path.join(root, head))]
+    return [path] + [f + tail for f in forms if f != head and _alike(root, f, head)]
 
 
 def landed(folder, key, specs=None, ref=None, env=None):
@@ -3975,6 +3982,7 @@ def landed_selftest(check):
             put(os.path.join(repo, pre, d, "P-2-a b.md"), b"one\r\ntwo\r\n")
             put(os.path.join(repo, pre, d, "P-2-d.md"), b"plain\n")
         put(os.path.join(new, "P-2-p.bin.png"), b"\x89PNG\r\n\x00")
+        os.utime(os.path.join(new, "P-2-p.bin.png"), ns=(10**18 + 1,) * 2)  # long before git's index, so that no clock decides
         put(os.path.join(new, "P-2-j.jpg"), b"\xff\xd8\r\n\x00")
         git("add", "-A")
         git("commit", "-qm", "a")
@@ -4074,6 +4082,11 @@ def landed_selftest(check):
                 got = landed(os.path.join(repo, there), "P-3", repo, "ref", env=env)
                 check("landed: beside one held %s, a document under the other spelling is added (%r)" % (held, got),
                       got["changed"] == [] and got["added"] == [os.path.basename(twin)])
+                shutil.rmtree(os.path.join(repo, here))
+                os.symlink(os.path.basename(there), os.path.join(repo, here))
+                both = [at + "/bundle-20261005" for at in (there, here)]
+                got = [_spellings(repo, at) for at in both]
+                check("landed: a link to a folder held %s, under the other spelling, is not that folder (%r)" % (held, got), got == [[at] for at in both])
 
 
 def selftest():
