@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.16.3] — 2026-12-27
+
+**`/scan` now looks before it moves your checkout, since git can take files of yours away there without a word.** Such cases are rare. Update the five plugins together, `workflows-core` 1.193.1, `dev-workflows` 4.93.1, `docs-workflows` 1.74.2, `product-workflows` 3.131.1 and `security-workflows` 0.16.3, then restart Claude Code. The scripts were run, no session was.
+
+### Fixed
+
+- **Your work in a submodule stays.** Where the branch has a file or a link in the submodule's place, git removes the submodule's folder without asking, uncommitted and ignored files with it. `/scan` looks first now. It does not make such a switch or fast-forward, it names the submodule, and it prints the command that brings the work to safety.
+- **In a sparse checkout, a file git does not track stays too.** git writes over it there without a word, where it refuses in any other checkout.
+- Where `/scan` stops on uncommitted changes, it says how to keep those in a submodule, which no stash takes.
+
 ## [0.16.2] — 2026-12-27
 
 **Nothing changes for you.** `run-folder.py`, of which this plugin carries a copy, names some of its files otherwise for `/prd-ground`'s independent check. The copies are the same in every plugin that has one.

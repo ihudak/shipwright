@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.131.1] — 2026-12-27
+
+No command of this plugin does anything differently. Update the five plugins together, `workflows-core` 1.193.1, `dev-workflows` 4.93.1, `docs-workflows` 1.74.2, `product-workflows` 3.131.1 and `security-workflows` 0.16.3, then restart Claude Code. The scripts were run, no session was.
+
+### Changed
+
+- `scripts/git-read.py`, the same as `workflows-core`'s. The scans these commands start belong to `workflows-core`, whose changelog says what is new there.
+
 ## [3.131.0] — 2026-12-27
 
 **`/update-spec` finds what your specification still cites although it was replaced, `/prd-ground` checks every agent's answer, and the commands look again at what moved while they worked.** Real runs showed the need. Update `workflows-core` 1.193.0, `product-workflows` 3.131.0, `dev-workflows` 4.93.0 and `security-workflows` 0.16.2 together, then restart Claude Code. The scripts were run, no session was.

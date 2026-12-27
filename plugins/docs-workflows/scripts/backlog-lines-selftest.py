@@ -5098,7 +5098,7 @@ def case_in_the_way(tmp):
     top = met("mixed", (("out", ["out/run.log", "out/b.log", "out/mine.txt"], None), ("link.log/page.md", [], None)))
     put(top, "elsewhere/page.md", "MINE\n")
     os.symlink("elsewhere", os.path.join(top, "link.log"))
-    _eq(asked(top), {"in_the_way": ["link.log", "out/b.log", "out/run.log"], "untold": False}, "a link, and a folder that holds one more")
+    _eq(asked(top), {"in_the_way": ["link.log", "out/b.log", "out/run.log"], "taken": [], "untold": False}, "a link, and a folder that holds one more")
     code, kept = merged(top, ["out/run.log", "out/mine.txt"])
     _eq((code != 0, kept), (True, ["out/run.log", "out/mine.txt"]), "for which git stops by itself")
     put(tmp, "Case", "")
@@ -5106,14 +5106,532 @@ def case_in_the_way(tmp):
         for name, theirs, mine, want in (("file", "Notes.log", ["notes.log"], ["Notes.log"]), ("folder", "Data.log/page.md", ["data.log"], ["Data.log"]),
                                          ("filled", "Out", ["out/run.log"], ["out/run.log"]), ("two", "Two", ["two/a.log", "two/b.log"], ["Two"])):
             top = met("case " + name, ((theirs, mine, None),))
-            _eq(asked(top), {"in_the_way": want, "untold": False}, "in another case: " + name)
+            _eq(asked(top), {"in_the_way": want, "taken": [], "untold": False}, "in another case: " + name)
             _eq(merged(top, mine), (0, []), "which git takes: " + name)
-    _eq(asked(top, "refs/remotes/origin/none"), {"in_the_way": [], "untold": True}, "a ref git cannot read")
+    _eq(asked(top, "refs/remotes/origin/none"), {"in_the_way": [], "taken": [], "untold": True}, "a ref git cannot read")
+    # what a merge writes at no path of the other side: into a folder this side has renamed, and a conflict's second file
+    top = met("renamed", (("new.md", [], None),))
+    origin = os.path.join(tmp, "renamed origin")
+    for n in range(4):
+        put(origin, "old/f%d.md" % n, "text %d\n" % n * 9)
+    _fx(origin, "add", "-A")
+    _fx(origin, "commit", "-q", "-m", "a folder")
+    _fx(top, "fetch", "-q")
+    _fx(top, "merge", "-q", "--no-edit", "origin/main")
+    _fx(top, "mv", "old", "new")
+    put(top, "two/x.md", "ours\n")
+    _fx(top, "add", "-A")
+    _fx(top, "commit", "-q", "-m", "renamed")
+    put(origin, "old/more.log", "theirs\n")
+    put(origin, "two", "theirs\n")
+    _fx(origin, "add", "-f", "-A")
+    _fx(origin, "commit", "-q", "-m", "theirs")
+    _fx(top, "fetch", "-q")
+    put(top, "new/more.log", "MINE\n")
+    put(top, "two~origin_main", "MINE\n")  # git merge's name for it, and beneath it git pull's
+    put(top, "two~" + _fx(top, "rev-parse", "origin/main").strip(), "MINE\n")
+    with open(os.path.join(top, ".git", "info", "exclude"), "a", encoding="utf-8") as fh:
+        fh.write("two~*\n")
+    git_can = tuple(map(int, re.search(r"(\d+)\.(\d+)", _fx(top, "--version")).groups())) >= (2, 38)
+    _eq(sorted(asked(top)["in_the_way"]), sorted(["new/more.log", "two~origin_main", "two~" + _fx(top, "rev-parse", "origin/main").strip()]) if git_can else [], "what a merge alone writes")
+    if git_can:
+        _eq(merged(top, ["new/more.log", "two~origin_main"])[1], [], "and git merge takes them")
+    # a repository in a place the other side has a file for, itself ignored: named once, with the command that keeps it
+    top = met("clone", (("data.log", [], None), ("out", ["out/run.log", "out/b.log"], None)))
+    _fx(tmp, "init", "-q", os.path.join(top, "data.log"))
+    got = asked(top)
+    _eq((got["in_the_way"], [x["why"].split(" has ")[1][:40] for x in got["taken"]]), (["out"], ['a file or a link where "data.log" stands']), "named once")
+    # in a sparse checkout git writes over a file nobody ignores as well
+    top = met("sparse", (("docs/new.md", [], None), ("docs/new.log", [], None)))
+    put(top, "docs/new.md", "MINE\n")
+    put(top, "docs/new.log", "MINE\n")
+    _eq((asked(top)["in_the_way"], asked(top)["taken"]), (["docs/new.log"], []), "a whole checkout")
+    _fx(top, "sparse-checkout", "set", "docs")
+    got = asked(top)
+    _eq((got["in_the_way"], [re.search('where "([^"]*)" stands', x["why"]).group(1) for x in got["taken"]]), ([], ["docs/new.log", "docs/new.md"]), "a sparse one")
+    # a submodule with work in it, where the other side has a file: git takes its folder, and the command given brings it to safety first
+    top, lib = met("module", (("d/sub", [], None),)), os.path.join(tmp, "a lib")
+    os.mkdir(lib)
+    _fx(lib, "init", "-q")
+    put(lib, ".gitignore", "*.o\n")
+    _fx(lib, "add", "-A")
+    _fx(lib, "commit", "-q", "-m", "lib")
+    _fx(top, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", lib, "d/sub")
+    _fx(top, "commit", "-q", "-m", "a submodule")
+    _eq(asked(top)["taken"], [], "a submodule that holds nothing")
+    put(top, "d/sub/mine.o", "MINE\n")
+    got = asked(top)["taken"]
+    _eq([x["why"] for x in got], ['origin/main has a file or a link where "d/sub" stands, a submodule, and git would remove its folder without a word, with work no commit holds'],
+        "a submodule with work in it")
+    r = subprocess.run(["bash", "-c", got[0]["move"]], capture_output=True, encoding="utf-8", env=dict(os.environ, HOME=tmp))
+    with open(os.path.join(r.stdout.strip().replace("kept in ", ""), "sub", "mine.o"), encoding="utf-8") as fh:
+        _eq(fh.read(), "MINE\n", "the command keeps it")
+    _eq(asked(top)["taken"], [], "and then nothing is in the way")
     for argv in (["in-the-way", "--repo", top], ["in-the-way", "--repo", top, "--ref", "main"], ["in-the-way", "--repo", top, "--ref", "refs/x y"],
                  ["in-the-way", "--ref", "refs/heads/main"], ["in-the-way", "--repo", top, "--ref", "refs/heads/a", "--ref", "refs/heads/b"]):
         _eq(_call(argv)[:2], (2, ""), " ".join(argv[2:]))
-    for word in ("`in_the_way`", "`untold`", "First move away", "This run could not tell"):
+    for word in ("`in_the_way`", "`taken`", "`why`", "`move`", "`untold`", "First move away", "This run could not tell"):
         _true(word in text, "the text says " + word)
+
+
+def case_a_move_leaves_a_submodule(tmp):
+    """Each command by which a text moves a checkout to another commit asks git-read.py's taken-by first: where that commit has a file
+    in the place of a submodule that holds work, an ignored file at that, the move is not made, and the call says why and what
+    brings the work to safety; where the submodule holds nothing, it is made, without a word. Where the commit has another commit
+    of the submodule and the clone has submodule.recurse set, the move is made and leaves the submodule as it is, an untracked
+    file in it with it. The commands are read out of the texts, those of the other plugins where each lies beside this one, and
+    diff-summarizer's are finish-and-handoff.md's, as its own text says to write them."""
+    import shutil
+    q, base = "'", os.path.join(tmp, "a world")
+    where = {"docs": HERE, **{p: os.path.normpath(os.path.join(HERE, os.pardir, os.pardir, p, "scripts")) for p in ("dev-workflows", "security-workflows", "workflows-core")}}
+    texts = [("docs", ("references", "finish-and-handoff.md"), 3), ("workflows-core", ("agents", "code-scanner.md"), 2), ("workflows-core", ("references", "implementation-format.md"), 1),
+             ("dev-workflows", ("commands", "implement.md"), 3), ("dev-workflows", ("commands", "fix.md"), 2), ("security-workflows", ("commands", "scan.md"), 4),
+             ("dev-workflows", ("commands", "upgrade.md"), 3), ("dev-workflows", ("commands", "vuln.md"), 2), ("docs", ("agents", "diff-summarizer.md"), 3),
+             ("dev-workflows", ("references", "code-handoff.md"), 3)]
+    lib = os.path.join(tmp, "a lib")
+    for at in (lib, base):
+        os.mkdir(at)
+        _fx(at, "init", "-q")
+    with open(os.path.join(lib, ".gitignore"), "w", encoding="utf-8") as fh:
+        fh.write("*.o\n")
+    _fx(lib, "add", "-A")
+    _fx(lib, "commit", "-q", "-m", "lib")
+    _fx(base, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", lib, "sub")
+    _fx(base, "commit", "-q", "-m", "one")
+    _fx(base, "switch", "-q", "-c", "next")
+    _fx(base, "rm", "-q", "-f", "sub")
+    with open(os.path.join(base, "sub"), "w", encoding="utf-8") as fh:
+        fh.write("a file\n")
+    _fx(base, "add", "-A")
+    _fx(base, "commit", "-q", "-m", "a file in its place")
+    _fx(base, "switch", "-q", "main")
+    _fx(base, "-c", "protocol.file.allow=always", "submodule", "--quiet", "update", "--init")
+    _fx(base, "switch", "-q", "-c", "later")
+    with open(os.path.join(base, "sub", "new"), "w", encoding="utf-8") as fh:
+        fh.write("theirs\n")
+    _fx(os.path.join(base, "sub"), "add", "new")
+    _fx(os.path.join(base, "sub"), "commit", "-q", "-m", "two")
+    _fx(base, "commit", "-q", "-a", "-m", "another commit of it")
+    _fx(base, "switch", "-q", "main")
+    _fx(base, "submodule", "--quiet", "update")
+    for origin, branch in (("origin.git", "next"), ("later.git", "later")):  # origin's main has the file, or that commit
+        _fx(tmp, "clone", "-q", "--bare", base, origin)
+        _fx(os.path.join(tmp, origin), "update-ref", "refs/heads/main", "refs/heads/" + branch)
+    stub = os.path.join(tmp, "a broken plugin")  # whose look breaks off without a word, as one that Python ends with a traceback does
+    os.makedirs(os.path.join(stub, "scripts"))
+    shutil.copy(os.path.join(HERE, "bounded.py"), os.path.join(stub, "scripts"))
+    n = 0
+    for plugin, path, many in texts:
+        root = os.path.dirname(where[plugin])
+        if not os.path.isfile(os.path.join(root, *path)):
+            continue
+        with open(os.path.join(root, *path), encoding="utf-8") as fh:
+            text = fh.read()
+        if path[0] == "agents" and plugin == "docs":
+            rule = re.search(r"each `(?:git … )?-C '<top>'` in it written `(?:git … )?(-c safe\.bareRepository=explicit )-C '<repo_path>'`(; behind `git-read\.py`)?", text)
+            with open(os.path.join(root, "references", "finish-and-handoff.md"), encoding="utf-8") as fh:
+                text = fh.read().replace("${CLAUDE_PLUGIN_ROOT}", "<plugin root>").replace("git-read.py' -C '<top>'", "git-read.py' " + rule.group(1) * (not rule.group(2)) + "-C '<repo_path>'")
+            text = text.replace("-C '<top>'", rule.group(1) + "-C '<repo_path>'")
+        calls = [c for c in re.findall(r"```bash\n(.*?)\n *```", text, re.S) + re.findall(r"`([^`\n]+)`", text) if "taken-by" in c and re.search(r"(?:switch|merge) --[nfd]", c)]
+        if path[-1] == "code-handoff.md":  # one look for three moves, the ref by its sentence: origin's in the second
+            look, moves = re.search(r"in one call: `(.*? taken-by) <the ref it goes to> && <the move>`", text).group(1), text.split("3. **Move, by the first", 1)[1].split("\n4. ", 1)[0]
+            calls = ["%s refs/%s/<base> && %s" % (look, "remotes/origin" if k == 1 else "heads", c) for k, c in enumerate(re.findall(r"→ `(git [^`]*switch [^`]*)`", moves))]
+        _eq(len(calls), many, path[-1] + ": its moves behind the look")
+        for call in calls:
+            for code in (1, 125):
+                n += 1
+                top = os.path.join(tmp, "it's %d" % n)
+                shutil.copytree(base, top, symlinks=True)
+                _fx(top, "remote", "add", "origin", os.path.join(tmp, "later.git"))
+                _fx(top, "fetch", "-q", "origin")
+                with open(os.path.join(stub, "scripts", "git-read.py"), "w", encoding="utf-8") as fh:
+                    fh.write("import sys\nsys.exit(%d)\n" % code)
+                now, was = call, _fx(top, "rev-parse", "HEAD")
+                for old, new in (("${CLAUDE_PLUGIN_ROOT}", stub), ("<plugin root>", stub), *((x, top.replace(q, q + "\\" + q + q)) for x in ("<top>", "<repo_path>", "<repo root>", "<repo>")),
+                                 *((x, "main") for x in ("<default-branch>", "<base>", "<branch>", "<u>", "<name>", "<it>", "<sha>"))):
+                    now = now.replace(old, new)
+                r = subprocess.run(["bash", "-c", now], cwd=top, capture_output=True, encoding="utf-8", env=dict(os.environ, GIT_CONFIG_NOSYSTEM="1"))
+                _eq((_fx(top, "rev-parse", "HEAD"), r.returncode != 0 or "exit %s" in call), (was, True), "%s: %s: no move behind a look that broke off" % (path[-1], call[:60]))
+                if "exit %s" in call:
+                    _eq(r.stdout, "Not moved: the look ended in exit %d\n%s exit %d\n" % (code, "pull" if "merge" in call else "switch", code), path[-1] + ": and the call says so")
+            for held in (True, False, None):  # None: the submodule has work, and the move another commit of it
+                n += 1
+                top = os.path.join(tmp, "it's %d" % n)
+                shutil.copytree(base, top, symlinks=True)
+                _fx(top, "remote", "add", "origin", os.path.join(tmp, "later.git" if held is None else "origin.git"))
+                _fx(top, "fetch", "-q", "origin")
+                merge = "merge --ff-only" in call
+                detached = "refs/remotes/origin/<base>" in call and "switch --detach" in call
+                name = "main" if merge or detached else "later" if held is None else "next"
+                if "switch --no-track" in call:
+                    _fx(top, "branch", "-q", "-D", name)
+                if held is None:
+                    _fx(top, "config", "submodule.recurse", "true")
+                    with open(os.path.join(top, "sub", "new"), "w", encoding="utf-8") as fh:
+                        fh.write("mine\n")
+                if held:
+                    with open(os.path.join(top, "sub", "mine.o"), "w", encoding="utf-8") as fh:
+                        fh.write("mine\n")
+                now, quoted = call, top.replace(q, q + "\\" + q + q)
+                for old, new in (("${CLAUDE_PLUGIN_ROOT}", root), ("<plugin root>", root), ("<top>", quoted), ("<repo_path>", quoted), ("<repo root>", quoted), ("<repo>", quoted),
+                                 ("<default-branch>", name), ("<base>", name), ("<branch>", name), ("<u>", name), ("<name>", name), ("<it>", name), ("<sha>", _fx(top, "rev-parse", name).strip())
+                                 if "<sha>" in call else ("", "")):
+                    now = now.replace(old, new)
+                _true("<" not in re.sub(r"<<|2>|>&1|>/dev/null", "", now), "every name filled: " + now[:300])
+                r = subprocess.run(["bash", "-c", now], cwd=top, capture_output=True, encoding="utf-8", env=dict(os.environ, GIT_CONFIG_NOSYSTEM="1"))
+                about = "%s: %s: %s" % (path[-1], call[:60], "work in it" if held else "nothing in it" if held is False else "another commit of it")
+                if held is None:
+                    with open(os.path.join(top, "sub", "new"), encoding="utf-8") as fh:
+                        _eq((fh.read(), r.stdout.count("Not moved: ")), ("mine\n", 0), about + ": the file in it stays: " + r.stdout + r.stderr)
+                    _eq(_fx(top, "rev-parse", "HEAD"), _fx(top, "rev-parse", "origin/main" if merge or detached else "origin/later"), about + ": the move is made")
+                    continue
+                _eq(os.path.isfile(os.path.join(top, "sub")), not held, about + ": " + r.stdout + r.stderr)
+                _eq(r.stdout.count("Not moved: "), int(held), about + ": says why")
+                _eq("mv -n -- " in r.stdout, held, about + ": says how")
+                if "exit %s" in call:
+                    _eq(re.search(r"(?:switch|pull) exit (\d+)", r.stdout).group(1), "1" if held else "0", about + ": its exit")
+
+
+# Every command in a text of the five plugins that moves a checkout which is no specs repository's, and has no look ahead of it: why not.
+# (the file, how the command begins behind `git`, the reason). A person's: printed for somebody to run. Back: to where the same run stood a
+# moment before. Same: the tree it goes to is the one that stands. Named: another text makes it, with its look. Elsewhere: in a temporary
+# folder of the run's own, which holds nobody's work.
+MOVES_WITHOUT_A_LOOK = (
+    ("dev-workflows/commands/fix.md", "submodule update --recursive --checkout -- '<path>'", "a person's"),
+    ("dev-workflows/commands/fix.md", "switch --detach <cut_commit>", "same: the commit the branch it leaves still stands on"),
+    ("dev-workflows/commands/fix.md", "switch --no-guess --no-overwrite-ignore <start_head>", "back: /fix resumes no stopped run"),
+    ("dev-workflows/commands/fix.md", "switch --detach --no-overwrite-ignore <start_head>", "back: /fix resumes no stopped run"),
+    ("dev-workflows/commands/fix.md", "switch --no-guess --no-overwrite-ignore <name>", "same: the branch just cut at that commit"),
+    ("dev-workflows/commands/implement.md", "switch --no-overwrite-ignore <base>`, a missing", "named: code-handoff.md 2.8.1 makes it"),
+    ("dev-workflows/commands/implement.md", "switch --detach --no-overwrite-ignore refs/remotes/origin/<base>", "named: code-handoff.md 2.8.1 makes it"),
+    ("dev-workflows/commands/implement.md", "switch --track", "named: never made"),
+    ("dev-workflows/commands/implement.md", "switch <default>", "named: what a scan's own settings would do"),
+    ("dev-workflows/commands/implement.md", "pull --ff-only", "named: what a scan's own settings would do"),
+    ("dev-workflows/commands/implement.md", "switch --no-overwrite-ignore <base>` in their own hands", "a person's"),
+    ("dev-workflows/commands/upgrade.md", "switch --no-overwrite-ignore '<branch>' and run", "a person's"),
+    ("dev-workflows/commands/vuln.md", "switch --no-overwrite-ignore <that branch>", "back: a resumed run's is effect cve-start's, with its look"),
+    ("dev-workflows/commands/vuln.md", "switch --detach --no-overwrite-ignore <that commit>", "back: a resumed run's is effect cve-start's, with its look"),
+    ("dev-workflows/commands/vuln.md", "switch --no-overwrite-ignore <current>", "back: a resumed run's is effect cve-start's, with its look"),
+    ("dev-workflows/commands/vuln.md", "switch --no-overwrite-ignore '<branch>'`, which changes no file", "same: HEAD is at that branch's commit"),
+    ("dev-workflows/commands/vuln.md", "switch --no-overwrite-ignore '<branch>' and run", "a person's"),
+    ("dev-workflows/agents/vuln-fixer.md", "switch --no-overwrite-ignore '<branch>'", "same: only where that branch points at HEAD itself"),
+    ("dev-workflows/references/bug-diagnosis.md", "checkout HEAD -- .", "elsewhere: the scratch checkout's own folder and index"),
+    ("dev-workflows/references/bug-diagnosis.md", "checkout --quiet --detach '<bad>'", "elsewhere: the bisection's own clone"),
+    ("dev-workflows/references/bug-diagnosis.md", "checkout --quiet --detach '<good>'", "elsewhere: the bisection's own clone"),
+    ("dev-workflows/references/bug-diagnosis.md", "bisect start '<bad>' '<good>'", "elsewhere: the bisection's own clone"),
+    ("dev-workflows/references/bug-diagnosis.md", "bisect run sh", "elsewhere: the bisection's own clone"),
+    ("dev-workflows/references/code-handoff.md", "switch <sha>", "named: what a wrong name would do"),
+    ("dev-workflows/references/code-handoff.md", "switch --no-guess --no-overwrite-ignore <base>", "looked: 2.8.1 step 3 puts one look ahead of its three moves"),
+    ("dev-workflows/references/code-handoff.md", "switch --detach --no-overwrite-ignore refs/remotes/origin/<base>", "looked: 2.8.1 step 3 puts one look ahead of its three moves"),
+    ("dev-workflows/references/code-handoff.md", "switch --no-overwrite-ignore <base>", "looked: 2.8.1 step 3 puts one look ahead of its three moves"),
+    ("docs-workflows/commands/docs-brand.md", "switch --no-overwrite-ignore <start>", "a person's"),
+    ("docs-workflows/commands/docs-capture.md", "switch -c '<work branch>', since", "a person's"),
+    ("docs-workflows/commands/docs-capture.md", "switch --no-track --no-overwrite-ignore -c '<new branch>' '<base ref>'", "a person's"),
+    ("docs-workflows/commands/docs-verify.md", "switch -c '<work branch>', since", "a person's"),
+    ("docs-workflows/commands/docs-verify.md", "switch --no-track --no-overwrite-ignore -c '<new branch>' '<base ref>'", "a person's"),
+    ("docs-workflows/commands/docs-write.md", "switch -c '<work branch>', since", "a person's"),
+    ("docs-workflows/commands/docs-write.md", "switch --no-track --no-overwrite-ignore -c '<new branch>' '<base ref>'", "a person's"),
+    *(("docs-workflows/commands/docs-%s.md" % c, "checkout 'refs/heads/<<branch> | <work branch>>' -- '<its path>'", "a person's") for c in ("capture", "verify", "write")),
+    ("docs-workflows/commands/docs-init.md", "switch --no-overwrite-ignore <start>", "a person's"),
+    ("docs-workflows/commands/docs-profile.md", "switch --no-overwrite-ignore <start>", "a person's"),
+    ("docs-workflows/commands/docs-profile.md", "switch --detach --no-overwrite-ignore <start>", "a person's"),
+    ("docs-workflows/commands/docs-profile.md", "switch --no-overwrite-ignore '<the branch it recorded>'", "a person's"),
+    ("docs-workflows/commands/docs-profile.md", "stash apply <its commit>", "a person's"),
+    ("docs-workflows/commands/docs-profile.md", "switch --detach --no-overwrite-ignore <commit>", "a person's"),
+    ("docs-workflows/commands/document.md", "switch --no-overwrite-ignore '<start>'", "a person's"),
+    ("docs-workflows/commands/document.md", "switch --no-overwrite-ignore <start>", "a person's"),
+    ("docs-workflows/commands/document.md", "switch --no-overwrite-ignore '<base>'", "a person's"),
+    ("docs-workflows/commands/document.md", "merge --ff-only --no-overwrite-ignore '<base-ref>'", "a person's"),
+    ("docs-workflows/commands/document.md", "switch --no-overwrite-ignore '<branch>'", "a person's"),
+    ("docs-workflows/references/finish-and-handoff.md", "switch --detach`;", "a person's"),
+    ("docs-workflows/references/finish-and-handoff.md", "switch --no-overwrite-ignore '<base>'`, in the person's own", "a person's, and only where the look let the run's own through"),
+    ("docs-workflows/references/finish-and-handoff.md", "switch --no-overwrite-ignore '<start>'", "a person's"),
+    ("docs-workflows/references/docs-iteration/backlog-run.md", "switch --no-overwrite-ignore '<new>'", "a person's"),
+    ("docs-workflows/references/docs-iteration/backlog-run.md", "pull --no-rebase", "a person's: the line it stands in has its look, in-the-way"),
+    ("product-workflows/commands/init-architecture.md", "switch --no-overwrite-ignore <default>", "a person's"),
+    ("product-workflows/commands/init-architecture.md", "pull origin refs/heads/<default>, and", "a person's"),
+    ("product-workflows/commands/init-architecture.md", "merge --ff-only --no-overwrite-ignore refs/remotes/origin/<default>", "a person's"),
+    ("security-workflows/commands/scan.md", "submodule update --recursive --checkout -- '<path>'", "a person's"),
+    ("security-workflows/commands/scan.md", "pull --rebase --no-autostash", "the specs repository's"),
+    ("workflows-core/agents/code-scanner.md", "merge --ff-only`", "named: what it may run, its item 2 makes it"),
+    ("workflows-core/references/architecture-chapters.md", "merge --ff-only --no-overwrite-ignore refs/remotes/origin/<branch>", "a person's"),
+    ("workflows-core/references/architecture-promotion.md", "switch --no-overwrite-ignore <default branch>", "a person's"),
+    ("workflows-core/references/architecture-promotion.md", "switch --no-guess --no-overwrite-ignore '<default branch>'", "back: the run cut its branch there"),
+    ("workflows-core/references/escalation-rules.md", "submodule update --recursive --checkout -- '<path>'", "a person's"),
+    ("workflows-core/references/escalation-rules.md", "switch --no-overwrite-ignore <branch>", "a person's"),
+    ("workflows-core/references/escalation-rules.md", "stash apply <stash commit>", "a person's"),
+    ("workflows-core/references/prompt-corrections.md", "pull --no-rebase --no-autostash '<remote>' 'refs/heads/<branch>'", "a person's"),
+    ("workflows-core/references/read-only-repos.md", "pull --ff-only", "named: what read-only mode leaves out"),
+    ("workflows-core/references/read-only-repos.md", "switch origin/main", "named: what git refuses"),
+    ("workflows-core/references/read-only-repos.md", "switch -c <new> origin/main", "named: what makes the branch track it"),
+    ("workflows-core/references/security-register-format.md", "pull --rebase --no-autostash", "the specs repository's"),
+    ("workflows-core/references/security-register-format.md", "rebase --continue", "the specs repository's"),
+)
+MOVE_IN_A_TEXT = re.compile(r"""\bgit((?:\s+(?:-C\s+(?:"[^"]*"|'[^']*'|<[^>]*>|[^\s`]+)|-c\s+(?:"[^"]*"|\S+)|--(?:git-dir|work-tree|namespace)\s+\S+|--?[A-Za-z][\w-]*(?:=[^\s`]+)?))*)\s+("""
+                            r"""(?:switch|checkout|merge|pull|reset|rebase|cherry-pick|revert|bisect\s+(?:start|run)|stash\s+(?:pop|apply)|submodule\s+update)(?![-\w/]))""")
+
+
+def moves_in(text):
+    """Each command of `text` that moves a checkout: (its line, the options ahead of the subcommand, the rest of its line from the
+    subcommand on, "looked", "cut" or "", what kind it tells of itself). In a block, and between backticks, any word behind the
+    subcommand makes it a command, and a bisect's, a stash's and a submodule's need none, nor does `pull` with an
+    option ahead, in a block or behind "run"; in prose one that a command's argument
+    can open with. A mere mention of a subcommand is none ("not a git checkout"), nor is one that changes no file: a checkout
+    or a reset of paths, a reset --soft."""
+    for m in MOVE_IN_A_TEXT.finditer(text):
+        options, rest = m.group(1), text[m.start(2):].split("\n", 1)[0]  # the line can hold another command behind this one
+        ahead, behind = text[text.rfind("\n", 0, m.start()) + 1:m.start()], rest[len(m.group(2)):]
+        block = len(re.findall(r"(?m)^ *```", text[:m.start()])) % 2
+        code = block or ahead.count("`") % 2
+        first = re.match(r"\s+[^\s`]" if code else r"\s+(?:-|'|\"|<|\w+ refs/|origin/)", behind) or code and (
+            rest[:4] != "pull" and " " in m.group(2) or rest[:4] == "pull" and (block or options or re.search(r"\b[Rr]un `$", ahead)))
+        if not first or re.search(r"\ba $", ahead) or re.match(r"(?:checkout|reset)(?: -q)? -- |checkout --[` ]|reset --soft |\w+ <?exited", rest) or re.match(r"\w+ <n>", rest):
+            continue
+        span = text[max(text.rfind("`", 0, m.start()), text.rfind("\n", 0, m.start())):m.start()]
+        cut = re.match(r"""(?:switch|checkout)(?: --no-guess| --no-track)* -[cb](?: '[^'`]*'?| <[^>`]*>)?(?:`|\)|$)""", rest)
+        yield text.count("\n", 0, m.start()) + 1, options.strip(), rest, "looked" if "taken-by" in span else "cut" if cut else ""
+
+
+def case_every_move_has_its_look(tmp):
+    """No text of the five plugins moves a checkout to another commit without a look ahead of the command, or a reason here why it needs
+    none: a new command, or one that has lost its look, stands in neither. And no reason outlives its command."""
+    beside, used, bare = os.path.join(HERE, os.pardir, os.pardir), set(), []
+    for plugin in ("dev-workflows", "docs-workflows", "product-workflows", "security-workflows", "workflows-core"):
+        root = os.path.join(beside, plugin) if plugin != "docs-workflows" else os.path.join(HERE, os.pardir)
+        for kind in ("commands", "agents", "references", "skills"):
+            for at, _, names in os.walk(os.path.join(root, kind)):
+                for name in names:
+                    path = plugin + "/" + os.path.relpath(os.path.join(at, name), root).replace(os.sep, "/")
+                    if not name.endswith(".md") or re.search(r"/(?:specs-repo-git|phase-handoff|epic-picker)\.md$|/skills/specs-git/", path):
+                        continue  # those are the specs repository's, whose moves its own scripts make and look ahead of
+                    with open(os.path.join(at, name), encoding="utf-8") as fh:
+                        text = fh.read()
+                    for line, options, rest, kind_ in moves_in(text):
+                        why = [w for w in MOVES_WITHOUT_A_LOOK if w[0] == path and rest.startswith(w[1])]
+                        used.update(why)
+                        if not kind_ and not why and "SPECS_PATH" not in options:
+                            bare.append("%s:%d: git %s" % (path, line, rest[:90]))
+        used.update(w for w in MOVES_WITHOUT_A_LOOK if w[0].startswith(plugin + "/") and not os.path.isdir(root))
+    _eq(bare, [], "a move with no look and no reason")
+    _eq([w for w in MOVES_WITHOUT_A_LOOK if w not in used], [], "a reason whose command is gone")
+
+
+def case_moves_the_check_sees(tmp):
+    """The check above sees a command in whichever form it is written, and no command where a text only speaks of one."""
+    seen = ("switch main", "checkout main", "checkout HEAD~1", "merge develop", "merge FETCH_HEAD", "pull", "pull origin <x>", "switch $b", "bisect start",
+            "bisect run make", "stash pop", "stash apply stash@{0}", "submodule update", "submodule update --init", "revert <sha>")
+    for command in seen + ("--no-pager switch main", "--literal-pathspecs merge develop", "-C '<a b>' -P --git-dir <it> pull", "-c a.b=c --work-tree=x reset --hard"):
+        _eq([len(list(moves_in(t % command))) for t in ("Run `git %s` there.\n", "```bash\ncd x && git %s\n```\n")], [1, 1], "git " + command)
+    for prose in ("Once `git merge` has run", "`<root> (not a git checkout)`", "a git merge that stops", "`git bisect reset`", "`git stash list`", "`git submodule status`",
+                  "`git checkout -- <path>`", "`git reset --soft HEAD~1`", "git switch or git checkout"):
+        _eq(list(moves_in(prose + "\n")), [], prose)
+    _eq([kind for _, _, _, kind in moves_in("`git switch -c <new>`; `<the look> taken-by <it>; git switch <it>`")], ["cut", "looked"], "the two kinds a command tells of itself")
+
+
+def case_a_bisection_has_its_own_clone(tmp):
+    """`git bisect` writes over a file that git ignores today and an older commit tracks, and its reset removes it. So /implement
+    makes a plan's bisection in a clone that borrows the repository's objects. The recipe, read out of bug-diagnosis.md and
+    run as it stands there: it finds the commit, from a linked worktree too, and leaves the checkout, HEAD and everything in
+    .git as they were; a measurement that cannot run in the clone, for a settings file or a submodule it needs, gives no finding.
+    Its removal is read here and not run: the folder it made is looked into, and goes with the test's own."""
+    path = os.path.join(HERE, os.pardir, os.pardir, "dev-workflows", "references", "bug-diagnosis.md")
+    if not os.path.isfile(path):
+        return
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    blocks = [b for b in re.findall(r"```bash\n(.*?)\n```", text, re.S) if "git bisect start" in b]
+    _eq(len(blocks), 1, "the recipe's one block")
+    trap = """trap 'case "$d" in */%s-*) command rm -rf -- "$d" ;; esac' EXIT"""
+    _eq((trap % "dw-bug" in text, blocks[0].count(trap % "dw-bisect")), (True, 1), "it is removed as the scratch checkout is, whatever the run exits with")
+    recipe = blocks[0].replace(trap % "dw-bisect", ":")
+    lib, top, linked = (os.path.join(tmp, n) for n in ("lib", "it's a clone", "linked"))
+    os.mkdir(lib)
+    os.mkdir(top)
+    for at in (lib, top):
+        _fx(at, "init", "-q")
+
+    def write(at, name, body):
+        with open(os.path.join(at, name), "w", encoding="utf-8") as fh:
+            fh.write(body)
+    write(lib, "l.txt", "l\n")
+    _fx(lib, "add", "-A")
+    _fx(lib, "commit", "-q", "-m", "lib")
+    ids = []
+    for n in range(1, 8):
+        write(top, "n.txt", "%d\n" % n)
+        write(top, "bench.sh", "exit 1\n" if n == 4 else "cat n.txt\n")
+        if n == 2:
+            write(top, ".env", "an old one\n")
+        if n == 3:
+            _fx(top, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", lib, "sub")
+        if n == 4:
+            _fx(top, "update-index", "--force-remove", ".env")
+            write(top, ".gitignore", ".env\n*.log\nnode_modules/\n")
+        _fx(top, "add", "-A")
+        _fx(top, "commit", "-q", "-m", "%d" % n)
+        ids.append(_fx(top, "rev-parse", "HEAD").strip())
+    write(top, ".env", "TOKEN=mine\n")
+    write(os.path.join(top, "sub"), "build.log", "mine\n")
+    write(top, "n.txt", "uncommitted\n")
+    os.mkdir(os.path.join(top, "node_modules"))
+    write(os.path.join(top, "node_modules"), "limit", "5\n")
+    _fx(top, "config", "submodule.recurse", "true")
+    write(os.path.join(top, ".git", "hooks"), "post-checkout", "#!/bin/sh\ntouch '%s'\n" % os.path.join(tmp, "hook"))
+    os.chmod(os.path.join(top, ".git", "hooks", "post-checkout"), 0o755)
+    _fx(top, "-c", "core.hooksPath=/dev/null", "worktree", "add", "-q", "-b", "other", linked)
+
+    def state():
+        out = {}
+        for at, dirs, names in os.walk(top):
+            for name in names:
+                with open(os.path.join(at, name), "rb") as fh:
+                    out[os.path.relpath(os.path.join(at, name), top)] = fh.read()
+        return out
+    before = state()
+    quoted = lambda s: s.replace("'", "'\\''")
+
+    def bisect(run, build="true", at=top, good=ids[0], copy="node_modules"):
+        t = "T=\"$d\"/'tree/%s' && command mkdir -p -- \"$T\" && command cp -a '%s/%s/.' \"$T\"" % (copy, quoted(top), copy)
+        block = recipe
+        for old, new in (("<the directory the run needs>", "."), ("<the build the measurement needs>", build), ("<the measurement>", run), ("<top level>", quoted(at)),
+                         ("<bad>", ids[-1]), ("<good>", good), ("<each dependency directory the run needs, copied in as below>", t)):
+            _eq(old in block, True, "the recipe names " + old)
+            block = block.replace(old, new)
+        _eq(re.findall(r"<[a-z][^>\n]*>", block), [], "every place of the recipe is filled")
+        r = subprocess.run(["bash", "-c", block], capture_output=True, encoding="utf-8", env=dict(os.environ, TMPDIR=tmp), cwd=top)
+        return r.returncode, [x for x in r.stdout.split("\n") if x.startswith("Bisection: ")]
+    fast = "test \"$(cat n.txt)\" -lt \"$(cat \"$d\"/'tree/node_modules/limit')\""
+    found = (0, ["Bisection: %s is the first bad commit" % ids[4]])
+    _eq(bisect(fast), found, "the commit the time went in with")
+    _eq(bisect(fast, at=linked), found, "from a linked worktree")
+    none = lambda why: (1, ["Bisection: no finding -- " + why])
+    not_4 = "test \"$(cat n.txt)\" != 4"
+    _eq(bisect(fast, build=not_4), none("git bisect named no single commit"), "a commit that does not build stands right ahead of the slow one")
+    _eq(bisect("test \"$(cat n.txt)\" -lt 7", build=not_4), (0, ["Bisection: %s is the first bad commit" % ids[6]]), "a commit that does not build is passed over")
+    last = (0, ["Bisection: %s is the first bad commit" % ids[6]])
+    _eq(bisect("t=$(sh bench.sh)\n[ \"$t\" -lt 7 ]"), last, "a measurement that breaks off in the middle is no slow commit")
+    for code in (124, 126, 127, 137):
+        _eq(bisect("test \"$(cat n.txt)\" != 4 || exit %d\ntest \"$(cat n.txt)\" -lt 7" % code), last, "nor is one that ends in %d" % code)
+    _eq(bisect("t=$(sh bench.sh) || exit 125\ntest \"$t\" -lt 7"), last, "a program's own exit 1, taken first")
+    _eq(bisect("test \"$(cat n.txt)\" -lt 7 || exit 2"), none("the measurement is not red at the bad commit"), "the bad end breaks off")
+    _eq(bisect("test \"$(cat n.txt)\" != 1 || exit 2\n" + fast), none("the measurement is not green at the good commit, or that commit could not be checked out"), "the good end breaks off")
+    _eq(bisect("test -s .env"), none("the measurement is not green at the good commit, or that commit could not be checked out"), "it needs a settings file, which no clone holds")
+    _eq(bisect("test ! -e sub/l.txt"), none("the measurement is not red at the bad commit"), "a submodule stands empty there")
+    _eq(bisect(fast, good="0" * 40), none("the measurement is not green at the good commit, or that commit could not be checked out"), "a commit the clone lacks")
+    _eq(bisect(fast, at=os.path.join(tmp, "none")), none("the clone could not be made"), "no repository to borrow from")
+    _eq(bisect(fast, copy="vendor"), none("a dependency directory could not be copied in"), "a dependency directory that is not there")
+    _eq((state() == before, os.path.exists(os.path.join(tmp, "hook"))), (True, False), "the checkout, its submodule and .git are as they were, and no hook ran")
+    held = []
+    for at, _, names in os.walk(tmp):
+        for name in names if "dw-bisect-" in at else ():
+            with open(os.path.join(at, name), "rb") as fh:
+                held.append((name, b"TOKEN=mine" in fh.read()))
+    _eq((("n.txt", False) in held, [h for h in held if h[1] or h[0] in ("l.txt", "build.log")]), (True, []), "no secret and no submodule's content in a clone")
+
+
+def case_folders_a_look_lacks(tmp):
+    """In a clone made with --filter=tree:0 the look ahead of a move cannot tell, exit 125, after each fetch of a new commit, where a
+    sparse checkout holds a file git does not track. The call read-only-repos.md section 3 gives for it brings what is
+    lacking, each time, and no more: the look then answers, and names a file that is in the way."""
+    path = os.path.join(HERE, os.pardir, os.pardir, "workflows-core", "references", "read-only-repos.md")
+    if not os.path.isfile(path):
+        return
+    with open(path, encoding="utf-8") as fh:
+        bring = re.search(r"- \*\*Exit 125\*\*.*?```bash\n\s*(.*?)\n\s*```", fh.read(), re.S).group(1)
+    origin, top = os.path.join(tmp, "origin"), os.path.join(tmp, "it's a clone")
+    os.mkdir(origin)
+    _fx(origin, "init", "-q")
+
+    def lands(name):
+        with open(os.path.join(origin, name), "w", encoding="utf-8") as fh:
+            fh.write("theirs\n")
+        _fx(origin, "add", "-A")
+        _fx(origin, "commit", "-q", "-m", name)
+
+    lands("one.md")
+    _fx(origin, "config", "uploadpack.allowFilter", "true")
+    _fx(origin, "config", "uploadpack.allowAnySHA1InWant", "true")
+    _fx(tmp, "clone", "-q", "--filter=tree:0", "--sparse", "file://" + origin, top)
+    with open(os.path.join(top, ".git", "info", "exclude"), "w", encoding="utf-8") as fh:
+        fh.write("*.log\n")
+    with open(os.path.join(top, "build.log"), "w", encoding="utf-8") as fh:
+        fh.write("mine\n")
+
+    def look():
+        r = subprocess.run([sys.executable, os.path.join(HERE, "git-read.py"), "-C", top, "taken-by", "--merge", "refs/remotes/origin/main"], capture_output=True, encoding="utf-8")
+        return r.returncode, r.stdout.count("Not moved: ")
+    for name, want in (("two.md", (0, 0)), ("three.md", (0, 0)), ("build.log", (1, 1))):
+        lands(name)
+        _fx(top, "fetch", "-q")
+        _eq(look(), (125, 0), name + ": the clone lacks the folders of the commit")
+        command = bring.replace("${CLAUDE_PLUGIN_ROOT}", os.path.dirname(HERE)).replace("<repo_path>", top.replace("'", "'\\''")).replace("<commit>", "refs/remotes/origin/main")
+        r = subprocess.run(["bash", "-c", command], capture_output=True, encoding="utf-8", env=dict(os.environ, GIT_CONFIG_NOSYSTEM="1"))
+        _eq((r.returncode, r.stdout, r.stderr), (0, "", ""), name + ": the call says nothing")
+        _eq(look(), want, name + ": and the look answers")
+        if want == (0, 0):
+            _fx(top, "merge", "-q", "--ff-only", "--no-overwrite-ignore", "refs/remotes/origin/main")
+
+
+def case_what_no_stash_reaches(tmp):
+    """What a question says of a submodule with changes of its own leaves the tree clean and every commit made there on a branch,
+    whatever state it is in: the commands are read out of escalation-rules.md, and out of the two stops that name them, where
+    those plugins lie beside this one."""
+    beside = os.path.join(HERE, os.pardir, os.pardir)
+    sites = (("workflows-core", "references", "escalation-rules.md"), ("security-workflows", "commands", "scan.md"), ("dev-workflows", "commands", "fix.md"))
+    lib = os.path.join(tmp, "lib")
+
+    def fresh(at, *more):
+        os.mkdir(at)
+        _fx(at, "init", "-q")
+        with open(os.path.join(at, "x"), "w", encoding="utf-8") as fh:
+            fh.write("one\n")
+        for m in more:
+            _fx(at, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", m, "deep")
+        _fx(at, "add", "-A")
+        _fx(at, "commit", "-q", "-m", "one")
+    fresh(os.path.join(tmp, "deep"))
+    fresh(lib, os.path.join(tmp, "deep"))
+
+    def write(top, path, text="mine\n"):
+        with open(os.path.join(top, path), "w", encoding="utf-8") as fh:
+            fh.write(text)
+
+    def committed(top):
+        write(top, "sub/x")
+        _fx(os.path.join(top, "sub"), "commit", "-q", "-a", "-m", "mine")
+
+    def staged(top):
+        committed(top)
+        _fx(top, "add", "sub")
+    states = {"changed": lambda top: write(top, "sub/x"), "new": lambda top: write(top, "sub/new"), "committed on no branch": committed, "staged": staged,
+              "staged and changed": lambda top: (staged(top), write(top, "sub/x", "more\n")), **{"update=" + v: lambda top, v=v: (
+                  write(top, "sub/x"), _fx(top, "config", "submodule.sub.update", v)) for v in ("merge", "rebase", "none")}}
+    for site in sites:
+        if not os.path.isfile(os.path.join(beside, *site)):
+            continue
+        with open(os.path.join(beside, *site), encoding="utf-8") as fh:
+            text = fh.read()
+        way = re.search(r"Commit its changes there, and put them and every commit made there on a branch \((.*?)\), then run (.*?) and (git .*? -- '<path>')", text)
+        _true(way, site[-1] + " says how to keep what a submodule holds")
+        for name, do in states.items():
+            top = os.path.join(tmp, "%s %s" % (site[-1], name))
+            os.mkdir(top)
+            _fx(top, "init", "-q")
+            _fx(top, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", lib, "sub")
+            _fx(top, "commit", "-q", "-m", "one")
+            _fx(top, "-c", "protocol.file.allow=always", "submodule", "--quiet", "update", "--init", "--recursive")
+            _fx(os.path.join(top, "sub"), "checkout", "-q", "--detach")
+            do(top)
+            sub = os.path.join(top, "sub")
+            _fx(sub, "add", "-A")  # "commit its changes there"
+            _fx(sub, "commit", "-q", "--allow-empty", "-m", "kept")
+            head = _fx(sub, "rev-parse", "HEAD").strip()
+            for command in way.groups():
+                command = command.replace("<repo root>", top).replace("<repo>", top).replace("<path>", "sub").replace("<name>", "keep")
+                r = subprocess.run(["bash", "-c", command], cwd=top, capture_output=True, encoding="utf-8", env=dict(os.environ, GIT_CONFIG_NOSYSTEM="1"))
+                _eq(r.returncode, 0, "%s: %s: %s: %s" % (site[-1], name, command, r.stderr))
+            _eq(_fx(top, "status", "--porcelain"), "", "%s: %s: the tree is clean" % (site[-1], name))
+            _eq(_fx(sub, "rev-parse", "refs/heads/keep").strip(), head, "%s: %s: the commit is on the branch" % (site[-1], name))
 
 
 def case_staged_meanwhile_stays(tmp):
@@ -15602,7 +16120,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_byte_order_mark, case_unpro
          case_walk_new_no_hard_link, case_walk_new_from_refused, case_walk_append_after_last, case_walk_append_no_steps,
          case_walk_symlink_refused, case_walk_bad_args, case_walk_changed_while_reading,
          case_walk_changed_after_write, case_walk_counts, case_id_class_matches_walkthrough_flag,
-         case_id_class_bad_args, case_in_the_way, case_staged_meanwhile_stays, case_stop_leaves_what_was_mended_since,
+         case_id_class_bad_args, case_in_the_way, case_every_move_has_its_look, case_moves_the_check_sees, case_a_bisection_has_its_own_clone, case_a_move_leaves_a_submodule, case_folders_a_look_lacks, case_what_no_stash_reaches, case_staged_meanwhile_stays, case_stop_leaves_what_was_mended_since,
          case_walk_stamp_page_bounded, case_walk_flow_duplicate_key_out,
          case_walk_too_large_and_overflow, case_walk_whitespace_is_no_text, case_constants_assigned_once,
          case_export_blob_line_pinned, case_capture_export_line_pinned, case_walk_many_keys_read_in_time,

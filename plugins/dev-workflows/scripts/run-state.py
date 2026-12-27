@@ -1379,7 +1379,7 @@ def cmd_persist(f, args, out, session):
     say(out, "%s\n%s" % (target, "".join(took)))
 
 
-ACTIONS = (r"dispatch:(?:code-writer|test-writer|review-fixer|maintenance)|patch-apply|probe-strip|note|bisect|lift|"
+ACTIONS = (r"dispatch:(?:code-writer|test-writer|review-fixer|maintenance)|patch-apply|probe-strip|note|lift|"
            r"put-back|commit|check-run:(?:lint|build|verify|typecheck|repro|install)")
 WHEN = re.compile(r"(?:before|after) (?:%s)" % ACTIONS)
 RE_PLAN = "## Re-plan \u2014 the rest"  # the heading Approve gives a re-plan in plan_file
@@ -3386,6 +3386,7 @@ def selftest_dispatch(check, call):
               and len(tree["head"]) == 40 and os.path.isfile(tree["snapshot"]) and out == "")
         check("tree-record refuses an action it does not know", go("tree-record", "before lunch")[0] == 2
               and go("tree-record", "after check-run:tests")[0] == 2)
+        check("nor a bisect, which runs in a clone of its own and changes no tree of the run's", go("tree-record", "before bisect")[0] == 2)
         shot = put("shot.json", "{}")
         go("tree-record", "after check-run:lint", "--snapshot", shot)
         with open(got("tree")["snapshot"], encoding="utf-8") as r:

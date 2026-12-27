@@ -811,13 +811,18 @@ in the unit-id class, and in --walkthrough's class below, which edit takes and w
 
 in-the-way names what a merge, a switch or a pull that brings the commit of --ref into the checkout of --repo, by a plain
 git command, takes away without a word: each file an ignore rule hides here that stands at a path that commit has
-otherwise than HEAD, where it needs a folder, or in a folder that stands where it has a file. It prints {"in_the_way":
-[<path>...], "untold": <bool>}, each path relative to --repo: those at such a path first, in git's order, then the
+otherwise than HEAD, where it needs a folder, or in a folder that stands where it has a file. A merge is tried, in a store of
+its own, so what it writes at no path of that commit counts too: in a folder one side has renamed, and a conflict's second
+file, by git merge's name and by git pull's. It prints {"in_the_way":
+[<path>...], "taken": [{"why": <text>, "move": <command>|null}...], "untold": <bool>}, each path relative to --repo: those at such a path first, in git's order, then the
 others by name; and of a folder that holds more than one of them and no file git tracks or shows as untracked, the
 folder alone. A repository of its own that stands where that commit has a submodule is left as it is, and not named. A
-file only HEAD has is none, and neither is one no ignore rule hides, for which git stops by itself. untold is true where
-git could not make a read this takes, as in a clone that lacks that commit's folders: more can then stand in the way. Not
-seen is what git writes at no path of that commit: a rebase, a folder taken for renamed, a conflict's second file. It
+file only HEAD has is none, and neither is one no ignore rule hides, for which git stops by itself. taken is what git
+removes with a submodule's folder, or with that of another repository here, where that commit has a file or a link in its place, and,
+in a sparse checkout, what it writes over though it refuses to in any other, a file nobody ignores among it: why,
+and the command that moves it out of the repository, null where no line can show its name (git-read.py's all_lost and told). A path is in one of the two lists alone.
+untold is true where git could not make a read this takes, as in a clone that lacks that commit's folders: more can then stand in the
+way. Not seen is what a rebase puts back on the way. It
 is the test workflows-core's own stops make (specs_git_handoff.py, in_the_way), to which --selftest holds it.
 
 nav-test tests one file as a navigation file a drafted page's entry may be placed in, by the design's F4-D3 tests, in
@@ -7200,7 +7205,15 @@ def cmd_in_the_way(top, ref):
             untold.append(args[0])
             return []
         return [p for p in r[1].split(b"\0") if p]
-    said = asked("diff", "--raw", "--no-abbrev", "--no-renames", "--diff-filter=d", "-z", "HEAD", to) if to else untold.append("ref") or []
+    puts, lost = {}, {}
+    try:
+        read = _read(top)
+        puts = GR.brings(read, ref, timeout=_slice(8)) if to else untold.append("ref") or {}
+        for path, mode in GR.brings(read, ref, merge=True, timeout=_slice(12)).items() if to else ():
+            puts[path] = mode if puts.get(path, "160000") == "160000" else puts[path]  # of the two, the one that takes more
+        lost = GR.all_lost(read, puts, timeout=_slice(16))
+    except (GR.NotRun, OSError, subprocess.SubprocessError):
+        untold.append("brings")
     root, kinds = os.fsencode(top), {}
 
     def kind(path):
@@ -7212,14 +7225,15 @@ def cmd_in_the_way(top, ref):
                 kinds[path] = None
         return kinds[path]
     at, above, folders = [], [], []
-    for meta, path in zip(said[::2], said[1::2]):
+    for path, mode in puts.items():
+        path = os.fsencode(path)
         parts = path.split(b"/")
         first = next((p for p in (b"/".join(parts[:n]) for n in range(1, len(parts))) if kind(p) != "folder"), None)
         if first is not None:  # no folder leads there: what stands in its place goes for one
             above += [first] if kind(first) else []
         elif kind(path) == "other":
             at.append(path)
-        elif kind(path) and not (meta.split()[1] == b"160000" and os.path.lexists(os.path.join(root, path, b".git"))):
+        elif kind(path) and not (mode == "160000" and os.path.lexists(os.path.join(root, path, b".git"))):
             folders.append(path)
     first = list(dict.fromkeys(at + above))
     hidden = {p[2:] for p in asked("check-ignore", "-z", "--stdin", data=b"".join(b"./" + p + b"\0" for p in first), no=(1,))} if first else set()
@@ -7233,7 +7247,11 @@ def cmd_in_the_way(top, ref):
             files = [folder]
         inside += [p.rstrip(b"/") for p in files]
     way = [p for p in at if p in hidden] + sorted({p for p in above if p in hidden}.union(inside))
-    return 0, {"in_the_way": [os.fsdecode(p) for p in way], "untold": bool(untold)}
+    way = [os.fsdecode(p) for p in way]
+    # one path is named once: by the command that keeps it, or with the folder that is moved away whole
+    way = [p for p in way if not any(p == x or p.startswith(x + "/") for x in lost)]
+    taken = [GR.told(read, p, lost[p], ref) for p in sorted(lost, key=os.fsencode) if not any(p.startswith(x + "/") for x in way)]
+    return 0, {"in_the_way": way, "taken": [{"why": why, "move": move} for why, move in taken], "untold": bool(untold)}
 
 
 # ---- the navigation file: nav-test and nav-added ----

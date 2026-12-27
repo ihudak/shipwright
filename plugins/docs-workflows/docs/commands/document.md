@@ -178,6 +178,8 @@ In the order of a run. Most runs meet a handful of these: each is asked only in 
 | Discrepancies | the PRD, the specification and the code disagree | Write what the code does, or what was intended, which holds the release where the code lags, or leave the claim out. Of several, you first choose per claim (recommended) or once for all. |
 | Which wording | you had it write what the code does, and the code words the claim in several ways | You name the one to write. Where the code has no wording for the claim, it is left out, unasked. |
 
+**Work in a submodule.** What you have changed in one no stash takes: the question names it, and how to keep it. And no switch or pull of the run takes such work away, as git does without a word where the default branch has a file or a link in the submodule's place: the run does not make it, names the submodule, and gives the command that brings the work to safety.
+
 **Keyed mode, from the writing on:**
 
 | Question | When | What the answers do |

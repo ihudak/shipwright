@@ -955,13 +955,17 @@ def _move_from(root, args):
         return None
 
 
+def _from_git_read(root, ask, *args):
+    """What <ask>, a function of git-read.py's, answers for <root>; NotRun, this script's own, where it cannot."""
+    try:
+        return ask(_inert(root), *args)
+    except git_read.NotRun as e:
+        raise NotRun(_read_reason(e)) from None
+
+
 def _index(root):
-    """{path: (its tag in ls-files -v, "H" but where the index hides it from git status, its mode)} of the index."""
-    out = {}
-    for entry in nul_list(git(root, "ls-files", "-s", "-v", "-z")):  # <tag> <mode> <id> <stage>\t<path>
-        meta, _tab, p = entry.partition("\t")
-        out[p] = (meta[:1], meta[2:8])
-    return out
+    """git-read's index_of at <root>: {path: (its tag in ls-files -v, "H" but where the index hides it from git status, its mode)}."""
+    return _from_git_read(root, git_read.index_of)
 
 
 def _untracked(root, paths, index):
@@ -1004,108 +1008,29 @@ def _one_file(root, a, b):
 
 
 class WouldTake(NotRun):
-    """A move that is not made, since git would take away without a word what a repository of its own holds (own_lost)."""
+    """A move that is not made, since git would take away without a word what a repository of its own holds (own_lost), or, in a
+    sparse checkout, a file it does not track."""
 
 
-# What goes with the folder of a repository of its own, by _only_here; and what own_lost says of a path: the repository it is
-# or stands in, whether that is a submodule, and a place in HOLDS, None for a path in one, and INSTEAD for a file or a link that
-# stands where the index has a submodule.
-INSTEAD = -1
-HOLDS = ("work no commit holds", "the repository in it, its commits too", "files of yours", "what it holds, which could not be read")
-Own = collections.namedtuple("Own", "within module holds")
-
-
-def _only_here(root, path, part=None):
-    """What would be lost with the folder of the repository of its own at <path>, a submodule's too, as a place in HOLDS, or, given
-    <part>, a path in it, with what stands there; None where nothing would: git keeps a submodule's commits under the outer
-    .git, and what stands beside them nowhere. What cannot be read counts, and so does a file git status is told to pass over."""
-    at = os.path.join(root, path)
-    dot = os.path.join(at, ".git")
-
-    def meant(p):
-        p = p.rstrip("/")  # a repository of its own has a slash behind it
-        return part is None or (p + "/").startswith(part + "/") or (part + "/").startswith(p + "/")
-    try:
-        if not os.path.lexists(dot):
-            return 2 if os.listdir(at) else None
-        if part is None and os.path.isdir(dot) and not os.path.islink(dot):
-            return 1  # its commits too, and those nobody has
-        if any(meant(p) for r in status_records(at) for p in (r.path, r.original) if p):
-            return 0
-        if any(map(meant, nul_list(git(at, "ls-files", "--others", "--ignored", "--exclude-standard", "-z")))):
-            return 0
-        for p, (tag, mode) in _index(at).items():
-            if meant(p) and os.path.lexists(os.path.join(at, p)) and (_only_here(at, p) is not None if mode == "160000" else tag != "H"):
-                return 0
-    except (NotRun, OSError):
-        return 3  # not told is no none
-    return None
+# What git takes away without a word with a move is git-read.py's to tell, which the runs' moves of other repositories ask too.
+INSTEAD, HOLDS, Own, _stands = git_read.INSTEAD, git_read.HOLDS, git_read.Own, git_read.stands
 
 
 def own_lost(root, paths, ends=None, index=None):
-    """What git takes away without a word where a move of the checkout changes <paths>, relative to <root>, each one the commit it
-    goes to holds something at: {path: its mode there}, or, given <ends>, commits, any paths, and what one of these holds
-    counts: {path: Own}. git looks into no repository of its own that stands in the checkout, a submodule or not: for a file
-    or a link at its path, or at a folder above it, it removes its folder with all in it, and for a file inside it, writes
-    there. Nor does it look at a file or a link somebody has put in the place of a submodule's folder: whatever comes there, or
-    beneath, another commit of the submodule too, and a file above it, takes its place. So a path is one of these: a
-    repository of its own that holds something nothing else does (_only_here); inside one, what stands at a path or in its way
-    that neither that repository has committed nor the index here, <index> (_index's, read where None), holds; or such a
-    file. The disk is asked, so a name counts as it takes one, and git only of what stands so."""
-    index, folders, met = _index(root) if index is None else index, {}, []
-
-    def folder(at):
-        if at not in folders:
-            folders[at] = isinstance(_stands(root, at), int)
-        return folders[at]
-
-    def own(at):
-        return folder(at) and (index.get(at, " ")[1:] == ("160000",) or os.path.lexists(os.path.join(root, at, ".git")))
-
-    for p in paths:
-        names = p.split("/")
-        above = ["/".join(names[:n]) for n in range(1, len(names))]
-        bar = next((n for n, at in enumerate(above) if not folder(at) or own(at)), None)
-        there = p if bar is None else above[bar]
-        if not folder(there):
-            if index.get(there, " ")[1:] == ("160000",) and _stands(root, there) is not None:
-                met.append((p, there, None))
-        elif bar is not None:
-            stood = next((at for at in above[bar + 1:] if not folder(at)), p)
-            if stood not in index and p not in index and _stands(root, stood) is not None:
-                met.append((p, stood, there))
-        else:
-            met += [(p, at, None) for at, (_, mode) in index.items() if mode == "160000" and at.startswith(p + "/")
-                    and not folder(at) and _stands(root, at) is not None]
-            for at, inner, _files in os.walk(os.path.join(root, p)):
-                at = os.path.relpath(at, root)
-                if own(at):
-                    inner.clear()
-                    met.append((p, at, at))
-    puts = paths if ends is None else {}
-    for end in ends or () if met else ():
-        for i in range(0, len(met), 500):
-            for x in nul_list(git(root, "ls-tree", "-z", end, "--", *[":(literal)./" + p for p, _, _ in met[i:i + 500]])):
-                mode, p = x[:6], x.partition("\t")[2]
-                puts[p] = mode if puts.get(p, "160000") == "160000" else puts[p]  # of several, the one that takes more
-    out = {}
-    for p, stood, within in met:
-        if puts.get(p) in (None, "040000") or puts[p] == "160000" and (stood == within or stood.startswith(p + "/")):  # a folder stays for a submodule
-            continue
-        if within is None:
-            out[stood] = Own(stood, True, INSTEAD)
-            continue
-        inside = stood != within
-        holds = _only_here(root, within, stood[len(within) + 1:] if inside else None)
-        if holds is not None:
-            out[stood] = Own(within, index.get(within, " ")[1:] == ("160000",), None if inside else holds)
-    return out
+    """git-read's own_lost at <root>, relative to which <paths> are: of what a move changes, {path: Own} for each path where git
+    would take away without a word what a repository of its own holds. <paths> are {path: its mode where the move goes}, or,
+    given <ends>, commits, any paths, and <index> is _index's, read where None."""
+    return _from_git_read(root, git_read.own_lost, paths, ends, index)
 
 
 def _refuse_own(root, args, puts, index):
-    """WouldTake where `git <args>` would take what own_lost finds for <puts>, {path: the mode it puts there}."""
-    lost = own_lost(root, puts, index=index)
+    """WouldTake where `git <args>` would take what own_lost, or in a sparse checkout git-read's written_over, finds for <puts>, {path:
+    the mode it puts there}."""
+    lost = {**_from_git_read(root, git_read.written_over, puts, index), **own_lost(root, puts, index=index)}
     for path, (within, module, holds) in sorted(lost.items())[:1]:
+        if holds == git_read.SPARSE:
+            raise WouldTake("%s puts a file where %s stands, which git does not track, and in a sparse checkout git writes over it without a word%s" % (
+                _shown_end(args), path, "; and %d more" % (len(lost) - 1) if len(lost) > 1 else ""))
         what = "%s, %s," % (within, "a submodule" if module else "a repository of its own")
         raise WouldTake(("%s changes the submodule %s, in whose place a file or a link stands here, and git would write over that" % (
             _shown_end(args), path) if holds == INSTEAD else "%s has a file or a link where %s stands, and git would remove that folder with %s" % (
@@ -1118,17 +1043,21 @@ BRING_CAP = 60  # seconds: _sides_brought's fetch, a move's own being next
 
 def _sides_brought(root, args, head, to, index, e):
     """_sides of <head> and <to>, whose reading <e> ended, as in a clone that lacks the folders of the commit `git <args>` goes to:
-    None where no submodule here holds a thing, nor a file stands for one, since the move fetches them itself, and else once
-    git has fetched them. WouldTake where that fails too: nothing says then that no file comes in that submodule's place."""
+    None where no submodule here holds a thing, nor a file stands for one, nor a sparse checkout holds a file git does not track,
+    since the move fetches them itself, and else once git has fetched them. WouldTake where that fails too: nothing says then
+    that no file comes in that place."""
     modules = [(p, _stands(root, p)) for p, (_, mode) in sorted(index.items()) if mode == "160000"]
-    held = next(((p, holds) for p, holds in ((p, _only_here(root, p) if isinstance(at, int) else INSTEAD) for p, at in modules if at)
+    held = next(((p, holds) for p, holds in ((p, git_read.only_here(_inert(root), p) if isinstance(at, int) else INSTEAD) for p, at in modules if at)
                  if holds is not None), None)
-    if held is None:
+    if held is None and not _from_git_read(root, git_read.loose_in_sparse):
         return None
     try:
         _git_bounded(root, BRING_CAP, "diff-tree", "-r", *RAW, head, to or head, bring=True)
         return _sides(root, head, to or head)
     except NotRun:
+        if held is None:
+            raise WouldTake("whether %s puts a file where one stands that git does not track, which it writes over in a sparse checkout, cannot be read: %s" % (
+                _shown_end(args), " ".join(str(e).split()))) from None
         raise WouldTake(("whether %s changes the submodule %s, in whose place a file or a link stands here" % (_shown_end(args), held[0])
                          if held[1] == INSTEAD else "whether %s has a file where %s, a submodule, stands, with %s" % (
                              _shown_end(args), held[0], HOLDS[held[1]])) + ", cannot be read: " + " ".join(str(e).split())) from None
@@ -1138,15 +1067,6 @@ def _shown_end(args):
     """How a message names what `git <args>` goes to: a branch by its name, a commit by seven characters."""
     return "what origin gave" if args[-1] == "FETCH_HEAD" else args[-1][:7] if re.fullmatch("[0-9a-f]{40,64}", args[-1]) else re.sub(
         "^refs/(?:heads|remotes)/", "", args[-1])
-
-
-def _stands(root, path):
-    """What tells that <path> was written since: its kind, size and time, a folder's kind alone; None where it is gone."""
-    try:
-        st = os.lstat(os.path.join(root, path))
-    except OSError:
-        return None
-    return st.st_mode if stat.S_ISDIR(st.st_mode) else (st.st_mode, st.st_size, st.st_mtime_ns)
 
 
 def _head_ref(root):
