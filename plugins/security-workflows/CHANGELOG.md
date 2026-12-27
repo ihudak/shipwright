@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.16.7] — 2026-12-27
+
+**`/scan` no longer brings a clone up to date over a file you have changed in a clone made with `git clone --filter=tree:0`, which fetches the folders of a commit only when it needs them.** Update the five plugins together, `workflows-core` 1.196.3, `dev-workflows` 4.95.2, `docs-workflows` 1.74.7, `product-workflows` 3.132.6 and `security-workflows` 0.16.7, then restart Claude Code. The scripts were run, no session was.
+
+### Fixed
+
+- **On macOS and Windows, where git ignores case in names, `/scan` says in such a clone that it cannot tell** whether the new commit has the file's name, or its folder's, in another case. Before, it went on. It fetches the folders once and looks again, and where that fails it moves nothing.
+
 ## [0.16.6] — 2026-12-27
 
 **One message of `/scan` is mended.** Update the five plugins together, `workflows-core` 1.196.2, `dev-workflows` 4.95.1, `docs-workflows` 1.74.6, `product-workflows` 3.132.5 and `security-workflows` 0.16.6, then restart Claude Code. The scripts were run, no session was.

@@ -430,9 +430,13 @@ def _left_out(ctx, files):
 
 def _stash_takes(ctx, files):
     """Whether git stash push -a takes <files>, as C′ prints it: not on a branch with no commit yet, nor beside an entry in conflict or
-    of a git add -N, and in a sparse checkout only what its patterns let in, which a git before 2.41 does not tell."""
+    of a git add -N, nor, on a disk that folds case, a file renamed in case alone, and in a sparse checkout only what its patterns let
+    in, which a git before 2.41 does not tell. Each file is asked for alone only where one here, whichever, stands in the way."""
     read = ctx.sb.git_read
     if ctx.sb._from_git_read(ctx.root, read._stash_takes):
+        return True
+    prefix = ctx.sb.text(ctx.sb.git(ctx.root, "rev-parse", "--show-prefix"))
+    if all(ctx.sb._from_git_read(ctx.root, read._stash_takes, prefix + f.rstrip("/")) for f in files):
         return True
     if not ctx.sb._from_git_read(ctx.root, read.is_sparse) or ctx.sb.git(ctx.root, "diff-files", "--name-only", "--diff-filter=AU").stdout.strip():
         return False

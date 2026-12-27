@@ -48,7 +48,7 @@ The module. Nothing runs at import; a script loads it by path (importlib.util.sp
       for a merge that somebody makes by hand, since a run makes none but with --ff-only. Raises NotRun.
   staged_lost(read, commit, paths)     what is staged that a switch or a fast-forward to the commit takes away, {path: Own}. Raises NotRun.
   taken_by(read, commit, merge=False, timeout=None, plain=False)  less_refused() of all_lost() of what brings() gives, and staged_lost().
-      Raises NotRun.
+      Raises NotRun, and of its kind MayTake where it cannot read what the commit holds, and something here could be lost.
   Own, HOLDS, INSTEAD, SPARSE, PUT_BACK, LEFT_OUT, STAGED  what own_lost() says of a path, and its words
   told(top, path, own, commit)         of such a path, for a person: why, and the command that brings to safety what stands there
   only_here(read, path)                what goes with the folder of one such repository, as a place in HOLDS, or None
@@ -69,6 +69,7 @@ The module. Nothing runs at import; a script loads it by path (importlib.util.sp
       files are read in the work tree, or at `ref`. Raises NotRun where `ref` names nothing here.
   FIXED, ENV                           what every read carries
   NotRun                               no inert read can be made; str() is the reason, one printable line
+  MayTake                              the NotRun of taken_by() alone, `what` naming what could be lost: submodule, sparse, staged or changed
 A script's own arguments and settings are not checked. --ext-diff, --textconv and the others the command refuses run the
 program, and so does a setting that gives a filter, a merge driver or a hook one. A -C or a --git-dir among the settings
 can read another repository, while the filters, merge drivers and hooks switched off are this one's.
@@ -264,6 +265,15 @@ _OFF: dict[tuple[str, str], tuple[str, str]] = {
 
 class NotRun(Exception):
     """No inert read can be made; str() is the reason, one printable line."""
+
+
+class MayTake(NotRun):
+    """taken_by() cannot read what the commit holds, and something stands here that the move could take: `what` is the first of "submodule",
+    one with work in it, "sparse", files git does not track in a sparse checkout, "staged" and "changed", files that are."""
+
+    def __init__(self, reason, what):
+        super().__init__(_line(reason))
+        self.what = what
 
 
 @dataclass(frozen=True)
@@ -1005,9 +1015,8 @@ def staged_lost(read: Inert, commit: str, paths: "Mapping[str, str]", timeout: "
                 for x in folded.get(here.casefold(), ()):
                     if x != here and (here == p or names[x]) and _one(read.repo, here, x):
                         met.setdefault(here, []).append((p, x))
-        # each read is one for all, since a folder renamed in case can hold thousands; one in doubt counts as changed, and no submodule is asked
-        files = [":(top)", *(":(top,exclude,literal)" + p for p, (_, mode) in entries.items() if mode == "160000")]
-        said = {x[0]: xy for xy, x in changes(read, *files, untracked="no", timeout=timeout)[0]} if met else {}
+        # each read is one for all, since a folder renamed in case can hold thousands
+        said = _changed_here(read, entries, timeout) if met else {}
         text = there(to, [x for each in met.values() for p, x in each if p in alone and p in at.new], 2)
         for here, each in met.items():
             for p, x in each:  # whether git refuses is not worked out: then nothing moves, and the line is one too many
@@ -1015,6 +1024,12 @@ def staged_lost(read: Inert, commit: str, paths: "Mapping[str, str]", timeout: "
                 if xy != "  " and xy[1] != "D" and (xy[1] != " " or xy[0] != "D" and (p not in at.new or p in alone and text.get(x) != at.new[p])):
                     out[here] = Own(here, False, STAGED)
     return out
+
+
+def _changed_here(read, index, timeout):
+    """{path: its two letters} of each file of `index`, index_of()'s, that is staged or changed, one in doubt too. No submodule is asked."""
+    files = [":(top)", *(":(top,exclude,literal)" + p for p, (_, mode) in index.items() if mode == "160000")]
+    return {paths[0]: xy for xy, paths in changes(read, *files, untracked="no", timeout=timeout)[0]}
 
 
 def _one(root, a, b):
@@ -1104,8 +1119,8 @@ def taken_by(read: Inert, commit: str, merge: bool = False, timeout: "float | No
     and with `plain` one that makes a commit where anything is staged. `plain` is for a command that a person is given, a merge that
     makes a commit among them (less_refused).
     Where a side cannot be read, as in a clone that lacks the folders of the commit, nothing is lost where no submodule here
-    holds a thing, nor a sparse checkout a file git does not track, and nothing is staged; and else NotRun, since nothing says
-    then that no file comes in its place."""
+    holds a thing, nor a sparse checkout a file git does not track, and nothing is staged, nor, with core.ignoreCase on, changed; and
+    else MayTake, a NotRun, since nothing says then that no file comes in its place."""
     top = _top(read, timeout)
     index = index_of(top, timeout)
     _named(top, commit, timeout)  # a commit nobody has here is no side that cannot be read
@@ -1116,11 +1131,13 @@ def taken_by(read: Inert, commit: str, merge: bool = False, timeout: "float | No
             if mode == "160000" and stands(top.repo, p) is not None:
                 holds = only_here(top, p, None, timeout) if isinstance(stands(top.repo, p), int) else INSTEAD
                 if holds is not None:
-                    raise NotRun(_line("%s, and %s, a submodule, holds %s" % (e, p, "a file in its place" if holds == INSTEAD else HOLDS[holds]))) from None
+                    raise MayTake("%s, and %s, a submodule, holds %s" % (e, p, "a file in its place" if holds == INSTEAD else HOLDS[holds]), "submodule") from None
         if loose_in_sparse(top, timeout):
-            raise NotRun(_line("%s, and this sparse checkout holds files git does not track" % e)) from None
+            raise MayTake("%s, and this sparse checkout holds files git does not track" % e, "sparse") from None
         if (at := _staged(top, timeout)).new or at.changed:
-            raise NotRun(_line("%s, and files are staged here" % e)) from None
+            raise MayTake("%s, and files are staged here" % e, "staged") from None
+        if at.fold and any(xy[1] not in " D" for xy in _changed_here(top, index, timeout).values()):
+            raise MayTake("%s, and files are changed here, where core.ignoreCase is on" % e, "changed") from None
         return {}
     refused = merge and _commit(top, timeout).strip() and not _holds(top, "HEAD", commit, timeout)
     if refused and plain:  # one that makes a commit git refuses with anything staged, and not for a change nobody staged
@@ -3400,6 +3417,31 @@ def _other_cases(lab):
                     wrong.append(("many files", edited, many, sorted(got)[:3], len(got)))
             if calls[0] != calls[1]:
                 wrong.append(("calls of git with 3 files and with 300", edited, calls))
+        # a clone that lacks the folders of the commit: no answer where a file is changed and git may take two names for one, and nothing for a file
+        # that is gone or that git does not track. Once the folders are here the look answers
+        r = "folders"
+        lab.git(lab.tmp, "init", "-q", "-b", "main", r)
+        lab.git(r, "config", "uploadpack.allowFilter", "true")
+        write(r, "a", "k", "n/s", text=b"base\n")
+        lab.commit(r, "one")
+        lab.git(lab.tmp, "clone", "-q", "--filter=tree:0", "file://" + lab.path(r), "folders-not-here")
+        env = {**lab.env, "GIT_INDEX_FILE": lab.path(r, ".git", "next")}
+        lab.git(r, "read-tree", "HEAD", env=env)
+        lab.git(r, "-c", "core.ignoreCase=false", "update-index", "--add", "--cacheinfo", "100644,%s,N" % lab.git(r, "rev-parse", "HEAD:a").stdout.decode().strip(), env=env)
+        tree = lab.git(r, "write-tree", env=env).stdout.decode().strip()
+        lab.git(r, "update-ref", "refs/heads/main", lab.git(r, "commit-tree", tree, "-p", "HEAD", "-m", "two").stdout.decode().strip())
+        r = "folders-not-here"
+        lab.git(r, "fetch", "-q", "origin")
+        look = "-C", lab.path(r), "taken-by", "--merge", "origin/main"
+        for what, do, told_ in (("nothing", lambda r: None, True), ("a file gone", gone("k"), True), ("one git does not track", lambda r: write(r, "n/u"), True),
+                                ("a file changed", then(gone("n/u"), lambda r: write(r, "n/s")), not lab.ignores)):
+            do(r)
+            code = lab.cli(*look)
+            if (code.returncode, code.stdout) != (0 if told_ else NOT_READ, b"") or not told_ and b"files are changed here" not in code.stderr:
+                wrong.append(("without the folders of the commit", what, code))
+        lab.git(r, "diff-tree", "-r", "HEAD", "origin/main")
+        if (got := taken_by(inert(lab.path(r), lab.env), "origin/main", True)) != ({"n": Own("n", False, STAGED)} if lab.folds else {}):
+            wrong.append(("the folders of the commit brought", got))
         # a branch with no commit yet
         r = "staged-unborn"
         lab.git(lab.tmp, "init", "-q", "-b", "main", r)
@@ -4060,6 +4102,36 @@ def _other_cases(lab):
         return _problem(all(g.returncode == 125 and b"://example.invalid" in g.stderr and b"cr" not in g.stderr and b"user" not in g.stderr
                             for g in seen), seen)
 
+    def a_look_that_cannot_tell():
+        """Where taken_by() cannot read what the commit holds, and something stands here that the move could take, it raises MayTake, which
+        says what, the first of the four; and a NotRun that is none for a commit nobody has here."""
+        for r in ("cannot-tell-inner", "cannot-tell"):
+            lab.git(lab.tmp, "init", "-q", "-b", "main", r)
+            lab.put(r + "/a", b"one\n")
+            lab.commit(r, "one")
+        lab.git(r, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", "file://" + lab.path("cannot-tell-inner"), "module")
+        lab.commit(r, "module")
+        lab.git(r, "config", "uploadpack.allowFilter", "true")
+        here = r + "-here"
+        lab.git(lab.tmp, "clone", "-q", "--filter=tree:0", "file://" + lab.path(r), here)
+        lab.git(here, "-c", "protocol.file.allow=always", "submodule", "--quiet", "update", "--init")
+        lab.git(here, "config", "core.ignoreCase", "true")
+        lab.put(r + "/a", b"two\n")
+        lab.commit(r, "two")
+        lab.git(here, "fetch", "-q", "--no-recurse-submodules", "origin")  # else git brings the folders, to look for the submodule's commits
+        seen, want = [], [{}, "changed", "staged", "sparse", "submodule", None]
+        for do in (lambda: None, lambda: lab.put(here + "/a", b"mine\n"), lambda: lab.git(here, "add", "a"),
+                   lambda: (lab.git(here, "sparse-checkout", "set", "--no-cone", "/*"), lab.put(here + "/new", b"mine\n")), lambda: lab.put(here + "/module/new", b"mine\n"), None):
+            if do:
+                do()
+            try:
+                seen.append(taken_by(inert(lab.path(here), lab.env), "origin/main" if do else "nowhere"))
+            except MayTake as e:
+                seen.append(e.what if isinstance(e, NotRun) and str(e).startswith("git diff-tree exited ") else repr(e))
+            except NotRun:
+                seen.append(None)
+        return _problem(seen == want, seen)
+
     def in_both_cases(row):
         """`row`, and once more in a folder of its own with core.ignoreCase on, as git sets it by itself where the disk folds case, and
         there alone: so on such a disk once is enough, and elsewhere a move is seen as macOS and Windows make it."""
@@ -4086,7 +4158,7 @@ def _other_cases(lab):
         changes_with_the_work_tree_elsewhere, an_include_the_listing_misses, a_moved_work_tree_answers_as_plain_git,
         changes_under_a_filter, what_became_of_a_file_in_doubt, a_submodule_is_marked,
         *map(in_both_cases, (a_move_that_takes_work_away, a_move_in_a_sparse_checkout, a_refused_merge_puts_back, what_is_staged_goes_too)),
-        changes_of_a_mode,
+        a_look_that_cannot_tell, changes_of_a_mode,
         rules_never_fetched, module_by_path, cli_names, cli_hash_object, cli_refused, cli_accepted,
         cli_becomes_git, cli_changes, cli_links_out, links_of_a_repository_inside, a_link_that_leads_out_in_two_steps,
         a_look_that_is_not_complete, a_look_that_runs_out_of_time, a_look_that_goes_on_by_the_index, a_link_before_an_install,

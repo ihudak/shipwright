@@ -10907,16 +10907,16 @@
     "id": "moves_bring_sparse",
     "group": "own",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    if held is None and not loose and git(root, \"diff\", \"--cached\", \"--quiet\", \"HEAD\", check=False).returncode == 0:",
-    "new": "    if held is None and git(root, \"diff\", \"--cached\", \"--quiet\", \"HEAD\", check=False).returncode == 0:",
+    "old": "    if held is None and not loose and git(root, \"diff\", \"--cached\", \"--quiet\", \"HEAD\", check=False).returncode == 0 and not (",
+    "new": "    if held is None and git(root, \"diff\", \"--cached\", \"--quiet\", \"HEAD\", check=False).returncode == 0 and not (",
     "fails": "own_treeless_sparse:"
   },
   {
     "id": "moves_bring_sparse_all",
     "group": "own",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    if held is None and not loose and git(root, \"diff\", \"--cached\", \"--quiet\", \"HEAD\", check=False).returncode == 0:",
-    "new": "    if False:",
+    "old": "    if held is None and not loose and git(root, \"diff\", \"--cached\", \"--quiet\", \"HEAD\", check=False).returncode == 0 and not (",
+    "new": "    if False and not (",
     "fails": "own_treeless_sparse:"
   },
   {
@@ -11499,8 +11499,8 @@
     "id": "own_named_chain",
     "group": "own",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "sb.taken_by(tree, end, how, start))",
-    "new": "sb.taken_by(tree, end, how, None))",
+    "old": "update(taken(tree, end, how, start))",
+    "new": "update(taken(tree, end, how, None))",
     "fails": "own_named_chain:"
   },
   {
@@ -11563,8 +11563,8 @@
     "id": "own_staged_unlisted",
     "group": "own",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "and git(root, \"diff\", \"--cached\", \"--quiet\", \"HEAD\", check=False).returncode == 0:",
-    "new": "and True:",
+    "old": "and git(root, \"diff\", \"--cached\", \"--quiet\", \"HEAD\", check=False).returncode == 0 and not (",
+    "new": "and not (",
     "fails": "own_staged_unlisted:"
   },
   {
@@ -11627,8 +11627,8 @@
     "id": "own_named_rebase",
     "group": "own",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    if how == \"rebase\" or how == \"merge\"",
-    "new": "    if how == \"merge\"",
+    "old": "        refused = how == \"rebase\"  # for a change nobody staged too",
+    "new": "        refused = False",
     "fails": "own_named_gone: a line where a reset keeps it"
   },
   {
@@ -11710,6 +11710,62 @@
     "old": "way = None if barred else read.told(",
     "new": "way = read.told(",
     "fails": "own_named_barred:"
+  },
+  {
+    "id": "own_unlisted_changed",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            and any(xy[1] not in \" D\" for xy in _from_git_read(root, git_read._changed_here, index, None).values())):",
+    "new": "            and False):",
+    "fails": "own_staged_unlisted: True, README.md, True"
+  },
+  {
+    "id": "own_unlisted_case",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            _from_git_read(root, git_read._ignores_case, None)",
+    "new": "            True",
+    "fails": "own_staged_unlisted: True, README.md, False"
+  },
+  {
+    "id": "own_named_unlisted",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            answers[:] = [answers[0] and sb.bring_folders(",
+    "new": "            answers[:] = [False and sb.bring_folders(",
+    "fails": "own_named_unlisted: switch, False"
+  },
+  {
+    "id": "own_named_unlisted_once",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            answers[:] = [answers[0] and sb.bring_folders(",
+    "new": "            answers[:] = [sb.bring_folders(",
+    "fails": "own_named_unlisted: switch, True"
+  },
+  {
+    "id": "own_named_unstaged",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        refused = bool(at.new or at.changed)",
+    "new": "        refused = True",
+    "fails": "own_named_unstaged:"
+  },
+  {
+    "id": "own_named_unstaged_refused",
+    "group": "own",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        refused = bool(at.new or at.changed)",
+    "new": "        refused = False",
+    "fails": "own_named_unstaged:"
+  },
+  {
+    "id": "rr_ways_stash_each",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if all(ctx.sb._from_git_read(ctx.root, read._stash_takes, prefix + f.rstrip(\"/\")) for f in files):",
+    "new": "    if False:",
+    "fails": "rr_ways: beside a rename in case"
   },
   {
     "id": "rr_ways_dropped",

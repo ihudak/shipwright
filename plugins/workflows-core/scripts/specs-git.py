@@ -2182,15 +2182,28 @@ def looked_lines():
     return said
 
 
+FOLDERS_CAP = 20  # seconds: own_named's fetch, at the end of a call that has done its work
+
+
 def own_named(specs, printed):
     """phase-handoff §4.4's lines on what git takes away without a word in a move that a command among <printed>, the lines a call
     prints, has a person make: a repository of its own, what is staged, and in a sparse checkout a file git does not track.
     _own_line's for each that git-read.py's taken_by finds, or for a merge that can make a commit its put_back, by every commit a
     word of the command names here: a switch goes to the branch here, or, where there is none, origin's, and a pull to origin's. A move behind a switch starts at the commit that one ends at (session-branch.py's taken_by), and, where words stand
     between the two, which can open another way out, from HEAD's too.
-    A line whose command stands among <printed> already is left out. The scripts' own moves are refused instead (WouldTake). None
+    A line whose command stands among <printed> already is left out. The scripts' own moves are refused instead (WouldTake). A clone
+    that lacks the folders of such a commit has git fetch them, until origin once does not answer in FOLDERS_CAP. None
     where git cannot read them: the call has done its work by then."""
-    lines, found, switched = _load_module("specs_git_lines"), {}, {}
+    lines, found, switched, answers = _load_module("specs_git_lines"), {}, {}, [True]
+
+    def taken(tree, end, how, start):
+        try:
+            return sb.taken_by(tree, end, how, start)
+        except sb.MayTake:
+            answers[:] = [answers[0] and sb.bring_folders(tree, end, FOLDERS_CAP)]
+            if not answers[0]:
+                raise
+            return sb.taken_by(tree, end, how, start)
     rows = [row.strip() for row in "\n".join(printed).split("\n")]
     calls = []  # None for a row of words
     for row in filter(None, rows):
@@ -2213,7 +2226,7 @@ def own_named(specs, printed):
             how = verb if verb in ("switch", "reset") else "ff" if "--ff-only" in words else "rebase" if any(w.startswith("--rebase") for w in words) else "merge"
             for end in dict.fromkeys(ends):
                 for start in switched.get(tree, [None]):
-                    found.setdefault(tree if sb.same_folder(tree, top) else top, {}).update(sb.taken_by(tree, end, how, start))
+                    found.setdefault(tree if sb.same_folder(tree, top) else top, {}).update(taken(tree, end, how, start))
             if verb == "switch" and ends:
                 switched[tree] = [ends[-1] if ends[-1] != sb.rev(tree, "HEAD") else None]
         except (NotRun, OSError, ValueError):

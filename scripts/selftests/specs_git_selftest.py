@@ -21570,19 +21570,25 @@ exec '%s' "$@"
         case("rr_staged", staged_in_way)
 
         # rr_ways: each way that row C′ prints works, a folder in the place of a file HEAD has among them, staged or not; and none stands there
-        # that cannot, as a stash beside a git add -N
+        # that cannot, as a stash beside a git add -N; a rename in case alone elsewhere, on a disk that folds case, bars none
         def ways():
-            for name, stage, note in (("staged", True, False), ("not staged", False, False), ("beside add -N", True, True)):
+            for name, stage, note in (("staged", True, False), ("not staged", False, False), ("beside add -N", True, True), ("beside a rename in case", True, False)):
                 kinds = {}
                 for way in ("commit", "stash", "discard"):
                     r, env, s = c_world("ways-%s-%s" % (name.replace(" ", "-"), way))
                     r.write("README.md", "a file\n")
+                    if "in case" in name:
+                        r.write("else/a.md", "another\n")
                     r.commit_all("B-2 a file")
                     o = clone(r, "rr-ways-o-%s-%s" % (name.replace(" ", "-"), way))
                     o.write("README.md", "a teammate's\n")
+                    if "in case" in name:  # each side holds that file, so no move writes it
+                        o.write("else/a.md", "another\n")
                     o.commit_all("NOISSUE a file")
                     o.git("push", "-q", "origin", "main")
                     r.git("fetch", "-q", "origin")
+                    if "in case" in name:
+                        r.git("update-ref", "refs/heads/main", "refs/remotes/origin/main")
                     os.remove(os.path.join(r.path, "README.md"))
                     r.write("README.md/deep/s.md", "mine\n")
                     if stage:
@@ -21590,6 +21596,9 @@ exec '%s' "$@"
                     if note:
                         r.write("later.md", "later\n")
                         r.git("add", "-N", "later.md")
+                    if "in case" in name:
+                        r.git("config", "core.ignoreCase", "true")
+                        r.git("mv", "else/a.md", "else/A.md")
                     got = gate(env, "--started", s)
                     each = {"stash": [c for c in got.get("remedy") or [] if " stash " in c], "commit": [c for c in got.get("remedy") or [] if " add -f " in c or " commit " in c]}
                     each["discard"] = [c for c in got.get("remedy") or [] if c not in each["stash"] + each["commit"]]
@@ -42645,22 +42654,48 @@ exit 3
             got = [sb.git(r.path, "read-tree", "-m", "-u", *way, check=False) for way in (("main", "next"), ("next", "main"))]
             check([x.returncode for x in got] == [0, 0] and stands_at(r, first[0]) == "one\n" and r.git("status", "--porcelain") == "", "own_staged_back: %s (%r)" % (then, [said(x) for x in got]))
         # own_staged_unlisted: in a clone that lacks the folders of the commit it goes to, git fetches them for the look, or the move is not made
-        for gone, at in ((False, "n/s.md"), (True, "n/s.md"), (False, "m/s.md"), (True, None)):
+        # so too for a change nobody staged, on a disk that folds case alone
+        for gone, at, folds in ((False, "n/s.md", None), (True, "n/s.md", None), (False, "m/s.md", None), (True, None, None), (False, "README.md", True), (True, "README.md", True), (True, "README.md", False)):
             r = world({"n": "file"})
-            there = os.path.join(base, "unlisted-%s-%s" % (gone, (at or "none").replace("/", "-")))
+            there = os.path.join(base, "unlisted-%s-%s-%s" % (gone, (at or "none").replace("/", "-"), folds))
             subprocess.run(["git", "--git-dir", r.bare, "config", "uploadpack.allowFilter", "true"], check=True)
             subprocess.run(["git", "--git-dir", r.bare, "update-ref", "refs/heads/old", "refs/heads/main~1"], check=True)
             subprocess.run(["git", "clone", "-q", "--filter=tree:0", "-b", "old", "file://" + r.bare, there], check=True, stderr=subprocess.DEVNULL)
             o = Repo(there)
             if at:
                 o.write(at, "mine\n")
-                o.git("add", at)
+                o.git(*(("add", at) if folds is None else ("config", "core.ignoreCase", str(folds).lower())))
             if gone:
                 o.git("remote", "set-url", "origin", os.path.join(base, "nowhere.git"))
             got = sb.git(there, "switch", "--no-track", "-c", "main", "refs/remotes/origin/main", check=False)
-            want = "where something is staged here, which git can remove without a word, cannot be read" if gone else "changes what lies at n, where something is staged or changed"
-            check((not at or stands_at(o, at) == "mine\n") and (got.returncode == 1 and want in said(got) if at == "n/s.md" else " is staged" not in said(got) and (got.returncode == 0 or gone)),
-                  "own_staged_unlisted: %r, %s (%d, %r)" % (gone, at, got.returncode, said(got)))
+            want = "where something is staged or changed here, which git can remove without a word, cannot be read" if gone else "changes what lies at n, where something is staged or changed"
+            check((not at or stands_at(o, at) == "mine\n") and (got.returncode == 1 and want in said(got) if at == "n/s.md" or gone and folds else " is staged" not in said(got) and (got.returncode == 0 or gone)),
+                  "own_staged_unlisted: %r, %s, %r (%d, %r)" % (gone, at, folds, got.returncode, said(got)))
+        # own_named_unlisted: and for a printed command too, each form of it, in one ask of origin's, which is not asked again where it does not answer
+        for how, command in (("switch", 'git -C "%s" switch main'), ("merge", 'git -C "%s" merge refs/remotes/origin/apart'), ("behind a switch", 'git -C "%s" switch main && git -C "%s" merge refs/remotes/origin/apart')):
+            for gone in (False, True):
+                r = world({"n": "file"}, name="own unlisted %s %s" % (how, gone))
+                there = r.path + " here"
+                r.write("else/c.md", "c\n")
+                r.commit_all("ours")
+                r.git("update-ref", "refs/heads/apart", r.git("commit-tree", "next^{tree}", "-p", "next", "-m", "theirs"))
+                r.git("push", "-q", "origin", "apart")
+                for name, value in (("config", ("uploadpack.allowFilter", "true")), ("update-ref", ("refs/heads/old", "refs/heads/main~1"))):
+                    subprocess.run(["git", "--git-dir", r.bare, name, *value], check=True)
+                subprocess.run(["git", "clone", "-q", "--filter=tree:0", "-b", "old", "file://" + r.bare, there], check=True, stderr=subprocess.DEVNULL)
+                o = Repo(there)
+                o.write("n/s.md", "mine\n")
+                o.git("add", "n/s.md")
+                if gone:
+                    o.git("remote", "set-url", "origin", os.path.join(base, "nowhere.git"))
+                asked, bring = [], sb.bring_folders
+                sb.bring_folders = lambda *a: asked.append(1) or bring(*a)
+                try:
+                    got = printed_by(o, (command + "\n" + command).replace("%s", o.path))
+                finally:
+                    sb.bring_folders = bring
+                want = [] if gone or how == "behind" else [fix("rom.own.staged", o, "n")]
+                check(got == want and len(asked) == 1, "own_named_unlisted: %s, %r (%r, %r)" % (how, gone, got, asked))
         # own_named_staged: a printed command gets the line with the stash, which brings all of it back; where git can make none, the one for a hand
         r = staged_world({"n": "file"}, "n/s.md", name="own staged")
         r.write("n/s.md", "mine, and changed since\n")
@@ -42696,6 +42731,23 @@ exit 3
         r.git("fetch", "-q", "origin")
         got.append(printed_by(r, 'git -C "%s" pull --rebase origin refs/heads/upstream' % r.path))
         check(got == [[], []], "own_named_gone: a line where a reset keeps it on the disk, or git refuses the rebase (%r)" % got)
+        # own_named_unstaged: behind a printed switch, git refuses a merge that makes a commit where anything is staged, and not for a change nobody
+        # staged, which gets its line where a file comes by that name in another case. A second name of the file stands for the disk that folds case
+        r = world({"N.md": "file"}, name="own unstaged")
+        r.write("n.md", "theirs\n")
+        r.commit_all("a file")
+        r.git("config", "core.ignoreCase", "true")
+        r.git("update-ref", "refs/heads/other", r.git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "ahead"))
+        r.write("n.md", "mine\n")
+        if not os.path.lexists(os.path.join(r.path, "N.md")):
+            os.link(os.path.join(r.path, "n.md"), os.path.join(r.path, "N.md"))
+            r.write(".git/info/exclude", "/N.md\n")
+        both = ('git -C "%s" switch other && git -C "%s" merge refs/heads/next', 'git -C "%s" switch other && git -C "%s" pull --rebase . next')
+        got = [printed_by(r, x.replace("%s", r.path)) for x in both]
+        r.write("else.md", "x\n")
+        r.git("add", "else.md")
+        got.append(printed_by(r, both[0].replace("%s", r.path)))
+        check(got == [[fix("rom.own.staged", r, "n.md")], [], []], "own_named_unstaged: (%r)" % got)
         # own_named_either: words between a switch and a merge can open another way out, which starts at HEAD: both starts count
         r = staged_world({"n": "file"}, "n/s.md", name="own either")
         r.git("update-ref", "HEAD", r.git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "ahead"))
@@ -42826,7 +42878,7 @@ exit 3
                 want = "whether origin/main puts a file where one stands that git does not track, which it writes over in a sparse checkout, cannot be read: " if gone else "origin/main puts a file where q stands"
                 check(stays and got.returncode == 1 and head(o) == was and want in said(got), "own_treeless_sparse: %r, %r (%d, %r)" % (mine, gone, got.returncode, said(got)))
             else:
-                check(stays and (got.returncode == 0) == (not gone) and not any(x in said(got) for x in ("in a sparse checkout", "is staged here")), "own_treeless_sparse: %r, %r (%d, %r)" % (mine, gone, got.returncode, said(got)))
+                check(stays and (got.returncode == 0) == (not gone) and not any(x in said(got) for x in ("in a sparse checkout", "is staged or changed here")), "own_treeless_sparse: %r, %r (%d, %r)" % (mine, gone, got.returncode, said(got)))
 
         # case_*: on a disk that takes two cases of a letter for one, what stands in a move's way counts under the name the disk
         # finds it by, and is named as it stands; a file git tracks under that name is in no way

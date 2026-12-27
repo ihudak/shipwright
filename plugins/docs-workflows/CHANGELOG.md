@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.74.7] — 2026-12-27
+
+**A run's switch or pull no longer takes a file you have changed in a clone made with `git clone --filter=tree:0`, which fetches the folders of a commit only when it needs them.** Update the five plugins together, `workflows-core` 1.196.3, `dev-workflows` 4.95.2, `docs-workflows` 1.74.7, `product-workflows` 3.132.6 and `security-workflows` 0.16.7, then restart Claude Code. The scripts were run, no session was.
+
+### Fixed
+
+- **On macOS and Windows, where git ignores case in names, a run says in such a clone that it cannot tell** whether the other branch has the file's name, or its folder's, in another case. Before, it went on. The run fetches the folders once and looks again, and where that fails it does not switch.
+
 ## [1.74.6] — 2026-12-27
 
 **On macOS and Windows, a file you have staged or changed is no longer lost to a run's switch or pull.** 1.74.3 promised that for a staged file, and there it did not hold: git ignores case in names on these systems, and then it takes the file where the other branch has a folder of that name, or has the file's name or its folder's in another case. Update the five plugins together, `workflows-core` 1.196.2, `dev-workflows` 4.95.1, `docs-workflows` 1.74.6, `product-workflows` 3.132.5 and `security-workflows` 0.16.6, then restart Claude Code. The scripts were run, no session was.

@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.196.3] — 2026-12-27
+
+**What 1.196.2 left open on macOS and Windows, where git ignores case in names: three rare cases round a file you have changed.** Update the five plugins together, `workflows-core` 1.196.3, `dev-workflows` 4.95.2, `docs-workflows` 1.74.7, `product-workflows` 3.132.6 and `security-workflows` 0.16.7, then restart Claude Code. The scripts were run, no session was.
+
+### Fixed
+
+- **A run's switch in your specs repository no longer takes a changed file in a clone made with `git clone --filter=tree:0`, which fetches the folders of a commit only when it needs them.** The run could not see there that the other branch has such a name in another case, and went on. Now git fetches the folders first, and where it cannot, the run stops and says so. A scan that brings a clone up to date does the same.
+- **A command printed for you gets its line in such a clone too**, for whatever git would take without a word, on Linux as well.
+- **A merge printed behind a switch gets its line for a file you have changed and not staged.** It had one for a staged file alone, for which git refuses that merge anyway.
+- A stop offers you the stash again beside a file you have only renamed in its case, where that file is not in the way.
+
 ## [1.196.2] — 2026-12-27
 
 **On macOS and Windows a run's switch in your specs repository no longer takes a file you have staged or changed.** 1.195.1 named the staged one and left it open. Update the five plugins together, `workflows-core` 1.196.2, `dev-workflows` 4.95.1, `docs-workflows` 1.74.6, `product-workflows` 3.132.5 and `security-workflows` 0.16.6, then restart Claude Code. The scripts were run, no session was.

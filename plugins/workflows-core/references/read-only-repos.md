@@ -100,13 +100,13 @@ chain then yields.
 
 - **Exit 0**, nothing printed: the look found nothing in the way, and the move is made. Nothing is asked.
 - **Exit 1**: the move is not made. For each place a line `Not moved: <why>` stands, and beneath it a command that brings what stands there to safety, so that nothing of it is lost and the move can be made: it moves it into a folder of its own, outside the repository, or puts what is staged into a stash. git can end that stash in an error where a staged file is gone from the disk; the stash holds it all the same, and `git stash list` shows it: where it shows none, nothing was stashed. Where no command can, as for what is staged in a sparse checkout, on a branch with no commit yet or beside a `git add -N`, the line stands alone and says to commit it or to move it out by hand. The run prints both as they stand, and then does what it does where git refuses that move.
-- **Exit 125**: git could not tell. In a clone made with `--filter=tree:0` that is so after each fetch, since it lacks the new commit's folders, and only where something here could be lost: a submodule with work in it, anything staged or, in a sparse checkout, any file git does not track. Bring those folders once, and ask again:
+- **Exit 125**: git could not tell. In a clone made with `--filter=tree:0` that is so after each fetch, since it lacks the new commit's folders, and only where something here could be lost: a submodule with work in it, anything staged, with `core.ignoreCase` on, as git sets it on macOS and Windows, any change to a file git tracks, or, in a sparse checkout, any file git does not track. Bring those folders once, and ask again:
 
   ```bash
   GIT_TERMINAL_PROMPT=0 GIT_ASKPASS= SSH_ASKPASS_REQUIRE=never python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bounded.py" 60 git -c safe.bareRepository=explicit -c credential.interactive=false -C '<repo_path>' diff-tree -r HEAD '<commit>' >/dev/null 2>&1
   ```
 
-  Where the second look ends in 125 too, the move is not made: `git could not tell whether this move would take away what a submodule here holds, what is staged or, in a sparse checkout, a file git does not track`.
+  Where the second look ends in 125 too, the move is not made: `git could not tell whether this move would take away what a submodule here holds, what is staged or changed or, in a sparse checkout, a file git does not track`.
 - **Any other exit, or exit 1 with no such line**: the look itself failed, and the move is not made, with the same words.
 
 **After a look that did not end in 0 no text tells the person to make that move by hand**: it would go through, and take what the look stopped for.

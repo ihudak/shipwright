@@ -962,10 +962,17 @@ def _move_from(root, args):
         return None
 
 
+class MayTake(NotRun):
+    """git-read's MayTake as a NotRun of this script's: what a commit holds cannot be read, and something stands here that a move to it
+    could take."""
+
+
 def _from_git_read(root, ask, *args):
-    """What <ask>, a function of git-read.py's, answers for <root>; NotRun, this script's own, where it cannot."""
+    """What <ask>, a function of git-read.py's, answers for <root>; NotRun, this script's own, where it cannot, MayTake for git-read's."""
     try:
         return ask(_inert(root), *args)
+    except git_read.MayTake as e:
+        raise MayTake(_read_reason(e)) from None
     except git_read.NotRun as e:
         raise NotRun(_read_reason(e)) from None
 
@@ -1037,12 +1044,18 @@ def taken_by(root, commit, how="switch", start=None):
     merge that is to be a fast-forward, "ff"; a pull that rebases, which git refuses with anything staged; or a reset --keep,
     which also takes a staged text the disk has no longer. <start> is the commit a switch made ahead of it ends at, where HEAD names
     another: all that <commit> holds otherwise than HEAD counts then, but in a merge of what <start> holds already, which brings
-    nothing."""
+    nothing. A merge that makes a commit git refuses where anything is staged, and not for a change nobody staged. MayTake where
+    this clone lacks the folders of <commit> and something here could be lost (bring_folders)."""
     merges = how in ("merge", "ff")
     if merges and start and is_ancestor(root, commit, start):
         return {}
     lost = _from_git_read(root, git_read.taken_by, commit, merges and start is None, None, True)  # plain: what a person is given
-    if how == "rebase" or how == "merge" and start and not is_ancestor(root, start, commit):
+    if how == "merge" and start and not is_ancestor(root, start, commit):
+        at = _from_git_read(root, git_read._staged, None)
+        refused = bool(at.new or at.changed)
+    else:
+        refused = how == "rebase"  # for a change nobody staged too
+    if refused:
         lost = {p: own for p, own in lost.items() if own.holds != git_read.STAGED}
     if how == "merge":
         lost = {**_from_git_read(root, git_read.put_back, commit, None, None, start), **lost}
@@ -1077,20 +1090,22 @@ BRING_CAP = 60  # seconds: _sides_brought's fetch, a move's own being next
 def _sides_brought(root, args, head, to, index, e):
     """_sides of <head> and <to>, whose reading <e> ended, as in a clone that lacks the folders of the commit `git <args>` goes to:
     None where no submodule here holds a thing, nor a file stands for one, nor a sparse checkout holds a file git does not track,
-    nor anything is staged, since the move fetches them itself, and else once git has fetched them. WouldTake where that fails too:
-    nothing says then that no file comes in that place."""
+    nor anything is staged, nor, with core.ignoreCase on, changed, since the move fetches them itself, and else once git has fetched
+    them. WouldTake where that fails too: nothing says then that no file comes in that place."""
     modules = [(p, _stands(root, p)) for p, (_, mode) in sorted(index.items()) if mode == "160000"]
     held = next(((p, holds) for p, holds in ((p, git_read.only_here(_inert(root), p) if isinstance(at, int) else INSTEAD) for p, at in modules if at)
                  if holds is not None), None)
     loose = held is None and _from_git_read(root, git_read.loose_in_sparse)
-    if held is None and not loose and git(root, "diff", "--cached", "--quiet", "HEAD", check=False).returncode == 0:
+    if held is None and not loose and git(root, "diff", "--cached", "--quiet", "HEAD", check=False).returncode == 0 and not (
+            _from_git_read(root, git_read._ignores_case, None)
+            and any(xy[1] not in " D" for xy in _from_git_read(root, git_read._changed_here, index, None).values())):
         return None
     try:
         _git_bounded(root, BRING_CAP, "diff-tree", "-r", *RAW, head, to or head, bring=True)
         return _sides(root, head, to or head)
     except NotRun:
         if held is None and not loose:
-            raise WouldTake("whether %s changes what lies where something is staged here, which git can remove without a word, cannot be read: %s" % (
+            raise WouldTake("whether %s changes what lies where something is staged or changed here, which git can remove without a word, cannot be read: %s" % (
                 _shown_end(args), " ".join(str(e).split()))) from None
         if held is None:
             raise WouldTake("whether %s puts a file where one stands that git does not track, which it writes over in a sparse checkout, cannot be read: %s" % (
@@ -1098,6 +1113,14 @@ def _sides_brought(root, args, head, to, index, e):
         raise WouldTake(("whether %s changes the submodule %s, in whose place a file or a link stands here" % (_shown_end(args), held[0])
                          if held[1] == INSTEAD else "whether %s has a file where %s, a submodule, stands, with %s" % (
                              _shown_end(args), held[0], HOLDS[held[1]])) + ", cannot be read: " + " ".join(str(e).split())) from None
+
+
+def bring_folders(root, commit, seconds):
+    """Has git fetch, in a clone that lacks them, the folders of <commit> that HEAD's does not hold too: whether it could, in <seconds>."""
+    try:
+        return _git_bounded(root, seconds, "diff-tree", "-r", *RAW, "HEAD", commit, bring=True).returncode == 0
+    except NotRun:
+        return False
 
 
 def _shown_end(args):
