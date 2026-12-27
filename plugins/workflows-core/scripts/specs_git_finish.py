@@ -48,6 +48,10 @@ WAITS = re.compile(r"\s*\(waiting since ([^()]*)\)")  # session-hygiene §1's ma
 KEYS = re.compile(r"(?<![A-Za-z0-9_-])[A-Z][A-Z0-9_]*(?:-[0-9]+)+(?![A-Za-z0-9_-])")  # addressing §1's grammar, in a text
 ASKS = re.compile(r"(?<![\w/.-])/(?:[a-z0-9-]+:)?([a-z][a-z0-9-]*)(?![\w-])")  # a command, as a text names one
 DONE = ("prd fully processed", "none")  # a Next step that asks for nothing
+ASKED = re.compile(ASKS.pattern + r"`?\s+`?(" + KEYS.pattern[len("(?<![A-Za-z0-9_-])"):] + r")((?:`?\s+`?--[a-z][a-z-]*)*)")  # and the unit and the flags behind it
+RAN = re.compile(r"^- \*\*Last completed:\*\* *(`?(/[^\n]*?) \u2014 command complete`? *\(([0-9-]+T[0-9:.]+(?:Z|[+-][0-9:]+))\))$", re.M)
+RUN_FLAGS = {"--skip-costs", "--skip-feedback", "--enforce-model", "--checks-first"}  # run-flags: how a run works, never what it makes
+MERGED = re.compile(r"Merge pull request #\d+ from [^/\s]+/(\S+)|Merge (?:remote-tracking )?branch '(?:origin/)?([^']+)'.*|Merged in (\S+) \(pull request #\d+\)")
 TASK = re.compile(r"\s*[-*+] \[([ xX])\] (.*)")  # a task as a person may have written or ticked one
 FIELDS = ("Last completed", "Artifact", "Next step", "Suggested session name", "Carry-forward decisions", "Read")  # a pointer's template lines
 BULLET = re.compile(r"\s*(?:[-*+\u2022\u2013]|[0-9]+[.)])\s+(?=\S)")
@@ -103,8 +107,8 @@ def look(host, tail, pointers, specs, command, started, data):
     folders whose follow-ups the run would write, run_folder, and all, true for every item and not only those that concern the run
     (_concerning). Returns print (the lines the environment check prints),
     report_only, items (the open items of the open pointers that concern this run: id, from -- the pointer's next step, or carried --,
-    text, waiting, since when, and branches: each branch of the specs repository that it names, "merged" or "not merged", where the
-    run's start is on record), more (how many others are open), read (what `resume` takes back as `read`), unreadable (the pointers that could not be read), followups (each folder's
+    text, waiting, since when, branches: each branch of the specs repository that it names, "merged" or "not merged", where the
+    run's start is on record, and done: what speaks for it that it is made since, _prove's), more (how many others are open), read (what `resume` takes back as `read`), unreadable (the pointers that could not be read), followups (each folder's
     file: whether it can be written, its open lines and its ticked ones), made (each part an earlier session of this run made,
     with its line), begun (those one began) and stop, as finish returns it."""
     _options(host, tail, command, started)
@@ -134,7 +138,9 @@ def look(host, tail, pointers, specs, command, started, data):
     if ctx["report_only"]:
         return out
     held = _held(ctx, tail, pointers, folder, level)
-    out["items"], out["more"] = _concerning(host, specs, (ctx["rec"] or {}).get("default_ref"), held["items"], data.get("key"), command, data.get("all"))
+    default = (ctx["rec"] or {}).get("default_ref")
+    _prove(host, specs, default, held)
+    out["items"], out["more"] = _concerning(host, specs, default, held["items"], data.get("key"), command, data.get("all"))
     out["read"], out["unreadable"] = held["read"], held["unreadable"]
     for f in dict.fromkeys([folder] * (folder is not None) + more):
         rel = os.path.relpath(os.path.join(f, tail.FOLLOW_UPS), os.path.realpath(specs))
@@ -142,7 +148,7 @@ def look(host, tail, pointers, specs, command, started, data):
         tasks = [(m.group(1) != " ", m.group(2)) for m in (TASK.fullmatch(row.rstrip()) for row in (text or "").split("\n")) if m]
         out["followups"].append({"folder": f, "writable": why is None and tail.writable(f),
                                  "open": [line for ticked, line in tasks if not ticked], "ticked": [line for ticked, line in tasks if ticked]})
-    return out
+    return dict({k: v for k, v in out.items() if k != "items"}, items=out["items"])  # last: a call that prints much is cut at its end
 
 
 SHOWN = 24000  # characters of items look shows at most, unless it is asked for all: a call that prints more is cut by the harness
@@ -151,8 +157,9 @@ SHOWN = 24000  # characters of items look shows at most, unless it is asked for 
 def _concerning(host, specs, default, items, key, command, every):
     """(the items of <items> that a run of <command> on <key> has to judge, as look shows them, how many others there are). A folder's
     pointers can carry hundreds, of every Epic and lane, and what the run does not name is carried anyway. It judges an earlier *next
-    step*; an item that names <key>; one that names <command> and no key; and one whose branches in the specs repository have all
-    landed. With <every>, all of them. The branches of an item it judges are each tested in full, those of another only by git's own
+    step*; an item that names <key>; one that names <command> and no key; one whose branches in the specs repository have all
+    landed; and one that names branches, each of them merged, and no command (_prove). What it judges for its own sake stands first, and
+    the two last have a room of their own. With <every>, all of them. The branches of an item it judges are each tested in full, those of another only by git's own
     list of what the default branch holds, which one call gives."""
     landed = [None] * len(items)
     texts = [item["text"] for item in items]
@@ -169,19 +176,94 @@ def _concerning(host, specs, default, items, key, command, every):
             landed = [next(full) if yes else None for yes in mine]
         except host.not_run:
             pass  # the run makes the check by hand
-    out = []
+    out, others = [], []
     for item, yes, whole, fast in zip(items, mine, landed, quick):
-        if yes or fast and all(fast.values()):
+        if yes or fast and all(fast.values()) or item["merges"]:
             named = whole if whole is not None else fast if not yes else None
-            out.append(dict({k: item[k] for k in ("id", "from", "text", "waiting")}, **(
-                {"branches": {name: "merged" if ok else "not merged" for name, ok in named.items()}} if named else {})))
-    room, shown = SHOWN, []
-    for item in out:
-        room -= len(item["text"]) + 100  # what stands beside a text in the JSON
-        if room < 0 and not every:
-            break
-        shown.append(item)
+            shown = dict({k: item[k] for k in ("id", "from", "text", "waiting")}, **(
+                {"branches": {name: "merged" if ok else "not merged" for name, ok in named.items()}} if named else {}))
+            (out if yes else others).append(dict(shown, done=item["done"]) if item["done"] else shown)
+    shown = []
+    for some, room in ((out, SHOWN), (others, SHOWN // 4)):  # another unit's leave the run's own their place
+        for item in some:
+            room -= len(json.dumps(item, indent=2, ensure_ascii=False)) + 6 * len(item)  # set in deeper, as it is printed
+            if room < 0 and not every:
+                break
+            shown.append(item)
     return shown, len(items) - len(shown)
+
+
+def _prove(host, specs, default, held):
+    """Marks each of <held>'s items with done, what speaks for it that what it asks for is made, each a line for the run to compare
+    with the text, and with merges, whether it names branches of the specs repository, each of them merged, and no command. For a command
+    of the family with the unit behind it that is the *Last completed* line, as it stands, of each run of that command on that unit, with
+    the same flags but those that say how a run works (RUN_FLAGS), later than the item waits: one that says `command complete` and
+    nothing else, with a time that has an offset, since any other reading can take a run for later or for whole. Of runs whose line
+    reads the same but for the time the last is given, and five of them at most, the latest.
+    For a branch with no ref here it is a merge that the default branch names, later than the item was written down: in the first of the
+    pointers that carried it on, in the same words on a line of its own, each to one that read it (_written), and later than any pointer that names that branch as the
+    place of its artifact, since a name, and an item, can come again. A branch's name comes from those merges and is looked for in the text, never read out of it; one that has a ref
+    is landed_in's to tell. Whether the text asks for more, another unit, a repository, a correction in words, no program tells."""
+    ran, family, same, chain, raised = [], _family(host), {}, {}, {}  # same: a line as it reads, and what it says; most stand in many pointers
+    for name, text in held.pop("texts").items():
+        lines = [line for line in text.split("\n") if line]
+        same.update((line, _same(_plain(line))) for line in lines if line not in same)
+        reads = re.findall(r"^- \*\*Read:\*\* (.*)$", text, re.M)
+        ended = _moment(_ended(text))
+        says = {same[line] for line in lines} | {_same(_plain(x)) for x in re.findall(r"^- \*\*Next step:\*\*(.*)$", text, re.M)}
+        chain[name] = (ended, says, [x.split(" ")[0] for x in reads[0].split(", ")] if len(reads) == 1 else [])
+        for branch in host.branches_named(" ".join(re.findall(r"^- \*\*Artifact:\*\*(.*)$", text, re.M))) if ended != NEVER else ():
+            raised[branch] = max(ended, raised.get(branch, ended))
+        for said, args, when in RAN.findall(text):
+            m = ASKED.match(args)
+            if m and _moment(when) != NEVER:
+                ran.append(((m.group(1), m.group(2), frozenset(re.findall(r"--[a-z-]+", args)) - RUN_FLAGS), _moment(when), said))
+    ran.sort(key=lambda run: run[1])
+    written = [_written(chain, item["id"].rpartition("#")[0] + ".md", _same(item["text"])) for item in held["items"]]
+    merged = _merges(host, specs, default, min(written, default=NEVER))
+    for item, start in zip(held["items"], written):
+        done = []
+        for m in ASKED.finditer(item["text"]):
+            if m.group(1) in family:
+                asked = (m.group(1), m.group(2), frozenset(re.findall(r"--[a-z-]+", m.group(3))) - RUN_FLAGS)
+                later = [said for run, when, said in ran if run == asked and when > _moment(item["waiting"])]
+                words = [said.rpartition(" (")[0] for said in later]
+                done += [said for n, said in enumerate(later) if words[n] not in words[n + 1:]]
+        named = host.branches_named(item["text"])
+        gone = [b for b in sorted(named) if b in merged and merged[b] > max(start, raised.get(b, start))]
+        item["done"] = list(dict.fromkeys(done))[-5:] + ["%s was merged on %s" % (b, merged[b].date().isoformat()) for b in gone]
+        item["merges"] = bool(gone) and len(gone) == len(named) and not any(m.group(1) in family for m in ASKS.finditer(item["text"]))
+
+
+def _written(chain, name, line):
+    """When <line> was written down: the earliest time among the pointer <name> and those it came through, each of which holds it and was read by
+    one after it; <chain> holds {name: (its time, what its lines say, the pointers it read)}."""
+    seen, ahead = set(), [name]
+    while ahead:
+        at = ahead.pop()
+        if at in chain and at not in seen and (at == name or line in chain[at][1]):
+            seen.add(at)
+            ahead += chain[at][2]
+    return min((chain[at][0] for at in seen), default=NEVER)
+
+
+def _merges(host, specs, default, since):
+    """{branch: when it was last merged} of the branches that merge commits on the default branch name in their first line, as GitHub, GitLab,
+    Bitbucket and git word it, those alone that have no ref in this clone, since <since>, before which nothing here waits."""
+    if not default or since == NEVER:
+        return {}
+    try:
+        here = host.refs_here(specs)
+        rows = host.merge_subjects(specs, default, since)
+    except host.not_run:
+        return {}
+    out = {}
+    for when, subject in rows:
+        m = MERGED.fullmatch(subject)
+        name = m and next(filter(None, m.groups()))
+        if name and name not in here:
+            out[name] = max(_moment(when), out.get(name, _moment(when)))
+    return out
 
 
 def finish(host, tail, pointers, specs, command, started, data):
@@ -519,8 +601,8 @@ def _held(ctx, tail, pointers, folder, level, read=None):
     open, or, where <read> is given, those that it names, open still or not: read, the entries of a new pointer's *Read* line;
     items, each {id, from, text, waiting, asks}: from "next step" or "carried", waiting the datetime the item has waited since, as
     its pointer writes it, the latest where it holds several, marks how many it holds, asks whether it names a command of the family;
-    unreadable, the files that could not be read; and legacy, the entry of the one an earlier release writes, or None."""
-    out = {"read": [], "items": [], "unreadable": [], "legacy": None}
+    unreadable, the files that could not be read; texts, {name: text} of every pointer there, open or not; and legacy, the entry of the one an earlier release writes, or None."""
+    out = {"read": [], "items": [], "unreadable": [], "legacy": None, "texts": {}}
     prd = tail.prd_dir(ctx["specs"], folder, level)
     if prd is None or not os.path.isdir(prd):
         return out
@@ -532,6 +614,7 @@ def _held(ctx, tail, pointers, folder, level, read=None):
             files[name] = "" if why is not None or text is None else text  # an unreadable one lists nothing and stays
     legacy = tail._read(ctx, base + "/resume.md")[0]
     got, family = pointers.classify(files, legacy, None), _family(ctx["host"])
+    out["texts"] = {name: text.replace("\r\n", "\n") for name, text in [*files.items(), ("resume.md", legacy)] if text}
     out["unreadable"] = ["%s/%s/%s" % (base, tail.RESUME_DIR, name) for name in got["unreadable"]]
     old = "resume.md (%s)" % (_ended(legacy.replace("\r\n", "\n")) or "no datetime") if legacy is not None else None
     out["legacy"] = old
@@ -554,7 +637,7 @@ def _plain(text):
     """An item as one line of text that can be written: its list mark, line breaks, control characters and bytes that are no
     UTF-8 gone."""
     text = text.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
-    return re.sub(r"^(?:[-*+\u2022\u2013]|[0-9]+[.)])\s+", "", " ".join("".join(c if c >= " " else " " for c in text).split()))
+    return re.sub(r"^(?:[-*+\u2022\u2013]|[0-9]+[.)])\s+", "", " ".join(re.sub("[\x00-\x1f]", " ", text).split()))
 
 
 def _ended(text):
@@ -563,13 +646,16 @@ def _ended(text):
     return found[0] if len(found) == 1 else None
 
 
+NEVER = datetime.datetime.max.replace(tzinfo=datetime.timezone.utc)  # a time no program can read: nothing is later
+
+
 def _moment(stamp):
     """A waiting datetime to compare by, as session-hygiene §1 reads one: without an offset in UTC, without a time the end of its day."""
     text = (stamp or "").strip()
     try:
         when = datetime.datetime.fromisoformat(text + "T23:59:59" if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text) else text.replace("Z", "+00:00"))
     except ValueError:
-        return datetime.datetime.max.replace(tzinfo=datetime.timezone.utc)
+        return NEVER
     return when if when.tzinfo else when.replace(tzinfo=datetime.timezone.utc)
 
 
@@ -622,19 +708,22 @@ def _pointer(host, tail, pointers, specs, command, given, common):
     """(the new pointer's lines, {unreadable: the pointers left as they are because they could not be read, error: None}): session-hygiene §1's template, its
     items the run's own first, then each item of the pointers in `read` that the run did not name as settled, whether or not
     another session has closed one meanwhile; of a *Next step* none that this run's says in the same words. Equal items stand
-    once, with the earliest time; one that asks for a command keeps since when it waits."""
+    once; one that asks for a command keeps since when it waits: the latest time the copies bring with them, a marker's or a *Next step*'s,
+    since what is asked for again waits since then, and the earliest pointer's where none does."""
     own = _own(host, tail, pointers, specs, command, given, common)
     ahead, carried = _same(own["next"]), {}
     for text in own["carry"]:
-        carried.setdefault(_same(text), [text, None])
+        carried.setdefault(_same(text), [text, None, False])
     for item in own["held"]["items"]:
         same = _same(item["text"])
         if item["id"] in own["settled"] or item["from"] == "next step" and same == ahead:
             continue
-        mine = carried.setdefault(same, [WAITS.sub("", item["text"]) if item["marks"] < 2 else item["text"], None])
-        if item["marks"] < 2 and item["asks"] and item["waiting"] and (mine[1] is None or _moment(item["waiting"]) < _moment(mine[1])):
-            mine[1] = item["waiting"]
-    items = [text + (" (waiting since %s)" % since if since else "") for text, since in carried.values()]
+        mine = carried.setdefault(same, [WAITS.sub("", item["text"]) if item["marks"] < 2 else item["text"], None, False])
+        if item["marks"] < 2 and item["asks"] and item["waiting"]:
+            asked = item["marks"] == 1 or item["from"] == "next step"  # by a time of its own; a copy without one is an older release's
+            if mine[1] is None or asked > mine[2] or asked == mine[2] and (_moment(item["waiting"]) > _moment(mine[1])) == asked:
+                mine[1:] = [item["waiting"], asked]
+    items = [text + (" (waiting since %s)" % since if since else "") for text, since, _ in carried.values()]
     prd = tail.prd_dir(specs, own["folder"], own["level"]) if specs else None
     key = common["key"]
     prd_key = tail._prd_key(host, prd, key, own["level"]) if prd else None

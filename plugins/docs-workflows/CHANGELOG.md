@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.74.5] — 2026-12-27
+
+No command of this plugin does anything differently. Update `workflows-core` 1.196.0, `dev-workflows` 4.94.3, `docs-workflows` 1.74.5 and `product-workflows` 3.132.3 together, then restart Claude Code. The scripts were run, no session was.
+
+### Changed
+
+- The help page on resume pointers says which waiting time an item keeps where several pointers carry it.
+
 ## [1.74.4] — 2026-12-27
 
 No command of this plugin does anything differently. Update the five plugins together, `workflows-core` 1.195.1, `dev-workflows` 4.94.1, `docs-workflows` 1.74.4, `product-workflows` 3.132.1 and `security-workflows` 0.16.5, then restart Claude Code. The scripts were run, no session was.

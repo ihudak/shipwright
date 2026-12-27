@@ -60,7 +60,7 @@ printed suggestion.
 
 **Not written on a run that carries `specs_git: misrooted`** (`specs-repo-git.md` §3.1): where `$SPECS_PATH` is misplaced, the pointer would land where the next run, with the variable corrected, never looks; where this reference's §6 *Stop* or §7's `env-check` set the flag, the run is no longer in the environment it recorded or started in, and writes nothing more.
 
-**In a script.** A request `args: "session-hygiene resume-pointer"` that writes the pointer runs the `run-end` skill. `scripts/specs-git.py tail look` finds the open pointers and lists the items that concern the run: an earlier *Next step*, an item that names the run's key, one that names its command and no key, and one whose branches in the specs repository have all landed; it counts the others. The run says which of those it was shown are settled; `tail finish` writes the pointer, every other open item in it, seen or not, and keeps the run folder's effect (*Guarded*). It takes each line of the pointer through the redaction by itself, so that nothing an address takes with it is another item. What stands here is the rule it follows, and what a run does by hand where the script cannot start. Where the pointer's name already stands, it waits for the next second and takes that one's name, twice at most, before it prints the line for it. Of a pointer that it cannot read it prints `resume pointer left as it is, unreadable: <file>`.
+**In a script.** A request `args: "session-hygiene resume-pointer"` that writes the pointer runs the `run-end` skill. `scripts/specs-git.py tail look` finds the open pointers and lists the items that concern the run: an earlier *Next step*, an item that names the run's key, one that names its command and no key, and and one that waits for branches in the specs repository that have all landed; it counts the others. Beside an item it lays what speaks for it that it is done, by the two checks below that read the folder's own pointers and the default branch's merges. The run says which of those it was shown are settled; `tail finish` writes the pointer, every other open item in it, seen or not, and keeps the run folder's effect (*Guarded*). It takes each line of the pointer through the redaction by itself, so that nothing an address takes with it is another item. What stands here is the rule it follows, and what a run does by hand where the script cannot start. Where the pointer's name already stands, it waits for the next second and takes that one's name, twice at most, before it prints the line for it. Of a pointer that it cannot read it prints `resume pointer left as it is, unreadable: <file>`.
 
 **Guarded, on a run that keeps a run folder.** Where the calling run carries `run_folder: <path>` and has finished — the tail before `close-run`, never a stop's — writing the pointer is effect `tail-resume-pointer` (`Skill(skill: "workflows-core:reference", args: "run-folder run-effect")`). `done` — skip it. `none` — `effect <folder> tail-resume-pointer start`, write it as this section says, `effect <folder> tail-resume-pointer done`. `started` — an earlier session began it and never recorded its end: write it again, as this section says — the earlier attempt's pointer, where that session got as far as writing one, stands in the folder under its own name, and this write reads it and carries it like any other open pointer (*Read the folder's open pointers first*), so its items stand in the new pointer once — then `done`. Without a run folder, and on a stop that writes one, it is written as this section says, unguarded.
 
@@ -158,9 +158,9 @@ name — goes into the new *Carry-forward decisions* line, one line each, unless
 this section's checks, an item's **old pointer** is the pointer the run read it from: each copy of
 an item is held to the checks with its own old pointer's datetimes, and the unsettled copies of one
 item — the same line in two or more open pointers, its `(waiting since <ISO datetime>)` marker
-aside, an item of a *Next step* comparing as its command text — are carried as one line, keeping
-the **earliest** of their waiting datetimes, so carrying from several pointers never makes an item
-look newer than it is. A pointer the steps opened and found unreadable lists nothing, whatever its *Read* line names, so it
+aside, an item of a *Next step* comparing as its command text — are carried as one line, keeping the **latest** of the waiting datetimes they bring with them — a marker's, or, for an item of a *Next step*, its pointer's — since what is
+asked for again waits since then, and no run from before that settles it. A carried copy with no marker, an earlier release's, counts only
+where no copy brings one, and then the earliest. A pointer the steps opened and found unreadable lists nothing, whatever its *Read* line names, so it
 supersedes nothing; it contributes nothing, is kept, is left out of the new pointer's *Read* line,
 and is named in the run's final report.
 <!-- /part -->
@@ -185,7 +185,12 @@ and is carried:
   that keeps its run state in a file, as that file records. In a code repository, the branch's
   tip is an ancestor of the default branch's tip in the refs the run holds, or
   `workflows-core:implementation-format` §5's merged test, where the run applied it to that
-  branch, shows it merged;
+  branch, shows it merged. **A branch of the specs repository that has no ref left here**, neither its own nor
+  `origin/`'s, is merged where a merge commit that `<default-ref>` itself took names it whole in its first line, later than the item
+  was written down — the *Last completed* datetime of the first pointer that held it in the same words, from the old pointer back over the
+  ones each names in its *Read* line, as long as each holds it:
+  `git -C "$SPECS_PATH" log --first-parent --merges --since='<that datetime>' --format='%cI %s' <default-ref>` prints both. A name can be used again, so an earlier merge shows nothing, nor does one from before a pointer of this folder whose *Artifact* line
+  names that branch;
 - **an item that asks for a push** — its `origin/<branch>` ref holds the local branch's tip;
 - **an item that asks for a follow-up to be done** — its line is ticked in its `follow-ups.md`;
 - **an item that asks for a command to run** — a record that command writes as the item asks it to
@@ -193,7 +198,10 @@ and is carried:
   one — is later than the item's **waiting datetime**, the datetime it waits from: the one its line
   ends with as `(waiting since <ISO datetime>)`, or, for an item of the old pointer's *Next step* or
   one whose line ends with none — one a pointer an earlier release wrote, say — the old pointer's
-  *Last completed* datetime. Where this check cannot tell who wrote what it reads, or when, it settles nothing: the
+  *Last completed* datetime. **A pointer in this folder is such a record too**, of any command: its *Last completed* line names the
+  command, the unit behind it and the same flags, those of `workflows-core:run-flags` aside, ends `command complete` with nothing between that and
+  the datetime, and that datetime has a time and an offset and is later than the waiting datetime. It shows that this was run and no more: a
+  repository, another unit, a correction or a defect in words that the item names and the line does not is not shown. Where this check cannot tell who wrote what it reads, or when, it settles nothing: the
   item is carried, never dropped. In the folder the item names, that record is an
   `implementation.md` block whose heading names the command the item asks for, a `_conformance.md` entry or a `_security.md` block whose `kind` and
   role are the item's and whose `repo` is the item's where it names one. For
@@ -277,7 +285,7 @@ and its repository, so a later run can make the merged check, and an item that a
 be removed, written or committed names the repository it lies in and the path from that
 repository's root, so a later run can make the absence or presence check. An item that asks for a
 command to run is carried with its line ending `(waiting since <ISO datetime>)`, its waiting
-datetime copied as the old pointer writes it — the earliest copy's, where several pointers carry the item — and this holds whatever else the item waits on, a pull request's merge included: such an item carries the marker too, and its waiting datetime is the one it was first carried with. Every run that carries the item keeps that
+datetime copied as the old pointer writes it — where several pointers carry the item, the one that joining its copies keeps (above) — and this holds whatever else the item waits on, a pull request's merge included: such an item carries the marker too, and its waiting datetime is the one it was first carried with. Every run that carries the item keeps that
 datetime, never replacing it with the run's own *Last completed* datetime: so a record that reaches
 the checkout only after a later run wrote its pointer — pushed from another clone while a run that
 carried the item was under way, held on another session branch until its pull request merged, or
@@ -292,19 +300,13 @@ another. A run that leaves one names it in its final report and its feedback ins
 These stay longer than they need:
 a code repository's branch merged by a squash or a rebase, until a run applies
 `workflows-core:implementation-format` §5's merged test to it — a run of the Epic the branch
-belongs to, or `/dev-workflows:conformance <PRD>`; an item a run on one branch settled itself,
-leaving no record a check here reads — a *Next step* `/product-workflows:create-ard <KEY>` the
-`/create-ard` run that wrote the next pointer settled, say — while a pointer written on a parallel
-branch, whose run never read that run's pointer, still carries it: once both branches merge, that
-pointer is open and the item is carried again, until a run of that command writing a pointer in
-this folder settles it itself; a branch or a path in a repository the run
+belongs to, or `/dev-workflows:conformance <PRD>`; an item a run on one branch settled itself by something else than the command it ran, a question it answered, say, leaving no record a check here
+reads, while a pointer written on a parallel branch, whose run never read that run's pointer, still carries it; a branch or a path in a repository the run
 holds no ref for, or only refs older than the merge, the removal or the write — a code repository
 the run did not open or did not fetch, or a branch never fetched here — until a run holding
-current refs settles it; a specs-repository
-branch with neither its local nor its `origin/` ref left — deleted and pruned before any run that
-wrote a pointer here saw it merged — which, without a fetch, cannot be told from a branch never
-fetched here, so it stays carried; an item asking for `/security-workflows:scan` whose run changed
-nothing in the register, and so wrote no run record, or whose scan a run of another mode recorded —
+current refs settles it; a specs-repository branch with neither its local nor its `origin/` ref left, that a squash or a rebase merged, or whose merge commit does not name
+it — deleted and pruned before any run that wrote a pointer here saw it merged — which, without a fetch, cannot be told from a branch never
+fetched here, so it stays carried; an item asking for `/security-workflows:scan` whose run wrote no pointer in this folder, and changed nothing in the register, and so wrote no run record, or whose scan a run of another mode recorded —
 an `--import` of its report, say — until a run of the item's own mode and role records and so settles it, for
 good where none can, as no change scan records once `unit-branch` reads its Epic's branch merged
 with no work after it; an item only a block of `_security.md`, or of `implementation.md` with no instant, of its waiting
@@ -321,10 +323,7 @@ records this check reads — one whose only record is its deliverable, a whole f
 most name no date of their own, and other commands commit into several — or asking for one in a
 mode those records do not tell — `/product-workflows:prd-ground`'s `--rebaseline`, or a run of it
 that grounds design while `design-grounding.md`'s `## Frame sets covered` records a set
-`skipped: --no-design` — until a run of that command writing a pointer in this folder settles it
-itself, so one whose command ran on another clone without this folder's pointers in front of it
-stays until then, and
-for good where that command writes another folder's pointer or none:
+`skipped: --no-design` — until a pointer of a run of that command, on another clone too, stands in this folder with those flags, and for good where that command writes another folder's pointer or none:
 `/product-workflows:brd-proposal` in a slice's pointer and `/product-workflows:prd-proposal` in its
 root's or a sibling's, whose `priced-against` record names each input's content and no time, and
 `/workflows-core:frames`, which writes none; an item asking for `/security-workflows:scan` on a repository path with no

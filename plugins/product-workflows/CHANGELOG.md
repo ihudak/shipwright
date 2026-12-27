@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.132.3] — 2026-12-27
+
+No command of this plugin does anything differently. Update `workflows-core` 1.196.0, `dev-workflows` 4.94.3, `docs-workflows` 1.74.5 and `product-workflows` 3.132.3 together, then restart Claude Code. The scripts were run, no session was.
+
+### Changed
+
+- The help page on resume pointers says what now shows that an open item is done: `workflows-core`'s changelog says what is new.
+
 ## [3.132.2] — 2026-12-27
 
 **`/update-spec` asks before it goes against what you decided in an earlier run, and tells a design when you decline what it proposed.** Update `workflows-core` 1.195.2, `dev-workflows` 4.94.2 and `product-workflows` 3.132.2 together, then restart Claude Code. The texts were read, no session was run.

@@ -65,7 +65,12 @@ and is carried:
   that keeps its run state in a file, as that file records. In a code repository, the branch's
   tip is an ancestor of the default branch's tip in the refs the run holds, or
   `workflows-core:implementation-format` §5's merged test, where the run applied it to that
-  branch, shows it merged;
+  branch, shows it merged. **A branch of the specs repository that has no ref left here**, neither its own nor
+  `origin/`'s, is merged where a merge commit that `<default-ref>` itself took names it whole in its first line, later than the item
+  was written down — the *Last completed* datetime of the first pointer that held it in the same words, from the old pointer back over the
+  ones each names in its *Read* line, as long as each holds it:
+  `git -C "$SPECS_PATH" log --first-parent --merges --since='<that datetime>' --format='%cI %s' <default-ref>` prints both. A name can be used again, so an earlier merge shows nothing, nor does one from before a pointer of this folder whose *Artifact* line
+  names that branch;
 - **an item that asks for a push** — its `origin/<branch>` ref holds the local branch's tip;
 - **an item that asks for a follow-up to be done** — its line is ticked in its `follow-ups.md`;
 - **an item that asks for a command to run** — a record that command writes as the item asks it to
@@ -73,7 +78,10 @@ and is carried:
   one — is later than the item's **waiting datetime**, the datetime it waits from: the one its line
   ends with as `(waiting since <ISO datetime>)`, or, for an item of the old pointer's *Next step* or
   one whose line ends with none — one a pointer an earlier release wrote, say — the old pointer's
-  *Last completed* datetime. Where this check cannot tell who wrote what it reads, or when, it settles nothing: the
+  *Last completed* datetime. **A pointer in this folder is such a record too**, of any command: its *Last completed* line names the
+  command, the unit behind it and the same flags, those of `workflows-core:run-flags` aside, ends `command complete` with nothing between that and
+  the datetime, and that datetime has a time and an offset and is later than the waiting datetime. It shows that this was run and no more: a
+  repository, another unit, a correction or a defect in words that the item names and the line does not is not shown. Where this check cannot tell who wrote what it reads, or when, it settles nothing: the
   item is carried, never dropped. In the folder the item names, that record is an
   `implementation.md` block whose heading names the command the item asks for, a `_conformance.md` entry or a `_security.md` block whose `kind` and
   role are the item's and whose `repo` is the item's where it names one. For
@@ -157,7 +165,7 @@ and its repository, so a later run can make the merged check, and an item that a
 be removed, written or committed names the repository it lies in and the path from that
 repository's root, so a later run can make the absence or presence check. An item that asks for a
 command to run is carried with its line ending `(waiting since <ISO datetime>)`, its waiting
-datetime copied as the old pointer writes it — the earliest copy's, where several pointers carry the item — and this holds whatever else the item waits on, a pull request's merge included: such an item carries the marker too, and its waiting datetime is the one it was first carried with. Every run that carries the item keeps that
+datetime copied as the old pointer writes it — where several pointers carry the item, the one that joining its copies keeps (above) — and this holds whatever else the item waits on, a pull request's merge included: such an item carries the marker too, and its waiting datetime is the one it was first carried with. Every run that carries the item keeps that
 datetime, never replacing it with the run's own *Last completed* datetime: so a record that reaches
 the checkout only after a later run wrote its pointer — pushed from another clone while a run that
 carried the item was under way, held on another session branch until its pull request merged, or

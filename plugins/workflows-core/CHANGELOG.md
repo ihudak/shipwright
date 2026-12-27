@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.196.0] — 2026-12-27
+
+**What earlier runs left open is held against what has been done since.** Every resume pointer carries that list on, and in a folder with many Epics hardly an item was ever settled: a branch that is deleted after its merge could no longer be checked, and nobody looked whether the command an item asks for had been run. Update `workflows-core` 1.196.0, `dev-workflows` 4.94.3, `docs-workflows` 1.74.5 and `product-workflows` 3.132.3 together, then restart Claude Code. The scripts were run, no session was.
+
+### Changed
+
+- **At its end a run sees beside each item it judges what speaks for it that it is done**: the *Last completed* line of later runs of that command on that unit, as they stand, five at most, or the merge of a branch that is gone. The run still decides, since a script cannot tell whether the text asks for more than that.
+- **An item that names branches and no command is shown to the next run of any unit** once all of them are merged, also where they have been deleted. The run's own items come first.
+- **What is asked for again waits since the later time.** Where two sessions carried the same request, the earlier one counted, and a run from in between could settle the new request.
+- An old list comes down as its units are worked on again. What is left of a unit nobody comes back to stays.
+
+### Fixed
+
+- An item that writes a branch as `origin/<branch>` is held against that branch too.
+- What a run is shown of an old list stays within 24,000 characters, as it was meant to.
+
 ## [1.195.2] — 2026-12-27
 
 **No option is recommended any more that would undo what you decided yourself in an earlier run.** Update `workflows-core` 1.195.2, `dev-workflows` 4.94.2 and `product-workflows` 3.132.2 together, then restart Claude Code. The texts were read, no session was run.

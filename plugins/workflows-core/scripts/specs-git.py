@@ -405,6 +405,29 @@ def folder_of(specs, key):
     return (got["path"], placed) if placed else (None, None)
 
 
+def names_branch(text, name):
+    """Whether the branch <name> stands in <text> whole, origin/ ahead of it or not."""
+    return name in text and re.search(r"(?<![\w./-])(?:origin/)?%s(?![\w/-]|\.\w)" % re.escape(name), text) is not None
+
+
+def branches_named(text):
+    """What <text> writes in the form of a branch of the specs repository (phase-handoff §2.2), origin/ ahead of it or not: a path in that
+    form too, so a word here says only that something may be a branch."""
+    return {m.rstrip(".") for m in re.findall(r"(?<![\w./-])(?:origin/)?((?:%s)/[A-Za-z0-9][\w.-]*)" % "|".join(PREFIXES), text)}
+
+
+def refs_here(root):
+    """The names of the branches this clone holds a ref of, its own or origin's."""
+    refs = sb.text(sb.git(root, "for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes/origin")).splitlines()
+    return {ref[len(lead):] for ref in refs for lead in ("refs/heads/", "refs/remotes/origin/") if ref.startswith(lead)}
+
+
+def merge_subjects(root, default_ref, since):
+    """[(its time, its first line)] of the merge commits <default_ref> itself took since <since>, a datetime, one its branches made aside."""
+    said = sb.text(sb.git(root, "log", "--first-parent", "--merges", "--since=" + since.isoformat(), "--format=%cI %s", _commit(root, default_ref), "--"))
+    return [(when, subject) for when, _, subject in (line.partition(" ") for line in said.splitlines())]
+
+
 def landed_in(root, default_ref, texts, quick=False):
     """For each of <texts>, {branch: whether its work is on <default_ref>} of the branches of the repository at <root> that it names,
     by branch-merged (specs-repo-git §3.5), or, where <quick>, by its first test alone, one call for all, which can miss a squash. A
@@ -423,7 +446,7 @@ def landed_in(root, default_ref, texts, quick=False):
     for text in texts:
         named = {}
         for name, ref in refs.items():
-            if name not in text or not re.search(r"(?<![\w./-])%s(?![\w/-]|\.\w)" % re.escape(name), text):
+            if not names_branch(text, name):
                 continue
             if name not in known:
                 try:
@@ -7631,7 +7654,7 @@ def _tail_host():
     values env.changed names, as end builds them; today (_today); stamp, UTC now as the state module's STAMP writes it;
     here (HERE); not_run (NotRun); key_re (KEY_RE); git_config (_git_config); folder_kinds, addressing §2's three
     folder kind prefixes (FOLDER_KINDS); and session_cost, session-cost.py loaded as a module (_load_module), whose
-    envelope markers, timestamp parser and command-namespace manifest loader the tail module reads; landed_in, which tail look asks; folder_of, which tail finish asks; and forget
+    envelope markers, timestamp parser and command-namespace manifest loader the tail module reads; landed_in, names_branch, branches_named, refs_here and merge_subjects, which tail look asks; folder_of, which tail finish asks; and forget
     (session-branch.py's), which the tail calls after a write into the specs repository."""
     state, lines = _flow()
     return types.SimpleNamespace(state=state, lines=lines, env_line=env_line, gate=gate, carrier=_carrier,
@@ -7639,6 +7662,7 @@ def _tail_host():
                                  today=_today, stamp=lambda: time.strftime(state.STAMP, time.gmtime()), here=HERE,
                                  not_run=NotRun, key_re=KEY_RE, git_config=_git_config, forget=sb.forget,
                                  folder_kinds=tuple(FOLDER_KINDS.values()), landed_in=landed_in, folder_of=folder_of,
+                                 names_branch=names_branch, branches_named=branches_named, refs_here=refs_here, merge_subjects=merge_subjects,
                                  session_cost=lambda: _load_module("session-cost"))
 
 

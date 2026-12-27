@@ -11667,8 +11667,8 @@
     "id": "rr_ways_commit",
     "group": "rom_repair",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    adds = [f for f in files if f not in taken | dropped | out]",
-    "new": "    adds = [f for f in files if f not in dropped | out]",
+    "old": "    fix.append(_cmd(ctx, \"rom.stop.cprime.commit\", {\"<file>\": [f for f in files if f not in taken]}))",
+    "new": "    fix.append(_cmd(ctx, \"rom.stop.cprime.commit\", {\"<file>\": files}))",
     "fails": "rr_ways: staged, commit"
   },
   {
@@ -11803,9 +11803,9 @@
     "id": "tn_earliest",
     "group": "tail_finish",
     "file": "plugins/workflows-core/scripts/specs_git_finish.py",
-    "old": "_moment(item[\"waiting\"]) < _moment(mine[1])",
-    "new": "_moment(item[\"waiting\"]) > _moment(mine[1])",
-    "fails": "tn_carry: what is not settled goes on"
+    "old": "(_moment(item[\"waiting\"]) > _moment(mine[1])) == asked:",
+    "new": "(_moment(item[\"waiting\"]) < _moment(mine[1])) == asked:",
+    "fails": "tn_again:"
   },
   {
     "id": "tn_next_named",
@@ -11995,8 +11995,8 @@
     "id": "tn_landed",
     "group": "tail_finish",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "if name not in text or not re.search(r\"(?<![\\w./-])%s(?![\\w/-]|\\.\\w)\" % re.escape(name), text):",
-    "new": "if name not in text:",
+    "old": "    return name in text and re.search(r\"(?<![\\w./-])(?:origin/)?%s(?![\\w/-]|\\.\\w)\" % re.escape(name), text) is not None",
+    "new": "    return name in text",
     "fails": "tn_landed: look says of each branch an item names"
   },
   {
@@ -12059,8 +12059,8 @@
     "id": "tn_concerns_landed",
     "group": "tail_finish",
     "file": "plugins/workflows-core/scripts/specs_git_finish.py",
-    "old": "        if yes or fast and all(fast.values()):",
-    "new": "        if yes:",
+    "old": "        if yes or fast and all(fast.values()) or item[\"merges\"]:",
+    "new": "        if yes or item[\"merges\"]:",
     "fails": "tn_concerns: a run judges what names its key"
   },
   {
@@ -12078,5 +12078,205 @@
     "old": "took, root = {_real(f[\"path\"]) for f",
     "new": "took, root = {f[\"path\"] for f",
     "fails": "tn_linked:"
+  },
+  {
+    "id": "tn_proof_later",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "later = [said for run, when, said in ran if run == asked and when > _moment(item[\"waiting\"])]",
+    "new": "later = [said for run, when, said in ran if run == asked]",
+    "fails": "tn_proofs: Run /dev-workflows:design A-1-02 again"
+  },
+  {
+    "id": "tn_proof_unit",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "later = [said for run, when, said in ran if run == asked and when > _moment(item[\"waiting\"])]",
+    "new": "later = [said for run, when, said in ran if run[::2] == asked[::2] and when > _moment(item[\"waiting\"])]",
+    "fails": "tn_proofs: Run /dev-workflows:design A-1-03"
+  },
+  {
+    "id": "tn_proof_flags",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "later = [said for run, when, said in ran if run == asked and when > _moment(item[\"waiting\"])]",
+    "new": "later = [said for run, when, said in ran if run[:2] == asked[:2] and when > _moment(item[\"waiting\"])]",
+    "fails": "tn_proofs: Run /dev-workflows:design A-1-02 --rebaseline"
+  },
+  {
+    "id": "tn_proof_run_flags",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "frozenset(re.findall(r\"--[a-z-]+\", args)) - RUN_FLAGS)",
+    "new": "frozenset(re.findall(r\"--[a-z-]+\", args)))",
+    "fails": "tn_proofs: Run `/dev-workflows:design A-1-02`"
+  },
+  {
+    "id": "tn_proof_item_flags",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "frozenset(re.findall(r\"--[a-z-]+\", m.group(3))) - RUN_FLAGS)",
+    "new": "frozenset(re.findall(r\"--[a-z-]+\", m.group(3))))",
+    "fails": "tn_proofs: Run /dev-workflows:design A-1-02 --skip-feedback"
+  },
+  {
+    "id": "tn_proof_plain",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "\\u2014 command complete`? *\\(([0-9-]+T",
+    "new": "\\u2014 command complete[^\\n]*\\(([0-9-]+T",
+    "fails": "tn_proofs: Run /dev-workflows:ready A-1-02"
+  },
+  {
+    "id": "tn_proof_offset",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "(?:Z|[+-][0-9:]+))\\))$",
+    "new": "(?:Z|[+-][0-9:]+)?)\\))$",
+    "fails": "tn_proofs: Run /dev-workflows:conformance A-1-02"
+  },
+  {
+    "id": "tn_proof_merge_later",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "if b in merged and merged[b] > max(start, raised.get(b, start))]",
+    "new": "if b in merged and merged[b] > raised.get(b, merged[b].min.replace(tzinfo=merged[b].tzinfo))]",
+    "fails": "tn_proofs: Merge spec/A-1-05-old"
+  },
+  {
+    "id": "tn_proof_written",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "(at == name or line in chain[at][1])",
+    "new": "True",
+    "fails": "tn_proofs: Merge spec/A-1-04-again"
+  },
+  {
+    "id": "tn_proof_chain",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "            ahead += chain[at][2]",
+    "new": "            pass",
+    "fails": "tn_proofs: Merge the branch ard/A-1-x"
+  },
+  {
+    "id": "tn_proof_last_merge",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "            out[name] = max(_moment(when), out.get(name, _moment(when)))",
+    "new": "            out[name] = _moment(when)",
+    "fails": "tn_proofs: Merge prd/A-1-twice"
+  },
+  {
+    "id": "tn_proof_ref_here",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "        if name and name not in here:",
+    "new": "        if name:",
+    "fails": "tn_proofs: Merge idea/A-1-open"
+  },
+  {
+    "id": "tn_proof_origin_ref",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "for ref in refs for lead in (\"refs/heads/\", \"refs/remotes/origin/\") if ref.startswith(lead)}",
+    "new": "for ref in refs for lead in (\"refs/heads/\",) if ref.startswith(lead)}",
+    "fails": "tn_proofs: Merge idea/A-1-far"
+  },
+  {
+    "id": "tn_proof_first_parent",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "\"log\", \"--first-parent\", \"--merges\",",
+    "new": "\"log\", \"--merges\",",
+    "fails": "tn_proofs: Merge spec/A-1-06-side"
+  },
+  {
+    "id": "tn_proof_all_merges",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "bool(gone) and len(gone) == len(named) and not any(",
+    "new": "bool(gone) and not any(",
+    "fails": "tn_proofs: a run on another unit"
+  },
+  {
+    "id": "tn_proof_no_command",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "len(gone) == len(named) and not any(m.group(1) in family for m in ASKS.finditer(item[\"text\"]))",
+    "new": "len(gone) == len(named)",
+    "fails": "tn_proofs: a run on another unit"
+  },
+  {
+    "id": "tn_proof_origin",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "(?<![\\w./-])(?:origin/)?((?:%s)/",
+    "new": "(?<![\\w./-])((?:%s)/",
+    "fails": "tn_proofs: Merge origin/prd/A-1-x"
+  },
+  {
+    "id": "tn_proof_legacy",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "[*files.items(), (\"resume.md\", legacy)] if text}",
+    "new": "[*files.items()] if text}",
+    "fails": "tn_proofs: Run /product-workflows:epics A-1"
+  },
+  {
+    "id": "tn_proof_raised",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "merged[b] > max(start, raised.get(b, start))]",
+    "new": "merged[b] > start]",
+    "fails": "tn_proofs: Merge spec/A-1-03-raised"
+  },
+  {
+    "id": "tn_proof_next_step",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "says = {same[line] for line in lines} | {",
+    "new": "says = {same[line] for line in lines} | set() and {",
+    "fails": "tn_proofs: Merge ard/A-1-ahead"
+  },
+  {
+    "id": "tn_proof_words",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "if words[n] not in words[n + 1:]]",
+    "new": "]",
+    "fails": "tn_proofs: five runs at most"
+  },
+  {
+    "id": "tn_proof_five",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "item[\"done\"] = list(dict.fromkeys(done))[-5:]",
+    "new": "item[\"done\"] = list(dict.fromkeys(done))",
+    "fails": "tn_proofs: five runs at most"
+  },
+  {
+    "id": "tn_proof_room",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "(others, SHOWN // 4)",
+    "new": "(others, SHOWN)",
+    "fails": "tn_proofs: another unit's stand behind"
+  },
+  {
+    "id": "tn_proof_own_first",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "(out if yes else others).append(",
+    "new": "(out if yes and 0 else others).append(",
+    "fails": "tn_proofs: another unit's stand behind"
+  },
+  {
+    "id": "tn_proof_again_marked",
+    "group": "tail_finish",
+    "file": "plugins/workflows-core/scripts/specs_git_finish.py",
+    "old": "if mine[1] is None or asked > mine[2] or",
+    "new": "if mine[1] is None or",
+    "fails": "tn_carry: what is not settled goes on"
   }
 ]

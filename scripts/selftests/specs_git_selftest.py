@@ -32842,7 +32842,7 @@ exit 3
             """A file that an editor's save has away as the others are looked through is looked through before it is stored."""
             r, env = begun("away", {NOTES: OLD})
             r.write(NOTES, OLD + ENTRY + holds(SECRET_2))
-            body, real = bytes_at(r, NOTES), sb.Look.through
+            body, real, keep = bytes_at(r, NOTES), sb.Look.through, AWAY
 
             def away(self, *a, **kw):
                 if gone:
@@ -32854,10 +32854,12 @@ exit 3
                 finally:
                     threading.Timer(0.1, lambda: r.write(NOTES, body.decode())).start()
             gone, sb.Look.through = [], away
+            globals()["AWAY"] = 20  # a run waits less; the file is back long before
             try:
                 _c1, c2, _kept = _own_commits(r.path, None, "m")
             finally:
                 sb.Look.through = real
+                globals()["AWAY"] = keep
                 sb.LOOKED.clear()
             check(held(r, NOTES, c2) == OLD + ENTRY + holds(MARK), "sf_away: (%r)" % held(r, NOTES, c2))
 
@@ -37873,6 +37875,125 @@ exit 3
             check(60 < len(seen["items"]) < 90 and len(seen["items"]) + seen["more"] == len(every["items"]) and every["more"] == 0,
                   "tn_concerns: what is shown fits one call's output, and all of it can be asked for (%d, %d, %d)" % (len(seen["items"]), seen["more"], len(every["items"])))
 
+        def proofs():
+            """Beside an earlier item stands what speaks for it that it is done: the *Last completed* line of each later run of its command on its
+            unit, as it stands, and the merge of a branch that is gone, by the default branch's own history. Whatever cannot be told is not there."""
+            r, env = fworld("tn-proofs")
+
+            def merged(day, branch, subject, squash=False, onto="main"):  # in <r> as it stands
+                r.git("switch", "-q", "-c", branch, onto)
+                r.write("work/%s-%s.md" % (branch.replace("/", "-"), day), "x\n")
+                r.commit_all("A-1 Work")
+                r.git("switch", "-q", onto)
+                r.git("merge", "-q", *(["--squash"] if squash else ["--no-ff", "--no-commit"]), branch)
+                r.git("commit", "-q", "-m", subject, env={"GIT_AUTHOR_DATE": day + "T12:00:00+00:00", "GIT_COMMITTER_DATE": day + "T12:00:00+00:00"})
+                r.git("branch", "-q", "-D", branch)
+            pr = "Merge pull request #7 from o/%s"
+            for day, branch, subject in (("2026-12-02", "spec/A-1-05-old", None), ("2026-12-03", "prd/A-1-twice", None), ("2026-12-10", "spec/A-1-07-x", None), ("2026-12-10", "spec/A-1-04-again", None),
+                                         ("2026-12-10", "spec/A-1-03-raised", None), ("2026-12-10", "ard/A-1-ahead", None),
+                                         ("2026-12-11", "ard/A-1-x", "Merge branch 'ard/A-1-x' into 'main'"), ("2026-12-12", "epics/A-1-x", "Merged in epics/A-1-x (pull request #9)"),
+                                         ("2026-12-12", "prd/A-1-twice", None), ("2026-12-12", "api", None), ("2026-12-13", "prd/A-1-x", "Merge remote-tracking branch 'origin/prd/A-1-x'"),
+                                         ("2026-12-13", "idea/A-1-open", None), ("2026-12-13", "idea/A-1-far", None)):
+                merged(day, branch, subject or pr % branch)
+            merged("2026-12-14", "design/A-1-08-x", "A-1-08 Design (#11)", True)
+            r.git("switch", "-q", "-c", "brd/A-1-side")
+            merged("2026-12-14", "spec/A-1-06-side", pr % "spec/A-1-06-side", onto="brd/A-1-side")
+            r.git("switch", "-q", "main")
+            r.git("merge", "-q", "--ff-only", "brd/A-1-side~1")
+            r.git("merge", "-q", "--no-ff", "-m", "Take the side in", "brd/A-1-side")
+            r.git("branch", "-q", "-D", "brd/A-1-side")
+            for name, here in (("idea/A-1-open", True), ("idea/A-1-far", False)):  # a branch of that name is there again, with work of its own
+                r.git("switch", "-q", "-c", name)
+                r.write(name.replace("/", "-") + ".md", "x\n")
+                r.commit_all("A-1 More")
+                if not here:
+                    r.git("push", "-q", "origin", name)
+                r.git("switch", "-q", "main")
+                if not here:
+                    r.git("branch", "-q", "-D", name)
+            D, S, F, L = ("%s \u2014 command complete (%s)" % x for x in (
+                ("/dev-workflows:design A-1-02 --skip-costs", "2026-12-11T10:00:00Z"), ("/security-workflows:scan A-1-02 --verify-fixes", "2026-12-12T12:00:00+02:00"),
+                ('/dev-workflows:fix A-1-02 "the date is shown in the wrong zone"', "2026-12-13T10:00:00Z"), ("/product-workflows:epics A-1", "2026-12-12T09:00:00Z")))
+            SINCE = " (waiting since 2026-12-05T09:00:00Z)"
+            asks = {
+                "Run `/dev-workflows:design A-1-02` for the new rule" + SINCE: [D], "Run /dev-workflows:design A-1-02 --skip-feedback --enforce-model" + SINCE: [D],
+                "Rerun /security-workflows:scan A-1-02 --verify-fixes" + SINCE: [S], '/dev-workflows:fix A-1-02 "the retry loop never ends"' + SINCE: [F],
+                "Run /product-workflows:epics A-1" + SINCE: [L], "Merge spec/A-1-07-x, then run /dev-workflows:design A-1-02" + SINCE: [D, "spec/A-1-07-x was merged on 2026-12-10"],
+                "Run /dev-workflows:design A-1-02, then /dev-workflows:ready" + SINCE: [D], "Merge spec/A-1-07-x and design/A-1-08-x": ["spec/A-1-07-x was merged on 2026-12-10"],
+                "Merge spec/A-1-07-x and idea/A-1-open": ["spec/A-1-07-x was merged on 2026-12-10"],
+            }
+            merges = {"Merge the branch ard/A-1-x": ["ard/A-1-x was merged on 2026-12-11"], "Merge `epics/A-1-x`.": ["epics/A-1-x was merged on 2026-12-12"],
+                      "Merge origin/prd/A-1-x": ["prd/A-1-x was merged on 2026-12-13"], "Merge prd/A-1-twice": ["prd/A-1-twice was merged on 2026-12-12"]}
+            merges["Merge ard/A-1-ahead"] = ["ard/A-1-ahead was merged on 2026-12-10"]  # the second pointer's next step, carried from the third on
+            again = "Merge spec/A-1-04-again"  # merged, dropped from the list, and written down anew
+            never = ["Run /dev-workflows:design A-1-03" + SINCE, "Run /dev-workflows:design A-1-02 --rebaseline" + SINCE, "Run /security-workflows:scan A-1-02" + SINCE,
+                     "Run /dev-workflows:design A-1-02-x" + SINCE, "Run /dev-workflows:implement A-1-02" + SINCE, "Run /dev-workflows:ready A-1-02" + SINCE, "Run /dev-workflows:conformance A-1-02" + SINCE,
+                     "Run /product-workflows:specify A-1-02" + SINCE, "Run /deploy A-1-02" + SINCE, "Run /dev-workflows:design A-1-02 again (waiting since 2026-12-11T10:00:00Z)",
+                     "Run /dev-workflows:design A-1-02 later (waiting since soon)", "Merge spec/A-1-05-old", "Merge design/A-1-08-x", "Merge idea/A-1-open", "Merge idea/A-1-far", "Merge spec/A-1-06-side",
+                     "Merge spec/A-1-03-raised", "Merge spec/A-1-07-xy", "Merge spec/A-1-07-x.md", "Decide whether the api returns 404", "The limit of A-1-02 is 100"]
+            all_items, at = [*asks, *merges, *never], None
+            for n, (line, items) in enumerate((("/dev-workflows:idle \u2014 command complete (2026-12-01T09:00:00Z)", ["Merge prd/A-1-twice"]),  # so old that the merges of 2 and 3 December are read
+                                               ("/dev-workflows:idle \u2014 command complete (2026-12-05T09:00:00Z)", [again, *(x for x in all_items if x != "Merge ard/A-1-ahead")]), (D, all_items), (S, all_items), (F, all_items),
+                                               ("/dev-workflows:implement A-1-02 \u2014 stopped at Phase 3 (2026-12-13T11:00:00Z)", all_items),
+                                               ("/dev-workflows:ready A-1-02 \u2014 command complete for steps 1 to 3 of 7 (2026-12-13T12:00:00Z)", all_items),
+                                               ("/dev-workflows:conformance A-1-02 \u2014 command complete (2026-12-13T13:00:00)", all_items),
+                                               ("/product-workflows:specify A-1-02 \u2014 command complete (2026-12-14)", all_items),
+                                               ("/x:deploy A-1-02 \u2014 command complete (2026-12-14T09:00:00Z)", [*all_items, again]))):
+                name = "202612%02dT000000Z-%08d.md" % (n + 1, n)
+                body = pointer("X", items=items, read=at or "none", ahead="Merge ard/A-1-ahead" if n == 1 else "/dev-workflows:design A-1-02").replace("/specify A-1 \u2014 command complete (X)", line)
+                if line == F:  # a branch of that name is the place of a new document
+                    body = body.replace("- **Artifact:** specification.md", "- **Artifact:** specification.md on spec/A-1-03-raised")
+                r.write(RES + "/" + name, body.replace("\n", "\r\n") if line == S else body)
+                at = name
+            r.write(PRD_DIR + "/dev-workflows/resume.md", pointer("X").replace("/specify A-1 \u2014 command complete (X)", L))
+            r.commit_all("A-1 Pointers")
+            r.git("push", "-q", "origin", "main")
+            started = cli("--specs", r.path, "start", "--command", CMD, env=env)["started"]
+            every = call(r, env, "look", {"key": "A-1-09", "folder": PRD_DIR, "level": "prd", "all": True}, "--started", started)
+            done = {i["text"]: i.get("done") for i in every["items"]}
+            for text_, want in [*asks.items(), *merges.items(), *((t, None) for t in [*never, again, "/dev-workflows:design A-1-02"])]:
+                check(done.get(text_, "missing") == want, "tn_proofs: %s (%r)" % (text_, done.get(text_, "missing")))
+            check([k for k in every if k[0] != "_"][-1] == "items", "tn_proofs: the items stand last, behind what the second call needs (%r)" % list(every))
+            seen = call(r, env, "look", {"key": "A-1-09", "folder": PRD_DIR, "level": "prd"}, "--started", started)
+            check([i["text"] for i in seen["items"]] == ["/dev-workflows:design A-1-02", "Run /dev-workflows:design A-1-02-x" + SINCE, *merges] and seen["more"] == len(asks) + len(never),
+                  "tn_proofs: a run on another unit is shown those that wait for merges alone, each of them made, and no other (%r)" % seen)
+            got = fin(r, env, {"resume": dict(OWN, read=seen["read"], settled=[i["id"] for i in seen["items"] if i.get("done")])})
+            check(got["failed"] == [] and len(carried(r, got)[0]) == len(asks) + len(never) + 2, "tn_proofs: settled, they are carried no more, the rest is (%r)" % got)
+            seen = call(r, env, "look", {"key": "A-1-09", "folder": PRD_DIR, "level": "prd"})
+            check(seen["_rc"] == 0 and seen["items"][0]["from"] == "next step", "tn_proofs: with no start on record (%r)" % seen)
+            # each run with words of its own, the last of those that read the same, and five at most
+            r, env = fworld("tn-proofs-runs")
+            runs = ["/product-workflows:update-spec A-1-02 %s \u2014 command complete (2026-12-%02dT10:00:00Z)" % (what, day) for day, what in enumerate(("one", "two", "same", "three", "same", "four", "five"), 10)]
+            for n, line in enumerate(runs):
+                r.write(RES + "/202612%02dT100000Z-aaaaaaaa.md" % (10 + n), pointer("X", items=["Run /product-workflows:update-spec A-1-02 two (waiting since 2026-12-01)"],
+                        read="202612%02dT100000Z-aaaaaaaa.md" % (9 + n) if n else "none").replace("/specify A-1 \u2014 command complete (X)", line))
+            seen = call(r, env, "look", {"key": "A-1-02", "folder": PRD_DIR, "level": "prd"})
+            check([i.get("done") for i in seen["items"]] == [[runs[1], runs[3], runs[4], runs[5], runs[6]]], "tn_proofs: five runs at most, one for each text (%r)" % seen)
+            # a list full of another unit's merged branches leaves the run's own their place, and does not fill the call
+            r, env = fworld("tn-proofs-room")
+            for n in range(3):
+                merged("2026-12-1%d" % n, "spec/A-1-02-p%d" % n, pr % ("spec/A-1-02-p%d" % n))
+            foreign = ["Merge spec/A-1-02-p%d and tell the %dth team about it" % (n % 3, n) for n in range(90)]
+            mine = ["The limit of A-1-09 is %d" % n for n in range(4)]
+            r.write(RES + "/20261205T090000Z-aaaaaaaa.md", pointer("2026-12-05T09:00:00Z", items=[*foreign, *mine]))
+            r.commit_all("A-1 A pointer")
+            r.git("push", "-q", "origin", "main")
+            started = cli("--specs", r.path, "start", "--command", CMD, env=env)["started"]
+            seen = call(r, env, "look", {"key": "A-1-09", "folder": PRD_DIR, "level": "prd"}, "--started", started)
+            check([i["text"] for i in seen["items"][:4]] == mine and 10 < len(seen["items"]) < 40 and all(i["text"] in foreign for i in seen["items"][4:]) and len(seen["items"]) + seen["more"] == 94,
+                  "tn_proofs: another unit's stand behind, in a room of their own (%d, %r)" % (len(seen["items"]), seen["items"][:5]))
+
+        def asked_again():
+            """Two sessions carry one request, one of them asked for anew since: it waits since then, whichever pointer is read first."""
+            for first, second in (("bbbbbbbb", "cccccccc"), ("cccccccc", "bbbbbbbb")):
+                r, env = fworld("tn-again-" + first)
+                r.write(RES + "/20261212T100000Z-%s.md" % first, pointer("2026-12-12T10:00:00Z", items=("/dev-workflows:implement A-1-02 (waiting since 2026-12-01T10:00:00Z)", "Run /dev-workflows:ready A-1-02")))
+                r.write(RES + "/20261213T100000Z-%s.md" % second, pointer("2026-12-10T10:00:00Z", ahead="`/dev-workflows:implement A-1-02`", items=("Run /dev-workflows:ready A-1-02",)))
+                seen = call(r, env, "look", {"key": "A-1-07", "folder": PRD_DIR, "level": "prd"})
+                got = fin(r, env, {"resume": dict(OWN, read=seen["read"])})
+                check(sorted(carried(r, got)[0]) == ["/dev-workflows:implement A-1-02 (waiting since 2026-12-10T10:00:00Z)", "Run /dev-workflows:ready A-1-02 (waiting since 2026-12-10T10:00:00Z)"],
+                      "tn_again: %s first (%r)" % (first, carried(r, got)))
+
         def marks():
             """An item that holds several waiting times keeps them all, and counts as waiting since the last."""
             r, env = fworld("tn-marks")
@@ -38126,6 +38247,8 @@ exit 3
         case("tn_carry", carry)
         case("tn_by_hand", by_hand)
         case("tn_concerns", concerns)
+        case("tn_proofs", proofs)
+        case("tn_again", asked_again)
         case("tn_marks", marks)
         case("tn_two", two_sessions)
         case("tn_placed", placed)
@@ -42610,6 +42733,10 @@ exit 3
         got = printed_by(r, ('git -C "%s" switch ours\ngit -C "%s" merge refs/heads/next').replace("%s", r.path))
         check(got == [fix("rom.own.refused", r, "doc", **{pick: 0})], "own_named_refused: behind a switch to where HEAD is already (%r)" % got)
         new_repo(r.path, "doc/r")
+        index = {"GIT_INDEX_FILE": os.path.join(r.path, ".git", "next")}  # and next changes that file too, so that each of the two looks finds something
+        r.git("read-tree", "next", env=index)
+        r.git("update-index", "--add", "--cacheinfo", "100644,%s,doc" % r.git("rev-parse", "HEAD:README.md"), env=index)
+        r.git("update-ref", "refs/heads/next", r.git("commit-tree", r.git("write-tree", env=index), "-p", "next", "-m", "a doc of its own"))
         got = printed_by(r, 'git -C "%s" merge refs/heads/next' % r.path)
         check(len(got) == 1, "own_named_refused: one line for a folder and what it holds (%r)" % got)
         r = world({"q": "file"}, name="own refused sparse")
