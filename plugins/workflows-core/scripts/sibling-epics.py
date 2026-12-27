@@ -2,8 +2,8 @@
 """sibling-epics.py — what the other Epics of a PRD say about one of them, for /design and /specify.
 
   sibling-epics.py collect --specs <root> --ref <ref> --epic <KEY> --epic-folder <path> --out <dir> [--draft <file>] [--since <file>]
-  sibling-epics.py pair --index <index.json> --sorted <file> --interfaces <file> --model <KEY>=<threat-model.md> [--model ...]
-  sibling-epics.py judge --index <index.json> --reply <file>
+  sibling-epics.py pair --index <index.json>|--folder <dir> [--epic <KEY>] --sorted <file> --interfaces <file> --model <KEY>=<threat-model.md> [--model ...]
+  sibling-epics.py judge --index <index.json>|--folder <dir> --reply <file>
   sibling-epics.py quotes --index <index.json> --reply <file> --own <file> [--own ...]
   sibling-epics.py --selftest
 
@@ -46,14 +46,16 @@ Writes into <dir> a copy of each document, names.json, shared.json, threats.json
   whose Answers line is not threats alone, {key, entry, answers, numbers}.
 pair lays each threat a run takes for another design's beside the words it rests on, for threat-checker to hold against each other.
 Each line of --sorted is `[[<KEY>]] [TH#N] | <copy's file name> [DT#N]`, an entry whose Rule is said to answer it, with ` | here` behind it where the threat attacks something this design builds, or `... | <copy's file name>:<line>`,
-a line that is said to show who builds what it attacks; --interfaces is what this design builds, as text, and never empty. It writes pairs.md and pairs.json beside
+a line that is said to show who builds what it attacks, or `... | nowhere | <absolute path>:<line> | <the place in words>`, a line that is said to show that the threat arises nowhere here: of this design's specification, of an ARD, by those names, or of a code file.
+It is refused where it is another Epic's, archived, no longer in force, a question, a note, a remark or a code block, where it names another Epic of the PRD, and where the place names another item; --interfaces is what this design builds, as text, and never empty. It writes pairs.md and pairs.json beside
 the index and prints {pairs, count, refused, unmet}: refused, {ref, why}, is what needs no reader, as a line that builds nothing, a design
 not merged, a threat a sibling gives to this Epic or that Epic's own design passes on; unmet, the threats by Epic that is designed, no design of it, merged or on a branch, having an entry for them.
+--folder in place of --index, for a design that has no siblings' documents: an empty folder, where those files are written, and with --epic the key of an Epic's design; such a run has the last form alone.
 judge reads threat-checker's reply, one line per threat, `<ref> | holds | <words>`, `<ref> | does not hold | <answer> | <why>` or
 `<ref> | cannot tell | <why>`. A threat holds only where LEAST of its words in a row stand in the Rule or the passage the pair names, or, for a line, in one
 other passage of the document's living text, of LEAST words or more, which is then the one recorded, and where that passage names no other Epic of the PRD. That proves a quote, never a judgement. One with no line, two, or other words is in `again`. It writes threats-elsewhere.md, the threats that hold
-by Epic, each with its Disposition and its passage, and held.json, the same as data, both with what an earlier check of this index settled, left.json, what neither bears out, and prints {holds, by, unmet, waiting,
-here, rest, again, list, held}: here is {ref, title, key, words} of each that holds by a Rule and attacks something this design builds; waiting is {key, document, state, refs} of each document not merged that threats rest on, which are not among those that hold; rest is {verdict, answer, why, key, threats} of
+by Epic, each with its Disposition and its passage, those that arise nowhere by the line that shows it, and held.json, the same as data, both with what an earlier check of this index settled, left.json, what neither bears out, and prints {holds, by, unmet, waiting,
+here, nowhere, rest, again, list, held}: nowhere is {place, words, disposition, threats} of each line that shows of one threat or more, of every one by itself, that it does not arise here; they are not among those that hold, and nowhere.json has them as data; here is {ref, title, key, words} of each that holds by a Rule and attacks something this design builds; waiting is {key, document, state, refs} of each document not merged that threats rest on, which are not among those that hold; rest is {verdict, answer, why, key, threats} of
 those the check does not bear out, threats being the {ref, title} of each it gave that reason for, word for word, about one Epic's document, and one alone where the answer is `this design`; again is {ref, title, why} of each
 whose line proves nothing, to be checked once more.
 quotes reads sibling-reader's reply, and prints {checked, not_there, limits}. limits: {key, document, line, quote} of each entry that has a `fits` and whose own words forbid or limit something (LIMIT_RE): no detail of
@@ -676,6 +678,9 @@ def collect(specs, ref, key, folder, out, draft, since):
 
 SORTED_RE = re.compile(r"(%s) \| ([\w.-]+\.md)(?::([1-9]\d*)| (\[DT#[1-9]\d*\])( \| here)?)\s*$" % REF)
 ANSWERS_RE = re.compile(r"this design|the architect|another Epic %s" % KEY)
+NOWHERE_RE = re.compile(r"(%s) \| nowhere \| (/.+):([1-9]\d*) \| (\S.*)$" % REF)
+ENDED_RE = re.compile(r"(?m)^\s*(?:[-*+]\s+)?\*\*(?:Superseded by|Withdrawn):\*\*")  # a decision's own mark, in its block
+BINDS_RE = re.compile(r"specification\.md|ard(?:-(?!seed\.md$)[^/]+)?\.md")  # the documents whose lines bind a design; a seed is no ARD
 NOT_OURS = "Not this design's \u2014 "
 LEAST = 6  # words in a row, or a whole shorter passage: fewer can be the thing's name alone, as a line that only waits for it has it too (tried on made-up lines: 27 of 167 runs of three, 3 of 143 of five, none of six)
 
@@ -688,8 +693,12 @@ def _read(path, what):
         raise Stop("%s cannot be read" % what)
 
 
-def _beside(index_path):
-    """(the index, what it says of a list, its folder)."""
+def _beside(index_path, folder=None, epic=None):
+    """(the index, what it says of a list, its folder); with <folder> alone, an index that holds nothing but <epic>, the design's own or None."""
+    if index_path is None:
+        if not os.path.isdir(folder):
+            raise Stop("--folder is not a directory")
+        return {"documents": [], "epic": epic, "files": {}}, {"refs": {"given": [], "passed": {}, "odd": []}, "met": []}, os.path.realpath(folder)
     try:
         index = json.loads(_read(index_path, "--index"))
         lists = {what: json.loads(_read(index["files"][what], "a list of --index")) for what in ("refs", "met")}
@@ -709,8 +718,66 @@ def _blocks(text, section, tag):
     return out
 
 
-def pair(index_path, sorted_path, interfaces, models):
-    index, lists, folder = _beside(index_path)
+def _epics_of(index):
+    """The pattern of a key of an Epic of this PRD, or None where the design is no Epic's."""
+    return index["epic"] and re.compile(r"(?<![A-Za-z0-9_-])%s-\d+(?![A-Za-z0-9_]|-\d)" % re.escape(index["epic"].rpartition("-")[0]))
+
+
+def _another(path, text, epic):
+    """What shows that a document is another Epic's than <epic>, or an Epic's at all where that is None, or "": the key it says it has, whatever
+    folder it was read from or its folder is called by now, and its folder's name where it says none. A specification is another's too where
+    its key is neither <epic> nor one above it; an ARD may be a BRD's, whose key is of no kin."""
+    front = re.match(r"---\n(.*?)\n---(?:\n|$)", text.removeprefix("\ufeff"), re.S)
+    key = re.search(r"(?m)^key:[ \t]*[\"']?(%s)[\"']?[ \t]*(?:#.*)?$" % KEY, front.group(1)) if front else None
+    folder = os.path.basename(os.path.dirname(path))
+    if key:
+        key = key.group(1)
+        other = key != epic and (folder.startswith("EPIC-") or bool(epic) and (bool(_epics_of({"epic": epic}).fullmatch(key)) or os.path.basename(path) == "specification.md" and not epic.startswith(key + "-")))
+        return "its key: says %s" % key if other else ""
+    named = re.match(r"EPIC-(%s)" % KEY, folder)  # as many numbers as <epic> has: a slug can open with one
+    return "its folder is %s's" % named.group(1) if named and not (epic and "-".join(named.group(1).split("-")[:epic.count("-") + 1]) == epic) else ""
+
+
+def _rules_out(path, at, index, place):
+    """(why the line cannot show that a threat arises nowhere, its words with the headings above it, its passage, the ids it is of)."""
+    if path.endswith(".md") and ("/revisions/" in path or not BINDS_RE.fullmatch(os.path.basename(path))):
+        return "only this design's specification, an ARD that binds it or its code can rule a threat out", "", "", ""
+    text = _read(path, "a file of --sorted")
+    if path.endswith(".md"):
+        shown = _another(path, text, index["epic"])
+        if shown:
+            return "that document is another Epic's, since %s" % shown, "", "", ""
+        text = re.sub(r"(?s)<!--.*?(?:-->|\Z)", lambda m: "\n" * m.group(0).count("\n"), text)  # a remark is no line of the document
+    lines = text.split("\n")
+    if at > len(lines) or not lines[at - 1].strip():
+        return "that line is empty or not there", "", "", ""
+    if path.endswith(".md") and re.match(r"#{1,2}\s", lines[at - 1]):
+        return "that line is a heading", "", "", ""
+    if not path.endswith(".md"):  # code: the line as it stands
+        return None, lines[at - 1].strip(), lines[at - 1].strip(), ""
+    live = living(text, settled=True).split("\n")
+    held = [r for r in passages("\n".join(live)) if r[0] <= at]
+    if not live[at - 1].strip() or not held:
+        return "that line is no longer in force, or is a question or a note", "", "", ""
+    n, _, passage, under, _, block = held[-1]
+    if block or "~~" in passage or any(h.lower().rstrip(":") in NOTES for h in under):
+        return "that line is no longer in force, or is a question or a note", "", "", ""
+    top = next((i for i in range(n - 1, -1, -1) if re.match(r"#{1,3}\s", lines[i])), 0)
+    end = next((i for i in range(top + 1, len(lines)) if re.match(r"#{1,3}\s", lines[i])), len(lines))
+    if lines[top].startswith("### ") and ENDED_RE.search("\n".join(lines[top:end])):
+        return "that decision was superseded or withdrawn", "", "", ""
+    others = sorted(set(_epics_of(index).findall(passage)) - {index["epic"]}, key=natural) if index["epic"] else []
+    if others:
+        return "that line names %s, whose own document has to show whose the threat is" % ", ".join("[[%s]]" % k for k in others), "", "", ""
+    above = [i for h in under for i in re.findall(r"^\[[A-Z]+#?\d+\]", h)]
+    ids = re.findall(r"^(?:[-*+]\s+)?\**(\[[A-Z]+#?\d+\])", passage) or above
+    if set(re.findall(r"\[[A-Z]+#?\d+\]", place)) - {*(ids or re.findall(r"^\|\s*\**(\[[A-Z]+#?\d+\])", passage)), *above}:  # a place can name the story beside its criterion, and a row of a table opens with its id
+        return "the place given names another item than the one the line is of", "", "", ""
+    return None, " / ".join([h for h in under if h != passage] + [passage]), passage, " ".join(ids)
+
+
+def pair(index_path, sorted_path, interfaces, models, folder=None, epic=None):
+    index, lists, folder = _beside(index_path, folder, epic)
     built = _read(interfaces, "--interfaces").strip()
     if not built:
         raise Stop("--interfaces says nothing of what this design builds")
@@ -729,6 +796,18 @@ def pair(index_path, sorted_path, interfaces, models):
     pairs, refused, unmet, seen = [], [], {}, set()
     for row in _read(sorted_path, "--sorted").split("\n"):
         if not row.strip():
+            continue
+        nowhere = NOWHERE_RE.match(row.strip())
+        if nowhere:
+            ref, path, line, place = nowhere.groups()
+            why, words, passage, ids = (("it stands in the list twice" if ref in seen else "no model given holds it" if ref not in threats else "a sibling's design gives it to this Epic"), "", "", "") if ref in seen or ref not in threats or ref in given else _rules_out(path, int(line), index, place)
+            seen.add(ref)
+            if why:
+                refused.append({"ref": ref, "why": why})
+                continue
+            title, fields = threats[ref]
+            pairs.append({"ref": ref, "title": title, "key": None, "document": " ".join(place.split()), "state": "merged", "copy": path, "line": int(line), "words": words, "passage": passage, "ids": ids, "rule": True, "here": False, "unmet": False, "nowhere": True,
+                          "threat": {f: fields.get(f, "\u2014") for f in ("Where", "Threat", "Disposition")}})
             continue
         m = SORTED_RE.match(row.strip())
         if not m:
@@ -783,11 +862,12 @@ def pair(index_path, sorted_path, interfaces, models):
         pairs.append({"ref": ref, "title": title, "key": key, "document": doc["name"], "state": state, "copy": doc["copy"], "line": at, "words": words, "passage": passage, "ids": ids, "rule": bool(entry), "here": bool(here), "unmet": late,
                       "claim": "its Rule answers it" if entry else "it builds what is attacked",
                       "threat": {f: fields.get(f, "\u2014") for f in ("Where", "Threat", "Disposition")}})
-    names = json.loads(_read(index["files"]["names"], "a list of --index"))
-    out = ["# Threats said to be another design's", "", "Answers to choose from: `this design`, `another Epic <KEY>`, `the architect`.", "", "## What this design builds", "", built or "\u2014", "", "## The threats", ""]
+    names = json.loads(_read(index["files"]["names"], "a list of --index")) if index["files"] else []
+    out = ["# Threats said to be another design's, or to arise nowhere here", "", "Answers to choose from: `this design`, `another Epic <KEY>`, `the architect`.", "", "## What this design builds", "", built or "\u2014", "", "## The threats", ""]
     for p in pairs:
         out += ["### %s %s" % (p["ref"], p["title"]), "", "- Attacks: " + p["threat"]["Where"], "- Threat: " + p["threat"]["Threat"], "- Left to the design: " + p["threat"]["Disposition"],
-                "- Said of it: [[%s]] has it, since %s" % (p["key"], p["claim"]), "- Its words (%s, %s, line %d): %s" % (p["document"], p["state"], p["line"], cut(p["words"], 0, WHOLE)), "- The whole document: " + p["copy"]] + ["- It says of this design's Epic, line %d: %s" % (n["line"], n["text"]) for n in names if n["copy"] == p["copy"]][:PLACES] + [""]
+                "- Said of it: " + ("it arises nowhere here, since this line rules it out" if p.get("nowhere") else "[[%s]] has it, since %s" % (p["key"], p["claim"])),
+                "- Its words (%s%s, line %d): %s" % (p["document"], "" if p.get("nowhere") else ", " + p["state"], p["line"], cut(p["words"], 0, WHOLE)), "- The whole document: " + p["copy"]] + ["- It says of this design's Epic, line %d: %s" % (n["line"], n["text"]) for n in names if n["copy"] == p["copy"]][:PLACES] + [""]
     for name, text in (("pairs.md", "\n".join(out)), ("pairs.json", json.dumps(pairs, ensure_ascii=False, indent=1))):
         with open(os.path.join(folder, name), "w", encoding="utf-8") as fh:
             fh.write(text)
@@ -815,13 +895,13 @@ def _passage(p, words):
     return None
 
 
-def judge(index_path, reply):
-    index, _, folder = _beside(index_path)
-    beside = re.compile(r"(?<![A-Za-z0-9_-])%s-\d+(?![A-Za-z0-9_]|-\d)" % re.escape(index["epic"].rpartition("-")[0]))  # an Epic of this PRD, by its key
+def judge(index_path, reply, folder=None):
+    index, _, folder = _beside(index_path, folder)
+    beside = _epics_of(index)
     try:
         pairs = json.loads(_read(os.path.join(folder, "pairs.json"), "pairs.json"))
-        held, over = os.path.join(folder, "held.json"), os.path.join(folder, "left.json")
-        before, earlier = (json.loads(_read(path, "an earlier check")) if os.path.exists(path) else [] for path in (held, over))
+        held, over, none = (os.path.join(folder, name) for name in ("held.json", "left.json", "nowhere.json"))
+        before, earlier, ruled = (json.loads(_read(path, "an earlier check")) if os.path.exists(path) else [] for path in (held, over, none))
     except ValueError:
         raise Stop("pairs.json is not an output of this script")
     said = {}
@@ -830,6 +910,7 @@ def judge(index_path, reply):
         if re.fullmatch(REF, parts[0]):
             said.setdefault(parts[0], []).append(parts[1:])
     now, left, looked = [], [], {p["ref"] for p in pairs}
+    ruled = [r for r in ruled if r["ref"] not in looked]
     for p in pairs:
         rows = said.get(p["ref"], [])
         row = rows[0] if len(rows) == 1 else []
@@ -837,7 +918,12 @@ def judge(index_path, reply):
         if row[:1] == ["holds"]:
             words = " | ".join(row[1:])
             found = _passage(p, words)
-            others = sorted(set(beside.findall(found[1])) - {p["key"]}, key=natural) if found else []
+            others = sorted(set(beside.findall(found[1])) - {p["key"]}, key=natural) if found and beside else []
+            if found and p.get("nowhere"):  # pair refused a line that names another Epic
+                plain = ITEM_RE.sub("", p["passage"])
+                ruled.append({"ref": p["ref"], "title": p["title"], "at": [p["copy"], p["line"]], "place": p["document"], "words": cut(plain, 0),
+                              "disposition": "%sdoes not arise: \u201c%s\u201d (%s)" % (NOT_OURS, cut(plain, 0, SHORT), p["document"])})
+                continue
             if others:
                 why = "the words name %s too" % ", ".join("[[%s]]" % k for k in others)
             elif found:
@@ -859,7 +945,7 @@ def judge(index_path, reply):
     rest, again = {}, [{k: x[k] for k in ("ref", "title", "why")} for x in left if not x["said"]]
     for x in left:
         if x["said"]:  # one reason of the check's, word for word and about one document, is one fact; but what this design is to answer takes a Rule for each
-            alike = x["ref"] if x["answer"] == "this design" else (x["verdict"], x["answer"], x["why"], x["key"], x["document"])
+            alike = x["ref"] if x["answer"] == "this design" or x["key"] is None else (x["verdict"], x["answer"], x["why"], x["key"], x["document"])
             rest.setdefault(alike, {k: x[k] for k in ("verdict", "answer", "why", "key")}).setdefault("threats", []).append({"ref": x["ref"], "title": x["title"]})
     # an earlier check of this index stands, save for what this one looked at again
     settled = [h for h in before if h["ref"] not in looked] + now
@@ -876,14 +962,20 @@ def judge(index_path, reply):
         for h in group:
             out += ["- %s %s" % (h["ref"], h["title"]), "  - %s" % h["disposition"], "  - %s, line %d: \u201c%s\u201d%s" % (h["document"], h["line"], h["words"], " \u2014 its design has no entry for this threat yet" if h["unmet"] else "")]
         out.append("")
+    lines = {}
+    for r in ruled:
+        lines.setdefault(tuple(r["at"]), []).append(r)
+    for rs in lines.values():
+        out += ["## Arise nowhere here, by %s" % rs[0]["place"], "", "\u201c%s\u201d" % rs[0]["words"], ""] + ["- %s %s" % (r["ref"], r["title"]) for r in rs] + [""]
     if rest or again:
         out += ["## Not borne out", ""] + ["- %s\n%s" % (r["why"], "\n".join("  - %s %s" % (x["ref"], x["title"]) for x in r["threats"])) for r in [*rest.values(), *({"why": a["why"], "threats": [a]} for a in again)]] + [""]
     shown = os.path.join(folder, "threats-elsewhere.md")
-    for path, text in ((shown, "\n".join(out)), (held, json.dumps(settled, ensure_ascii=False, indent=1)), (over, json.dumps(left, ensure_ascii=False, indent=1))):
+    for path, text in ((shown, "\n".join(out)), (held, json.dumps(settled, ensure_ascii=False, indent=1)), (over, json.dumps(left, ensure_ascii=False, indent=1)), (none, json.dumps(ruled, ensure_ascii=False, indent=1))):
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(text)
     return {"holds": sum(map(len, by.values())), "by": {k: len(v) for k, v in by.items()}, "unmet": unmet, "waiting": [{"key": k, "document": d, "state": s, "refs": [h["ref"] for h in hs]} for (k, d, s), hs in waiting.items()],
-            "here": [{"ref": h["ref"], "title": h["title"], "key": h["key"], "words": h["words"]} for hs in by.values() for h in hs if h.get("here")], "rest": list(rest.values()), "again": again, "list": shown, "held": held}
+            "here": [{"ref": h["ref"], "title": h["title"], "key": h["key"], "words": h["words"]} for hs in by.values() for h in hs if h.get("here")],
+            "nowhere": [{"place": rs[0]["place"], "words": rs[0]["words"], "disposition": rs[0]["disposition"], "threats": [{"ref": r["ref"], "title": r["title"]} for r in rs]} for rs in lines.values()], "rest": list(rest.values()), "again": again, "list": shown, "held": held}
 
 
 LIMIT_RE = re.compile(r"\b(?:not?|never|none|nobody|only|cannot|\w+n['\u2019]t|refus\w*|reject\w*|forbid\w*|den(?:y|ies|ied)|prohibit\w*|prevent\w*|limit\w*|at (?:most|least)|until|unless|except|without|instead|remov\w*|replac\w*)\b", re.I)  # words of a request that takes something away
@@ -1613,6 +1705,79 @@ unread: []
             check(len(got) == want and all(g["quote"] == words and g["key"] == "ACME-1-01" for g in got), "%r under a line of ours, %s: %r" % (words, fits, got))
         for front, want in (("took_over:\n  - ACME-1-09\n  - \"ACME-1-10\"\nassignee: ACME-1-11", ["ACME-1-09", "ACME-1-10"]), ("took_over: ACME-1-09", ["ACME-1-09"]), ("took_over:", []), ("title: took_over ACME-1-09", []), ("took_over: [] # ACME-1-09", [])):
             check(took_over("---\n%s\n---\n\ntook_over: ACME-1-12\n" % front) == want, "%r says %r" % (front, took_over("---\n%s\n---\n" % front)))
+        # a threat that one line is said to rule out here: by its own form, on a design with siblings and on one without
+        home = os.path.join(tmp, "nowhere")
+        os.mkdir(home)
+        put_ = lambda name, text: (open(os.path.join(home, name), "w", encoding="utf-8").write(text), os.path.join(home, name))[1]
+        spec = put_("specification.md", "---\nkey: ACME-1-02\n---\n\n# S\n\n## Scope\n\n**Out of scope**\n\n- The clerk sees no page for a refund.\n- Gift cards belong to [[ACME-1-04]].\n\n## Stories\n\n### [US01]: Pay \u2014 Superseded by [US02], 2026-01-01\n\n- Nobody pays in coins here.\n\n### [US02]: Pay\n\n- [AC03] The till takes no coins from anybody,\n  at no hour.\n- [AC04] The clerk counts the coins of the day at closing time.\n\n## Open questions\n\n- [ ] Is there a till at all?\n")
+        ard = put_("ard.md", "# A\n\n## Architecture decisions\n\n### [AD#1]: Old\n\n- **Rule:** no mail leaves the shop.\n- **Superseded by:** [AD#2]\n\n### [AD#2]: New\n\n- **Rule:** the shop sends no mail to anybody but the owner.\n")
+        code = put_("till.py", "def take(coin):\n    raise Closed()  # the till takes no coin\n\n")
+        shop = put_("threat-model.md", "# M\n\n## Threats\n\n" + "\n".join("### [TH#%d]: T%d\n\n- **Where:** shop\n- **Threat:** attacker: a; action: b%d; asset: c\n- **Disposition:** Deferred to design: d\n" % (n, n, n) for n in range(1, 15)))
+        says, rows = put_("built", "a till\n"), lambda *items: put_("sorted", "\n".join("[[ACME-1]] [TH#%d] | nowhere | %s:%d | %s" % item for item in items) + "\n")
+        empty = os.path.join(home, "run")
+        os.mkdir(empty)
+        run_ = lambda *args: json.loads(subprocess.run([sys.executable, os.path.abspath(__file__), *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE).stdout or b"{}")
+        laid = lambda path, where: run_("pair", *where, "--sorted", path, "--interfaces", says, "--model", "ACME-1=" + shop)
+        # whose line it may be, and what is no line of it
+        lines_ = os.path.join(home, "lines")
+        def file_(name, text):
+            at = os.path.join(lines_, name)
+            os.makedirs(os.path.dirname(at), exist_ok=True)
+            with open(at, "w", encoding="utf-8") as fh:
+                fh.write(text)
+            return at
+        SPEC = "---\nkind: specification\nkey: %s\n---\n\n# S\n\n## Scope\n\n- The shop's web shows no refund form.\n"
+        own, other = SPEC % "ACME-1-02", SPEC % "ACME-1-03"
+        ITEMS = "# S\n\n## Stories\n\n### [U01]: Pay\n\n- [AC02] No refund form is shown in the web.\n- ~~[AC03] No refund form is shown at the till.~~\n\n<!-- No refund form is shown\n  by mail. -->\n\n```\nNo refund form is shown in a fence.\n```\n\n## Engineering review\n\n- [x] No refund form is shown, as asked.\n\n<!-- No refund form, and no end\n\n- [AC04] No refund form is shown to a guest.\n"
+        OLD = "---\nkey: ACME-1\n---\n\n## Architecture decisions\n\n### [AD#1]: Old\n\n**Rule:** the shop sends no mail.\n\n**%s** %s\n\n### [AD#2]: New\n\n**Rule:** the shop sends no mail to a guest.\n"
+        ours, whose, ended, item = "only this design's specification, an ARD that binds it or its code can rule a threat out", "that document is another Epic's", "that decision was superseded or withdrawn", "that line is no longer in force, or is a question or a note"
+        elsewhere = "the place given names another item than the one the line is of"
+        P_ = "PRD-ACME-1-shop/"
+        for what, name, text, at, place, epic, want in (
+                ("this specification", P_ + "EPIC-ACME-1-02-refunds/specification.md", own, 10, "x", "ACME-1-02", None), ("in a folder renamed since", P_ + "EPIC-ACME-1-02-404-money-back/specification.md", own, 10, "x", "ACME-1-02", None), ("in one of an older form", P_ + "ACME-1-02-refunds/specification.md", own, 10, "x", "ACME-1-02", None),
+                ("one that says no key", P_ + "EPIC-ACME-1-02-404-none/specification.md", "\n" * 9 + "- The shop's web shows no refund form.\n", 10, "x", "ACME-1-02", None), ("a copy read at a ref", "copy/specification.md", own, 10, "x", "ACME-1-02", None),
+                ("the PRD's specification", P_ + "specification.md", SPEC % "ACME-1", 10, "x", "ACME-1-02", None), ("the same for the PRD's design", P_ + "specification.md", SPEC % "ACME-1", 10, "x", None, None), ("the ARD of a BRD above it", "BRD-SHOP-7-all/ard.md", SPEC % "SHOP-7", 10, "x", "ACME-1-02", None),
+                ("an area's ARD", P_ + "ard-pay\u00f6.md", SPEC % "ACME-1", 10, "x", "ACME-1-02", None), ("code", "shop/EPIC-ACME-1-03/till.py", "x = 1  # none\n", 1, "x", "ACME-1-02", None),
+                ("another Epic's", P_ + "EPIC-ACME-1-03-mail/specification.md", other, 10, "x", "ACME-1-02", whose), ("a copy of it", "copy-3/specification.md", other, 10, "x", "ACME-1-02", whose), ("its ARD", P_ + "EPIC-ACME-1-03-mail/ard.md", other, 10, "x", "ACME-1-02", whose), ("in a folder of an older form", P_ + "ACME-1-03-mail/specification.md", other, 10, "x", "ACME-1-02", whose),
+                ("one that says no key, by its folder", P_ + "EPIC-ACME-1-03-none/specification.md", "\n" * 9 + "- x y\n", 10, "x", "ACME-1-02", whose), ("an Epic's, for the PRD's design", P_ + "EPIC-ACME-1-03-mail/specification.md", other, 10, "x", None, whose),
+                ("an archived copy", P_ + "EPIC-ACME-1-02-refunds/revisions/specification.md", own, 10, "x", "ACME-1-02", ours), ("one by its archive's name", P_ + "ard_20260101.md", own, 10, "x", "ACME-1-02", ours), ("a seed", P_ + "ard-seed.md", own, 10, "x", "ACME-1-02", ours), ("the design's own draft", "copy/design.md", own, 10, "x", "ACME-1-02", ours),
+                ("the run's session file", "copy/_design-session.md", own, 10, "x", "ACME-1-02", ours), ("the copy a run of siblings makes", "copy/ACME-1-03-specification.md", other, 10, "x", "ACME-1-02", ours), ("the PRD", P_ + "prd.md", SPEC % "ACME-1", 10, "x", "ACME-1-02", ours),
+                ("a decision superseded, its mark with no bullet", "a/ard.md", OLD % ("Superseded by:", "[AD#2]"), 9, "ard.md [AD#1]", "ACME-1-02", ended), ("one withdrawn", "b/ard.md", OLD % ("Withdrawn:", "moot"), 9, "ard.md [AD#1]", "ACME-1-02", ended), ("the one behind it", "a/ard.md", OLD % ("Superseded by:", "[AD#2]"), 15, "ard.md [AD#2]", "ACME-1-02", None),
+                ("a criterion by its story's place", "c/specification.md", ITEMS, 7, "specification.md [U01]/[AC02]", "ACME-1-02", None), ("with no id in the place", "c/specification.md", ITEMS, 7, "specification.md, Stories", "ACME-1-02", None), ("with another's", "c/specification.md", ITEMS, 7, "specification.md [AC77]", "ACME-1-02", elsewhere), ("a line of no item, with one", "d/specification.md", own, 10, "specification.md [AC77]", "ACME-1-02", elsewhere),
+                ("a row of a table", "e/specification.md", "# S\n\n| Id | What |\n|---|---|\n| [AC02] | No refund form is shown. |\n", 5, "specification.md [AC02]", "ACME-1-02", None), ("an ARD's by its folder's key", P_ + "ard.md", OLD % ("Withdrawn:", "moot"), 15, "[[ACME-1]] ard.md [AD#2]", "ACME-1-02", None),
+                ("another PRD's specification", "f/specification.md", SPEC % "ACME-2", 10, "x", "ACME-1-02", whose), ("a copy of its Epic's", "g/specification.md", SPEC % "ACME-2-03", 10, "x", "ACME-1-02", whose),
+                ("one struck through", "c/specification.md", ITEMS, 8, "x", "ACME-1-02", item), ("a remark", "c/specification.md", ITEMS, 11, "x", "ACME-1-02", "that line is empty or not there"), ("a code block", "c/specification.md", ITEMS, 14, "x", "ACME-1-02", item), ("a note that was ticked", "c/specification.md", ITEMS, 19, "x", "ACME-1-02", item),
+                ("behind a remark nobody closed", "c/specification.md", ITEMS, 23, "x", "ACME-1-02", "that line is empty or not there")):
+            got = laid(rows((1, file_(name, text), at, place)), ("--folder", empty, *(("--epic", epic) if epic else ())))
+            check(([r["why"].partition(", since ")[0] for r in got["refused"]], got["count"]) == (([want], 0) if want else ([], 1)), "%s: %r" % (what, got))
+        w = World(tmp, "nowhere-siblings", {folder("02") + "/epic.md": "---\nkey: ACME-1-02\nkind: epic\n---\n", folder("04") + "/epic.md": "---\nkey: ACME-1-04\nkind: epic\n---\n\nx\n"})
+        w.run()
+        for where in (("--index", w.index), ("--folder", empty)):
+            got = laid(rows((1, spec, 11, "specification.md, Out of scope"), (2, spec, 11, "specification.md, Out of scope"), (3, spec, 23, "specification.md [AC03]"), (4, ard, 12, "ard.md [AD#2]"), (5, code, 2, "till.py:2 @ abc"), (6, spec, 18, "a"), (7, spec, 28, "b"), (8, ard, 7, "c"), (9, spec, 9999, "d"), (10, spec, 7, "e"),
+                            (11, spec, 22, "specification.md [AC03]"), (12, spec, 22, "specification.md [AC03]"), (13, spec, 22, "specification.md [AC03]"), (1, spec, 11, "f"), (99, spec, 11, "g")), where)
+            check((got["count"], {r["ref"][-6:].strip(): r["why"] for r in got["refused"]}) == (8, {"[TH#6]": "that line is no longer in force, or is a question or a note", "[TH#7]": "that line is no longer in force, or is a question or a note", "[TH#8]": "that decision was superseded or withdrawn",
+                  "[TH#9]": "that line is empty or not there", "TH#10]": "that line is a heading", "[TH#1]": "it stands in the list twice", "TH#99]": "no model given holds it"}), "a line that cannot rule anything out is refused: %r" % got)
+            with open(got["pairs"], encoding="utf-8") as fh:
+                laid_out = fh.read()
+            check("it arises nowhere here, since this line rules it out" in laid_out and "- Its words (specification.md, Out of scope, line 11): Scope / - The clerk sees no page for a refund." in laid_out and "- The whole document: " + code in laid_out and "at no hour" in laid_out, "each is laid beside its line: %r" % laid_out)
+            said = put_("reply", "\n".join("[[ACME-1]] [TH#%d] | %s" % row for row in ((1, "holds | The clerk sees no page for a refund."), (2, "holds | The clerk sees no page for a refund."), (3, "holds | The till takes no coins from anybody"), (4, "cannot tell | whether the owner's mail can be forged"),
+                                                                                       (5, "holds | the till takes no coin here"), (11, "cannot tell | whether the owner's mail can be forged"), (12, "cannot tell | whether the owner's mail can be forged"), (13, "holds | The clerk counts the coins of the day at closing time."))) + "\n")
+            got = run_("judge", *where, "--reply", said)
+            check([(g["place"], [t["ref"][-6:] for t in g["threats"]], g["disposition"]) for g in got["nowhere"]] == [("specification.md, Out of scope", ["[TH#1]", "[TH#2]"], "Not this design's \u2014 does not arise: \u201cThe clerk sees no page for a refund.\u201d (specification.md, Out of scope)"),
+                  ("specification.md [AC03]", ["[TH#3]"], "Not this design's \u2014 does not arise: \u201c[AC03] The till takes no coins from anybody, at no hour.\u201d (specification.md [AC03])")], "those one line rules out stand together, and none is taken: %r" % got)
+            check((got["holds"], [[t["ref"][-6:] for t in r["threats"]] for r in got["rest"]], [a["ref"][-6:] for a in got["again"]]) == (0, [["[TH#4]"], ["TH#11]"], ["TH#12]"]], ["[TH#5]", "TH#13]"]), "what is not borne out stands by itself, also for one reason, and so do words of another line: %r" % got)
+            with open(got["list"], encoding="utf-8") as fh:
+                check("## Arise nowhere here, by specification.md, Out of scope" in fh.read(), "the list has them under their line")
+            laid(rows((5, code, 2, "till.py:2 @ abc"), (2, spec, 23, "specification.md [AC03]")), where)
+            got = run_("judge", *where, "--reply", put_("reply", "[[ACME-1]] [TH#5] | holds | raise Closed()  # the till takes no coin\n[[ACME-1]] [TH#2] | does not hold | this design | it is a refund\n"))
+            check([[t["ref"][-6:] for t in g["threats"]] for g in got["nowhere"]] == [["[TH#1]"], ["[TH#3]"], ["[TH#5]"]] and [a["ref"][-6:] for a in got["again"]] == ["TH#13]"] and [r["answer"] for r in got["rest"]] == [None, None, None, "this design"], "a second look keeps the first one's: %r" % got)
+        got = laid(rows((1, spec, 12, "x")), ("--index", w.index))
+        check([r["why"] for r in got["refused"]] == ["that line names [[ACME-1-04]], whose own document has to show whose the threat is"], "a line that gives it to another Epic: %r" % got)
+        for what, where in (("one place, not two", ("--index", w.index, "--folder", empty)), ("a key beside an index", ("--index", w.index, "--epic", "ACME-1-02")), ("a key that is none", ("--folder", empty, "--epic", "x"))):
+            check(laid(rows((1, spec, 11, "x")), where) == {}, what)
+        w.commit({folder("04") + "/design.md": design("## Threat review\n\n" + ENTRY % (1, "x", "[[ACME-1]] [TH#14]", "Not this design's \u2014 the interface it attacks is not built by this design: [[ACME-1-02]] builds it"))})
+        w.run()
+        check([r["why"] for r in laid(rows((14, spec, 11, "x"), (2, spec, 11, "x")), ("--index", w.index))["refused"]] == ["a sibling's design gives it to this Epic"], "one another design hands to this Epic")
         w = World(tmp, "alone", {folder("02") + "/epic.md": "x\n"})
         o = w.run()
         check((o["documents"], o["names"], o["shared"], o["threats"]) == ([], [], [], []), "an Epic alone: %r" % o)
@@ -1662,6 +1827,7 @@ def main():
     ap.add_argument("--draft")
     ap.add_argument("--since")
     ap.add_argument("--index")
+    ap.add_argument("--folder")
     ap.add_argument("--sorted")
     ap.add_argument("--interfaces")
     ap.add_argument("--model", action="append")
@@ -1673,13 +1839,15 @@ def main():
         return selftest()
     try:
         if a.verb == "pair":
-            if not (a.index and a.sorted and a.interfaces and a.model):
-                raise Stop("usage: pair needs --index, --sorted, --interfaces and --model")
-            out = pair(a.index, a.sorted, a.interfaces, a.model)
+            if not (bool(a.index) != bool(a.folder) and a.sorted and a.interfaces and a.model):
+                raise Stop("usage: pair needs --index or --folder, --sorted, --interfaces and --model")
+            if a.epic and (a.index or not re.fullmatch(KEY, a.epic)):
+                raise Stop("usage: pair takes --epic, a key, with --folder alone")
+            out = pair(a.index, a.sorted, a.interfaces, a.model, a.folder, a.epic)
         elif a.verb == "judge":
-            if not (a.index and a.reply):
-                raise Stop("usage: judge needs --index and --reply")
-            out = judge(a.index, a.reply)
+            if not (bool(a.index) != bool(a.folder) and a.reply):
+                raise Stop("usage: judge needs --index or --folder, and --reply")
+            out = judge(a.index, a.reply, a.folder)
         elif a.verb == "quotes":
             if not (a.index and a.reply and a.own):
                 raise Stop("usage: quotes needs --index, --reply and --own")

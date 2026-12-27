@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.132.0] — 2026-12-27
+
+**`/create-ard` asks you once about threats that came back from the designs because of one and the same line.** Update `workflows-core` 1.195.0, `dev-workflows` 4.94.0 and `product-workflows` 3.132.0 together, then restart Claude Code. The scripts were run, no session was.
+
+### Changed
+
+- **Threats that the designs ruled out by one and the same line are one question on that line**, where it still stands and an agent finds that it rules each of them out. *Keep them as they stand* is recommended. Where `/workflows-core:answer-recommended` takes it for you, it is not recorded as your answer, and the next refine puts them again. Until now each was put to you by itself.
+
+### Fixed
+
+- **What `threat-modeler` proposes is read by a script.** It leaves out what names a component or a contract the agent was not given; each run used to do that in its own way. A reply that cannot be read is asked for once more.
+
 ## [3.131.2] — 2026-12-27
 
 No command of this plugin does anything differently. Update the five plugins together, `workflows-core` 1.194.1, `dev-workflows` 4.93.2, `docs-workflows` 1.74.3, `product-workflows` 3.131.2 and `security-workflows` 0.16.4, then restart Claude Code. The scripts were run, no session was.
