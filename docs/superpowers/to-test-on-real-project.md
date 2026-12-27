@@ -1436,6 +1436,15 @@ Install the three together. Not run live: the texts were read.
 - **PROPOSAL-DECLINED — `/product-workflows:update-spec`** on a proposal of `/dev-workflows:design`: decline it, and expect the report to name that design and `/dev-workflows:design` to revise it.
 - **What a miss looks like**: a recommendation against an answer you gave in person on that very point; a question with no recommendation where nobody ever decided. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## A design's threat entries written by a script — `dev-workflows` 4.95.0, `product-workflows` 3.132.4
+
+Install both. Not run live: the script was run, and two agents worked through a made-up design.
+
+- **ENTRIES-BY-SCRIPT — `/dev-workflows:design <EPIC>` with a threat model**: expect no entry typed by the run, `## Threat review` numbered without a gap, and the counts of the play-back the same as in the design.
+- **ENTRY-TAKEN-BACK — a threat of the design taken back at the play-back**: expect the later ids moved in the whole of `design.md` and the session file, and no id of another design changed.
+- **CALLS-OF-THEIR-OWN — the same with `/workflows-core:answer-recommended` on**: expect every question with a recommended answer taken, and only the others asked.
+- **What a miss looks like**: an answer that stands under another threat's id; a line of `design.md` gone. A miss is a defect for `docs/superpowers/to-fix.md`.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.

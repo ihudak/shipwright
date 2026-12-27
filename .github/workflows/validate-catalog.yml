@@ -236,6 +236,11 @@ jobs:
         # requirement left out, or one called satisfied beside a gap the tracer itself names, passes as met.
         run: python3 plugins/dev-workflows/scripts/trace-check.py --selftest
 
+      - name: Self-test the writer of a design's threat entries
+        # /design writes the entries of its threat review and the session's records of them through this script. Its failure
+        # mode is silent: an answer under another threat's id, or one left out, reads as that threat's.
+        run: python3 plugins/dev-workflows/scripts/threat-entries.py --selftest
+
       - name: Self-test the test-report reader
         # The test baseline of /implement, /fix, /upgrade and /vuln takes a Maven or Gradle suite's results from it. Its
         # failure mode is silent: an earlier run's report read as this run's shows a test passing that never ran.
