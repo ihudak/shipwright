@@ -5159,6 +5159,21 @@ def case_in_the_way(tmp):
     _fx(top, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", lib, "d/sub")
     _fx(top, "commit", "-q", "-m", "a submodule")
     _eq(asked(top)["taken"], [], "a submodule that holds nothing")
+    # a merge git refuses puts back what HEAD holds, here mine.md, over a folder that stands there; a fast-forward does not
+    back = met("put back", [("new.md", [], [])])
+    os.remove(os.path.join(back, "mine.md"))
+    put(back, "mine.md/notes.md", "MINE\n")
+    put(back, "new.md", "MINE\n")
+    got = asked(back)
+    _eq((got["in_the_way"], [x["why"].split(", it puts back ")[-1][:28] for x in got["taken"]]), ([], ['what HEAD holds at "mine.md"']), "what a refused merge puts back")
+    if git_can:
+        _eq(merged(back, ["mine.md/notes.md"])[1], [], "git takes it")
+    # and what is staged goes with its folder, by a switch
+    kept = met("staged", [("new", [], [])])
+    put(kept, "new/notes.md", "MINE\n")
+    _fx(kept, "add", "new/notes.md")
+    got = asked(kept)
+    _eq((got["in_the_way"], [x["why"][:37] for x in got["taken"]]), ([], ['origin/main changes what lies at "new']), "what is staged")
     put(top, "d/sub/mine.o", "MINE\n")
     got = asked(top)["taken"]
     _eq([x["why"] for x in got], ['origin/main has a file or a link where "d/sub" stands, a submodule, and git would remove its folder without a word, with work no commit holds'],
@@ -5433,7 +5448,8 @@ def case_a_bisection_has_its_own_clone(tmp):
     makes a plan's bisection in a clone that borrows the repository's objects. The recipe, read out of bug-diagnosis.md and
     run as it stands there: it finds the commit, from a linked worktree too, and leaves the checkout, HEAD and everything in
     .git as they were; a measurement that cannot run in the clone, for a settings file or a submodule it needs, gives no finding.
-    Its removal is read here and not run: the folder it made is looked into, and goes with the test's own."""
+    Its removal is read here and not run: the folder it made is looked into, and removed by the test."""
+    import shutil
     path = os.path.join(HERE, os.pardir, os.pardir, "dev-workflows", "references", "bug-diagnosis.md")
     if not os.path.isfile(path):
         return
@@ -5443,7 +5459,8 @@ def case_a_bisection_has_its_own_clone(tmp):
     _eq(len(blocks), 1, "the recipe's one block")
     trap = """trap 'case "$d" in */%s-*) command rm -rf -- "$d" ;; esac' EXIT"""
     _eq((trap % "dw-bug" in text, blocks[0].count(trap % "dw-bisect")), (True, 1), "it is removed as the scratch checkout is, whatever the run exits with")
-    recipe = blocks[0].replace(trap % "dw-bisect", ":")
+    made = os.path.join(tmp, "made")  # macOS's `mktemp -t` goes by no TMPDIR, so the recipe itself says where its folder is
+    recipe = blocks[0].replace(trap % "dw-bisect", "printf '%%s\\0' \"$d\" >> '%s'" % made)
     lib, top, linked = (os.path.join(tmp, n) for n in ("lib", "it's a clone", "linked"))
     os.mkdir(lib)
     os.mkdir(top)
@@ -5522,10 +5539,16 @@ def case_a_bisection_has_its_own_clone(tmp):
     _eq(bisect(fast, copy="vendor"), none("a dependency directory could not be copied in"), "a dependency directory that is not there")
     _eq((state() == before, os.path.exists(os.path.join(tmp, "hook"))), (True, False), "the checkout, its submodule and .git are as they were, and no hook ran")
     held = []
-    for at, _, names in os.walk(tmp):
-        for name in names if "dw-bisect-" in at else ():
-            with open(os.path.join(at, name), "rb") as fh:
-                held.append((name, b"TOKEN=mine" in fh.read()))
+    with open(made, encoding="utf-8") as fh:
+        folders = fh.read().split("\0")[:-1]
+    beside = [os.path.join(tmp, x) for x in os.listdir(tmp) if x.startswith("dw-bisect-")]  # one it made and did not say: none on macOS is seen
+    for folder in sorted({*folders, *beside}):
+        _eq(os.path.basename(folder).startswith("dw-bisect-"), True, "the folder the recipe made")
+        for at, _, names in os.walk(folder):
+            for name in names:
+                with open(os.path.join(at, name), "rb") as fh:
+                    held.append((name, b"TOKEN=mine" in fh.read()))
+        shutil.rmtree(folder, ignore_errors=True)
     _eq((("n.txt", False) in held, [h for h in held if h[1] or h[0] in ("l.txt", "build.log")]), (True, []), "no secret and no submodule's content in a clone")
 
 

@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.93.2] — 2026-12-27
+
+**A file you have staged, new or changed, is no longer removed without a word when a run moves your checkout.** git does that where the other branch has a file in the place of your file's folder. 4.93.1 named the case and left it open. Update the five plugins together, `workflows-core` 1.194.1, `dev-workflows` 4.93.2, `docs-workflows` 1.74.3, `product-workflows` 3.131.2 and `security-workflows` 0.16.4, then restart Claude Code. The scripts were run, no session was.
+
+### Fixed
+
+- **`/implement`, `/upgrade` and `/vuln` look for what you have staged before they move your checkout**, also when they resume. Where git would take it away they do not make the move. They name the place and print a command that puts what is staged there into a stash. Back on the branch you were on, `git stash pop` brings the file back; on the other branch it ends in a conflict, though the stash keeps the file.
+- Where git can make no such stash, in a sparse checkout, on a branch with no commit yet or beside a `git add -N`, the run says to commit the file or to move it out by hand.
+
+`/vuln` and a resumed `/upgrade` still do not ask about uncommitted changes. They stop only where git refuses the move, or would take something away.
+
 ## [4.93.1] — 2026-12-27
 
 **A run now looks before it moves your checkout, since git can take files of yours away there without a word.** Such cases are rare. Update the five plugins together, `workflows-core` 1.193.1, `dev-workflows` 4.93.1, `docs-workflows` 1.74.2, `product-workflows` 3.131.1 and `security-workflows` 0.16.3, then restart Claude Code. The scripts were run, no session was.
