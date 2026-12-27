@@ -381,7 +381,8 @@ Where grounding was OFF and no `known-weakness` challenge was raised, nothing in
   duplicates a `specification.md` section **verbatim** should reference it instead (both docs live in
   the same per-Epic folder).
 - Where the design proposes changing an AC/TC, it does **not** rewrite the spec's IDs — it records the
-  proposal in the spec's `## Engineering review` section (see the command) and references it here.
+  proposal in the spec, under a `- [ ]` (§ Engineering-review edits to the specification), and
+  references it here.
 
 ## Engineering-review edits to the specification
 
@@ -401,6 +402,13 @@ requirement it bears on, where it bears on one, `proposed-change` in **Requireme
 design proceeds on its proposal. That differs from an engineering unknown the design cannot settle,
 which is pushed onto the specification and waited on (section 13): here the design has an answer,
 and only its adoption is the owner's.
+
+**A change the design proposes that no open question asks about** gets a question of its own, since the
+next `/product-workflows:update-spec` run and the specification's owner go by the open ones: under
+`## Engineering review`, `- [ ] <which item shall change, and how, as a question>`, with the proposal
+under it in the same form, and the same mark in **Requirements coverage**. A plain bullet there is a
+note that asks for no change. A revision keeps the question it wrote before and rewrites the proposal
+under it where its answer changed; where the design no longer departs, it ticks the question and says so.
 
 ## Archiving before a rewrite
 

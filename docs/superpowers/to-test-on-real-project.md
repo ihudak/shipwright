@@ -1428,6 +1428,14 @@ Install the three together. Not run live: the scripts were run, and two of the a
 - **SAME-LINE-BACK — `/product-workflows:create-ard <PRD>`** after such a design: expect one question on that line, and not one for each threat.
 - **What a miss looks like**: a threat in the question that the line does not rule out; a line that is another Epic's or no longer in force; a deferred threat that neither the design nor a question names. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## Your own decisions kept — `workflows-core` 1.195.2, `dev-workflows` 4.94.2, `product-workflows` 3.132.2
+
+Install the three together. Not run live: the texts were read.
+
+- **OWN-DECISION-KEPT — `/product-workflows:update-spec` or `/dev-workflows:implement`** where a decision taken in person in `/dev-workflows:design` departs from an `[AD#N]` Rule: expect the question with that decision quoted, its place, and no option recommended.
+- **PROPOSAL-DECLINED — `/product-workflows:update-spec`** on a proposal of `/dev-workflows:design`: decline it, and expect the report to name that design and `/dev-workflows:design` to revise it.
+- **What a miss looks like**: a recommendation against an answer you gave in person on that very point; a question with no recommendation where nobody ever decided. A miss is a defect for `docs/superpowers/to-fix.md`.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.

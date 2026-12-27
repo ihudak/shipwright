@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.94.2] — 2026-12-27
+
+**No run recommends undoing what you decided yourself in an earlier one, and what `/design` proposes for a specification reaches its owner as an open question.** Update `workflows-core` 1.195.2, `dev-workflows` 4.94.2 and `product-workflows` 3.132.2 together, then restart Claude Code. The texts were read, no session was run.
+
+### Fixed
+
+- **Where a rule of the architecture document speaks against a decision you took in an earlier run, *Keep the Rule* is no longer recommended** in `/design` and `/implement`. The question quotes your decision.
+- **A change `/design` proposes for a specification always stands there as an open question**, so that `/update-spec` puts it to its owner. A revision of the design keeps the question it wrote before.
+- `/design` marks how a browser, a protocol or a library behaves as unverified only after a look that failed or settled nothing.
+- `/implement` saves what it has learned before it puts a question, in a step of its own. Beside a question the save was skipped.
+
 ## [4.94.1] — 2026-12-27
 
 No command of this plugin does anything differently. Update the five plugins together, `workflows-core` 1.195.1, `dev-workflows` 4.94.1, `docs-workflows` 1.74.4, `product-workflows` 3.132.1 and `security-workflows` 0.16.5, then restart Claude Code. The scripts were run, no session was.

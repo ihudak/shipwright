@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.195.2] — 2026-12-27
+
+**No option is recommended any more that would undo what you decided yourself in an earlier run.** Update `workflows-core` 1.195.2, `dev-workflows` 4.94.2 and `product-workflows` 3.132.2 together, then restart Claude Code. The texts were read, no session was run.
+
+### Fixed
+
+- **Where a rule of the architecture document speaks against a decision you took yourself in an earlier run, *Keep the Rule* is no longer recommended.** The question quotes your decision with its place and comes to you. Before, it was recommended, so with `/answer-recommended` switched on it would have been taken. The same holds of any other question a run words itself, where you answered on that very point.
+- An option that is said to keep a rule of the architecture document is checked against every clause of it, and the question says what its quote leaves out.
+- A question goes out alone, so that no other step of the run is skipped beside it.
+- A run that looks into another run's session file reads a copy with any credential taken out, and never writes the file.
+- How a browser, a protocol or a library behaves is looked up with the tool the run has. Where it has none, the question says that nothing could be tried.
+- A PRD's requirement that an order of answers puts behind a wider one is changed, under a new number, where that one now answers a case of its own.
+
 ## [1.195.1] — 2026-12-27
 
 **In your specs repository a run no longer removes a file you have staged, and a command it prints for you says first what git would take away.** git does both without a word. 1.194.1 named the first and left it open. Update the five plugins together, `workflows-core` 1.195.1, `dev-workflows` 4.94.1, `docs-workflows` 1.74.4, `product-workflows` 3.132.1 and `security-workflows` 0.16.5, then restart Claude Code. The scripts were run, no session was.
