@@ -60,9 +60,9 @@ question instead. A plain-text question may still name its own way out in the qu
 (`…, or type cancel`), as the *Branch prefix undetected* identity variant does, and needs no array
 for it.
 
-**A call waits for what it rests on.** A question is the last call of its message, and where a step asks several at once, they are entries of one call: a call sent beside one is dropped, or made before its answer. A question another's answer can make needless, as the handoff's after the re-review offer, and a dispatch that a check can change, as a review's, are sent once that has returned.
+**A call waits for what it rests on.** A question is the only call of its message, and where a step asks several at once, they are entries of one call: a call sent beside one is skipped, or made before its answer. A question another's answer can make needless, as the handoff's after the re-review offer, and a dispatch that a check can change, as a review's, are sent once that has returned.
 
-**A question that rests on an `[AD#N]` Rule quotes it**, as read again in the ARD for this question: the question first, in one sentence; under it, word for word, each clause that bears on it and what its Binds line says of this case, `[…]` for what is left out, and the place; the limit below never takes this quote away. It names an option that departs from it as an ARD deviation. An option the run words itself that its inputs or an earlier answer exclude is dropped, or put as a challenge that quotes them.
+**A question that rests on an `[AD#N]` Rule quotes it**, as read again in the ARD for this question: the question first, in one sentence; under it, word for word, each clause that bears on it and what its Binds line says of this case, `[…]` for what is left out, and the place; the limit below never takes this quote away. Where an option is said to keep the Rule, every clause of it has been read against that option, and each `[…]` says what it leaves out, `[… who may cancel an order]`, so that a clause the option breaks does not go missing unseen. It names an option that departs from it as an ARD deviation. An option the run words itself that its inputs or an earlier answer exclude is dropped, or put as a challenge that quotes them.
 
 **A command the run names of its own accord while it is still going comes with when to type it**: say first what has to happen before it, a merge or this run's end, and give no copy-ready form until then; then go on with the run, or put its open question again. One that a phase's text or a script gives goes out as it came.
 
@@ -163,7 +163,11 @@ that only the question's text names is one it cannot take. **Some of these quest
 run would answer**, since a marked option can be taken with nobody asked: one on what a customer decided
 or wants, or one that answers a customer; one that throws away work or a requirement; one that accepts a
 risk or lets a finding stand; one that confirms a summary of what the run did or is about to write; one
-that sends something to other people for the first time; and one on a fact only the user holds, what they did, saw or were told. A choice the documents or the code speak for
+that sends something to other people for the first time; one on a fact only the user holds, what they did, saw or were told; and
+one whose marked answer would undo an answer the user gave in person on the very point it asks about, in this run or in one whose
+record the run has read (a session file, a note, a ticked question, with no `(auto)` behind it), which its text quotes with its place.
+That a document says otherwise today is no such answer, nor is a text the user confirmed as part of a summary: there the mark stays.
+It stays too where a document above has changed since that answer and the run is to take the change in: the question then quotes both. A choice the documents or the code speak for
 is none of these, though the user decides it: it is marked. Where no option is marked, the question's
 text may say what the run would answer, and says that the answer is the user's. A run adds no gate of its
 own where its command has none.

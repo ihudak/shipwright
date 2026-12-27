@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.132.2] — 2026-12-27
+
+**`/update-spec` asks before it goes against what you decided in an earlier run, and tells a design when you decline what it proposed.** Update `workflows-core` 1.195.2, `dev-workflows` 4.94.2 and `product-workflows` 3.132.2 together, then restart Claude Code. The texts were read, no session was run.
+
+### Fixed
+
+- **`/update-spec` reads the decisions of `/design`'s session too**, and quotes one that a question would reverse. No option that would undo it is recommended there, nor in `/epics` and `/specify`.
+- **`/update-spec` names the design that was built on a proposal you declined**, and the run that revises it. Before, nothing told the design of your answer.
+- `/update-spec` gives a new number to each criterion that an order of answers puts behind a wider one, where that one now answers a case of its own. Before, the review sent it back.
+- `/update-spec` also finds a design that cites a changed criterion by a range.
+- A note of `/design`, `/implement` or `/conformance` that you leave open no longer blocks the review of the next update.
+
 ## [3.132.1] — 2026-12-27
 
 No command of this plugin does anything differently. Update the five plugins together, `workflows-core` 1.195.1, `dev-workflows` 4.94.1, `docs-workflows` 1.74.4, `product-workflows` 3.132.1 and `security-workflows` 0.16.5, then restart Claude Code. The scripts were run, no session was.

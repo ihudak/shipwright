@@ -197,11 +197,13 @@ requirement applies to a PRD's requirements, applied here to `[Uxx]`, `[ACxx]` a
   exception to it or takes one away; an ID it cites that changed or was withdrawn; a term it uses. The
   test is the same, one of its cases decided otherwise. Saying which of two items wins settles the
   conflict between them, but the item narrowed does not keep its ID for it: it is superseded by one
-  that states its exception itself. Where an item's own text, each term in it read as before, already
+  that states its exception itself. An order that a third item gives the answers to one request is such
+  a saying: where one of them now answers more cases, each item behind it that decided one
+  of those cases is narrowed. Where an item's own text, each term in it read as before, already
   states exactly what now holds, as when an exception to it is withdrawn, it stands.
 - **An item's own cases.** One that takes over another's set, condition, value or outcome ("each
   returning customer", as that one defines them; "refuses it as that one does") changes with it,
-  whatever else ties the two. One that only fires on another's outcome decides no more than what
+  whatever else ties the two. One whose own trigger is another's outcome decides no more than what
   follows once that occurs: a change to when it occurs is the other item's, and naming the new ID is
   wording. **A story** changes its meaning only where its own role, capability or benefit has to read
   differently, never because a criterion under it changed or a term was redefined. An item nested
@@ -284,8 +286,8 @@ renumbered.
 **What an update settles.** `/update-spec` offers, as an item to change, every open `- [ ]` in the file
 save one under an item that is not live — a stage's own open question, a note and a change of an input
 that an earlier update put off (`… — put off <YYYY-MM-DD>`) alike — and each
-bullet still plain under `## Refinement notes` or `## Engineering review`, which `/dev-workflows:design`
-writes so. One it adopts becomes `- [x] … — adopted in Version <N>`, one it
+bullet still plain under `## Refinement notes` or `## Engineering review`, a proposal that an earlier
+release of `/dev-workflows:design` wrote so among them. One it adopts becomes `- [x] … — adopted in Version <N>`, one it
 declines `- [x] …` with the reason, one the user leaves open stays as it is, and none is deleted. **An
 item that is not live keeps no open question**: an update ticks each `- [ ]` under one,
 `- [x] … — closed with [ACxx]`, the ID of the item superseded or withdrawn, and writes one that is open

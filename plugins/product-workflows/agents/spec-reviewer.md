@@ -137,6 +137,10 @@ If nothing is actionable, say so and state the detected maturity stage.
   grill could not settle. It is advisory, for whoever settles it — never raise a finding on it,
   whether it questions a criterion already stated or names a technology; you are not given the
   grounding digest to check it against.
+- A `- [ ]` with an `Engineering proposal (/design):` under it, and each one under
+  `## Engineering review`, where `/design`, `/implement` and `/conformance` leave theirs, asks whether
+  something this specification states shall change, and waits for its owner: it is no question about
+  something already final (*Open-question consistency*), and raises no finding.
 - A `- [ ]` open question that ends `— put off <YYYY-MM-DD>` records a change of a document above that
   the user put off: never raise a finding on it, nor on the difference it names, save a departure from
   an `[AD#N]` Rule that no line records.
