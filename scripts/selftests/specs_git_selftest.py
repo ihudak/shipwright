@@ -190,7 +190,7 @@ def selftest(groups=None):
                     "it; once origin takes pushes to %s again, and not before, run the second command beneath, which removes the record of its refusal\n"
                     "git -C \"%s\" branch --no-track session-files-%s refs/heads/%s && git -C \"%s\" push -u origin "
                     "session-files-%s && git -C \"%s\" merge-base --is-ancestor refs/heads/%s refs/heads/session-files-%s && "
-                    "git -C \"%s\" switch --no-overwrite-ignore %s && git -C \"%s\" reset --keep origin/%s\n%s"
+                    "git -C \"%s\" switch --no-overwrite-ignore %s && git -C \"%s\" reset --keep refs/remotes/origin/%s\n%s"
                     % (branch, day, branch, branch, day, branch, day, branch, specs, day, branch, specs, day, specs, branch, day,
                        specs, branch, specs, branch, clear))
 
@@ -3248,7 +3248,7 @@ def selftest(groups=None):
                 "to main, then put them back with the fifth command beneath\npython3 \"%s\" --specs \"%s\" lift --branch "
                 "session/ab\ngit -C \"%s\" switch --no-overwrite-ignore %s\ngit -C \"%s\" pull --rebase --no-autostash origin "
                 "refs/heads/%s\ngit -C \"%s\" push origin refs/heads/%s\npython3 \"%s\" --specs \"%s\" put-back --branch "
-                "session/ab --default-ref origin/main" % (A, A, SB, p, p, A, p, A, p, A, SB, p))
+                "session/ab --default-ref refs/remotes/origin/main" % (A, A, SB, p, p, A, p, A, p, A, SB, p))
         check(got.get("print") == [env_line(p), want] and got.get("next") is None and rec.get("pending") == []
               and rec.get("stage") == "done" and on_origin(r, A) == head(o),
               "m_no_replay: a settle push rejected in the mode names no replay, its remedy wrapped (%r)" % got)
@@ -5955,6 +5955,7 @@ def selftest(groups=None):
         hook(os.path.join(r.bare, "hooks", "pre-receive"),
              "while read o n ref; do [ \"$ref\" = refs/heads/%s ] && exit 1; done\nexit 0\n" % PLUGIN)
         r.git("switch", "-q", "main")
+        r.git("tag", "origin/" + PLUGIN, tip + "~1")  # git reads that short name as the tag: the line names origin's branch in full
         c3, got = chain()
         name3 = re.search(r" push -u origin (session-files-\S+) && ", c3 or "")
         rc3 = shell(c3, env)["_rc"] if c3 else None
@@ -5998,7 +5999,7 @@ def selftest(groups=None):
         r.git("switch", "-q", "main")
         rc3 = shell(own, env)["_rc"] if own else None
         check(own == 'git -C "%s" merge-base --is-ancestor refs/heads/%s refs/heads/%s && git -C "%s" switch --no-overwrite-ignore '
-              '%s && git -C "%s" reset --keep origin/%s' % (r.path, PLUGIN, name1.group(1), r.path, PLUGIN, r.path, PLUGIN)
+              '%s && git -C "%s" reset --keep refs/remotes/origin/%s' % (r.path, PLUGIN, name1.group(1), r.path, PLUGIN, r.path, PLUGIN)
               and rc3 == 0 and r.git("rev-parse", PLUGIN) == on_origin(r, PLUGIN) != tip
               and r.git("symbolic-ref", "--short", "HEAD") == PLUGIN,
               "e_refused_clause: what follows the push, run on its own once the way is clear, moves the branch back to "
@@ -6025,12 +6026,12 @@ def selftest(groups=None):
                   if x.startswith("worktree ") and os.path.realpath(x[len("worktree "):]) == os.path.realpath(wt)]
         q = shlex.quote(listed[0]) if listed else None
         got = _row_line(lines, "push-refused", nf)
-        m = re.fullmatch(r"(git -C .* reset --keep origin/\S+)", (commands(got) or [""])[0])
+        m = re.fullmatch(r"(git -C .* reset --keep refs/remotes/origin/\S+)", (commands(got) or [""])[0])
         name = re.search(r" push -u origin (session-files-\S+) && ", got)
         rc = shell(m.group(1), env)["_rc"] if m else None
         w = Repo(wt)
         check(m is not None and name is not None and q is not None and " switch " not in m.group(1)
-              and m.group(1).endswith(" && git -C %s reset --keep origin/%s" % (q, PLUGIN))
+              and m.group(1).endswith(" && git -C %s reset --keep refs/remotes/origin/%s" % (q, PLUGIN))
               and "another worktree, %s, has %s checked out, so the reset runs there" % (q, PLUGIN) in got
               and m.group(1).count(' && { test "$(git -C %s branch --show-current)" = %s || ' % (q, PLUGIN)) == 1
               and rc == 0 and on_origin(r, name.group(1)) == tip and r.git("rev-parse", PLUGIN) == on_origin(r, PLUGIN) != tip
@@ -6053,7 +6054,7 @@ def selftest(groups=None):
         r.git("worktree", "add", "-q", wt, PLUGIN)
         nf = dict(nf, specs=r.path)
         got = _row_line(lines, "push-refused", nf)
-        m = re.fullmatch(r"(git -C .* reset --keep origin/\S+)", (commands(got) or [""])[0])
+        m = re.fullmatch(r"(git -C .* reset --keep refs/remotes/origin/\S+)", (commands(got) or [""])[0])
         name = re.search(r" push -u origin (session-files-\S+) && ", got)
         w = Repo(wt)
         w.git("switch", "-q", "-c", "notes")
@@ -6069,7 +6070,7 @@ def selftest(groups=None):
               "that branch unmoved and the commits safe (%r, %r)" % (got, out.get("_err")))
         third, at = (commands(got) + [""] * 3)[2], head(r)
         rc = shell(third, env)["_rc"]
-        check(third == "git -C '<that worktree>' reset --keep origin/%s" % PLUGIN and rc != 0 and head(r) == at
+        check(third == "git -C '<that worktree>' reset --keep refs/remotes/origin/%s" % PLUGIN and rc != 0 and head(r) == at
               and w.git("rev-parse", "notes") == x and r.git("rev-parse", PLUGIN) == tip,
               "e_refused_elsewhere_moved: the reset for a worktree the person looks up names a folder to put in, and moves "
               "nothing as it is pasted (%r, rc %r)" % (third, rc))
@@ -13220,7 +13221,7 @@ exec '%s' "$@"
         # `git branch` there makes the branch, fails on the tracking write and exits 1, and the && never pushes; push -u's
         # own upstream write fails there too, and it exits 0 all the same.
         sfa = re.fullmatch(r'(git -C "[^"]+" branch (?:--no-track )?(session-files-[0-9-]+) \S+ && git -C "[^"]+" push -u origin '
-                           r'session-files-[0-9-]+ && git -C "[^"]+" merge-base --is-ancestor \S+ \S+ && git -C "[^"]+" switch --no-overwrite-ignore \S+ && git -C "[^"]+" reset --keep origin/[^;\s]+)',
+                           r'session-files-[0-9-]+ && git -C "[^"]+" merge-base --is-ancestor \S+ \S+ && git -C "[^"]+" switch --no-overwrite-ignore \S+ && git -C "[^"]+" reset --keep refs/remotes/origin/[^;\s]+)',
                            (commands((got.get("print") or [""])[-1]) or [""])[0])
         sfa_tip = r.git("rev-parse", PLUGIN)
         hook(os.path.join(r.bare, "hooks", "pre-receive"), "exit 0\n")
@@ -37984,14 +37985,17 @@ exit 3
                   "tn_proofs: another unit's stand behind, in a room of their own (%d, %r)" % (len(seen["items"]), seen["items"][:5]))
 
         def asked_again():
-            """Two sessions carry one request, one of them asked for anew since: it waits since then, whichever pointer is read first."""
+            """Two sessions carry one request, one of them asked for anew since: it waits since then, whichever pointer is read first,
+            and a time a copy brings counts before that of a pointer whose copy brings none."""
             for first, second in (("bbbbbbbb", "cccccccc"), ("cccccccc", "bbbbbbbb")):
                 r, env = fworld("tn-again-" + first)
-                r.write(RES + "/20261212T100000Z-%s.md" % first, pointer("2026-12-12T10:00:00Z", items=("/dev-workflows:implement A-1-02 (waiting since 2026-12-01T10:00:00Z)", "Run /dev-workflows:ready A-1-02")))
-                r.write(RES + "/20261213T100000Z-%s.md" % second, pointer("2026-12-10T10:00:00Z", ahead="`/dev-workflows:implement A-1-02`", items=("Run /dev-workflows:ready A-1-02",)))
+                r.write(RES + "/20261212T100000Z-%s.md" % first, pointer("2026-12-12T10:00:00Z", items=("/dev-workflows:implement A-1-02 (waiting since 2026-12-01T10:00:00Z)", "Run /dev-workflows:ready A-1-02", "Run /dev-workflows:conformance A-1-02")))
+                r.write(RES + "/20261213T100000Z-%s.md" % second, pointer("2026-12-10T10:00:00Z", ahead="`/dev-workflows:implement A-1-02`",
+                                                                             items=("Run /dev-workflows:ready A-1-02", "Run /dev-workflows:conformance A-1-02 (waiting since 2026-12-11T10:00:00Z)")))
                 seen = call(r, env, "look", {"key": "A-1-07", "folder": PRD_DIR, "level": "prd"})
                 got = fin(r, env, {"resume": dict(OWN, read=seen["read"])})
-                check(sorted(carried(r, got)[0]) == ["/dev-workflows:implement A-1-02 (waiting since 2026-12-10T10:00:00Z)", "Run /dev-workflows:ready A-1-02 (waiting since 2026-12-10T10:00:00Z)"],
+                check(sorted(carried(r, got)[0]) == ["/dev-workflows:implement A-1-02 (waiting since 2026-12-10T10:00:00Z)",
+                      "Run /dev-workflows:conformance A-1-02 (waiting since 2026-12-11T10:00:00Z)", "Run /dev-workflows:ready A-1-02 (waiting since 2026-12-10T10:00:00Z)"],
                       "tn_again: %s first (%r)" % (first, carried(r, got)))
 
         def marks():

@@ -5457,7 +5457,7 @@ def replay(root, branch, register_rebuild=None, set_upstream=False, attempts=3, 
                     break
             if result["pushed"] and set_upstream:
                 with _signals_held():  # a configuration write: a git killed midway leaves config.lock
-                    r = git(root, "branch", "--set-upstream-to=origin/" + branch, branch, check=False)
+                    r = git(root, "branch", "--set-upstream-to=refs/remotes/origin/" + branch, branch, check=False)
                     if r.returncode != 0:
                         lines = quoted(r).splitlines()
                         result["upstream_error"] = lines[0] if lines else "git branch exited %d" % r.returncode
@@ -8612,6 +8612,7 @@ def selftest():
                     b.add(FB, TEAM_T)
                     b.commit_all("team")
                     b.git("push", "-q", "origin", PLUGIN)
+                    a.git("tag", "origin/" + PLUGIN, "main")  # what git reads that short name as
                     before = a.state()
                     # a stale lock on the branch (a driver killed outright leaves one): locked, not branch-moved
                     stale = a.git("rev-parse", "--git-path", "refs/heads/%s.lock" % PLUGIN)
@@ -8628,8 +8629,8 @@ def selftest():
                           and got.get("upstream_error") is None and a.state() == before
                           and on_origin(remote, PLUGIN, FB) == SEED + "\n" + TEAM_T + "\n" + MINE_T,
                           "[move: plugin branch] moved by update-ref and pushed, the checkout untouched (%r)" % got)
-                    check(a.git("rev-parse", "--abbrev-ref", PLUGIN + "@{u}", check=False) == "origin/" + PLUGIN,
-                          "[move: plugin branch] --set-upstream sets origin/%s after the push" % PLUGIN)
+                    check(a.git("rev-parse", "--symbolic-full-name", PLUGIN + "@{u}", check=False) == "refs/remotes/origin/" + PLUGIN,
+                          "[move: plugin branch] --set-upstream sets origin/%s after the push, beside a tag of that name" % PLUGIN)
                 guarded("plugin branch", plugin_branch)
 
                 # condition 7, and Review Focus 9: a branch another worktree holds is refused, naming it;

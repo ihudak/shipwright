@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.196.1] — 2026-12-27
+
+**The commands printed for you after a refused push name `origin`'s branch in full.** Update `workflows-core` and restart Claude Code. The scripts were run, no session was.
+
+### Fixed
+
+- **A tag or a local branch that is itself called `origin/<branch>` no longer misleads them.** Git reads that short name as the tag. The line that moves your branch back to `origin`'s, once its commits are safe on another branch, would have moved it to the tag's commit. The commits themselves were never at risk. The same goes for the line that puts the session files back, and for the upstream a run sets after a push, which git refused.
+
 ## [1.196.0] — 2026-12-27
 
 **What earlier runs left open is held against what has been done since.** Every resume pointer carries that list on, and in a folder with many Epics hardly an item was ever settled: a branch that is deleted after its merge could no longer be checked, and nobody looked whether the command an item asks for had been run. Update `workflows-core` 1.196.0, `dev-workflows` 4.94.3, `docs-workflows` 1.74.5 and `product-workflows` 3.132.3 together, then restart Claude Code. The scripts were run, no session was.
