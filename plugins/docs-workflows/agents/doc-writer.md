@@ -162,17 +162,15 @@ def linked_below(base, rel):  # a component of rel, walked down from base, is a 
             if os.path.islink(here):
                 return True
     return False
-def below(p, root):  # p's path below root, read against root as realpath gives it, and as given where that spelling
-    real = os.path.realpath(root)  # resolves to the same directory, never where a link and a .. make it name another
-    for base in [real] + ([os.path.normpath(root)] if os.path.realpath(os.path.normpath(root)) == real else []):
-        top = base.rstrip(os.sep)
-        if p.startswith(top + os.sep):
-            return p[len(top) + 1:]
-    return None
+def below(p, top):  # the path of p below top, "" for top itself, None elsewhere: the disk says which folder on the way is top,
+    way = [""] + [x for x in p.split("/") if x]  # since a Mac finds one folder under either spelling of its accents
+    for n in range(1, len(way) + 1):
+        at = "/".join(way[:n]) or "/"
+        if at == top or os.path.exists(at) and os.path.exists(top) and os.path.samefile(at, top): return "/".join(way[n:])
 def dest_root(dest):  # (the index of the root dest lies under, whether a link stands at or below its real top level,
     for i, r in enumerate(roots):  # each component tested without following it); an ancestor above it is resolved
-        rel = below(dest, r)
-        if rel is not None:
+        rel = below(dest, os.path.realpath(r))
+        if rel:
             return i, linked_below(os.path.realpath(r), rel)
     return None, None  # under no root
 done, failed, pairs, roots, folders = [], [], [], [], []
@@ -282,8 +280,8 @@ It reads each `src` and `dest` as the images program spells a path — as `normp
 that names what the path names, else as `realpath` gives it, a link followed by `..` able to make the
 plain spelling name another place — and checks every pair before it copies any — an element that is not an object holding an absolute
 `src` and `dest`; an `in_place` key that is present and no JSON `true` or `false`; a `dest` under no
-root of `dest_roots` — each root read as `realpath` gives it, and as given only where that spelling
-resolves to the same directory, never where a link and a `..` in it name another — or a symbolic
+root of `dest_roots` — the disk saying which folder on the way is such a root, whichever path or
+spelling led there — or a symbolic
 link at or below the real top level of the root it lies under, each component there tested without
 following it — an ancestor above that root, the machine's own layout, is resolved, never refused; a `src` the images program's own link rule refuses
 (`/document` Phase 5.6, *Its link rule*), whether a folder it walked or a typed path gave it — a

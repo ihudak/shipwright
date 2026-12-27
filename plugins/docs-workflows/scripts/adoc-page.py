@@ -14,7 +14,8 @@ written there, which lines a run wrote, what does not show on the page as it was
   literal    --as line|link-text|web-text|nav-text|alt|description|cell --from <file>
   --selftest [<case> ...]
 
-<top> is a repository's top level, <rel> a path from there. A path is handed over as --path='<rel>', so that one that opens
+<top> is a repository's top level, <rel> a path from there, in either spelling of its accents where the disk finds one file by
+both, as a Mac's does: an answer names a file as it was given, or as the build's log names it. A path is handed over as --path='<rel>', so that one that opens
 with - is no option. Each verb prints one JSON object on one line, each character in it that does not print escaped. Exit 0
 done, 2 not run, with one line on stderr, `adoc-page: not run (<why>)`, and nothing on stdout; any other code is named below.
 
@@ -142,6 +143,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 import urllib.parse
 
 # Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
@@ -198,6 +200,22 @@ def _join(*parts):
     return "/".join(part for part in parts if part not in ("", "."))
 
 
+# git on a Mac composes the accents of what it is given, but where it is told to take it as spelled.
+AS_SPELLED = ("-c", "core.precomposeunicode=false")
+
+
+def _nfc(text):
+    """A text with its accents composed: a letter and its mark can be written as one sign or as two."""
+    return unicodedata.normalize("NFC", text)
+
+
+def _one(a, b):
+    """Whether two paths are one file on this disk: a Mac's finds a name under either spelling of its accents, another holds two."""
+    with contextlib.suppress(OSError, ValueError):  # ValueError: a name no disk can hold
+        return os.path.samestat(os.lstat(a), os.lstat(b))
+    return False
+
+
 def _bytes(path, cap, head=False):
     """The contents of the regular file at path, itself no link. Unread where it is none, or holds more than cap bytes; with
     head the first cap bytes of any."""
@@ -241,11 +259,11 @@ def _git_env():
     return dict(env, GIT_ASKPASS="", SSH_ASKPASS_REQUIRE="never", LC_ALL="C")
 
 
-def _git(top, *args):
-    """What git's inert read prints in top, or None where it fails."""
+def _git(top, *args, settings=()):
+    """What git's inert read prints in top, or None where it fails. settings are git's own options."""
     reader = _git_read()
     try:
-        done = reader.run(reader.inert(top, _git_env(), GIT_TIMEOUT), *args, capture_output=True, timeout=GIT_TIMEOUT)
+        done = reader.run(reader.inert(top, _git_env(), GIT_TIMEOUT), *args, settings=settings, capture_output=True, timeout=GIT_TIMEOUT)
     except (reader.NotRun, OSError, subprocess.SubprocessError):
         return None
     return done.stdout if done.returncode == 0 else None
@@ -602,6 +620,25 @@ class Tree:
             raise NotRun("--repo is no folder")
         self._stands, self._components, self._playbooks, self._names = {}, None, {}, {}
         self._sights, self._facts, self._named, self._aliases = {}, {}, None, None
+        self._spelled, self._below = {}, {}
+
+    def spelled(self, path):
+        """A clean path as everything here is compared by: with its accents composed where this disk finds the very same file so.
+        On a Mac git writes a name composed, whoever made the file may have written it decomposed, and Antora names it as the disk
+        does; on another disk the two are two files, and each path stays as it is. Of a path that is not there, the part that is."""
+        if path.isascii():
+            return path
+        if path not in self._spelled:
+            at = self.top
+            for segment in path.split("/"):  # each by itself: a link under the composed name, to the folder itself, is another thing
+                composed = os.path.join(at, _nfc(segment))
+                at = composed if _one(composed, os.path.join(at, segment)) else os.path.join(at, segment)
+            self._spelled[path] = at[len(self.top.rstrip("/")) + 1:]
+        return self._spelled[path]
+
+    def is_top(self, real):
+        """Whether a real path is the repository's top, however it spells it."""
+        return real == self.top or not (real + self.top).isascii() and _one(real, self.top)
 
     def at(self, path):
         """What stands at a clean path: absent, folder, file, other, unreadable, or, where it or a folder on the way is a
@@ -638,10 +675,10 @@ class Tree:
         return _bytes(os.path.join(self.top, path), cap)
 
     def names(self, path):
-        """The names in a folder, sorted, those that open with a dot left out."""
+        """The names in a folder, as spelled() has them, sorted, those that open with a dot left out."""
         try:
             with os.scandir(os.path.join(self.top, path)) as entries:
-                return sorted(entry.name for entry in entries if not entry.name.startswith("."))
+                return sorted({posixpath.basename(self.spelled(_join(path, entry.name))) for entry in entries if not entry.name.startswith(".")})
         except OSError:
             return []
 
@@ -667,7 +704,7 @@ class Tree:
                                 folders.append(_join(folder, entry.name))
                 except OSError:
                     continue
-        return sorted(path for path in found if not PASSED_OVER & set(path.split("/")))
+        return sorted({self.spelled(path) for path in found if not PASSED_OVER & set(path.split("/"))})
 
     def components(self):
         """({root: Component}, [what was not read], {root whose antora.yml was not read})"""
@@ -746,7 +783,7 @@ class Tree:
             return "form", None
         if not entry.endswith(".adoc"):
             return "ending", None
-        path = _join(root, entry)
+        path = self.spelled(_join(root, entry))
         stands = self.at(path)
         return {"absent": None, "file": None, "folder": "not-a-file", "other": "not-a-file"}.get(stands, stands), path
 
@@ -778,11 +815,12 @@ class Tree:
 
     def place(self, path):
         """What form says of a path in a component, with name, its path below its family's folder."""
-        found = self.form(path)
+        found, path = self.form(path), self.spelled(path)
         root = found["component"]["root"]
         return dict(found, name=self._lies(found["component"], path, path if root == "." else path[len(root) + 1:])["name"])
 
     def sight(self, path):
+        path = self.spelled(path)
         if path not in self._sights:
             self._sights[path] = _Sight(self, path)
         return self._sights[path]
@@ -855,6 +893,7 @@ class Tree:
         found.update(path=given if path is None else path, format="asciidoc" if ending == ".adoc" else "markdown" if ending.lower() in MARKDOWN else None)
         if path == "":
             raise NotRun("a path names no file")
+        path = path and self.spelled(path)
         stands = "outside" if path is None else self.at(path)
         if stands in ("outside", "link", "unreadable"):
             if found["format"] != "asciidoc" and (path or found["format"]) and not self._by_a_component(path):
@@ -885,7 +924,7 @@ class Tree:
             return False
         known, _, closed = self.components()
         real = os.path.realpath(os.path.join(self.top, path))
-        for one in (path, real[len(self.top.rstrip("/")) + 1:] if real.startswith(self.top.rstrip("/") + "/") else ""):
+        for one in (path, self.spelled(real[len(self.top.rstrip("/")) + 1:]) if real.startswith(self.top.rstrip("/") + "/") else ""):
             while one:
                 one = posixpath.dirname(one)
                 if (one or ".") in known or (one or ".") in closed:
@@ -984,6 +1023,13 @@ class Tree:
         for top in (self.given, self.top):
             if (given + "/").startswith(top.rstrip("/") + "/"):
                 return given[len(top.rstrip("/")) + 1:]
+        if given.startswith("/") and not (given + self.top).isascii():  # the top itself can be spelled in two ways
+            if given not in self._below:
+                at = given
+                while at.strip("/") and not _one(at, self.top):
+                    at = os.path.dirname(at)
+                self._below[given] = given[len(at) + 1:] if at.strip("/") else given
+            return self._below[given]
         return given
 
     def playbook(self, given):
@@ -1415,10 +1461,16 @@ def kept(known, path):
         raise NotRun("a copy in the state folder could not be read") from None
 
 
+def _file_of(tree, known, path):
+    """The path under which a state holds the first copy of the file at path, or None: it can have been given in another spelling."""
+    files = known["files"]
+    return path if path in files else next((one for one in files if not one.isascii() and tree.spelled(one) == tree.spelled(path)), None)
+
+
 def _outside(tree, folder):
     """The real path of a state's folder. NotRun where it lies in the repository, before anything is written there."""
     real = os.path.realpath(folder)
-    if real == tree.top or real.startswith(tree.top.rstrip("/") + "/"):
+    if tree.is_top(real) or tree.inside(real) != real:
         raise NotRun("the state folder lies in the repository")
     return real
 
@@ -1426,7 +1478,7 @@ def _outside(tree, folder):
 def _state_of(tree, folder):
     """The state in folder for this repository."""
     known = state(_outside(tree, folder))
-    if known["top"] != tree.top:
+    if not tree.is_top(known["top"]):
         raise NotRun("the state folder belongs to another repository")
     return known
 
@@ -1470,7 +1522,8 @@ def _keep(tree, folder, real, paths):
         path = _clean(given)
         if path == "":
             raise NotRun("a path names no file")
-        stands = "outside" if path is None else "kept" if path in files else tree.at(path)
+        held = None if path is None else _file_of(tree, known, path)
+        stands = "outside" if path is None else "kept" if held is not None else tree.at(path)
         if stands == "absent":
             files[path] = None
         elif stands != "kept":
@@ -1484,7 +1537,7 @@ def _keep(tree, folder, real, paths):
             with open(os.path.join(real, str(len(files))), "wb") as out:
                 out.write(data)
             files[path] = str(len(files))
-        answer["absent" if files[path] is None else "kept"].append(path)
+        answer["absent" if files[held or path] is None else "kept"].append(path)
     _write_state(known)
     return answer
 
@@ -2378,7 +2431,7 @@ class _Sight:
 
     def __init__(self, tree, path):
         place = tree.place(path)
-        self.tree, self.path, self.component = tree, path, place["component"]
+        self.tree, self.path, self.component = tree, tree.spelled(path), place["component"]
         self.kind, self.module, self.name = place["kind"], place["module"] or "ROOT", place["name"]
         self._found, self._all = {}, None
 
@@ -2415,7 +2468,7 @@ class _Sight:
         if target.startswith("/") or inner.startswith("../") or inner in ("..", "."):
             return None
         found = _clean(_join(root, inner))
-        return found if found and self.tree.at(found) == "file" else None
+        return self.tree.spelled(found) if found and self.tree.at(found) == "file" else None
 
     def parts(self, target, family):
         """(component's name or None, version or None, module, family, path) of a target as Antora writes one,
@@ -2466,7 +2519,7 @@ class _Sight:
                 else:
                     at = _clean(_join(component["root"], folder, relative)) if module == "ROOT" and "/" not in folder else None
                 if at and self.tree.at(at) == "file" and (family != "page" or at.endswith(".adoc")):
-                    return at
+                    return self.tree.spelled(at)
         if family == "page":
             for component in held:
                 at = self.tree.aliases().get((component["root"], module, relative))
@@ -2580,8 +2633,9 @@ def check(tree, known, paths):
             lines = _page_lines(tree.read(path, PAGE_CAP))
         except Unread:
             raise NotRun("a page could not be read") from None
-        is_kept, whole = path in known["files"], place["kind"] not in ("partial", "nav")
-        old = kept(known, path) if is_kept else None
+        held, whole = _file_of(tree, known, path), place["kind"] not in ("partial", "nav")
+        is_kept = held is not None
+        old = kept(known, held) if is_kept else None
         reading, shared, stood_there = _read_page(lines, whole, None if old is None else _page_lines(old))
         found = list(reading.rows)
         names = BUILT_IN
@@ -2872,6 +2926,7 @@ def _site_files(tree, given):
     """[the path in the site of each .html file it holds], or None where the folder is none of the repository's own, or
     holds too many. A folder that is not there yet holds none. Nothing is opened, and no link is followed."""
     path = _clean(tree.inside(given))
+    path = path and tree.spelled(path)
     if not path or tree.at(path) not in ("folder", "absent"):
         return None
     found, folders = [], [""] if tree.at(path) == "folder" else []
@@ -2883,7 +2938,7 @@ def _site_files(tree, given):
                     if entry.is_dir(follow_symlinks=False):
                         folders.append(_join(folder, entry.name))
                     elif entry.name.endswith(".html") and entry.is_file(follow_symlinks=False):
-                        found.append(_join(folder, entry.name))
+                        found.append(tree.spelled(_join(path, folder, entry.name))[len(path) + 1:])
         except OSError:
             continue
         if len(found) > SITE_CAP or len(folders) > SITE_CAP:
@@ -2950,13 +3005,14 @@ def _reason(tree, playbook, branch, component):
         if _is_remote(url):
             why.add("remote-source")
             continue
-        if tree.top not in (os.path.normpath(os.path.join(folder, url)), os.path.normpath(os.path.join(tree.top, url)), os.path.normpath(os.path.expanduser(url))):
+        if not any(map(tree.is_top, (os.path.normpath(os.path.join(folder, url)), os.path.normpath(os.path.join(tree.top, url)), os.path.normpath(os.path.expanduser(url))))):
             continue  # another folder of this machine
         starts = source["start_paths"] or ["."]
-        if not any(re.search(r"[*{}!]", start) for start in starts) and component["root"] not in [_clean(start.strip("/")) or "." for start in starts]:
+        roots = [tree.spelled(_clean(start.strip("/")) or ".") for start in starts]
+        if not any(re.search(r"[*{}!]", start) for start in starts) and component["root"] not in roots:
             continue  # another folder of this repository
         taken = True if source["branches"] is None else _matches(branch, source["branches"])
-        if taken is None or component["root"] not in [_clean(start.strip("/")) or "." for start in starts]:
+        if taken is None or component["root"] not in roots:
             return None
         trees = source["worktrees"]
         trees = [trees] if isinstance(trees, str) else trees
@@ -3070,8 +3126,8 @@ def _looks(tree, known, path, files, site):
     of its component, by words that stand nowhere in that page and in what else it takes in: whose words the site shows is
     otherwise not known. wrote, took and stays are runs of words that the run wrote, that it took out, and of lines it left;
     files holds each file the page can stand in, with its stamp and the runs it shows."""
-    place = tree.form(path)
-    if path not in known["files"] or place["component"] is None or place["kind"] not in ("page", "partial", "nav"):
+    place, held, path = tree.form(path), _file_of(tree, known, path), tree.spelled(path)
+    if held is None or place["component"] is None or place["kind"] not in ("page", "partial", "nav"):
         return []
     try:
         new = _page_lines(tree.read(path, PAGE_CAP))
@@ -3079,7 +3135,7 @@ def _looks(tree, known, path, files, site):
         if problem.why != "absent":
             raise NotRun("a page could not be read") from None
         new = []
-    old = _page_lines(kept(known, path) or b"")
+    old = _page_lines(kept(known, held) or b"")
     same = _shared(old, new)
     texts, there = [" %s " % " ".join(_words("\n".join(lines))) for lines in (old, new)], set(same.values())
     wrote = _runs([line if at not in same else "" for at, line in enumerate(new, 1)], texts[0])
@@ -3157,7 +3213,7 @@ def built_before(tree, known, site, playbook, paths):
         for look in looks:
             shown = [look["files"][name][1] for name in _own_files(tree, look["files"], look["page"], playbook)] or [[]]
             count = max(count, min(sum(map(len, _ready(look, one)[:2])) for one in shown))
-        known["ready"]["pages"][path] = {"digest": _digest(tree, path), "looks": looks}
+        known["ready"]["pages"][tree.spelled(path)] = {"digest": _digest(tree, path), "looks": looks}
         answer.append({"path": path, "words": min(count, RUNS)})
     _write_state(known)
     return {"pages": answer}
@@ -3168,16 +3224,18 @@ def built_after(tree, known, site, playbook, paths):
     before the build, shows each run of words the run wrote, and none that it took out; and only where the playbook does not
     say that the build read another state than the one checked out."""
     ready, folder, files = known.get("ready"), _clean(tree.inside(site)), _site_files(tree, site)
-    if not isinstance(ready, dict) or (files is not None and ready.get("site") != folder):
+    folder = folder and tree.spelled(folder)
+    if not isinstance(ready, dict) or (files is not None and tree.spelled(ready.get("site") or "") != folder):
         raise NotRun("built --before has not looked at this site folder")
     branch, answer, relied, proofs = _branch(tree), [], False, known["proofs"]
     by = None if playbook is None else _clean(tree.inside(playbook))
+    by = by and tree.spelled(by)
     for path in dict.fromkeys(_clean(given) for given in paths):
         if not path:
             raise NotRun("a path lies outside the repository")
-        proof, said = [folder, branch, path, by], []
+        proof, said = [folder, branch, tree.spelled(path), by], []
         against = "no-site" if not files else "other-branch" if branch != ready["branch"] else _reason(tree, playbook, branch, tree.form(path)["component"])
-        noted = ready["pages"].get(path)
+        noted = next((page for one, page in ready["pages"].items() if tree.spelled(one) == tree.spelled(path)), None)
         if noted and against in (None, TAKEN) and noted["digest"] != _digest(tree, path):
             against = "not-built"  # edited since, so no build has read it as it stands
         looks = noted["looks"] if noted and against in (None, TAKEN) else []
@@ -3213,8 +3271,9 @@ HELD_BY_A_MODULE = re.compile(r"(?:\A|/)_?(?:pages|partials|examples|images|atta
 
 
 def _last(target):
-    """The last name of a target or a path, in small letters."""
-    return re.split(r"[/:$@]", target)[-1].lower()
+    """The last name of a target or a path, in small letters and with its accents composed, so that more is taken for one name
+    than is so, and never less."""
+    return _nfc(re.split(r"[/:$@]", target)[-1]).lower()
 
 
 def _stem(target):
@@ -3238,20 +3297,23 @@ class _Since:
         if not commit or None in (listed, others, held):
             raise NotRun("git could not say what changed since --base")
         self.commit, parts = self._name(commit), [os.fsdecode(part) for part in listed.split(b"\0")]
-        self.changed = dict(zip(parts[1::2], parts[0::2]))  # {path: git's letter}
-        # A file that is new to git says nothing by itself but as a file of a component: a built site is thousands of them.
-        self.changed.update((path, "M" if path in self.changed else "A") for path in map(os.fsdecode, others.split(b"\0"))
-                            if path.endswith((".adoc", "antora.yml")) or HELD_BY_A_MODULE.search(path))
-        if len(self.changed) > CHANGED_CAP:
-            raise NotRun("too many files changed since --base")
-        self.files, links = set(self.changed), []
+        self.gits = {tree.spelled(path): path for path in parts[1::2]}  # {a path as it is compared by: as git holds it}
+        self.changed = {tree.spelled(path): letter for path, letter in zip(parts[1::2], parts[0::2])}  # {path: git's letter}
+        self.files, links = set(), []
         for entry in held.split(b"\0"):
             mode, _, path = entry.partition(b"\t")
             if path:
-                self.files.add(os.fsdecode(path))
+                self.files.add(tree.spelled(os.fsdecode(path)))
                 if mode.startswith(b"120000"):
-                    links.append(os.path.realpath(os.path.join(tree.top, os.fsdecode(path))))
-        whole = [os.path.join(tree.top, path) for path in self.changed]
+                    links.append(_nfc(os.path.realpath(os.path.join(tree.top, os.fsdecode(path)))))
+        # A file that is new to git says nothing by itself but as a file of a component: a built site is thousands of them. And one
+        # that git holds decomposed is no new one, though git on a Mac lists it composed as well.
+        self.changed.update((path, "M" if path in self.changed else "A") for path in (tree.spelled(os.fsdecode(one)) for one in others.split(b"\0"))
+                            if path not in self.files and (path.endswith((".adoc", "antora.yml")) or HELD_BY_A_MODULE.search(path)))
+        if len(self.changed) > CHANGED_CAP:
+            raise NotRun("too many files changed since --base")
+        self.files.update(self.changed)
+        whole = [_nfc(os.path.join(tree.top, path)) for path in self.changed]  # composed on every disk: a link too many is a doubt, one too few is none
         self.linked = any(path == link or path.startswith(link + "/") for link in links for path in whole)
         self.settings = any(posixpath.basename(path) == "antora.yml" or letter != "A" and not self._of_a_text(path) for path, letter in self.changed.items())
         # A version that antora.yml does not name can be the branch's, and the run's branch is another: any link can then lead elsewhere.
@@ -3271,7 +3333,7 @@ class _Since:
                 names |= self._older(text)
         for path, letter in self.changed.items():
             if letter != "A" and path.endswith(".adoc"):
-                data = _git(self.tree.top, "show", "%s:%s" % (self.commit, path))
+                data = self._shown(path)
                 names |= {"{"} if data is None else self._older(data[:PAGE_CAP].decode("utf-8", "replace"))
         return names
 
@@ -3289,9 +3351,15 @@ class _Since:
             return True
         return self.tree.form(path)["kind"] in ("page", "partial", "nav", "image", "attachment", "example")
 
+    def _shown(self, path, ref=None):
+        """The bytes of a file at the commit, or at ref, whose path is then as that branch holds it. Asked for as spelled, which
+        git on a Mac would else compose."""
+        at = "%s:%s" % ((ref, path) if ref else (self.commit, self.gits.get(path, path)))
+        return _git(self.tree.top, "show", at, settings=AS_SPELLED)
+
     def before(self, path, ref=None):
         """The text of a file at the commit, or at ref; none of a file that git cannot show."""
-        data = _git(self.tree.top, "show", "%s:%s" % (ref or self.commit, path))
+        data = self._shown(path, ref)
         return "" if data is None else data[:PAGE_CAP].decode("utf-8", "replace")
 
     def lines(self, path):
@@ -3397,7 +3465,7 @@ class _Since:
         """Whether an .adoc file at ref holds wanted, or None where git cannot say."""
         reader = _git_read()
         try:
-            done = reader.run(reader.inert(self.tree.top, _git_env(), GIT_TIMEOUT), "grep", "-q", how, "-e", wanted, ref, "--", "*.adoc", capture_output=True, timeout=GIT_TIMEOUT)
+            done = reader.run(reader.inert(self.tree.top, _git_env(), GIT_TIMEOUT), "grep", "-q", how, "-e", wanted, ref, "--", "*.adoc", settings=AS_SPELLED, capture_output=True, timeout=GIT_TIMEOUT)
         except (reader.NotRun, OSError, subprocess.SubprocessError):
             return None
         return {0: True, 1: False}.get(done.returncode)
@@ -3411,10 +3479,10 @@ def _origin(tree, said):
     if not isinstance(path, str) or not isinstance(source, dict):
         return None
     if isinstance(source.get("worktree"), str):
-        path = _clean(tree.inside(path)) if os.path.realpath(source["worktree"]) == tree.top else None
+        path = _clean(tree.inside(path)) if tree.is_top(os.path.realpath(source["worktree"])) else None
         return (None, path) if path else None
     local, name, remote = source.get("local"), source.get("refname"), source.get("remote")
-    if not isinstance(local, str) or not isinstance(name, str) or os.path.realpath(local) not in (tree.top, os.path.join(tree.top, ".git")) or not _clean(path):
+    if not isinstance(local, str) or not isinstance(name, str) or not tree.is_top(re.sub(r"/\.git\Z", "", os.path.realpath(local))) or not _clean(path):
         return None
     kind = "refs/tags/" if source.get("reftype") == "tag" else "refs/remotes/%s/" % remote if isinstance(remote, str) else "refs/heads/"
     return kind + name, _clean(path)
@@ -3425,7 +3493,7 @@ def _page_named(tree, said):
     stack = said.get("stack") if isinstance(said.get("stack"), list) else []
     last = stack[-1] if stack else said
     origin = _origin(tree, last) if isinstance(last, dict) else None
-    return origin[1] if origin and origin[0] is None else None
+    return tree.spelled(origin[1]) if origin and origin[0] is None else None
 
 
 def _judged(tree, since, said, used):
@@ -3454,10 +3522,13 @@ def _judged(tree, since, said, used):
     if None in origins or len({ref for ref, _ in origins}) > 1 or len(target) > TEXT_CAP:
         return dict(found, why="elsewhere")
     ref, page = origins[-1]
+    as_logged = {tree.spelled(path): path for _, path in reversed(origins)} if ref is None else {}
+    page = tree.spelled(page) if ref is None else page
     why, places = since.stood(page, kind, target) if ref is None else since.of_another_branch(ref, page, target)
     if why is None and line is None and places:  # Antora names the line only where it is asked to
         at = used[page, target] = used.get((page, target), -1) + 1
         found["path"], found["line"] = places[min(at, len(places) - 1)]
+        found["path"] = as_logged.get(found["path"], found["path"])
     return dict(found, old=why is None, why=why)
 
 
@@ -5757,6 +5828,175 @@ def case_old_faults():
         lay(top, {"docs/modules/ROOT/pages/older.adoc": "= Older\n:page-aliases: reference:long-ago.adoc\n\nWords.\n"})
         same(told(call([(BY_NAME, "target of xref not found: before.adoc")])), (False, "not-old", ["taken-away"]))
         same(told(call([(INDEX, GONE_LINK)])), (True, None, [None]))
+
+
+def _decomposed(text):
+    return unicodedata.normalize("NFD", text)
+
+
+BOOKS = "b\u00fccher"
+SIZE = BOOKS + "/modules/ROOT/pages/gr\u00f6sse.adoc"
+OVER = BOOKS + "/modules/ROOT/partials/\u00fcber.adoc"
+WITH_ACCENTS = {
+    BOOKS + "/antora.yml": "name: shop\nversion: '2.1'\nnav: [modules/ROOT/men\u00fc.adoc]\n",
+    BOOKS + "/modules/ROOT/men\u00fc.adoc": "* xref:gr\u00f6sse.adoc[]\n",
+    SIZE: "= Size\n\nSee xref:nowhere.adoc[x].\n\ninclude::partial$\u00fcber.adoc[]\n",
+    OVER: "Words of old.\n",
+    BOOKS + "/modules/ROOT/pages/k\u00fcrzer.adoc": "= Shorter\n\nSee xref:l\u00e4nger.adoc[x].\n\ninclude::../partials/%s[]\n" % _decomposed("\u00fcber.adoc"),
+    "site.yml": "site:\n  title: T\ncontent:\n  sources:\n  - url: .\n    start_path: %s\noutput:\n  dir: build\n" % _decomposed(BOOKS),
+}
+
+
+@contextlib.contextmanager
+def with_accents(held=_nfc):
+    """(top, a function that lays files, a function that gives faults of (path, message)) of a committed site whose names git
+    holds composed and the disk decomposed, as on a Mac, or git as held has them, where it lets a file be added so. A disk that
+    holds two files under the two spellings holds each file under each here, git knowing the one, and what the disk says of two
+    paths is stood in for."""
+    global _one
+    real = _one
+    with shop({_decomposed(path): text for path, text in WITH_ACCENTS.items()}, base={}) as top:
+        apart = not os.path.exists(os.path.join(top, SIZE))
+
+        def put(files):
+            lay(top, {_decomposed(path): text for path, text in files.items()})
+            if apart:
+                for path, text in files.items():
+                    folder, name = posixpath.split(path)
+                    lay(top, {path: text, _join(folder, _decomposed(name)): text, _join(_decomposed(folder), name): text})
+
+        def call(*errors):
+            place = tempfile.mkdtemp(dir=os.path.dirname(top))
+            source = {"url": "file://" + top, "local": top + "/.git", "worktree": top, "refname": "main", "reftype": "branch", "startPath": BOOKS}
+            log = "".join(json.dumps({"level": "error", "msg": message, "file": {"path": os.path.join(top, path)}, "source": source}) + "\n" for path, message in errors)
+            lay(place, {"log": log, "command": "npx antora site.yml"})
+            code, answer, err = called("faults", "--repo", top, "--base", "HEAD", "--log", place + "/log", "--from", place + "/command", "--playbook", "site.yml")
+            same(code, 0, err)
+            return answer
+
+        if apart:
+            put(WITH_ACCENTS)
+            other = _decomposed if held is _nfc else _nfc
+            lay(top, {".git/info/exclude": "".join("%s\n" % other(name) for path in WITH_ACCENTS for name in path.split("/") if not name.isascii())})
+            _one = lambda a, b: _nfc(os.path.realpath(a)) == _nfc(os.path.realpath(b))
+        try:
+            planted_git(top, "add", "-A")
+            planted_git(top, "commit", "-q", "-m", "x")
+            yield top, put, call
+        finally:
+            _one = real
+
+
+@case
+def case_accents_in_faults():
+    gone = "target of xref not found: nowhere.adoc"
+    for spell in (_decomposed, _nfc):  # Antora names a page as the disk does; git, and so a caller, composed
+        with with_accents() as (top, put, call):
+            answer = call((spell(SIZE), gone))
+            same(told(answer), (True, None, [None]), "a page the run left alone")
+            same(picked(answer["errors"][0], "path", "line"), {"path": spell(SIZE), "line": 3}, "it is named as the log names it")
+            put({SIZE: WITH_ACCENTS[SIZE] + "\nMore words.\n"})
+            same(told(call((spell(SIZE), gone))), (True, None, [None]), "one it changed, the line left as it was")
+            put({SIZE: WITH_ACCENTS[SIZE] + "\nMore xref:nowhere.adoc[y].\n"})
+            same(told(call((spell(SIZE), gone))), (False, "not-old", ["changed"]), "one it changed")
+        with with_accents() as (top, put, call):
+            put({OVER: "Other words.\n"})
+            same(told(call((spell(SIZE), gone))), (False, "not-old", ["changed"]), "one that takes in what it changed")
+        with with_accents() as (top, put, call):
+            put({SIZE: None})
+            same(told(call((spell(BOOKS + "/modules/ROOT/pages/k\u00fcrzer.adoc"), "target of xref not found: " + spell("gr\u00f6sse.adoc")))),
+                 (False, "not-old", ["taken-away"]), "a target it took away, in either spelling")
+        for held in (_nfc, _decomposed):
+            with with_accents(held) as (top, put, call):
+                put({OVER: "Other words.\n"})
+                since = _Since(Tree(top), "HEAD")
+                same(since.before(Tree(top).spelled(spell(OVER))), "Words of old.\n", "a file as git held it before")
+                there = os.fsencode(spell(OVER)) in _git(top, "ls-tree", "-r", "-z", "--name-only", "HEAD").split(b"\0")
+                same(since.before(spell(OVER), "HEAD"), "Words of old.\n" if there else "", "one of another branch, as that holds it")
+                same([since._finds("HEAD", "-F", form("\u00fcber.adoc")) for form in (_nfc, _decomposed)], [True, True], "words of a text as spelled")
+        with with_accents(_decomposed) as (top, put, call):
+            lay(top, {".git/info/exclude": ""})  # git on a Mac lists a file it holds decomposed as a new one too, composed
+            same(told(call((spell(SIZE), gone))), (True, None, [None]), "a page git holds decomposed")
+            put({SIZE: WITH_ACCENTS[SIZE] + "\nMore xref:nowhere.adoc[y].\n"})
+            same(told(call((spell(SIZE), gone))), (False, "not-old", ["changed"]), "and one the run changed")
+        with with_accents() as (top, put, call):
+            lay(top, {"alias": (_decomposed(BOOKS),)})
+            planted_git(top, "add", "alias")
+            put({OVER: "Other words.\n"})
+            same(told(call((spell(SIZE), gone))), (False, "not-old", ["link"]), "a link that leads to what it changed")
+
+
+@case
+def case_accents_in_a_component():
+    with with_accents() as (top, put, call):
+        same([one["root"] for one in called("components", "--repo", top)[1]["components"]], [BOOKS], "a component is named as git names it")
+        for spell in (_decomposed, _nfc):
+            for path, kind in ((SIZE, "page"), (OVER, "partial"), (BOOKS + "/modules/ROOT/men\u00fc.adoc", "nav"), (BOOKS + "/modules/ROOT/pages/new.adoc", "page")):
+                found = form(top, spell(path), "site.yml")
+                same((found["path"], found["kind"], found["component"] and found["component"]["root"]), (spell(path), kind, BOOKS), "form of %a" % spell(path))
+            tree = Tree(top)
+            for page, taken in ((SIZE, "partial$"), (BOOKS + "/modules/ROOT/pages/k\u00fcrzer.adoc", "../partials/")):
+                same(tree.sight(spell(page)).include(taken + spell("\u00fcber.adoc")), OVER, "what a page takes in")
+            lay(top, {"build/" + _decomposed("\u00fcber.html"): "x"})
+            same((tree.names("build"), _site_files(tree, "build")), (["\u00fcber.html"], ["\u00fcber.html"]), "a folder's names")
+            # the repository's own folder, as a call and as Antora's log name it
+            real, other = tree.top, os.path.join(os.path.dirname(top), "gr\u00f6sse")
+            os.makedirs(_decomposed(other), exist_ok=True)
+            tree.top = tree.given = _decomposed(other)
+            same((tree.is_top(spell(other)), tree.inside(spell(other) + "/a.adoc"), tree.inside(os.path.dirname(other) + "/a.adoc")),
+                 (True, "a.adoc", os.path.dirname(other) + "/a.adoc"), "the top")
+            same((tree.inside("//" + BOOKS), tree.inside("/" + BOOKS)), ("//" + BOOKS, "/" + BOOKS), "a path of another place")
+            tree.top = tree.given = real
+
+
+@case
+def case_accents_in_a_state():
+    for one, other in ((_decomposed, _nfc), (_nfc, _decomposed)):
+        with with_accents() as (top, put, call):
+            state_at, built = os.path.join(os.path.dirname(top), "state"), ("built", "--repo", top, "--site", "build", "--playbook", "site.yml")
+            same(called("keep", "--repo", top, "--state", state_at, "--path", one(SIZE))[1]["kept"], [one(SIZE)])
+            same(called("keep", "--repo", top, "--state", state_at, "--path", other(SIZE))[1]["kept"], [other(SIZE)], "it is kept once")
+            same(len([name for name in os.listdir(state_at) if name.isdigit()]), 1)
+            put({SIZE: WITH_ACCENTS[SIZE] + "\n[text](http://a.example)\n\nSome quite new words here.\n"})
+            page = called("check", "--repo", top, "--state", state_at, "--path", other(SIZE))[1]["pages"][0]
+            same((page["path"], page["kept"], [row["row"] for row in page["failed"]]), (other(SIZE), True, ["markdown-link"]), "a row the run wrote fails")
+            called(*built, "--state", state_at, "--path", one(SIZE), "--before")
+            put({"build/shop/2.1/gr\u00f6sse.html": "<p>Size See x. Words of old. text http a example Some quite new words here.</p>"})
+            for spell in (one, other):
+                answer = called(*built, "--state", state_at, "--path", spell(SIZE), "--after")
+                same(answer[1]["pages"], [{"path": spell(SIZE), "proved": True, "why": None}], "the page in the site is the page here")
+
+
+@case
+def case_accents_of_two_files():
+    """On a disk that holds two files under the two spellings, they are two."""
+    twin = BOOKS + _decomposed(SIZE[len(BOOKS):])
+    with shop(WITH_ACCENTS, base={}) as top:
+        same([form(top, BOOKS + "/" + name + ".adoc")["why"] for name in ("\0", "\ud800")], ["unread"] * 2, "a name no disk can hold")
+        if os.path.exists(os.path.join(top, twin)):
+            return
+        planted_git(top, "add", "-A")
+        planted_git(top, "commit", "-q", "-m", "x")
+        lay(top, {twin: WITH_ACCENTS[SIZE]})
+        since = _Since(Tree(top), "HEAD")
+        same([since.stood(path, "xref", "nowhere.adoc")[0] for path in (SIZE, twin)], [None, "changed"], "the one git knows is old, the run's own is not")
+        state_at = os.path.join(os.path.dirname(top), "state")
+        called("keep", "--repo", top, "--state", state_at, "--path", SIZE)
+        same(called("check", "--repo", top, "--state", state_at, "--path", twin)[1]["pages"][0]["kept"], False, "a copy of the one is none of the other")
+        same(sorted(Tree(top).pages()), sorted([SIZE, twin, BOOKS + "/modules/ROOT/pages/k\u00fcrzer.adoc"]))
+    # nor is a link that has the one name the folder that has the other, to which it leads
+    for held, other in ((_nfc, _decomposed), (_decomposed, _nfc)):
+        root, inner = held(BOOKS), held("gr\u00f6sse")
+        page = root + "/modules/ROOT/pages/" + inner + "/p.adoc"
+        with shop({root + "/antora.yml": "name: shop\nversion: '2.1'\n", page: "= P\n\nSee xref:nowhere.adoc[x].\n", other(BOOKS): (root,),
+                   root + "/modules/ROOT/pages/" + other("gr\u00f6sse"): (inner,)}, base={}) as top:
+            planted_git(top, "add", "-A")
+            planted_git(top, "commit", "-q", "-m", "x")
+            answer = called("components", "--repo", top)[1]
+            same(([one["root"] for one in answer["components"]], answer["unread"]), ([root], []), "the component is in the folder")
+            through = [page.replace(root, other(BOOKS)), page.replace(inner, other("gr\u00f6sse"))]
+            same([(one["kind"], one["why"]) for one in (form(top, path) for path in [page] + through)], [("page", None)] + [("other", "unread")] * 2, "a page there, and through each link")
+            same(_Since(Tree(top), "HEAD").stood(page, "xref", "nowhere.adoc")[0], None, "an old dead link there")
 
 
 @case

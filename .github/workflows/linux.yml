@@ -5,6 +5,10 @@ name: Linux self-tests
 # support, with that system's own git, bash and Python: on 2026-12-24 a test failed on Python 3.13 and 3.14 alone, and
 # three with git 2.43 alone. macos.yml does the same on macOS.
 #
+# A second job runs them on Python 3.9, the oldest one a person has, a Mac's own python3 among them, on the runner's own
+# system, whose git is newer than Ubuntu's: what a new git writes and an old Python cannot read shows in such a pair alone
+# (on 2026-12-26, a commit's time at UTC in register.py). A script that says it needs a newer Python is left out by name.
+#
 # Every night, since it is several times the work of a pull request's checks, and on a pull request that touches what it
 # runs by itself. The oldest system comes first: no script may need a newer tool than it has. A system is added or dropped
 # here and in the architecture repository's STD-PLAT-001 together.
@@ -41,3 +45,25 @@ jobs:
 
       - name: Run the self-tests on ${{ matrix.image }}
         run: docker run --rm -v "$GITHUB_WORKSPACE:/src:ro" "${{ matrix.image }}" bash /src/scripts/selftests/in-distro.sh
+
+  oldest-python:
+    name: Python 3.9
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+
+      - name: Self-test the runner
+        run: python3 scripts/selftests/run-shipped.py --selftest
+
+      - name: Self-test the hooks' isolation
+        run: python3 scripts/selftests/hook_isolation_selftest.py
+
+      - name: Run the self-tests on Python 3.9
+        run: python3 scripts/selftests/run-shipped.py

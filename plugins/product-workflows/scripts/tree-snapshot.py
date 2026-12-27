@@ -2,13 +2,15 @@
 """Tree snapshot: read what a git work tree holds uncommitted, before and after a step, and compare.
 
 Usage:
-  tree-snapshot.py snapshot --dir <dir> [--path <path relative to dir>]
+  tree-snapshot.py snapshot --dir <dir> [--path <path relative to dir>] [--tracked]
   tree-snapshot.py compare <before.json> <after.json>
   tree-snapshot.py --selftest
 
 snapshot prints one JSON object: {"dir", "top", "prefix", "records": [{"xy", "paths"}],
-"fingerprints": {path: sha|"-"}, "inside": {path: id}, "in_head": {path: bool}, "notes": {path: text}}. The records
-are those of `git status --porcelain -z --untracked-files=all`, limited to --path, or to <dir> itself, and every path is
+"fingerprints": {path: sha|"-"}, "inside": {path: id}, "in_head": {path: bool}, "notes": {path: text}, "noted":
+{path from the top level: what git-read.py's noted() says of one in doubt}, "untracked": "all"|"no"}. The records
+are those of `git status --porcelain -z --untracked-files=all`, or, with --tracked, for a step that may make new files,
+of --untracked-files=no, limited to --path, or to <dir> itself, and every path is
 relative to <dir>. A rename record whose other path lies outside <dir> keeps it, written with "../". A fingerprint is
 `hash-object --no-filters` of the file, the hash of the link text for a symlink, and "-" for anything else, a
 submodule among them; inside has one id for all a submodule's own status lists in it (git-read.py's inside()), so that a
@@ -25,8 +27,11 @@ compare prints {"paths": [{"path", "before_xy", "after_xy", "before_fp", "after_
 before_xy is null where the path had no record before; clean_before is "no record before and HEAD holds
 it"; created is "no record before, HEAD does not hold it, a record after"; changed is "the record, the
 fingerprint or, for a submodule, the id inside gives differs". A path with no record on either side is not
-listed. An entry of a submodule holds "submodule", true, too; and one of a path either snapshot has a note for, or of a
-submodule changed further that holds a file in doubt, holds it as "note".
+listed. A path in doubt in the first snapshot had no change in the work tree where the second has none and git-read.py's
+settled() names it: a git that runs the filter has looked at it since, as somebody's `git status` does, and found nothing,
+and nothing else became of it. compare looks at the file itself then, below the second snapshot's <dir>. An entry of a
+submodule holds "submodule", true, too; and one of a path either snapshot has a note for, or of a submodule changed
+further that holds a file in doubt, holds it as "note". One snapshot with --tracked and one without are not compared.
 
 Path bytes are decoded with surrogateescape and printed as UTF-8, a lone surrogate as a \\udcXX escape.
 Exit codes: 0 done; 2 cannot run (not a git work tree, bad arguments, an unreadable or malformed
@@ -141,16 +146,16 @@ def held_by_head(git, paths):
     return held.intersection(paths)
 
 
-def snapshot(directory, path=None):
+def snapshot(directory, path=None, untracked="all"):
     gr = load_git_read()
     directory = os.path.abspath(directory)
     try:
-        return read_tree(gr, gr.inert(directory), directory, path)
+        return read_tree(gr, gr.inert(directory), directory, path, untracked)
     except gr.NotRun as e:
         raise CannotRun(str(e))
 
 
-def read_tree(gr, read, directory, path):
+def read_tree(gr, read, directory, path, untracked="all"):
     def git(*args, **kw):
         return gr.run(read, *args, capture_output=True, **kw)
 
@@ -165,15 +170,16 @@ def read_tree(gr, read, directory, path):
     def relative(p):
         # Both sides absolute, so relpath never reads the process's working directory.
         return posixpath.relpath("/" + text(os.fsencode(p)), "/" + base)
-    changes, doubt = gr.changes(read, spec, untracked="all")
+    changes, doubt = gr.changes(read, spec, untracked=untracked)
     records = [{"xy": xy, "paths": [relative(p) for p in paths]} for xy, paths in changes]
     whole = {relative(p): p.rstrip("/") for _, paths in changes for p in paths}
     fps = fingerprints(git, directory, list(whole))
     head = held_by_head(git, list(whole.values()))
     in_head = {p: at in head for p, at in whole.items()}
-    inside = {relative(p): v for p, v in gr.inside(read, [p for _, paths in changes for p in paths], "all").items()}
+    inside = {relative(p): v for p, v in gr.inside(read, [p for _, paths in changes for p in paths], untracked).items()}
     return {"dir": directory, "top": text(top.stdout).rstrip("\n"), "prefix": prefix,
-            "records": records, "fingerprints": fps, "inside": inside, "in_head": in_head, "notes": {relative(p): gr.FILTERED for p in sorted(doubt)}}
+            "records": records, "fingerprints": fps, "inside": inside, "in_head": in_head, "notes": {relative(p): gr.FILTERED for p in sorted(doubt)},
+            "noted": gr.noted(read, doubt, untracked, content=lambda p: fps[relative(p)]) if doubt else {}, "untracked": untracked}
 
 
 def xy_map(snap):
@@ -185,8 +191,32 @@ def xy_map(snap):
     return out
 
 
+def in_truth(before, after):
+    """The first snapshot's records, without what git has settled since: a path in doubt there that the second has no more as
+    changed in the work tree was not changed there then either, where nothing else became of it (git-read.py's settled())."""
+    was, later = {}, {tuple(rec["paths"]): rec["xy"] for rec in after["records"]}
+    for rec in before["records"]:
+        p = posixpath.normpath(posixpath.join(after["prefix"], *rec["paths"][:1])) if "prefix" in after else None
+        if p in before.get("noted", {}) and rec["xy"][1:] == "M" and later.get(tuple(rec["paths"]), "  ") == rec["xy"][0] + " ":
+            was[p] = before["noted"][p], rec["paths"][0]
+    if not was:
+        return before["records"]
+    try:
+        gr = load_git_read()
+        read = gr.inert(after["dir"])
+        now = fingerprints(lambda *a, **kw: gr.run(read, *a, capture_output=True, **kw), after["dir"], [at for _, at in was.values()])
+        done = gr.settled(read, {p: noted for p, (noted, _) in was.items()}, before["untracked"], content=lambda p: now[was[p][1]])
+    except Exception:  # what cannot be told counts as changed
+        return before["records"]
+    same = {at for p, (_, at) in was.items() if p in done}
+    records = [dict(rec, xy=rec["xy"][0] + " ") if same.intersection(rec["paths"][:1]) else rec for rec in before["records"]]
+    return [rec for rec in records if rec["xy"] != "  "]
+
+
 def compare(before, after):
-    bx, ax = xy_map(before), xy_map(after)
+    if before.get("untracked", "all") != after.get("untracked", "all"):  # an earlier release's has none, and counted them
+        raise CannotRun("one snapshot was taken with --tracked and the other without")
+    bx, ax = xy_map({"records": in_truth(before, after)}), xy_map(after)
     bf, af = before["fingerprints"], after["fingerprints"]
     bi, ai = before.get("inside", {}), after.get("inside", {})  # an earlier release's snapshot has neither this
     notes = {**before.get("notes", {}), **after.get("notes", {})}  # nor these
@@ -592,11 +622,139 @@ def selftest():
         os.utime(os.path.join(evil, "big.bin"), (0, 0))
         put(evil, "plain.txt", b"edited\n")
         a = snapshot(evil)
-        for name, pair in (("after", (b, a)), ("before", (a, b))):
+        sh(evil, "checkout", "--", "big.bin")
+        for name, pair in (("after", (b, a)), ("before", (a, snapshot(evil)))):
             c = {e["path"]: e.get("note") for e in compare(*pair)["paths"]}
             check("the note, from the snapshot " + name, c == {"big.bin": gr.FILTERED, "plain.txt": None}, c)
         del a["notes"], b["notes"]
         check("an earlier release's snapshots compare", len(compare(b, a)["paths"]) == 2, compare(b, a))
+
+        # A file in doubt that a git which runs the filter looks at between the two snapshots: one only touched had no change
+        # in the work tree, and one put back, committed or edited since had, in a submodule too.
+        def covered(name):
+            root = os.path.join(tmp, name)
+            sh(tmp, "init", "-q", name)
+            sh(root, "config", "filter.up.clean", "tr a-z A-Z")
+            sh(root, "config", "filter.up.smudge", "tr A-Z a-z")
+            put(root, ".gitattributes", b"*.bin filter=up\n")
+            for rel in ("a.bin", "plain.txt"):
+                put(root, rel, b"one\n")
+                os.utime(os.path.join(root, rel), (1, 1))
+            sh(root, "add", "-A")
+            sh(root, "commit", "-q", "-m", "one")
+            return root
+
+        def edited(root, rel="a.bin"):
+            put(root, rel, b"mine\n")
+
+        def touched(root):
+            os.utime(os.path.join(root, "a.bin"), ns=(2 * 10**9 + 1,) * 2)
+
+        def staged(root):
+            edited(root)
+            sh(root, "add", "a.bin")
+            touched(root)
+
+        def again(root):  # put back, and the edit made again before the disk's clock moved on: git lists nothing
+            sh(root, "checkout", "--", "a.bin")
+            edited(root)
+            gr._as_seen(root, "a.bin")
+
+        def passed_over(mark):
+            return lambda root: sh(root, "update-index", "--" + mark, "a.bin")
+
+        for name, before, between, want in (
+                ("touched", touched, None, []),
+                ("staged and touched", staged, None, [("a.bin", "M ", "M ", False)]),
+                ("staged and touched, then committed", staged, lambda r: sh(r, "commit", "-q", "-m", "mine"), [("a.bin", "MM", None, True)]),
+                ("edited, then assumed unchanged", edited, passed_over("assume-unchanged"), [("a.bin", " M", None, True)]),
+                ("edited, then left out by skip-worktree", edited, passed_over("skip-worktree"), [("a.bin", " M", None, True)]),
+                ("edited, then put back and edited in one instant", edited, again, [("a.bin", " M", None, True)]),
+                ("touched beside an edit", lambda r: (touched(r), edited(r, "plain.txt")), None, [("plain.txt", " M", " M", False)]),
+                ("touched, then edited", touched, edited, [("a.bin", " M", " M", True)]),
+                ("edited, then put back", edited, lambda r: sh(r, "checkout", "--", "a.bin"), [("a.bin", " M", None, True)]),
+                ("edited, then committed", edited, lambda r: sh(r, "commit", "-q", "-m", "mine", "a.bin"), [("a.bin", " M", None, True)])):
+            root, above = covered("alone " + name), covered("above " + name)
+            covered("above %s/sub" % name)
+            sh(above, "add", "sub")
+            sh(above, "commit", "-q", "-m", "sub")
+            in_sub = [("sub", True)] if want else []  # where more than such files changed in it, it is not told apart
+            for at, whole, expected in ((root, root, want), (os.path.join(above, "sub"), above, in_sub)):
+                before(at)
+                first = snapshot(whole)
+                if between:
+                    between(at)
+                if between is not again:  # git finds that one by itself as long as its index is of that second
+                    sh(whole, "describe", "--always", "--dirty")
+                second = snapshot(whole)
+                got = [(e["path"], e["before_xy"], e["after_xy"], e["changed"]) for e in compare(first, second)["paths"]]
+                check("settled since, %s" % os.path.basename(whole), (got if whole == root else [(g[0], g[3]) for g in got]) == expected, got)
+                if name == "touched":
+                    del first["noted"]
+                    got = compare(first, second)["paths"]
+                    check("an earlier release's snapshot tells nothing of it", [e["changed"] for e in got] == [True], got)
+
+        # A submodule in which the file in doubt was only touched, and something else became what git does not list.
+        mark = lambda sub: sh(sub, "update-index", "--assume-unchanged", "plain.txt")
+        for name, before, act in (
+                ("another file marked and edited", None, lambda above, sub: (mark(sub), edited(sub, "plain.txt"))),
+                ("a file marked before, and edited", mark, lambda above, sub: edited(sub, "plain.txt")),
+                ("a new file that a setting leaves out", None, lambda above, sub: (put(sub, "new.txt", b"new\n"), sh(above, "config", "diff.ignoreSubmodules", "untracked")))):
+            above = covered("above " + name)
+            sub = covered("above %s/sub" % name)
+            sh(above, "add", "sub")
+            sh(above, "commit", "-q", "-m", "sub")
+            touched(sub)
+            if before:
+                before(sub)
+            first = snapshot(above)
+            act(above, sub)
+            sh(sub, "status")
+            got = [(e["path"], e["changed"]) for e in compare(first, snapshot(above))["paths"]]
+            check("in a submodule, " + name, got == [("sub", True)], got)
+
+        # What the repository above a submodule does: its move committed there, and a setting by which git lists it no more.
+        for name, moved, between in (("its move committed above", True, ("commit", "-q", "-a", "-m", "moved")),
+                                     ("left out by a setting", False, ("config", "diff.ignoreSubmodules", "all"))):
+            above = covered("above " + name)
+            sub = covered("above %s/sub" % name)
+            sh(above, "add", "sub")
+            sh(above, "commit", "-q", "-m", "sub")
+            if moved:
+                sh(sub, "commit", "-q", "--allow-empty", "-m", "two")
+                touched(sub)
+            else:
+                edited(sub)
+            first = snapshot(above)
+            sh(above, *between)
+            sh(sub, "status") if moved else None
+            got = [(e["path"], e["changed"]) for e in compare(first, snapshot(above))["paths"]]
+            check("a submodule, " + name, got == [("sub", True)], got)
+
+        # --tracked: a new file is none of it, a change of a tracked one is, and so is one inside a submodule.
+        above = covered("tracked alone")
+        sub = covered("tracked alone/sub")
+        sh(above, "add", "sub")
+        sh(above, "commit", "-q", "-m", "sub")
+        first = snapshot(above, untracked="no")
+        put(above, "new.txt", b"new\n")
+        put(sub, "new.txt", b"new\n")
+        got = compare(first, snapshot(above, untracked="no"))["paths"]
+        check("--tracked, new files", got == [], got)
+        edited(above, "plain.txt")
+        edited(sub)
+        second = snapshot(above, untracked="no")
+        got = [(e["path"], e["changed"]) for e in compare(first, second)["paths"]]
+        check("--tracked, edits", got == [("plain.txt", True), ("sub", True)], got)
+        sh(sub, "checkout", "--", "a.bin")
+        got = [(e["path"], e["changed"]) for e in compare(second, snapshot(above, untracked="no"))["paths"]]
+        check("--tracked, an edit in a submodule thrown away", got == [("plain.txt", False), ("sub", True)], got)
+        files = [os.path.join(tmp, n) for n in ("with.json", "without.json")]
+        for name, args in zip(files, (["--tracked"], [])):
+            with open(name, "w", encoding="utf-8") as fh:
+                fh.write(cli("snapshot", "--dir", above, *args)[1])
+        got = cli("compare", files[0], files[0])[0], cli("compare", *files)[0]
+        check("--tracked and a snapshot without it", got == (0, 2), got)
 
         # A partial clone: a tracked file whose content was never fetched is in HEAD.
         sh(repo, "config", "uploadpack.allowFilter", "true")
@@ -643,13 +801,14 @@ def main(argv):
     s = sub.add_parser("snapshot")
     s.add_argument("--dir", required=True)
     s.add_argument("--path")
+    s.add_argument("--tracked", action="store_true")
     c = sub.add_parser("compare")
     c.add_argument("before")
     c.add_argument("after")
     args = ap.parse_args(argv)
     try:
         if args.cmd == "snapshot":
-            emit(snapshot(args.dir, args.path))
+            emit(snapshot(args.dir, args.path, "no" if args.tracked else "all"))
         else:
             emit(compare(load(args.before), load(args.after)))
     except CannotRun as e:

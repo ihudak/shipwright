@@ -16,7 +16,8 @@ backlog-run.md section 3): every empty and . segment dropped, . where none is le
 so ./docs/ and docs are one root, and . is the whole repository. Against a profile
 found in a repository, the edited file's path is taken relative to that repository's
 top -- the directory holding .dev-workflows/ -- and lies under a root whose segments
-open it, every .md file under the repository lying under . ; against the built-in
+open it, in either spelling of their accents where the disk finds one folder by both, as
+a Mac's does, every .md file under the repository lying under . ; against the built-in
 default profile, which names no repository, a root is matched as a run of whole
 segments anywhere in the path, and . matches nothing. A root that is no relative path
 -- empty, absolute, opening with -, or holding a .. segment -- or whose form opens
@@ -53,6 +54,7 @@ import json
 import re
 import datetime
 import importlib.util
+import unicodedata
 
 
 def _today():
@@ -146,6 +148,22 @@ def _root_form(root):
     return None if form.startswith("-") else form
 
 
+def _one_folder(top, a, b):
+    """Whether two folders below top, each a list of segments, are one: by name, or, where
+    the accents alone are spelled otherwise, by the disk, since a Mac's finds the very
+    same folder under both spellings and another holds two. Asked at each folder on the
+    way: a link under the one name to the folder under the other is another thing."""
+    if a == b:
+        return True
+    if [unicodedata.normalize("NFC", s) for s in a] != [unicodedata.normalize("NFC", s) for s in b]:
+        return False
+    try:
+        return all(os.path.samestat(os.lstat(os.path.join(top, *a[:n])), os.lstat(os.path.join(top, *b[:n])))
+                   for n in range(1, len(a) + 1))
+    except OSError:
+        return False
+
+
 def _under(path, root, top):
     """The folder of the content root, in its root form, that the edited file lies under,
     or None: relative to the profile's repository top where one was found, else (the
@@ -167,7 +185,7 @@ def _under(path, root, top):
     segs = rel.split("/")
     if rel in (".", "..") or segs[0] == ".." or any(s.startswith(".") for s in segs):
         return None
-    if segs[:len(want)] != want or len(segs) <= len(want):
+    if len(segs) <= len(want) or not _one_folder(os.path.realpath(top), segs[:len(want)], want):
         return None
     return os.path.join(os.path.realpath(top), *want)
 

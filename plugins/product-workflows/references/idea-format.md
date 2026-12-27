@@ -51,13 +51,19 @@ everybody who typed it. One program makes it from the source's absolute path (Ph
 
 ```
 python3 -I -X utf8 -c 'import json, os, sys
-top = os.path.realpath(os.fsencode(sys.argv[1]))
-for a in map(os.fsencode, sys.argv[2:]):
-    p = os.path.expanduser(a) if a.startswith(b"~/") else a
+def below(p, top):  # the path of p below top, "" for top itself, None elsewhere: the disk says which folder on the way is top,
+    way = [""] + [x for x in p.split("/") if x]  # since a Mac finds one folder under either spelling of its accents
+    for n in range(1, len(way) + 1):
+        at = "/".join(way[:n]) or "/"
+        if at == top or os.path.exists(at) and os.path.exists(top) and os.path.samefile(at, top): return "/".join(way[n:])
+top = os.path.realpath(sys.argv[1])
+for a in sys.argv[2:]:
+    p = os.path.expanduser(a) if a.startswith("~/") else a
     known = os.path.isabs(p)
     real = os.path.realpath(p if known else os.path.join(top, p))
-    inside = real.startswith(top + b"/") and (known or os.path.isfile(real))
-    ref = real[len(top) + 1:] if inside else os.path.basename(os.path.normpath(p))
+    way = below(real, top)
+    inside = bool(way) and (known or os.path.isfile(real))
+    ref = os.fsencode(way if inside else os.path.basename(os.path.normpath(p)))
     print(json.dumps({"ref": ref.decode("utf-8", "replace"), "inside": inside}, ensure_ascii=False))' "$SPECS_PATH" '<path>' …
 ```
 

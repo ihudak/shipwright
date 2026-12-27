@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.16.1] — 2026-12-27
+
+A few rare faults. `security-workflows` can be updated alone; restart Claude Code after it. The scripts were run, no session was.
+
+### Fixed
+
+- **On a Mac, with an accent in a folder's name:** a run no longer stops at a file of the specs repository because the letter can be written in two ways.
+- **With git-lfs, git-crypt or another filter:** a resumed run no longer names a file that nobody changed among what an interrupted agent left.
+- A path that leads through a folder which is not there is tested to its end.
+- A call of the findings register leaves no `__pycache__` folder in the plugin.
+
 ## [0.16.0] — 2026-12-27
 
 **`/scan` leaves your checkout as it is, and says where a requirement asks for the very thing a finding objects to.** Real runs showed the need. Update `workflows-core` 1.190.0, `product-workflows` 3.129.0, `dev-workflows` 4.91.0, `docs-workflows` 1.73.0 and `security-workflows` 0.16.0 together, then restart Claude Code. No session was run with it.

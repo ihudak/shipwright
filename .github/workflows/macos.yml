@@ -3,7 +3,8 @@ name: macOS self-tests
 # The plugins support macOS, Linux and WSL2, and validate-catalog.yml runs on Linux alone, where a difference between the
 # two is invisible: macOS's file system folds case and Unicode forms and refuses a name that is not UTF-8, its git
 # composes file names, and its userland is BSD's. This runs the self-test of every script a plugin ships, and the status
-# line's, on macOS. The gates over the repository's text read the same on every system and stay on Linux.
+# line's, on macOS, and the programs in the commands' texts that ask the disk where a path lies. The gates over the
+# repository's text read the same on every system and stay on Linux.
 #
 # scripts/selftests/run-shipped.py finds the scripts, so a new one is covered with no edit here, and runs them side by
 # side. One job, though specs-git.py's takes far longer than the rest: GitHub's macOS runners are few, and a job none
@@ -56,6 +57,9 @@ jobs:
 
       - name: Self-test the runner
         run: python3 scripts/selftests/run-shipped.py --selftest
+
+      - name: Run the programs of the texts that ask where a path lies
+        run: python3 scripts/selftests/text_paths_selftest.py
 
       - name: Run the self-tests
         run: python3 scripts/selftests/run-shipped.py

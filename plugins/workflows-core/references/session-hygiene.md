@@ -324,8 +324,8 @@ root's or a sibling's, whose `priced-against` record names each input's content 
 register slug beside it — a Security Engineer offer an older `/security-workflows:scan` wrote, say
 — until a run on a machine where that path is that repository — a clone by
 `workflows-core:read-only-repos` §0's test, `test -e '<path>/.git'` first and then
-`git -c safe.bareRepository=explicit -C '<path>' rev-parse --show-toplevel` printing its resolved
-path, the path single-quoted, each `'` it holds written `'\''`, with an `origin` — settles it by the command check, with the slug it
+`test "$(git -c safe.bareRepository=explicit -C '<path>' rev-parse --show-toplevel)" -ef '<path>'`,
+the path single-quoted, each `'` it holds written `'\''`, with an `origin` — settles it by the command check, with the slug it
 derives there as `/security-workflows:scan` does (`workflows-core:components` §1), every other run
 carrying it; and an item a pointer an earlier release wrote naming a pull request by its number alone, until a run settles
 it. One can leave sooner than it should: blame names the commit that put a line on the branch the

@@ -969,6 +969,12 @@ def case_markdown_in_any_case_counts_and_a_dotdot_line_reads_removed(tmp):
         assert path not in got.get("unverifiable", []), (bad, got)
         _stamped(tmp, specs, folder)
 
+def _aged(*paths):
+    """Ten seconds old, as a file is by the time somebody stores it, so that no clock decides what a case shows."""
+    for path in paths:
+        os.utime(path, ns=(os.stat(path).st_mtime_ns - 10**10,) * 2)
+
+
 def _commit(specs):
     _git(specs, "add", "-A")
     _git(specs, "commit", "-q", "-m", "c")
@@ -1716,6 +1722,7 @@ def case_a_file_a_filter_covers_has_the_id_git_stores_or_none(tmp):
         for rel in ("prd.md", "decisions.md", "proposal.md"):
             _put(os.path.join(folder, rel), "abc\n")
         _put(os.path.join(specs, PROFILE_REL), "roles: []\n")
+        _aged(os.path.join(folder, "prd.md"), os.path.join(specs, PROFILE_REL))
         _git(top, "init", "-q")
         _git(top, "config", "filter.up.clean", "tr a-z A-Z")
         if state.endswith("before the filter covered it"):
@@ -1733,6 +1740,7 @@ def case_a_file_a_filter_covers_has_the_id_git_stores_or_none(tmp):
                 _git(specs, "update-index", "--assume-unchanged", name)
             _write_text(path, "edited\n")
             if state == "staged":
+                _aged(path)
                 _git(top, "add", "-A")
             if state == "written back":
                 _write_text(path, text)
@@ -1769,6 +1777,7 @@ def case_a_covered_proposal_priced_again_is_told_by_its_record(tmp):
     _git(specs, "config", "filter.up.clean", "sed s/Text/T/")  # what stands above the record is shorter there
     _put(os.path.join(specs, ".gitattributes"), "proposal.md filter=up\n")
     prop, rec = _stamped(tmp, specs, folder)
+    _aged(prop)
     head = _commit(specs)
     says = lambda ref: check(specs, prop, None, ref=ref)["working_copy"]
     assert says(head) == "same" and check(specs, prop, None, ref=head)["current"] is True, says(head)
@@ -3939,8 +3948,9 @@ def hash_ids(specs, inputs):
     lost = [path for path in ids if ids[path] is None]
     if lost:
         raise Unrunnable("cannot identify %s: a filter (git-lfs or another) decides what git stores of it, no filter is "
-                         "run here, and the file was written since git last looked at it, or is not tracked -- commit it, "
-                         "and run this again" % lost[0])
+                         "run here, and the file was written since git last looked at it, or is not tracked -- a git status of "
+                         "your own there settles a file that did not change; where it lists the file, commit it, and run "
+                         "this again" % lost[0])
     rest = [path for path in paths if path not in ids]
     if rest:
         run = _git_run(specs, "hash-object", "--", *rest)

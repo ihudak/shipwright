@@ -3,11 +3,14 @@
 
 Called just before a commit: a code repository's by dev-workflows' references/code-handoff.md §2.2, a documentation
 repository's by docs-workflows' references/finish-and-handoff.md §7, an architecture repository's by
-workflows-core:architecture-promotion §11.1. What a secret looks like is published_text.py's to say, the copy beside
-this script. Python standard library only. Two modes:
+workflows-core:architecture-promotion §11.1, and the documents of a specs repository's handoff by
+workflows-core:phase-handoff §2.4, whose script loads this one as a module. What a secret looks like is
+published_text.py's to say, the copy beside this script. Python standard library only. Two modes, and what a *Stop* calls,
+save the specs repository's:
 
   secret-scan.py --repo <top-level>               the staged diff (the `add -A` path)
   secret-scan.py --repo <top-level> -- <path> …   those paths against HEAD (carve-out 1)
+  secret-scan.py --repo <top-level> --unstage     take what holds a find out of the index
 
 With --words it prints, in place of its report, the text of the question a person is asked, one line for each kind of
 find in a file. With --answers <folder>, one `mktemp -d` made for the run outside every repository, it asks about no find
@@ -18,8 +21,19 @@ private key's whole block, and to every byte of an environment file, a keystore 
 changed, the find is asked about again. The folder holds no value but digests (HMAC-SHA256) under a key drawn for this run,
 each in a file of its own, so that a guess cannot be held against a digest alone; neither is ever printed.
 
+--unstage is for after a *Stop*, so that no commit somebody makes by hand takes the find. It looks through what is staged by
+then, under whatever name, and sets each file that holds a find, or that it could not read, back in the index to what HEAD
+holds. The other half of its rename goes with it: the removal git pairs with it or, for a new file git pairs with none, each
+staged removal of a file that no longer stands in the work tree, save one whose place a file that stays staged needs. All
+else stays as it is staged, what somebody has mended since the question was put among it, and so do a find called no secret
+in this run, a path in conflict, which no commit takes, and each path that a `--leave=<path>` names. In the repository it
+writes nothing but the index, runs no hook, and it prints the paths it took out. Exit 0: done, also where there was nothing
+to take out. Exit 2: the index is as it was.
+
 It reads only the lines the diff adds, plus the names of the files it adds or
 changes, so a secret already in the history is not this commit's to report.
+In a document, where few write quotes, a value given to a secret's name counts without them, by published_text.py's own rule
+for one; and a token of a known form in the name of a file or a folder the diff adds counts as a line does.
 Each hit prints as `path:line  rule  preview`. The preview never carries the
 value: a token's first four characters (its public format prefix) and its
 length, and for a password or a URL's credentials the length alone.
@@ -53,6 +67,7 @@ protection to trip on.
 import argparse
 import codecs
 import collections
+import contextlib
 import hashlib
 import hmac
 import importlib.util
@@ -102,6 +117,7 @@ _n = _rules._n  # in the self-test: writes a name of a secret so that no line of
 
 CONFIG_EXT = (".env", ".properties", ".ini", ".cfg", ".conf", ".toml", ".yaml", ".yml", ".npmrc", ".pypirc")
 
+DOCUMENT_EXT = (".md", ".mdx", ".markdown", ".adoc", ".asciidoc", ".rst", ".txt")
 ALLOW_MARKERS = ("gitleaks:allow", "pragma: allowlist secret")
 ENV_FILE_OK_SUFFIX = (".example", ".sample", ".template", ".dist", ".defaults")
 KEYSTORE_EXT = (".p12", ".pfx", ".jks", ".keystore", ".kdbx", ".ppk")
@@ -125,7 +141,23 @@ def assignments(path, text):
     config_shaped = path.lower().endswith(CONFIG_EXT) or os.path.basename(path).lower().startswith(".env")
     if not values and config_shaped:
         values = [m.group(1) for m in ASSIGN_BARE.finditer(text)]
+    if path.lower().endswith(DOCUMENT_EXT):  # no program stands there, and few write quotes: the look's own rule for a name and its value
+        held = bytearray(len(text))  # sign by sign, what the rule above has: a line can be long, and hold many
+        for m in ASSIGN_QUOTED.finditer(text):
+            held[m.start(1):m.end(1)] = b"\1" * len(m[1])
+        values += [text[a:b] for a, b in _rules.named_values(text) if held.find(1, a, b) < 0]
     return values
+
+
+def name_tokens(path):
+    """[(start, end, rule)] of each token of a known form in <path>: what git keeps of a file's name, and everybody reads."""
+    found = []
+    for name, rx, grp in CONTENT_RULES:
+        if name not in ("private-key", "url-credentials", "slack-webhook"):  # none of these fits in a name
+            for a, b in _rules.three_parts(path) if name == "jwt" else [m.span(grp) for m in rx.finditer(path)]:
+                if not any(w in path[a:b].lower() for w in TOKEN_PLACEHOLDER) and not any(a < y and x < b for x, y, _ in found):
+                    found.append((a, b, name))
+    return sorted(found)
 
 
 def key_file_reason(path):
@@ -221,13 +253,18 @@ UNFILTERED = ("a filter driver applies to it and was not run: read as the work t
               "text than the commit will hold")
 
 
-def scan(repo, paths, key=None):
-    """The finds, as `hits`, each with a `key` that an answer is kept under: never printed, and drawn anew for each process where the
-    caller gives no <key>, the run's (run_key)."""
-    _RUN["key"] = key or os.urandom(32)
+def inert_read(repo):
+    """git-read.py, and its inert read of <repo>."""
     gr = load_git_read()
     # Less GIT_LITERAL_PATHSPECS and its like, which read a `:(literal)` otherwise.
-    read = gr.inert(repo, {k: v for k, v in os.environ.items() if not k.endswith("_PATHSPECS")})
+    return gr, gr.inert(repo, {k: v for k, v in os.environ.items() if not k.endswith("_PATHSPECS")})
+
+
+def scan(repo, paths, key=None, raw=None):
+    """The finds, as `hits`, each with a `key` that an answer is kept under: never printed, and drawn anew for each process where the
+    caller gives no <key>, the run's (run_key). What the diff lists is added to <raw>, where the caller gives a dict."""
+    _RUN["key"] = key or os.urandom(32)
+    gr, read = inert_read(repo)
 
     def git(*args, out=subprocess.PIPE, refresh="true"):
         # Refreshing compares the content of each file written since git last looked, and drops one that did
@@ -251,18 +288,19 @@ def scan(repo, paths, key=None):
     hits, dismissed, lost = [], {}, {}
 
     def listing(renames, spec, refresh="true"):
-        """{path: (its new mode, the status letter, the blob the index holds or None)}, and every path a record names."""
+        """{path: (its new mode, the status letter, the blob the index holds or None, the path HEAD holds it by, `<mode> <blob>`
+        there)}, and every path a record names."""
         fields = iter(os.fsdecode(git("diff", *mode, *base, *SHAPE, renames, "--raw", "--no-abbrev", "-z", *spec, refresh=refresh)).split("\0"))
         found, named = {}, set()
         for head in fields:
             if head:
-                _, new_mode, _, blob, status = head.split(" ")
-                path = next(fields)
+                old_mode, new_mode, old, blob, status = head[1:].split(" ")
+                before = path = next(fields)
                 named.add(path)
                 if status[0] in "RC":  # the old path, then the new one
                     path = next(fields)
                     named.add(path)
-                found[path] = (new_mode, status[0], blob if not paths and blob.strip("0") else None)
+                found[path] = (new_mode, status[0], blob if not paths and blob.strip("0") else None, before, old_mode + " " + old)
         return found, named
 
     def patch(tree, renames, spec):
@@ -272,7 +310,7 @@ def scan(repo, paths, key=None):
             scan_patch(out, hits, dismissed)
 
     def text_files(found):
-        return [f for f, (new_mode, status, _) in found.items() if status not in "DU" and new_mode != "160000"]
+        return [f for f, (new_mode, status, *_) in found.items() if status not in "DU" and new_mode != "160000"]
 
     spec = literal(paths) if paths else []
     try:
@@ -293,7 +331,7 @@ def scan(repo, paths, key=None):
         if len(lost) == len(text_files(found)):
             raise failed
     asked = [os.path.normpath(p) for p in paths]
-    kept, modules = [], [f for f, (new_mode, status, _) in found.items() if new_mode == "160000" and status not in "DU"]
+    kept, modules = [], [f for f, (new_mode, status, *_) in found.items() if new_mode == "160000" and status not in "DU"]
     for f in asked:
         full = os.path.join(repo, f)
         if f not in named or found.get(f, ("", "D"))[1] != "D" or not os.path.lexists(full):
@@ -307,10 +345,21 @@ def scan(repo, paths, key=None):
         except OSError as e:
             lost[f] = "not read (%s)" % (e.strerror or e)
     names = [(f, key_file_reason(f)) for f in text_files(found) + kept]
-    hits = [{"path": f, "line": None, "rule": "key-file", "preview": "(%s)" % why, "key": file_key(repo, f, found.get(f, ("", "", None))[2])} for f, why in names if why] + hits
+
+    def bound(f):
+        """What an answer on a file of secrets is bound to, the same for the index's copy as for the work tree's."""
+        mode_, _, blob = found.get(f, ("", "", None))[:3]
+        try:
+            return digest(f, "key-file", b"link " if mode_ == "120000" else b"file ", git("cat-file", "blob", blob)).hexdigest() if blob else file_key(repo, f)
+        except RuntimeError:
+            return None
+
+    hits = [{"path": f, "line": None, "rule": "key-file", "preview": "(%s)" % why, "key": bound(f)} for f, why in names if why] + hits
+    hits = [{"path": f, "line": None, "rule": rule, "preview": mask(f[a:b], rule), "key": digest(name_part(f, b), rule, b"name").hexdigest()}
+            for f, record in found.items() if record[1] in "ARC" for a, b, rule in name_tokens(f)] + hits
     files = [f for f, _ in names if f not in lost]
     doubt = [(f, SUBMODULE) for f in modules]
-    doubt += [(f, "unmerged: not read") for f, (_, status, _) in found.items() if status == "U"] + list(lost.items())
+    doubt += [(f, "unmerged: not read") for f, (_, status, *_) in found.items() if status == "U"] + list(lost.items())
     doubt += [(p, UNLISTED) for p in asked if p not in named]
     if paths:  # the index holds what the driver made of a file; the work tree does not. A link has no filter.
         plain = [f for f in files if not os.path.islink(os.path.join(repo, f))]
@@ -318,8 +367,60 @@ def scan(repo, paths, key=None):
             doubt += [(f, UNFILTERED) for f in gr.filtered(read, plain)]
         except gr.NotRun as e:
             doubt += [(f, "whether a filter driver changes it is not known (%s)" % e) for f in plain]
+    if raw is not None:
+        raw.update(found)
     return {"hits": hits, "dismissed": dismissed, "files": len(files),
             "doubt": [{"path": f, "reason": why} for f, why in doubt]}
+
+
+def unstage(repo, leave=(), key=None, known=()):
+    """Sets each staged file that holds a find not <known>, or that could not be read, back in the index to what HEAD holds, and the
+    other half of its rename with it, save the paths of <leave>. The paths it set back."""
+    staged = {}
+    result = scan(repo, [], key, staged)
+    leave = {os.path.normpath(p) for p in leave}
+    out = {h["path"] for h in result["doubt"] + [h for h in result["hits"] if h["key"] not in known]}
+    out = {p for p in out - leave if staged[p][1] != "U"}
+    moved = set()
+    for p in out:
+        with contextlib.suppress(OSError):
+            st = os.lstat(os.path.join(repo, p))
+            moved.add((st.st_dev, st.st_ino))
+
+    def stands(path):
+        """Whether the work tree still holds a file by this name: no plain folder, and none of <out>, which a disk that ignores case
+        finds by its old name too."""
+        try:
+            st = os.lstat(os.path.join(repo, path))
+        except OSError:
+            return False
+        if stat.S_ISDIR(st.st_mode):
+            return os.path.lexists(os.path.join(repo, path, ".git"))
+        return (st.st_dev, st.st_ino) not in moved
+
+    def above(path):
+        return {path[:i] for i, c in enumerate(path) if c == "/"}
+
+    stay = {p for p, (_, status, *_) in staged.items() if p not in out and status != "D"}
+    folders = set().union(*map(above, stay))
+
+    def taken(path):
+        """Whether what stays staged needs the place of <path>: a file under it, or one where its folder stood."""
+        return path in folders or bool(above(path) & stay)
+
+    unpaired, back = any(staged[p][1] == "A" for p in out), {}
+    for path, (_, status, _, before, held) in staged.items():
+        if path in out:
+            back[path] = held if before == path else "0 " + "0" * len(held.split()[1])
+        if status in "RD" and (path in out if status == "R" else unpaired) and before not in leave and not stands(before) and not taken(before):
+            back[before] = held
+    if back:
+        gr, read = inert_read(repo)
+        entries = "".join("%s\t%s\0" % (held, p) for p, held in back.items())
+        r = gr.run(read, "update-index", "-z", "--index-info", input=os.fsencode(entries), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        if r.returncode != 0:
+            raise RuntimeError("git update-index failed: %s" % (r.stderr.decode("utf-8", "replace").strip().splitlines() or ["exit %d" % r.returncode])[0])
+    return sorted(back)
 
 
 def scan_file(full, path, hits, dismissed):
@@ -460,11 +561,9 @@ class KeyBlocks:
         self.open = []
 
 
-def file_key(repo, path, blob=None):
-    """What an answer on a file of secrets is bound to: the blob the index holds, or the bytes the work tree does. None where they
-    cannot be read: no answer is kept for it then."""
-    if blob:
-        return digest(path, "key-file", b"blob ", blob.encode()).hexdigest()
+def file_key(repo, path):
+    """What an answer on a file of secrets in the work tree is bound to: its bytes. None where they cannot be read: no answer is kept
+    for it then."""
     full = os.path.join(repo, path)
     try:
         if os.path.islink(full):
@@ -584,8 +683,17 @@ def shown(text, most):
     return text if len(text) <= most else text[:most - 1] + "\u2026"
 
 
+def name_part(path, end):
+    """<path> through the file or folder in whose name what ends at <end> stands: `a/<token>x/`, for each file under it."""
+    cut = path.find("/", end)
+    return path if cut < 0 else path[:cut + 1]
+
+
 def shown_path(path):
-    """A file's name, cut at its front, and in quotes where it holds more than names mostly do, so that it cannot read as our words."""
+    """A file's name, cut at its front, and in quotes where it holds more than names mostly do, so that it cannot read as our words.
+    Of a token in it only the first four characters stand."""
+    for a, b, _ in reversed(name_tokens(path)):
+        path = path[:a + 4] + "\u2026" + path[b:]
     text = shown(path[::-1], 120)[::-1]
     return text if re.fullmatch(r"\u2026?[\w./@+=,~-]+", text) else '"%s"' % text.replace('"', "'")
 
@@ -605,10 +713,16 @@ def listed(items):
 
 def in_words(hits):
     """One line for each kind of find in a file, as a person reads it: where, what it looks like, how long it is. Never the value."""
-    kinds = collections.OrderedDict()
+    kinds, lines, names = collections.OrderedDict(), [], {}
     for h in hits:
-        kinds.setdefault((h["path"], h["rule"]), []).append(h)
-    lines = []
+        if h["line"] is None and h["rule"] != "key-file":  # in the name: one line for the folder that has it, whatever lies in it
+            for a, b, rule in name_tokens(h["path"]):
+                if rule == h["rule"]:
+                    names[name_part(h["path"], b), rule] = b - a
+        else:
+            kinds.setdefault((h["path"], h["rule"]), []).append(h)
+    for (path, rule), size in names.items():
+        lines.append("%s: its name holds what looks like %s (%d characters)." % (shown_path(path), LOOKS_LIKE.get(rule, "a secret"), size))
     for (path, rule), found in kinds.items():
         at = [str(h["line"]) for h in found if h["line"] is not None]
         at = list(dict.fromkeys(at))
@@ -923,7 +1037,7 @@ def selftest_look(failures):
     def reported(text):
         hits = []
         for n, line in enumerate(text.split("\n"), 1):
-            for name in ("message", ".env"):  # a text can hold a line out of a file of settings, for which this scan has one rule more
+            for name in ("message", ".env", "a.md"):  # a text can hold a line out of a file of settings or of a document, for which this scan has a rule more
                 if name == ".env" and not ASSIGN_QUOTED.search(line) and any(_rules._PROGRAM.match(v) and _rules._code(v) for v in assignments(name, line)):
                     continue  # a name of settings.py's without quotes: a program's line, which no file of settings holds
                 scan_line(name, n, line, hits, {})
@@ -1039,9 +1153,10 @@ def selftest_answers(failures):
         for rel in ("conf/.env", "conf/store.p12"):
             for mode in ((rel,), ()):
                 git("rm", "-r", "-q", "--cached", ".")
-                put(rel, "A=1\n")
+                put(rel, "A=1\nB=%d\n" % len(mode))
                 check("a file of secrets is asked about (%s, %d)" % (rel, len(mode)), ask(*mode)[0] == 1 and call("--answers", kept, "--answer", "commit")[0] == 0 and ask(*mode)[0] == 0)
-                put(rel, "A=2\n")
+                check("the answer holds for the same bytes read the other way (%s, %d)" % (rel, len(mode)), ask(*(() if mode else (rel,)))[0] == 0)
+                put(rel, "A=2\nB=%d\n" % len(mode))
                 check("with other bytes it is asked about again (%s, %d)" % (rel, len(mode)), ask(*mode)[0] == 1)
         check("a file that cannot be read has no key", file_key(repo, "gone/.env") is None and file_key(repo, "docs") is None)
         found = {"hits": [{"path": ".env", "line": None, "rule": "key-file", "preview": "(an environment file)", "key": None}], "dismissed": {}, "doubt": []}
@@ -1063,7 +1178,7 @@ def selftest_answers(failures):
             code, out, err = call("--repo", repo, *([how] if how else []), "--", *names)
             lines = out.splitlines()
             check("a name with a line break in it stays one line, and in quotes (%s)" % (how or "the report"), code == 1 and (
-                json.loads(out)["hits"][0]["path"] == names[0] if how == "--json" else
+                [json.loads(out)[k][0]["path"] for k in ("hits", "doubt")] == [shown_ + '.md"', shown_ + '.bin"'] if how == "--json" else
                 sum(x.startswith(first_) for x in lines) == 1 and sum(x.startswith("in doubt: " + shown_ + '.bin"  ') for x in lines) == 1
                 and not any(x.startswith("Nothing was") for x in lines) and "\x1b" not in out and "\u202e" not in out))
         check("so does a reason", question({"hits": [], "doubt": [{"path": "a.md", "reason": "not read (x\nNothing was found)"}]}) == "in doubt: a.md  not read (x?Nothing was found)")
@@ -1105,6 +1220,308 @@ def selftest_answers(failures):
         with open(os.path.join(kept, "answers"), "w") as fh:
             fh.write('{"asked": ["x"]}')
         check("and so is one that names a repository", call("--repo", repo, "--answers", kept, "--answer", "stop")[0] == 2 and "x" in kept_answers(kept)["asked"])
+
+
+def selftest_documents(failures):
+    """Assert what is asked about in a document beside the rules every file has, and a token in a name."""
+    def check(name, ok):
+        if not ok:
+            failures.append("documents: " + name)
+
+    value = "Zx9Q" + "w7Er2Ty"
+    shows = [_n(x) % value for x in ("pa¤ssword: %s", "**Pa¤ssword:** %s", "- **Pa¤ssword**: `%s`", "Pa¤ssword: `%s`", "| Pa¤ssword | %s |", "| `DB_PA¤SSWORD` | `%s` |", "`DB_PA¤SSWORD=%s`", "    client_se¤cret=%s",
+                                     "Server=db;Pa¤ssword=%s;Encrypt=true", 'pa¤ssword: "changeme", to¤ken: %s', "curl -d 'user=jane&pa¤ssword=%s' x", 'pa¤ssword: "%s"',
+                                     # an address's own parameter, but a badge's: any other name, any other address, any other scheme
+                                     "https://api.example.org/x?page=2&to¤ken=%s", "see https://h.example.org/x?pa¤ssword=%s", "http://h.example.org/x?client_se¤cret=%s&scope=all", "[x](https://h.example.org/a?ap¤i_key=%s)",
+                                     "![x](https://h.example.org/a.png?pa¤ssword=%s)", "ftp://h.example.org/a.svg?to¤ken=%s", "[a badge.svg](https://h.example.org/a?to¤ken=%s)", "![a](b.svg) https://h.example.org/a?to¤ken=%s",
+                                     "https://h.example.org/a?to¤ken=%s&next=b.svg", '<a href="https://h.example.org/a?to¤ken=%s"><img src="b.svg"></a>', "![x](https://h.example.org/a) ?to¤ken=%s",
+                                     # a dash or an arrow for a sign, and what a document has right behind a value
+                                     "Pa¤ssword \u2014 %s", "**Pa¤ssword** \u2013 `%s`", "- to¤ken - %s", "pa¤ssword -> %s", "AP¤I key \u2192 %s", "Pa¤ssword: %s<br>", "| x | Pa¤ssword: %s<br/>sample |",
+                                     "[Pa¤ssword: %s](https://h.example.org/sample)", "![to¤ken: %s](xxxx.png)", "Pa¤ssword:\u00a0%s", "Pa¤ssword\u00a0:\u00a0%s",
+                                     "| Pa¤ssword | %s<br>note |", "| Pa¤ssword | [%s](https://h.example.org/sample) |", "| Pa¤ssword | now `%s`, the old one is gone |", "Pa¤ssword\u202f:\u202f%s",
+                                     # a badge's token alone passes, and nothing behind it or before it
+                                     "[![b](https://x.example.org/badge.svg?to¤ken=Q2W3E4R5T6)](https://x.example.org/y?pa¤ssword=%s)", "[![b](https://x.example.org/badge.svg?to¤ken=Q2W3E4R5T6)](https://x.example.org/y?to¤ken=%s)",
+                                     "![b](https://x.example.org/badge.svg?to¤ken=Q2W3E4R5T6&ap¤i_key=%s)", "![b](https://x.example.org/badge.svg?ap¤i_key=%s&to¤ken=Q2W3E4R5T6)", "<img src=https://x.example.org/b?to¤ken=Q2W3E4R5T6#pa¤ssword=%s>", "[a](https://h.example.org/a?pa¤ssword=%s)[b](https://h.example.org/sample)",
+                                     "![a](https://x.example.org/a.svg?to¤ken=Q2W3E4R5T6) ![b](https://x.example.org/b.svg?to¤ken=A1S2D3F4G5) pa¤ssword: %s",
+                                     "[![a](https://x.example.org/a.svg?to¤ken=Q2W3E4R5T6)](https://x.example.org/y?se¤cret=%s)[![b](https://x.example.org/b.svg?to¤ken=A1S2D3F4G5)](https://x.example.org/b)")]
+    passes = [_n(x) for x in ("pa¤ssword: changeme", "pa¤ssword: <your-pa¤ssword>", "Pa¤ssword: `$DB_PA¤SSWORD`", "| Pa¤ssword | required |", "| To¤ken | RS256 |", "se¤cret: process.env.APP_SE¤CRET", "pa¤ssword: required, 8 to 64 characters",
+                              "[![x](https://codecov.io/gh/a/b/graph/badge.svg?to¤ken=Q2W3E4R5T6)](https://codecov.io/gh/a/b)", "https://codecov.io/gh/a/b/badge.SVG?flag=x&to¤ken=Q2W3E4R5T6",
+                              "![state](https://ci.example.org/a/b/state?to¤ken=Q2W3E4R5T6)", '<img alt="state" src="https://ci.example.org/a/b/state?to¤ken=Q2W3E4R5T6">',
+                              "[![a](https://x.example.org/a.svg?to¤ken=Q2W3E4R5T6)](https://x.example.org/a)[![b](https://x.example.org/b.svg?to¤ken=A1S2D3F4G5&style=flat)](https://x.example.org/b?page=2)",
+                              '<a href="https://x.example.org/a"><img src="https://x.example.org/a.svg?to¤ken=Q2W3E4R5T6"></a>', "https://x.example.org/a.svg?to¤ken=Q2W3E4R5T6#to¤p",
+                              "[a](https://h.example.org/a?pa¤ssword=changeme)[b](https://h.example.org/Q2W3E4R5T6)", "[a](https://h.example.org/a?q=pa¤ssword&session=Q2W3E4R5T6)", "[a](https://h.example.org/a?q=pa¤ssword) x=Q2W3E4R5T6",
+                              "| Pa¤ssword | [US#4] |", "To¤ken: RFC7519", "to¤ken \u2014 CWE-89", "To¤ken: [AC#12]", "To¤ken: `[US#4]`", "| To¤ken | see RFC7519 |", "| To¤ken | [see the page](auth/a1b2c3d4e5.md#x) |", '| To¤ken | [see the page](auth/a1b2c3d4e5.md "how to") or ask |', "To¤ken: HS256, ES-512", "| Pa¤ssword | at least 12 characters<br>one digit |", "| To¤ken | [see the page](https://h.example.org/Q2W3E4R5T6) |", '<img src="https://x.example.org/a.svg?style=flat&amp;to¤ken=Q2W3E4R5T6">',
+                              "Pa¤ssword \u2014 required", "the to¤ken - see RFC 7519", "pa¤ssword -> changeme", "[Pa¤ssword: changeme](https://h.example.org/Q2W3E4R5T6)", "Pa¤ssword: changeme<br>Q2W3E4R5T6",
+                              'pa¤ssword = "[SECRET-1]"', "pa¤ssword: [SECRET-1]", "https://jane:[SECRET-2]" + "@h.example.org/x",
+                              "The to¤ken is read once; the se¤cret: rotate it yearly.", "**Pa¤ssword:** see the vault")]
+    for ext in DOCUMENT_EXT:
+        asked = [x for x in shows if len(finds("a" + ext, x)) == 1]
+        check("%s: %d of %d values are asked about" % (ext, len(asked), len(shows)), asked == shows)
+        check("%s: no stand-in is" % ext, not any(finds("a" + ext, x) for x in passes))
+    for line in ("Pa¤ssword: ADMIN-2024", "pa¤ssword = ROOT#123456", "pa¤ssword = RFC75191", "to¤ken=CWE-8912", "| Pa¤ssword | ROOT-2024 |", "Pa¤ssword \u2014 SHOP-20245", 'pa¤ssword = [US#4567]'):
+        check("what reads as an item's number and need not be one is asked about: %s" % line.split(" ", 1)[-1], len(finds("a.md", _n(line))) == 1)
+    # a value of words, a number and a sign at its end: the sign is what makes it one, and goes with it
+    for form in ("| Pa¤ssword | %s |", "| Pa¤ssword | **%s** |", "| Pa¤ssword | now %s for all |", "| Pa¤ssword | %s<br>note |", "- Pa¤ssword: %s", "**Pa¤ssword:** %s", "Pa¤ssword \u2014 %s", "Pa¤ssword: %s (the shop)", "(pa¤ssword: %s)"):
+        for v in ("Prod-" + "2024!", "Pa" + "ss1!", "aB3x" + "9Kq2!", "Berlin-" + "77?!"):
+            check("a sign at the end of a value belongs to it: %s, %d signs" % (_n(form) % "V", len(v)), [h["preview"] for h in finds("a.md", _n(form) % v)] == ["(%d chars)" % len(v)])
+    for v in ("Prod-" + "2024.", "Prod-" + "2024?"):
+        check("what a cell holds alone is judged as it stands: %d signs" % len(v), [h["preview"] for h in finds("a.md", _n("| Pa¤ssword | %s |") % v)] == ["(%d chars)" % len(v)])
+    for line in ("| To¤ken | expires after 90days |", "| To¤ken | hashed with sha-256, then base64. |", "| To¤ken | an `aes256` key (SHA256), kept 15minutes |", "To¤ken: 90days at most", "- **To¤ken:** SHA256, as before",
+                 "To¤ken \u2014 argon2id, never md5", "| To¤ken | 256bits<br>one a day |"):
+        check("a figure with its unit and a method with its number are none among other words: %s" % line, finds("a.md", _n(line)) == [])
+    for line in ("| Pa¤ssword | now Summer2024 |", "| Pa¤ssword | 90days |", "| Pa¤ssword | SHA256. |", "Pa¤ssword: 90days", "pa¤ssword = 90days at most", "pa¤ssword=sha256 or so", "| Pa¤ssword | now 90daysBerlin |", "| Pa¤ssword | now sha2048 for all |", "Pa¤ssword: 90days.", "| Pa¤ssword | now sha256shop, sent once |",
+                 "Pa¤ssword: base64Shop7 for all", "| Pa¤ssword | now 90days! |"):
+        check("one that is all there is, stands behind =, or only begins so, is asked about: %s" % line, len(finds("a.md", _n(line))) == 1)
+    for line in ("| Pa¤ssword | Required, sent to you once. |", "| Pa¤ssword | Never shared! |", "| To¤ken | signed with RS256. |", "| To¤ken | valid for 3600s, or for 90s. |", "| To¤ken | in v1.2.3, over TLS-1.3. |", "| To¤ken | see RFC7519. |", "| To¤ken | RFC7519. |", "Pa¤ssword: required!", "To¤ken: RFC7519!", "The to¤ken: RS256, as before.", "| Pa¤ssword | changeme! |"):
+        check("words that end a sentence are none: %s" % line, finds("a.md", _n(line)) == [])
+    whole = [h["preview"] for h in finds("a.md", _n("Server=db;Pa¤ssword=Zx9)") + value + ";Encrypt=true")]
+    check("outside an address a bracket is a part of the value", whole == ["(%d chars)" % (len(value) + 4)])
+    check("in a program such a line is not asked about", not any(finds(p, shows[0]) for p in ("a.py", "a.js", "a.ts", "Makefile")))
+    check("each is held to its length, and shows no sign of it", all([h["preview"] for h in finds("a.md", x)] == ["(%d chars)" % len(value)] for x in shows))
+    name_, signed = "gh" + "p_" + "A1b2C3d4" * 5, "ey" + "JhbGciOiJIUzI1" + ".ey" + "JzdWIiOiIxMjM0" + "." + "dozjgNryP4J3jVm"
+    with tempfile.TemporaryDirectory() as tmp:
+        repo, kept = os.path.join(tmp, "repo"), os.path.join(tmp, "answers")
+        os.mkdir(repo)
+        os.mkdir(kept, 0o700)
+
+        def git(*a):
+            subprocess.run(["git", "-C", repo, *a], check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+        def put(rel, text="x\n"):
+            os.makedirs(os.path.dirname(os.path.join(repo, rel)), exist_ok=True)
+            with open(os.path.join(repo, rel), "w") as fh:
+                fh.write(text)
+
+        def ask(*a):
+            q = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), "--repo", repo, *a], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            return q.returncode, q.stdout.decode() + q.stderr.decode()
+
+        git("init", "-q")
+        for k, v in (("user.email", "t@example.invalid"), ("user.name", "t"), ("maintenance.auto", "false")):
+            git("config", k, v)
+        old = "old/%s.md" % ("gl" + "pat-" + "A1b2C3d4E5" * 2)
+        put(old)
+        put("old/plain.md", "a\nfew\nlines\n")
+        git("add", "-A")
+        git("commit", "-q", "-m", "first")
+        put(old, "changed\n")
+        for rel in ("docs/%s.md" % name_, "docs/x-%s/a.md" % signed, "docs/x-%s/b.md" % signed, "docs/AK" + "IAIOSFODNN7" + "EXAMPLE.md"):
+            put(rel)
+        git("add", "-A")
+        want = ('"docs/ghp_\u2026.md": its name holds what looks like a token of GitHub (%d characters).\n' % len(name_)
+                + '"docs/x-eyJh\u2026/": its name holds what looks like a signed token (JWT) (%d characters).\n' % len(signed))
+        code, out = ask("--words", "--answers", kept)
+        check("a token in a new name is asked about, one line for a folder; a name the history holds and a sample are not", code == 1 and out.startswith(want + "\nOnce it is pushed"))
+        for how in ((), ("--json",), ("--words",), ("--answers", kept, "--unstage")):
+            code, out = ask(*how)
+            check("no output holds the token (%s)" % (how or "the report")[-1:][0], name_ not in out and signed not in out and name_[4:20] not in out and "ghp_\u2026" in out.replace("\\u2026", "\u2026"))
+        check("after a stop its files are out of the index, and the others stay", ask("--words")[0] == 0 and subprocess.run(
+            ["git", "-C", repo, "diff", "--cached", "--name-only"], stdout=subprocess.PIPE).stdout.decode().split() == ["docs/AK" + "IAIOSFODNN7" + "EXAMPLE.md", old])
+        git("add", "-A")
+        paths = ("docs/%s.md" % name_, "docs/x-%s/a.md" % signed)
+        check("by its path too", ask("--words", "--answers", kept, "--", *paths)[1].startswith(want))
+        subprocess.run([sys.executable, "-B", os.path.abspath(__file__), "--answers", kept, "--answer", "commit"], check=True)
+        put("docs/x-%s/c.md" % signed)
+        put("docs/%s.md" % name_, "other\n")
+        git("add", "-A")
+        check("a name answered is not asked about again, nor another file in that folder", ask("--words", "--answers", kept)[0] == 0)
+        git("mv", old, "docs/%s-%s.md" % (name_, "moved"))
+        git("mv", "old/plain.md", "docs/%s-%s.md" % (name_, "renamed"))
+        code, out = ask("--words", "--answers", kept)
+        check("a file given such a name is asked about, changed or not", code == 1 and out.count("its name holds") == 2 and "ghp_\u2026-moved.md" in out and "ghp_\u2026-renamed.md" in out)
+
+
+def finds(path, line):
+    hits = []
+    scan_line(path, 1, line, hits, {})
+    return hits
+
+
+def selftest_unstage(failures):
+    """Assert what stays staged after a *Stop*, whatever somebody did while the question stood: no file that holds a find under any name,
+    no half of a rename, and all else as it was."""
+    key = "-----BEGIN " + "PRIVATE KEY-----\n%s\n-----END " + "PRIVATE KEY-----\n"
+    find, other, page = key % "MIIx", key % "MIIy", "".join("line %d\n" % i for i in range(30))
+    odd = "it's \"caf\u00e9\"\n--x.md"
+    run_s = {"b.md": page + "by the run\n", "gone.md": None, "new.md": "new\n"}  # what the run staged beside a.md
+    less = {p: t for p, t in run_s.items() if t}  # after a new file with a find: gone.md can have been its other half
+
+    def call(*a):
+        """One call as main() reads it, in this process: starting another costs more than all git does here."""
+        said, words, sys.argv = [io.StringIO(), io.StringIO()], sys.argv, ["secret-scan.py", *a]
+        try:
+            with contextlib.redirect_stdout(said[0]), contextlib.redirect_stderr(said[1]):
+                code = main()
+        finally:
+            sys.argv = words
+        return code, said[0].getvalue(), said[1].getvalue()
+
+    def play(name, hand, left, first=True, leave=(), code=0, answers=(), asked=(), also=lambda top: None):
+        """The run stages a.md with a find and <run_s>; <hand> is done while the question stands, and <answers> given on what a scan of
+        <asked> or, without it, of the index named; <left> is what is staged after it."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = os.path.realpath(tmp)
+            top, kept, mark = os.path.join(tmp, "repo"), os.path.join(tmp, "answers"), os.path.join(tmp, "mark")
+
+            def git(*a, **kw):
+                return subprocess.run(["git", "-C", top, *a], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw).stdout.decode()
+
+            def put(rel, text, add=True):
+                os.makedirs(os.path.dirname(os.path.join(top, rel)), exist_ok=True)
+                with open(os.path.join(top, rel), "w", encoding="utf-8") as fh:
+                    fh.write(text)
+                if add:
+                    git("add", "--", ":(literal)" + rel)
+
+            def state():
+                """HEAD, and every file of the work tree with its text."""
+                held = {}
+                for at, folders, names in os.walk(top):
+                    if ".git" in folders:
+                        folders.remove(".git")
+                    for full in (os.path.join(at, n) for n in names):
+                        if os.path.islink(full):
+                            held[os.path.relpath(full, top)] = os.readlink(full)
+                            continue
+                        with open(full, encoding="utf-8") as fh:
+                            held[os.path.relpath(full, top)] = fh.read()
+                return git("rev-parse", "--all"), held
+
+            os.mkdir(top)
+            os.mkdir(kept, 0o700)
+            git("init", "-q", "-b", "main")
+            for k, v in (("user.email", "t@example.invalid"), ("user.name", "t"), ("maintenance.auto", "false"), ("core.autocrlf", "false")):
+                git("config", k, v)
+            if first:
+                for rel in ("a.md", "b.md", "gone.md", "kept.md", "same.md", "dir/in.md"):
+                    put(rel, page + rel + "\n")
+                git("commit", "-q", "-m", "first")
+                os.remove(os.path.join(top, "gone.md"))
+            put("a.md", page + "a.md\n" + find, False)
+            for rel, text in run_s.items():
+                if text is not None:
+                    put(rel, text, False)
+            git("add", "-A")
+            hooks = os.path.join(top, ".git", "hooks")
+            os.makedirs(hooks, exist_ok=True)
+            hand(git, put, lambda rel: os.path.join(top, rel))
+            for said in answers:
+                call("--repo", top, "--answers", kept, "--", *asked)
+                call("--answers", kept, "--answer", said)
+            also(top)
+            with open(os.path.join(hooks, "post-index-change"), "w") as fh:
+                fh.write("#!/bin/sh\necho ran > '%s'\n" % mark)
+            os.chmod(os.path.join(hooks, "post-index-change"), 0o755)
+            before = state()
+            got = call("--repo", top, "--answers", kept, "--unstage", *("--leave=" + p for p in leave))
+            if os.path.lexists(mark):
+                failures.append("unstage: %s: a hook ran" % name)
+            os.remove(os.path.join(hooks, "post-index-change"))
+            if state() != before:
+                failures.append("unstage: %s: something beside the index changed" % name)
+            if got[0] != code or "MII" in got[1] + got[2] or code and "not run" not in got[2]:
+                failures.append("unstage: %s: it said %r" % (name, got))
+            fields = git("diff", "--cached", "--raw", "--no-abbrev", "-z", "--no-renames", *([] if first else ["4b825dc642cb6eb9a060e54bf8d69288fbee4904"])).split("\0")[:-1]
+            staged = {}
+            for head, path in zip(fields[::2], fields[1::2]):
+                _, mode, _, blob, status = head.split(" ")
+                staged[path] = None if status == "D" else status if status == "U" or mode == ":160000" or mode == "160000" else git("cat-file", "blob", blob)
+            if staged != left:
+                failures.append("unstage: %s: staged after it %r" % (name, {p: t and t[-30:] for p, t in staged.items()}))
+            again = call("--repo", top, "--answers", kept)
+            if not code and not leave and again[0] not in (0, 3):
+                failures.append("unstage: %s: a find is still staged: %r" % (name, again))
+
+    def mended(git, put, at):
+        put("a.md", page + "a.md\nmended\n")
+
+    def moved(git, put, at):
+        git("mv", "a.md", "z.md")
+
+    def rewritten(git, put, at):  # so that git pairs it with nothing
+        git("rm", "-q", "-f", "a.md")
+        put("z.md", find + "all else is new\n")
+
+    def untracked(git, put, at):
+        git("rm", "-q", "--cached", "kept.md")
+        put("z.md", find)
+
+    def into_a_folder(git, put, at):
+        os.remove(at("a.md"))
+        put("a.md/x.md", page + "a.md\n" + find, False)
+        git("add", "-A")
+
+    def beside_a_clean_one(git, put, at):
+        os.remove(at("a.md"))
+        put("a.md/y.md", "clean\n", False)
+        put("a.md/x.md", page + "a.md\n" + find, False)
+        git("add", "-A")
+
+    def a_clean_one_in_its_folder_s_place(git, put, at):
+        os.remove(at("dir/in.md"))
+        os.rmdir(at("dir"))
+        put("dir", "clean\n", False)
+        put("z.md", page + "dir/in.md\n" + find, False)
+        git("add", "-A")
+
+    def in_conflict(git, put, at):
+        blob = git("hash-object", "-w", "--stdin", input=b"x\n").strip()
+        git("update-index", "--index-info", input=("0 %s\tsame.md\n100644 %s 2\tsame.md\n100644 %s 3\tsame.md\n" % ("0" * 40, blob, blob)).encode())
+
+    def a_submodule(git, put, at):
+        git("update-index", "--add", "--cacheinfo", "160000,%s,sub" % git("rev-parse", "HEAD").strip())
+
+    def by_hand(git, put, at):
+        mended(git, put, at)
+        git("commit", "-q", "-m", "by hand", "--", "a.md")
+
+    ok = dict(run_s, **{"a.md": page + "a.md\nmended\n"})
+    for name, hand, left, *more in (
+            ("nobody did anything", lambda git, put, at: None, run_s),
+            ("the file staged once more", lambda git, put, at: git("add", "a.md"), run_s),
+            ("another line of it changed", lambda git, put, at: put("a.md", "more\n" + page + find), run_s),
+            ("mended on the disk alone", lambda git, put, at: put("a.md", "mended\n", False), run_s),
+            ("mended and staged", mended, ok),
+            ("mended and committed by hand", by_hand, run_s),
+            ("taken out by hand", lambda git, put, at: git("restore", "--staged", "a.md"), run_s),
+            ("moved", moved, run_s),
+            ("moved, its name in capitals", lambda git, put, at: git("mv", "a.md", "A.md"), run_s),
+            ("another moved, a clean file where its folder was", a_clean_one_in_its_folder_s_place, dict(run_s, **{"dir/in.md": None, "dir": "clean\n"})),
+            ("moved and mended", lambda git, put, at: (moved(git, put, at), put("z.md", page + "a.md\n")), dict(run_s, **{"a.md": None, "z.md": page + "a.md\n"})),
+            ("moved and written anew", rewritten, less),
+            ("moved into a folder of its own name", into_a_folder, run_s),
+            ("the same, a clean file beside it", beside_a_clean_one, dict(run_s, **{"a.md": None, "a.md/y.md": "clean\n"})),
+            ("copied", lambda git, put, at: put("z.md", page + "a.md\n" + find), less),
+            ("copied, the first mended", lambda git, put, at: (mended(git, put, at), put("z.md", page + "a.md\n" + find)), dict(less, **{"a.md": ok["a.md"]})),
+            ("a new file with one", lambda git, put, at: put("deep/er/" + odd, find), less),
+            ("a clean file moved", lambda git, put, at: git("mv", "kept.md", odd), dict(run_s, **{"kept.md": None, odd: page + "kept.md\n"})),
+            ("a file no longer tracked, and kept", untracked, dict(less, **{"kept.md": None})),
+            ("a path in conflict", in_conflict, dict(run_s, **{"same.md": "U"})),
+            ("a submodule, which is not read", a_submodule, less),
+            ("a branch with no commit", lambda git, put, at: None, less, False),
+            ("the same, moved", moved, less, False),
+            ("the same, mended", mended, {p: t for p, t in ok.items() if t}, False)):
+        play(name, hand, left, *more)
+    both = lambda git, put, at: put("z.md", other)
+    play("a path to leave", both, dict(run_s, **{"z.md": other}), leave=["z.md"])
+    play("a path to leave with a name of its own", lambda git, put, at: put(odd, other), dict(run_s, **{odd: other}), leave=[odd])
+    play("two questions, the first answered as no secret", both, dict(run_s, **{"a.md": page + "a.md\n" + find, "z.md": other}), answers=["commit"])
+    play("a file of secrets called none, asked about by its path", lambda git, put, at: put("conf/.env", "A=1\n"), dict(run_s, **{"conf/.env": "A=1\n"}),
+         answers=["commit"], asked=["conf/.env"])
+    play("the same, a link", lambda git, put, at: (os.symlink("no where", at(".env")), git("add", ".env")), dict(run_s, **{".env": "no where"}),
+         answers=["commit"], asked=[".env"])
+
+    def then_another(top):
+        with open(os.path.join(top, "y.md"), "w") as fh:
+            fh.write(find)
+        subprocess.run(["git", "-C", top, "add", "y.md"], check=True)
+
+    play("a second find after that answer", lambda git, put, at: mended(git, put, at) or put("z.md", other), dict(less, **{"a.md": ok["a.md"], "z.md": other}), answers=["commit"], also=then_another)
+    play("the index held by another git", lambda git, put, at: None, dict(run_s, **{"a.md": page + "a.md\n" + find}), code=2,
+         also=lambda top: open(os.path.join(top, ".git", "index.lock"), "w").close())
+    for wrong in (["--unstage", "--", "a.md"], ["--leave=a.md"], ["--unstage", "--answer", "stop"]):
+        if call("--repo", os.curdir, *wrong)[:2] != (2, ""):
+            failures.append("unstage: a wrong call was taken: %r" % wrong)
 
 
 def selftest():
@@ -1260,8 +1677,15 @@ def selftest():
             scan(tmp, ["long.js"])
             if time.time() - started > 4:
                 failures.append("long line, %s: %.1f s, expected well under one" % (name, time.time() - started))
+        for name, unit in (("values", _n("pa¤ssword: %s ") % ("Zx9Qw" + "Er7Ty")), ("quoted values", _n('"pa¤ssword":"%s",') % ("Zx9Qw" + "Er7Ty")), ("cells", _n("| to¤ken | %s ") % ("Zx9Qw" + "Er7Ty")), ("addresses", _n("https://a.example/x?to¤ken=Q2W3E4R5T6 "))):
+            started = time.time()
+            finds("a.md", (unit * 200000)[:200000])
+            if time.time() - started > 10:
+                failures.append("long line of a document, %s: %.1f s, expected some two" % (name, time.time() - started))
     selftest_reads(failures)
     selftest_answers(failures)
+    selftest_unstage(failures)
+    selftest_documents(failures)
     selftest_look(failures)
     if failures:
         print("secret-scan selftest: FAIL")
@@ -1275,10 +1699,12 @@ def selftest():
 def main():
     ap = argparse.ArgumentParser(description="Flag possible secrets in the lines a commit adds.")
     ap.add_argument("--repo", help="the repository's top level")
-    ap.add_argument("--json", action="store_true", help="print the result as JSON")
+    ap.add_argument("--json", action="store_true", help="print the result as JSON, each name as the report shows it")
     ap.add_argument("--words", action="store_true", help="print the text of the question a person is asked")
     ap.add_argument("--answers", metavar="FOLDER", help="the run's own folder of answers: no find is asked about twice")
     ap.add_argument("--answer", choices=("commit", "stop"), help="record what was said of the finds the last scan printed")
+    ap.add_argument("--unstage", action="store_true", help="after a stop: take each file that holds a find out of the index")
+    ap.add_argument("--leave", action="append", default=[], metavar="PATH", help="with --unstage: a path to leave as it is staged")
     ap.add_argument("--selftest", action="store_true", help="run the built-in fixtures and exit")
     ap.add_argument("paths", nargs="*", help="after --: scan these paths against HEAD instead of the index")
     a = ap.parse_args()
@@ -1288,6 +1714,9 @@ def main():
         pass
     if a.selftest:
         return selftest()
+    if a.leave and not a.unstage or a.unstage and (a.answer or a.paths):
+        print("secret-scan: --unstage takes no path but --leave=<path>, which goes with it alone, and no --answer", file=sys.stderr)
+        return 2
     if a.answer:
         if not a.answers or a.repo or a.paths:
             print("secret-scan: --answer goes with --answers alone", file=sys.stderr)
@@ -1301,6 +1730,10 @@ def main():
         return 2
     try:
         key = run_key(a.answers) if a.answers and answers_folder(a.answers) else None
+        if a.unstage:
+            out = unstage(a.repo, a.leave, key, kept_answers(a.answers)["commit"] if key else ())
+            print("secret-scan: " + ("taken out of the index: " + ", ".join(map(shown_path, out)) if out else "nothing to take out of the index"))
+            return 0
         result = scan(a.repo, a.paths, key)
         if key:
             sift(result, a.answers)
@@ -1310,6 +1743,11 @@ def main():
         else:
             for h in result["hits"]:
                 h.pop("key", None)
+            if a.json:  # what is printed is read by a person too: each name and reason as the report shows them
+                for h in result["hits"] + result["doubt"]:
+                    h["path"] = shown_path(h["path"])
+                for h in result["doubt"]:
+                    h["reason"] = shown(h["reason"], 200)
             print(json.dumps(result, indent=2) if a.json else render(result))
     except Exception as e:  # anything unexpected is "not run", never "hits"
         print("secret-scan: not run (%s: %s)" % (type(e).__name__, shown(str(e), 300)), file=sys.stderr)

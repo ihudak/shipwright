@@ -100,7 +100,9 @@ script), which runs no program the tree's configuration names and leaves its ind
 made, the call exits 2 and records nothing. The other git calls, `rev-parse` for a repository's root and
 `config --get remote.origin.url`, are plain: neither runs a program. In the snapshot a submodule changed inside is
 "dir" and an id of what its own status lists, so that a further change inside it shows; and a file a filter driver
-applies to, as git-lfs's does, is compared without the filter, so one written since git last looked at it is listed even where its content is what it was.
+applies to, as git-lfs's does, is compared without the filter, so one written since git last looked at it is listed even
+where its content is what it was. Where the snapshot after lists it no more, since a git that ran the filter has found
+nothing in it, as somebody's `git status` does, and nothing else became of it, it does not differ (git-read.py's settled()).
 Standard library only.
 """
 
@@ -1146,17 +1148,32 @@ def submodule_id(top, rel):
 
 
 def snapshot_scope(top, scope):
-    """({path: hash}, {path: note}) of the paths git lists under scope, each a path and no pattern (the whole tree for
-    none), a submodule changed inside among them; a path not listed is clean. Both paths of a rename or copy count. A note
-    says why its path can be listed though its content did not change."""
+    """({path: hash}, {path: note}, git-read.py's noted() of those in doubt) of the paths git lists under scope, each a path
+    and no pattern (the whole tree for none), a submodule changed inside among them; a path not listed is clean. Both paths
+    of a rename or copy count. A note says why its path can be listed though its content did not change."""
     gr, cap = load_git_read(), GIT_TIMEOUT * 6
     try:
-        records, doubt = gr.changes(gr.inert(top, timeout=cap), *(":(literal)" + sc for sc in scope), untracked="all", timeout=cap)
+        read = gr.inert(top, timeout=cap)
+        records, doubt = gr.changes(read, *(":(literal)" + sc for sc in scope), untracked="all", timeout=cap)
+        paths = sorted({p for _, listed in records for p in listed})
+        held = {p: hash_path(top, p) for p in paths}
+        noted = gr.noted(read, doubt, "all", cap, held.get) if doubt else {}
     except gr.NotRun as e:
         raise CannotRun("cannot read %s: %s" % (top, e))
-    paths = sorted({p for _, listed in records for p in listed})
-    held = {p: hash_path(top, p) for p in paths}
-    return held, {p: gr.FILTERED for p in paths if p in doubt or held[p].endswith("?")}
+    return held, {p: gr.FILTERED for p in paths if p in doubt or held[p].endswith("?")}, noted
+
+
+def differing(top, before, noted, after):
+    """The paths that stand otherwise in the second of two snapshots. One of the first one's `noted` that the second does not
+    list is none where git-read.py's settled() names it: git has looked at it since, and there was no change in it then."""
+    paths = [p for p in sorted(set(before) | set(after)) if before.get(p, "clean") != after.get(p, "clean")]
+    was = {p: noted[p] for p in paths if p in noted and p not in after}
+    if was:
+        gr, cap = load_git_read(), GIT_TIMEOUT * 6
+        with contextlib.suppress(gr.NotRun):  # what cannot be told counts as changed
+            done = gr.settled(gr.inert(top, timeout=cap), was, "all", cap, lambda p: hash_path(top, p))
+            paths = [p for p in paths if p not in done]
+    return paths
 
 
 def writer_states(run, tree_key):
@@ -1192,13 +1209,11 @@ def cmd_writer(a):
             and rec.get("scope") == scope and receipt is not None:
         before = rec.get("before") or {}
         if rec.get("state") == "started":
-            now, notes = snapshot_scope(top, scope)
+            now, notes, _ = snapshot_scope(top, scope)
             notes = {**(rec.get("notes") or {}), **notes}
-            left = []
-            for path in sorted(set(before) | set(now)):
-                b, n = before.get(path, "clean"), now.get(path, "clean")
-                if b != n:
-                    left.append({"path": path, "before": b, "now": n, **({"note": notes[path]} if path in notes else {})})
+            left = [{"path": path, "before": before.get(path, "clean"), "now": now.get(path, "clean"),
+                     **({"note": notes[path]} if path in notes else {})}
+                    for path in differing(top, before, rec.get("noted") or {}, now)]
             emit({"action": "interrupted", "receipt": receipt, "left": left})
             return 0
         if rec.get("state") == "done" and os.path.isfile(receipt) and os.path.getsize(receipt) > 0:
@@ -1216,7 +1231,7 @@ def cmd_writer(a):
     # a dispatch (also --redo's, whatever the record says): the only branch that writes, so the only one the
     # owner check guards
     run = load_for_write(a.folder)
-    before, notes = snapshot_scope(top, scope)
+    before, notes, noted = snapshot_scope(top, scope)
     rel = "main/results/%s.%s.md" % (a.id, uuid.uuid4().hex[:NONCE_HEX])
     path = os.path.join(folder, *rel.split("/"))
     input_path = area_path(folder, "main", "inputs", a.id)
@@ -1233,8 +1248,8 @@ def cmd_writer(a):
     prompt = prompt_for("main", definition, input_path)
     run.setdefault("writers", {})[a.id] = {
         "fingerprint": fp, "content": content, "agent": a.agent, "agent_sha": agent_sha, "model": a.model,
-        "area": "main", "result": rel, "tree": real, "scope": scope, "before": before, "notes": notes, "state": "started",
-        "at": now_iso(), "by_path": prompt is not None}
+        "area": "main", "result": rel, "tree": real, "scope": scope, "before": before, "notes": notes, "noted": noted,
+        "state": "started", "at": now_iso(), "by_path": prompt is not None}
     save_run(folder, run)
     append_progress(folder, "writer %s made" % a.id)
     emit({"action": "dispatch", "input": input_path, "prompt": prompt, "receipt": path})
@@ -1251,11 +1266,8 @@ def finish_writer(a, run, rec):
         raise CannotRun("--pin is for a dispatch's result, not a writer's")
     said = take_result(a, rec, receipt)
     before = rec.get("before") or {}
-    after, _ = snapshot_scope(top, rec.get("scope") or [])
-    wrote = {}
-    for path in sorted(set(before) | set(after)):
-        if before.get(path, "clean") != after.get(path, "clean"):
-            wrote[path] = hash_path(top, path)
+    after = snapshot_scope(top, rec.get("scope") or [])[0]
+    wrote = {path: hash_path(top, path) for path in differing(top, before, rec.get("noted") or {}, after)}
     writer_states(run, top).update(wrote)
     rec.update(state="done", wrote=wrote, done=now_iso())
     save_run(folder, run)
@@ -3099,6 +3111,7 @@ def selftest():
             edit(sub, ".gitattributes", "*.bin filter=up\n")
             git(sub, "config", "filter.up.clean", "tr a-z A-Z")
             edit(sub, "x.bin", "x\n")
+            os.utime(os.path.join(sub, "x.bin"), (1, 1))  # long before git's index, so that no clock decides
             git(sub, "add", ".gitattributes", "x.bin")
             git(sub, "commit", "-q", "-m", "x")
             wr(home, f, "w4", tree, af, mkfile("brief four"))
@@ -3119,14 +3132,54 @@ def selftest():
             git(tree, "add", "-A")
             git(tree, "commit", "-q", "-m", "x")
             f, inp, af = nr(home), mkfile("brief"), mkfile("agent")
-            os.utime(os.path.join(tree, "y.bin"), (2, 2))
+            edit(tree, "y.bin", "mine\n")
             wr(home, f, "w1", tree, af, inp)
+            edit(tree, "y.bin", "x\n")
             git(tree, "status")  # refreshes the index
             os.utime(os.path.join(tree, "x.bin"), (2, 2))
             edit(tree, "f", "two\n")
             rc, o, err = wr(home, f, "w1", tree, af, inp)
             said = {e["path"]: (e["before"] == "clean", "filter" in e.get("note", "")) for e in o["left"]}
             expect(rc == 0 and said == {"f": (True, False), "x.bin": (True, True), "y.bin": (False, True)}, (rc, o, err))
+
+        @case("writer-filtered-settled")
+        def _():
+            # Files a filter covers, in doubt before the writer: one a `git status` has settled since is no work of the writer's,
+            # one put back, committed, or hidden from git's status since is.
+            home, tree = newdir("home"), gitrepo()
+            edit(tree, ".gitattributes", "*.bin filter=up\n")
+            git(tree, "config", "filter.up.clean", "tr a-z A-Z")
+            git(tree, "config", "filter.up.smudge", "tr A-Z a-z")
+            for name in ("again.bin", "back.bin", "folder.bin", "kept.bin", "marked.bin", "settled.bin", "skipped.bin", "staged.bin"):
+                edit(tree, name, "x\n")
+                os.utime(os.path.join(tree, name), (1, 1))
+            git(tree, "add", "-A")
+            git(tree, "commit", "-q", "-m", "x")
+            f, inp, af = nr(home), mkfile("brief"), mkfile("agent")
+            changed = ["again.bin", "back.bin", "folder.bin", "kept.bin", "marked.bin", "new.bin", "skipped.bin", "staged.bin"]
+            for name in changed:
+                edit(tree, name, "mine\n")
+            git(tree, "add", "new.bin", "staged.bin")
+            for name in ("new.bin", "settled.bin", "staged.bin"):
+                os.utime(os.path.join(tree, name), ns=(2 * 10**9 + 1,) * 2)
+            wr(home, f, "w1", tree, af, inp)
+            git(tree, "checkout", "--", "again.bin", "back.bin")
+            git(tree, "commit", "-q", "-m", "staged")
+            git(tree, "commit", "-q", "-m", "kept", "kept.bin")
+            os.unlink(os.path.join(tree, "folder.bin"))
+            os.mkdir(os.path.join(tree, "folder.bin"))
+            edit(tree, "folder.bin/x.txt", "x\n")  # a folder in the file's place
+            git(tree, "add", "folder.bin")
+            git(tree, "commit", "-q", "-m", "folder")
+            git(tree, "update-index", "--assume-unchanged", "marked.bin")
+            git(tree, "update-index", "--skip-worktree", "skipped.bin")
+            git(tree, "status")
+            edit(tree, "again.bin", "mine\n")  # put back, and the edit made again before the disk's clock moved on
+            load_git_read()._as_seen(tree, "again.bin")
+            rc, o, err = wr(home, f, "w1", tree, af, inp)
+            expect(rc == 0 and [e["path"] for e in o["left"]] == changed, (rc, o, err))
+            rc, o, err = cli(["done", f, "w1", "--from", "-"], home, stdin=b"r")
+            expect(rc == 0 and list(run_json(f)["writers"]["w1"]["wrote"]) == changed, (rc, o, err))
 
         @case("without-git-read-beside-it")
         def _():

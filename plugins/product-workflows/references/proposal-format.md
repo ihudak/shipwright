@@ -1145,7 +1145,8 @@ names, and fetches nothing** (`workflows-core:read-only-repos` §9, its own copy
 What git stores of a file git-lfs or another filter covers only that filter can say, so such a file's
 id is the one git's index holds, where nothing wrote the file since git last looked at it, and any
 other has none. Exit 2 when it could not run — a profile, or a `--baseline` under the specs root, that
-a filter covers and that was written since or is not tracked, which committing it settles; a partial
+a filter covers and that was written since, which the user's own `git status` settles where nothing in it changed,
+or that did change or is not tracked, which committing it settles; a partial
 clone that lacks what it must read; a repository git does not read; a `--ref` naming no commit, a slice folder at
 the commit named outside `workflows-core:addressing` §2's class, a `--baseline` under the specs root
 whose path names no file under the folder on every system (§15.1), `land`'s write of an input that would resolve outside

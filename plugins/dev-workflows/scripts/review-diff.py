@@ -32,7 +32,7 @@ the capture needs one, `add -N`, so that a new file and a rename show. That `add
 folder of this script's own that it removes however it ends, SIGKILL aside: on the index itself its marks would stay on
 the user's untracked files, and a later `git commit -a` of theirs would commit those.
 
-Standard library only, Python 3.11 or newer. `python3 review-diff.py --selftest` builds repositories in a temporary
+Standard library only, Python 3.9 or newer. `python3 review-diff.py --selftest` builds repositories in a temporary
 directory and compares the capture with plain git's in them.
 """
 import importlib.util
@@ -721,7 +721,7 @@ def case_filter(t):
         _edited(t, repo)
         t.git(repo, "config", "core.trustctime", "false")
         for args in FORMS:
-            os.utime(os.path.join(repo, ".git", "index"), ns=(when, when))
+            os.utime(os.path.join(repo, ".git", "index"), ns=(when + 4 * 10**8,) * 2)
             got = t.mine(repo, *args)
             yield "in the index's second%s %s" % (", with a new file" if new else "", args), (*t.plain(repo, *args), b""), got
 

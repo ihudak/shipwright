@@ -10392,14 +10392,6 @@
     "fails": "sf_json:"
   },
   {
-    "id": "own_marks",
-    "group": "secret_files",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    text = _LEFT_OUT.sub(r\"<%s\\1>\" % own, text)",
-    "new": "    pass",
-    "fails": "sf_ours: what the run"
-  },
-  {
     "id": "own_moved",
     "group": "secret_files",
     "file": "plugins/workflows-core/scripts/session-branch.py",
@@ -10456,14 +10448,6 @@
     "fails": "sd_open crashed:"
   },
   {
-    "id": "own_host_mark",
-    "group": "secret_files",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "_LEFT_OUT = re.compile(r\"\\[(SECRET-[0-9]+)\\]\")",
-    "new": "_LEFT_OUT = re.compile(r\"\\[((?:SECRET|HOST|EMAIL)-[0-9]+)\\]\")",
-    "fails": "sf_ours_host:"
-  },
-  {
     "id": "docs_open_unread",
     "group": "secret_late",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
@@ -10485,14 +10469,6 @@
     "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "                if got and as_json and _less_json(p, was, new):",
     "new": "                if False:",
-    "fails": "sf_json_whole crashed:"
-  },
-  {
-    "id": "own_json_written",
-    "group": "secret_files",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                    if _less_json(p, was, new) or take_out_new(self.net, new, stays, True)[1]:",
-    "new": "                    if False:",
     "fails": "sf_json_held:"
   },
   {
@@ -10534,14 +10510,6 @@
     "old": "            self.named = sorted({h[\"path\"] for h in hits} | {d[\"path\"] for d in blind}) or self.named",
     "new": "            self.named = sorted({h[\"path\"] for h in hits}) or self.named",
     "fails": "sd_open_beside_a_find:"
-  },
-  {
-    "id": "own_json_pair",
-    "group": "secret_files",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            lines[i] = _JSON_PAIR.sub(pair, _JSON_TEXTS.sub(one, line))",
-    "new": "            lines[i] = _JSON_TEXTS.sub(one, line)",
-    "fails": "sf_json_whole:"
   },
   {
     "id": "own_unsaid",

@@ -69,7 +69,7 @@ the set in nested, which is as it was given. A name is data: it goes to git as a
 a JSON string, each character that does not print, a line break or a bidirectional control, as its escape, so that it can be
 shown as it stands.
 Exit 0: it ran, one JSON object on stdout. Exit 2: it could not run, or was called wrongly; stderr holds one line,
-"frame-pictures: not run (<why>)", and nothing was written. Python standard library only, 3.11 or newer.
+"frame-pictures: not run (<why>)", and nothing was written. Python standard library only, 3.9 or newer.
 """
 
 import argparse

@@ -1721,9 +1721,14 @@ def selftest():
         s, v = got["--state"], got["--inventory"] or {"repos": [{}], "problems": [], "unread": [], "technologies": []}
         check((s.get("branch"), s.get("default"), s.get("adding"), s.get("dirty"), s.get("remotes")) == ("main", "main", [hid % "branch"], [hid % "file"], [hid % "remote"]) and hid % "file in docs/adr/" in s.get("sources", [])
               and {'"my notes.txt"', ".config/a.yml", hid % "file"} <= set(s.get("other", [])), "planted_names_keep_their_place: %r" % s)
+        toml, unread = {("deep/pyproject.toml", "it is nested too deep to be read")}, [hid % "file"]
+        try:
+            import tomllib  # noqa: F401
+        except ImportError:  # Python before 3.11: the file is listed as unread, whatever it holds
+            toml, unread = set(), ["deep/pyproject.toml", hid % "file"]
         check([d["path"] for t in v.get("technologies", []) if t["ecosystem"] == "npm" for d in t["declared"]] == ['"@scope/my app/package.json"', hid % "file"] and v["repos"][0].get("branch") == hid % "branch"
-              and {(p["kind"], p["file"]) for p in v["problems"]} >= {("unreadable", hid % "file"), ("unknown-package", hid % "file"), ("unknown-image", hid % "file")} and [u["path"] for u in v["unread"]] == [hid % "file"]
-              and {(p["file"], p["detail"]) for p in v["problems"]} >= {("deep/package.json", "it is nested too deep to be read"), ("deep/pyproject.toml", "it is nested too deep to be read")}
+              and {(p["kind"], p["file"]) for p in v["problems"]} >= {("unreadable", hid % "file"), ("unknown-package", hid % "file"), ("unknown-image", hid % "file")} and sorted(u["path"] for u in v["unread"]) == sorted(unread)
+              and {(p["file"], p["detail"]) for p in v["problems"]} >= {("deep/package.json", "it is nested too deep to be read")} | toml
               and [d["version"] for t in v["technologies"] if t["ecosystem"] == "python" for d in t["declared"]] == [">= 1.0, <2"],
               "planted_names_in_a_clone_keep_their_place: %r" % v)
         json.dump(v, open(os.path.join(tmp, "inv.json"), "w"))

@@ -5,6 +5,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.92.0] — 2026-12-27
+
+**One more question before a commit, and a set of rare faults mended.** `dev-workflows` can be updated alone; restart Claude Code after it. The scripts were run, no session was.
+
+### Changed
+
+- **Before a run commits, it also asks about a password that stands in a document without quotes**, such as `password: <value>` in a `.md` file, and about a token in the name of a new file or folder. Stand-ins such as `changeme` or `<password>` pass. In a program's own files nothing changes.
+- **After a *Stop* at that question, only the files that hold the find leave git's index**, also one you have moved or copied meanwhile. The rest stays staged, and the report names what left it: mend those, `git add` them, and `git commit` finishes the work.
+
+### Fixed
+
+- **What you stage right after a run's commit stays staged.** A `git add` in the seconds behind the commit was undone; the file itself was never touched.
+- **With git-lfs, git-crypt or another filter:** a file that nobody changed no longer reads as changed in the middle of a run, where a `git status` or a build's `git describe --dirty` looked at it. `/implement` asked you about it as a check's work.
+- **`/implement` compares the tracked files before and after it installs dependencies by a script.** An install that resets a submodule over your uncommitted edit stops the run, as before.
+- **An old Gradle test report** is set aside also where a symbolic link stands beside a folder whose name differs only in how an accent is written.
+- **On a Mac, with an accent in a folder's name:** a run no longer stops at a file of the specs repository because the letter can be written in two ways.
+- A password in a table, or as `**Password:** <value>`, is taken out of a commit message and a pull request too.
+- A path that leads through a folder which is not there is tested to its end.
+
 ## [4.91.1] — 2026-12-27
 
 ### Fixed

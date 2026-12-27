@@ -5,6 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.130.0] — 2026-12-27
+
+**One more question before a commit, and a set of rare faults mended.** Update `product-workflows` and `workflows-core` 1.192.0 together, then restart Claude Code. The scripts were run, no session was.
+
+### Changed
+
+- **Before a run commits, it also asks about a password that stands in a document without quotes**, and about a token in the name of a new file or folder. The changelog of `workflows-core` says which forms count.
+
+### Fixed
+
+- **After a *Stop* in your architecture repository** (`/apply-decisions`, `/promote-decisions`, `/init-architecture`), only the files that hold the possible secret leave git's index. The rest stays staged, so your next `git commit` takes it.
+- **With git-lfs, git-crypt or another filter:** a resumed run no longer names a file that nobody changed among what an interrupted agent left. Where `/prd-proposal` or `/brd-proposal` cannot identify such a file, the message says that your own `git status` settles it.
+- **On a Mac, with an accent in a folder's name:** a file you name to `/idea` is no longer recorded as one from outside the specs repository, and a run no longer stops because the letter can be written in two ways.
+- **A symbolic link and a folder whose names differ only in how an accent is written** are no longer taken for one. An unchanged document of a package could be called changed, and before a slice was removed, the other folder's files could be listed as the slice's.
+- A password in a table, or as `**Password:** <value>`, is taken out of a commit message and a pull request too.
+- A path that leads through a folder which is not there is tested to its end.
+
 ## [3.129.1] — 2026-12-27
 
 ### Fixed

@@ -1851,6 +1851,66 @@ def utf8_argv(argv):
     return [os.fsencode(a).decode("utf-8", "surrogateescape") for a in argv]
 
 
+def install_step(check, text, plugin):
+    """The two commands implement.md has a run put around an install, taken out of its text and run: what an install did to a
+    tracked file is named, a submodule's among them, and what it made new, or only looked at, is not."""
+    calls = [c for c in re.findall(r"`([^`]*)`", text) if "tree-snapshot.py" in c and "--tracked" in c]
+    check("implement.md holds the two commands around an install", len(calls) == 2 and "compare" in calls[1])
+    if len(calls) != 2:
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        env = dict(os.environ, CLAUDE_PLUGIN_ROOT=plugin, TMPDIR=tmp, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+
+        def git(at, *args):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "maintenance.auto=false", "-C", at, *args],
+                           env=env, check=True, capture_output=True)
+
+        def write(at, name, text):
+            with open(os.path.join(at, name), "w", encoding="utf-8") as fh:
+                fh.write(text)
+
+        def made(at):
+            git(tmp, "init", "-q", at)
+            for key, value in (("clean", "tr a-z A-Z"), ("smudge", "tr A-Z a-z")):
+                git(at, "config", "filter.up." + key, value)
+            write(at, ".gitattributes", "*.bin filter=up\n")
+            for name in ("a.bin", "b.txt"):
+                write(at, name, "one\n")
+
+        def touch(at):
+            os.utime(os.path.join(at, "a.bin"), ns=(10**18 + 1,) * 2)
+
+        nothing = lambda top, sub: None
+        for name, before, install, want in (
+                ("new files alone", nothing, lambda top, sub: (write(top, "new", "x"), write(sub, "new", "x")), []),
+                ("your edits, left as they were", lambda top, sub: (write(top, "b.txt", "mine\n"), write(sub, "a.bin", "mine\n")), nothing, []),
+                ("a git status of its own, over a touched file", lambda top, sub: (touch(top), touch(sub)), lambda top, sub: git(top, "status"), []),
+                ("an edit", nothing, lambda top, sub: write(top, "b.txt", "its\n"), ["b.txt"]),
+                ("your edit put back", lambda top, sub: write(top, "a.bin", "mine\n"), lambda top, sub: git(top, "checkout", "--", "a.bin"), ["a.bin"]),
+                ("your edit committed", lambda top, sub: write(top, "a.bin", "mine\n"), lambda top, sub: git(top, "commit", "-qam", "x"), ["a.bin"]),
+                ("your edit marked", lambda top, sub: write(top, "a.bin", "mine\n"), lambda top, sub: git(top, "update-index", "--assume-unchanged", "a.bin"), ["a.bin"]),
+                ("a submodule reset over your edit", lambda top, sub: write(sub, "a.bin", "mine\n"), lambda top, sub: git(sub, "reset", "-q", "--hard"), ["sub"])):
+            top = os.path.join(tmp, "it's " + name)
+            sub = os.path.join(top, "sub")
+            made(top)
+            made(sub)
+            for at in (sub, top):
+                git(at, "add", "-A")
+                git(at, "commit", "-qm", "one")
+            before(top, sub)
+            at = top.replace("'", "'\\''")
+            first = subprocess.run(["bash", "-c", calls[0].replace("<top level>", at)], env=env, capture_output=True, text=True)
+            install(top, sub)
+            second = subprocess.run(["bash", "-c", calls[1].replace("<top level>", at).replace("<that file>", first.stdout.strip())],
+                                    env=env, capture_output=True, text=True)
+            got = [e["path"] for e in json.loads(second.stdout)["paths"] if e["changed"]] if second.returncode == 0 else second.stderr
+            check("around an install, %s: %s" % (name, got), first.returncode == 0 and got == want)
+            os.unlink(first.stdout.strip())  # which the run does by the text's third command
+        gone = subprocess.run(["bash", "-c", calls[0].replace("<top level>", os.path.join(tmp, "nowhere"))], env=env, capture_output=True, text=True)
+        check("around an install, no snapshot leaves no file", gone.returncode != 0 and not gone.stdout and not [
+            n for n in os.listdir(tmp) if n.startswith("dw-impl-tracked-")])
+
+
 def selftest():
     import io
     failures = []
@@ -1894,6 +1954,7 @@ def selftest():
         quoted = re.findall(r"which `run-state\.py`'s `KEYS` defines, and no other: `([^`]+)`",
                             open(impl, encoding="utf-8").read())
         check("implement.md quotes KEYS exactly", quoted == [KEYS_LINE])
+        install_step(check, open(impl, encoding="utf-8").read(), os.path.dirname(os.path.dirname(me)))
 
     with tempfile.TemporaryDirectory() as tmp:
         repo = os.path.join(tmp, "r [x] q")

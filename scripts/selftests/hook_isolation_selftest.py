@@ -18,17 +18,19 @@ in, with a filter and without: it speaks where a plain git status, which runs th
 changed, and where only the filter could tell. And on a changed page, over each ordinary way its frontmatter and the
 docs profile are written, and on a site whose pages carry a changelog and on one whose pages carry none.
 
-It lives outside the plugins, so it never ships in a user's plugin cache. Standard library only, Python 3.11 or newer.
+It lives outside the plugins, so it never ships in a user's plugin cache. Standard library only, Python 3.9 or newer.
 Usage: python3 scripts/selftests/hook_isolation_selftest.py [<repository>]   -- exit 0 when every case passes.
 """
 import datetime
 import glob
 import json
 import os
+import pkgutil
 import re
 import shutil
 import subprocess
 import sys
+import sysconfig
 import tempfile
 
 ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -41,6 +43,14 @@ KEEPS = "---\nchangelog:\n  - 2020-01-02 x\n---\n"
 # A question with a recommended option, in a session that switched workflows-core's answer-recommended.sh on.
 SESSION = "11111111-aaaa"
 QUESTION = {"tool_name": "AskUserQuestion", "tool_input": {"questions": [{"question": "Q?", "options": [{"label": "A (Recommended)"}, {"label": "B"}]}]}}
+
+
+def standard_library():
+    """The names of the standard library's modules. Python before 3.10 does not list them, so there its folders are read."""
+    if hasattr(sys, "stdlib_module_names"):
+        return sys.stdlib_module_names
+    top = sysconfig.get_path("stdlib")
+    return {m.name for m in pkgutil.iter_modules([top, os.path.join(top, "lib-dynload")])} | set(sys.builtin_module_names)
 
 
 def commands_of(hook, plugin):
@@ -154,6 +164,7 @@ def reminded(tmp, env, check):
                     put(os.path.join(top, ".gitattributes"), "*.md filter=f\n")
             if not state.startswith(("new", "ignored")):
                 put(page, old)
+                os.utime(page, ns=(10**18 + 1,) * 2)  # long before git's index, so that no clock decides
             if state != "in no repository":
                 git("add", "-A")
                 git("commit", "-q", "-m", "x")
@@ -252,6 +263,23 @@ def reminded(tmp, env, check):
         r = subprocess.run(["bash", os.path.join(plugin, "hooks", "changelog-owners-reminder.sh")], env={**env, "CLAUDE_PLUGIN_ROOT": plugin},
                            input=json.dumps({"tool_input": {"file_path": os.path.join(top, at)}}).encode(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         check("docs reminder, %s" % name, r.returncode == 0 and (b"changelog: newest" in r.stdout, b"owners: add" in r.stdout) == (entry, owner), r.stdout)
+    # a content root whose accents the profile spells otherwise than the edited file's path does: one folder on a Mac's disk, two on
+    # another, also where the one is a link to the other. (what the row is, the page's folder, whether the page is one of the space)
+    composed, apart = "gr\u00f6sse", "gro\u0308sse"
+    for name, folder in ("alike", composed), ("otherwise", apart), ("otherwise, and a link", apart):
+        top = tempfile.mkdtemp(dir=tmp)
+        for path, text in ((".dev-workflows/docs-profile.yml", block.replace("docs", composed) + owned), (folder + "/p.md", "---\ntitle: x\n---\n"),
+                           (folder + "/_snippets/s.md", "---\ntitle: x\n---\n")):
+            os.makedirs(os.path.dirname(os.path.join(top, path)), exist_ok=True)
+            with open(os.path.join(top, path), "w", encoding="utf-8") as fh:
+                fh.write(text)
+        asked = os.path.exists(os.path.join(top, composed))
+        if name.endswith("link") and not asked:
+            os.symlink(apart, os.path.join(top, composed))
+        for page, asked in ("p.md", asked), ("_snippets/s.md", False):
+            r = subprocess.run(["bash", os.path.join(plugin, "hooks", "changelog-owners-reminder.sh")], env={**env, "CLAUDE_PLUGIN_ROOT": plugin},
+                               input=json.dumps({"tool_input": {"file_path": os.path.join(top, folder, page)}}).encode(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            check("docs reminder, %s, a content root spelled %s" % (page, name), r.returncode == 0 and (b"owners: add" in r.stdout) == asked, r.stdout)
     # which site a page with no changelog: key is asked for an entry on. (name, whether a profile is found, the page's path,
     # its frontmatter, the other files git holds, those it does not, settings of the repository's, whether an entry is asked for)
     sample = "---\ntitle: x\n---\n\n```yaml\nchangelog:\n  - 2020-01-02 x\n```\n"
@@ -321,7 +349,7 @@ def main():
             os.mkdir(d)
         with open(os.path.join(here, ".dev-workflows", "docs-profile.yml"), "w") as fh:
             fh.write("spaces:\n  - id: a\n    content_root: docs\n")  # so that the page is one the changelog reminder asks git about
-        for name in sys.stdlib_module_names:
+        for name in standard_library():
             with open(os.path.join(here, name + ".py"), "w") as fh:
                 fh.write("open(%r, 'a').write(%r)\nraise SystemExit\n" % (marks, name + "\n"))
         page = os.path.join(here, "docs", "page.md")

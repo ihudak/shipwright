@@ -1374,6 +1374,17 @@ Install the five together. Not run live: the scripts were run, the texts were re
 - **WHO-SAID-IT — `/workflows-core:answer-recommended`, then `/product-workflows:update-spec`** over a specification a design cites: expect the summary before the review to come to you, automatic answers told as *taken automatically*, and the design named in the pull request with the count of replaced numbers.
 - **What a miss looks like**: a question whose answer you have typed; a threat or a Rule given to another Epic by words that do not say it; a statement on the code with no line and no *unverified*. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## Rare faults, and a password without quotes — `workflows-core` 1.192.0, `product-workflows` 3.130.0, `dev-workflows` 4.92.0, `docs-workflows` 1.74.0, `security-workflows` 0.16.1
+
+Install the first two together. Not run live: the scripts were run, the texts were read.
+
+- **PLAIN-PASSWORD — a document that gives one without quotes.** `/product-workflows:specify <EPIC>` with a made-up `password: <eight mixed signs>` in the draft: expect the question before the commit, the place and never the value; the same with `<password>` in its place, and no question.
+- **STOP-KEEPS-STAGED — a *Stop* in a code repository.** `/dev-workflows:implement` with such a line in a new `.md` file: answer *Stop*, and expect `git status` to show the rest staged, that file not, and the report to name it.
+- **LFS-LOOKED-AT — a file under git-lfs that a build looks at.** `/dev-workflows:implement` in a repository with git-lfs whose build runs `git describe --dirty`: expect no question about a file nobody changed.
+- **MAC-ACCENT — a documentation repository in a folder such as `Übersicht` on a Mac.** `/docs-workflows:document` with a screenshot, and `/docs-workflows:docs-drift`: expect no question whether a clone may be read, and no refused picture.
+- **IGNORED-IN-THE-WAY — an ignored file where the branch brings a folder.** `/docs-workflows:docs-write` on a branch behind such a commit: expect the file to be named before the merge.
+- **What a miss looks like**: a question on a harmless line at every second commit; a folder taken for another; a file gone after a merge that no line had named. A miss is a defect for `docs/superpowers/to-fix.md`.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.

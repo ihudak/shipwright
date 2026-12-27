@@ -27,6 +27,7 @@ page, which puts its frontmatter and its markers before that body's bytes.
   backlog-lines.py walk-mend     --repo <top> --id <id> [--record]
   backlog-lines.py align --repo <top> --right <file> (--left <file> [--id <id>] | --left-record <id>)
   backlog-lines.py id-class --id <id>
+  backlog-lines.py in-the-way --repo <top> --ref <ref>
   backlog-lines.py nav-test  --repo <top> --file <rel> --page <rel> --root <rel> --row <row> [--internal]
   backlog-lines.py nav-added --repo <top> --copy <file> --file <rel> --page <rel> --root <rel> --row <row>
   backlog-lines.py release-drafts --specs <abs> --commit <oid> [--path <rel> ...]
@@ -103,6 +104,8 @@ align exiting 3, record-absent, record-form or record-step, left the record as i
 refuse; align exiting anything else but 0 is a stop, never a skip: never read as an alignment.
 
 id-class exiting anything but 0 is a stop, never a skip: never read as in class.
+
+in-the-way exiting anything but 0 is read as untold true, never as nothing in the way.
 
 nav-test exiting anything but 0, or printing anything but target true, is no target, never read as one.
 
@@ -806,6 +809,17 @@ id-class tests --id, reading and running nothing, and prints {"unit_id": <bool>,
 in the unit-id class, and in --walkthrough's class below, which edit takes and walk-new holds its --id and its unit to
 -- a walkthrough id, so null, which edit's --walkthrough also takes, to clear one, answers false.
 
+in-the-way names what a merge, a switch or a pull that brings the commit of --ref into the checkout of --repo, by a plain
+git command, takes away without a word: each file an ignore rule hides here that stands at a path that commit has
+otherwise than HEAD, where it needs a folder, or in a folder that stands where it has a file. It prints {"in_the_way":
+[<path>...], "untold": <bool>}, each path relative to --repo: those at such a path first, in git's order, then the
+others by name; and of a folder that holds more than one of them and no file git tracks or shows as untracked, the
+folder alone. A repository of its own that stands where that commit has a submodule is left as it is, and not named. A
+file only HEAD has is none, and neither is one no ignore rule hides, for which git stops by itself. untold is true where
+git could not make a read this takes, as in a clone that lacks that commit's folders: more can then stand in the way. Not
+seen is what git writes at no path of that commit: a rebase, a folder taken for renamed, a conflict's second file. It
+is the test workflows-core's own stops make (specs_git_handoff.py, in_the_way), to which --selftest holds it.
+
 nav-test tests one file as a navigation file a drafted page's entry may be placed in, by the design's F4-D3 tests, in
 order, the first that fails named, writing nothing. --file is the file, --page the new page and --root the content root
 the page lies under, each relative to --repo, which must be a git work tree's top level; --row names the row whose
@@ -1190,7 +1204,8 @@ nothing read or run; then --id is in the unit-id class, --root and --page are he
 the version class, --commit in the object-id class, each --path in the release-artifact-path class, --review-by and
 --today in ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ and a calendar date, --body in the absolute-path class, --sha256 in
 ^[0-9a-f]{64}$, and --major in ^[0-9]{1,20}$, given with --order and never without it. id-class answers for its --id
-rather than refusing it. --own-moves, --records, --clear-stale-reason, --whole, --record, --prune, --internal, --find
+rather than refusing it. in-the-way's --repo is held as nav-test's is, and its --ref opens with refs/ and is in the
+branch class whole. --own-moves, --records, --clear-stale-reason, --whole, --record, --prune, --internal, --find
 and --order take no value;
 export takes --whole, a --path, or both, and any --omit beside them; align takes --right and exactly one of --left and --left-record, and --id with
 --left alone; a walk verb takes every flag its usage line names outside brackets, exactly one of two in parentheses, and
@@ -1276,7 +1291,8 @@ or release-page refused the page, nothing written, no directory included. Exit 4
 it read. Exit 5: edit's undo failed on its own write, the backlog then read again and found to hold the edit's bytes
 exactly -- where that read finds other bytes, the undo counts as blocked, and where it fails, as a write not reading
 back, each an exit 2; stdout is empty, and stderr holds its one line, for a person to read. Only edit exits 4 or 5.
-nav-test and nav-added exit 0 or 2 alone: every failed test and every refused write is an exit 0. reason-marks,
+nav-test and nav-added exit 0 or 2 alone: every failed test and every refused write is an exit 0. So does in-the-way,
+a read git could not make being untold. reason-marks,
 release-drafts and release-page each exit 0, 2 or 3 alone. --selftest exits 0 when every case passes and 1 otherwise.
 
 It decodes every argument as UTF-8 whatever the locale, as it reads its files: under a codec that is not UTF-8 it starts
@@ -1622,7 +1638,7 @@ SHA256_RE = re.compile(r"[0-9a-f]{64}", re.ASCII)  # release-page's --sha256, a 
 DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", re.ASCII)  # --review-by and --today, a calendar date besides
 # IMAGE_PATH: a capture's image as a path, with no empty, . or .. segment and at most IMAGE_PATH_CAP bytes besides.
 IMAGE_PATH_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/-]*\.(png|jpg|jpeg|gif|webp|svg)", re.ASCII)
-SINGLE_FLAGS = ("--repo", "--base", "--status", "--page-path", "--own-moves", "--from", "--walkthrough",
+SINGLE_FLAGS = ("--repo", "--base", "--ref", "--status", "--page-path", "--own-moves", "--from", "--walkthrough",
                 "--block", "--clear-stale-reason", "--commit", "--out", "--manifest", "--whole", "--page", "--blob",
                 "--at", "--n",
                 "--answer", "--record", "--roles", "--covers", "--after", "--records", "--left", "--right",
@@ -1683,6 +1699,7 @@ WHY_USAGE = "usage: an unknown subcommand or flag, a flag without its value, or 
 WHY_REPO = "--repo is not a directory"
 WHY_ID = "--id is outside the unit-id class"
 WHY_BASE = "--base is outside the branch class"
+WHY_REF = "--ref is no ref's full name in the branch class"
 WHY_STATUS = "--status is outside the status class"
 WHY_PAGE_PATH = "--page-path is outside the page-path class"
 WHY_FROM = "--from is outside the status class"
@@ -7168,6 +7185,57 @@ def cmd_id_class(value):
     return 0, {"unit_id": _unit_id(value), "walkthrough": _walkthrough(value)}
 
 
+# ---- what a merge would take away: in-the-way ----
+
+def cmd_in_the_way(top, ref):
+    """in-the-way's answer. The disk is asked first, so that git lists nothing where nothing stands in the way, however many
+    files an ignore rule hides here. Paths are bytes, as git gives them."""
+    _require_top(top)
+    to, untold = _oid(_git(top, "rev-parse", "--verify", "--quiet", ref + "^{commit}")), []
+
+    def asked(*args, data=None, no=()):
+        """What git answers, NUL set apart; [] where it cannot, which untold then holds."""
+        r = _git(top, *args, data=data)
+        if r is None or r[0] != 0 and r[0] not in no:
+            untold.append(args[0])
+            return []
+        return [p for p in r[1].split(b"\0") if p]
+    said = asked("diff", "--raw", "--no-abbrev", "--no-renames", "--diff-filter=d", "-z", "HEAD", to) if to else untold.append("ref") or []
+    root, kinds = os.fsencode(top), {}
+
+    def kind(path):
+        """What stands at `path`: "folder", "other", a link among them, or None."""
+        if path not in kinds:
+            try:
+                kinds[path] = "folder" if stat.S_ISDIR(os.lstat(os.path.join(root, path)).st_mode) else "other"
+            except OSError:
+                kinds[path] = None
+        return kinds[path]
+    at, above, folders = [], [], []
+    for meta, path in zip(said[::2], said[1::2]):
+        parts = path.split(b"/")
+        first = next((p for p in (b"/".join(parts[:n]) for n in range(1, len(parts))) if kind(p) != "folder"), None)
+        if first is not None:  # no folder leads there: what stands in its place goes for one
+            above += [first] if kind(first) else []
+        elif kind(path) == "other":
+            at.append(path)
+        elif kind(path) and not (meta.split()[1] == b"160000" and os.path.lexists(os.path.join(root, path, b".git"))):
+            folders.append(path)
+    first = list(dict.fromkeys(at + above))
+    hidden = {p[2:] for p in asked("check-ignore", "-z", "--stdin", data=b"".join(b"./" + p + b"\0" for p in first), no=(1,))} if first else set()
+    # a disk that ignores case holds the folder under a name of its own, which a literal path does not find
+    case = folders and _git(top, "config", "--type=bool", "--get", "core.ignorecase")
+    magic, inside = b":(icase,literal)" if case and case[1].strip() == b"true" else b":(literal)", []
+    for folder in folders:
+        spec = magic + folder
+        files = asked("ls-files", "--others", "--ignored", "--exclude-standard", "-z", "--", spec)
+        if len(files) > 1 and not asked("ls-files", "-z", "--", spec) and not asked("ls-files", "--others", "--exclude-standard", "-z", "--", spec):
+            files = [folder]
+        inside += [p.rstrip(b"/") for p in files]
+    way = [p for p in at if p in hidden] + sorted({p for p in above if p in hidden}.union(inside))
+    return 0, {"in_the_way": [os.fsdecode(p) for p in way], "untold": bool(untold)}
+
+
 # ---- the navigation file: nav-test and nav-added ----
 
 def _nav_rel(s):
@@ -9715,6 +9783,9 @@ def _args(argv):
     np.add_argument("--copy")
     ip = sub.add_parser("id-class", add_help=False, allow_abbrev=False)
     ip.add_argument("--id", action="append")
+    yp = sub.add_parser("in-the-way", add_help=False, allow_abbrev=False)
+    yp.add_argument("--repo")
+    yp.add_argument("--ref")
     rp = sub.add_parser("release-drafts", add_help=False, allow_abbrev=False)
     for flag in ("--specs", "--commit", "--title", "--version-index", "--out"):
         rp.add_argument(flag)
@@ -9736,7 +9807,7 @@ def _args(argv):
         return _rd_args(a)
     if a.verb == "release-page":  # its arguments read as UTF-8 before their class tests, an exit 3 among their ends
         return _rp_args(a)
-    if a.verb not in ("check", "moved", "reason-marks", "edit", "export", "align") + tuple(WALK_FLAGS) + NAV_VERBS or not a.repo:
+    if a.verb not in ("check", "moved", "reason-marks", "edit", "export", "align", "in-the-way") + tuple(WALK_FLAGS) + NAV_VERBS or not a.repo:
         raise NotRun(WHY_USAGE)
     if a.verb in WALK_FLAGS:
         return _walk_args(a)
@@ -9748,6 +9819,10 @@ def _args(argv):
         if a.base is None or not a.id:
             raise NotRun(WHY_USAGE)
         checks = [(all(_unit_id(i) for i in a.id), WHY_ID), (BRANCH_RE.fullmatch(a.base) is not None, WHY_BASE)]
+    elif a.verb == "in-the-way":
+        if a.ref is None:
+            raise NotRun(WHY_USAGE)
+        checks = [(a.ref.startswith("refs/") and BRANCH_RE.fullmatch(a.ref) is not None, WHY_REF)]
     elif a.verb == "reason-marks":
         checks = [(all(_unit_id(i) for i in a.id or ()), WHY_ID)]
     elif a.verb == "edit":
@@ -9786,6 +9861,8 @@ def _args(argv):
         return cmd_check, (a.repo, True)
     if a.verb == "moved":
         return cmd_moved, (a.repo, a.base, list(dict.fromkeys(a.id)), a.own_moves, a.records)
+    if a.verb == "in-the-way":
+        return cmd_in_the_way, (a.repo, a.ref)
     if a.verb == "reason-marks":
         return cmd_reason_marks, (a.repo, a.id)
     if a.verb == "edit":

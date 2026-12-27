@@ -31809,8 +31809,12 @@ exit 3
             with open(os.path.join(r.path, ".git", "index"), "rb") as fh:
                 return (r.git("branch", "--show-current"), r.git("for-each-ref"), r.git("status", "--porcelain", "--ignored"), fh.read())
 
+        def worded(find):
+            """A find in the scan's words: (where, how long) of a value behind a name, or, of one in a file's name, (that name, how long, "name")."""
+            return ("%s: its name holds what looks like a token of GitHub (%s characters)" if find[2:] else "%s: what looks like a password or a key (%s characters)") % find[:2]
+
         def text(*finds):
-            return "\n".join(["%s: what looks like a password or a key (%s characters)." % f for f in finds] + ["", AFTER])
+            return "\n".join([worded(f) + "." for f in finds] + ["", AFTER])
 
         def asked(got, *finds):
             """Whether <got> is the question over <finds>, each (where, how long), and holds no value and no key of a find."""
@@ -31837,7 +31841,7 @@ exit 3
             line, takes = line.replace("<files>", named or ""), [*takes, *["NAME"] * bool(named)]
             line = line.replace("-- <path list> &&", "-- %s &&" % " ".join(shlex.quote(p) for p in takes)).replace(
                 "-- <path list>", "-- " + " ".join(shlex.quote(":(literal)" + p) for p in takes))
-            for slot, v in (("<why>", why or ""), ("<finds>", "; ".join("%s: what looks like a password or a key (%s characters)" % f for f in finds)), ("<current>", current),
+            for slot, v in (("<why>", why or ""), ("<finds>", "; ".join(map(worded, finds))), ("<current>", current),
                             ("<branch>", branch), ("<default>", "main"), ("<SPECS_PATH>", r.path), ("<title>", "ACME-1 Say what '\\''x'\\'' is")):
                 line = line.replace(slot, v)
             said, *held = line.split("⏎")
@@ -32401,7 +32405,7 @@ exit 3
             """A new file whose own name holds a token: no line and no command shows it, and the commands work once its name is put in."""
             token = "gh" + "p_" + "aB3dE5fG7h" * 4
             named, shown = D + "/notes-" + token + ".md", '"%s/notes-[left out: looks like a token].md"' % D
-            found = ((shown + ", line 1", 11),)
+            found = ((shown, len(token), "name"), (shown + ", line 1", 11))
 
             def quiet(got):  # the calls the run makes hold the paths it declared
                 return token not in "".join(got["print"] + ((got.get("ask") or {}).get("print") or []))
@@ -32421,7 +32425,7 @@ exit 3
                       "sd_name_way_on: %s (%r)" % ("the commands bring both files in once the name is put in" if put else "run as they stand they commit nothing", failed))
             r, env, act = made("name-commit", {named: holds()}, remote="none")
             done = shell(act()["ask"]["on"]["2"]["run"], env)
-            check(done["row"] == "no-remote" and done["print"][0] == "Committed after your answer, though it looks like a secret: %s, line 1." % shown
+            check(done["row"] == "no-remote" and done["print"][0] == "Committed after your answer, though it looks like a secret: %s; %s, line 1." % (shown, shown)
                   and "  " + shown.strip('"') in done["print"] and quiet(done),
                   "sd_name_commit: neither the line on the answer nor the list of what was committed holds it (%r)" % done["print"])
             r, env, act = made("name-known", {}, setup=lambda r: r.write(named, "x\n"))
@@ -32433,10 +32437,13 @@ exit 3
         def late_in_a_name():
             """The same right before the commit: the file is staged no more, so that no later commit takes its name along."""
             named = D + "/notes-" + "gh" + "p_" + "aB3dE5fG7h" * 4 + ".md"
+            shown = '"%s/notes-[left out: looks like a token].md"' % D
             r, env, act = late("late-name", {SPEC: "# S\n", named: "n\n", TERMS: "a word\n"})
             got = act()
+            check(got["ask"]["print"] == [text((shown, 44, "name"))] and r.git("branch", "--show-current") == "main", "sd_late_name_first: the name alone is asked about, before anything has moved (%r)" % got)
+            got = shell(got["ask"]["on"]["2"]["run"], env)
+            check(got["ask"]["print"] == [text((SPEC + ", line 2", 11))], "sd_late_name_next: and not again beside what came in since (%r)" % got)
             done = shell(got["ask"]["on"]["1"]["run"], env)
-            shown = '"%s/notes-[left out: looks like a token].md"' % D
             check(done["print"] == [stop_line(r, ((SPEC + ", line 2", 11),), staged=True, takes=(SPEC, TERMS), named=shown)] and done["error"] is None
                   and r.git("diff", "--cached", "--name-only") == TERMS and stands_at(r, named) == "n\n", "sd_late_name: (%r, %r, want %r)" % (
                       done, r.git("diff", "--cached", "--name-only"), stop_line(r, ((SPEC + ", line 2", 11),), staged=True, takes=(SPEC, TERMS), named=shown)))
@@ -32779,23 +32786,23 @@ exit 3
             rows = stands_at(r, name).split("\n")
             check(back == [] and rows[0] + "\n" == broken and json.loads(rows[1]) == {"evidence": "it said\n[left out: looks like a token]\n"} and json.loads(rows[2]) == WANT and rows[3:] == [""],
                   "sf_json_broken_line: a line that is no JSON takes nothing from the look at the others, and stays (%r)" % rows)
-            real = sb._take_out_of_json
+            real = sb._less_json
 
             def too_late(*a):
                 raise sb._published_text().CouldNotLook("it took longer than 20 s")
-            sb._take_out_of_json = too_late
-            r.write(rec, json.dumps(given))
-            back, said = looked(r, [rec])
-            check(back == [rec] and "(it took longer than 20 s)" in said[0] and said[0].startswith("Not committed, since"),
-                  "sf_json_late: what was found stays found where the way to take it out fails (%r, %r)" % (back, said))
-            sb._take_out_of_json = lambda net, text, held, found: (text.replace("{", "["), found)
             try:
+                sb._less_json = too_late
+                r.write(rec, json.dumps(given))
+                back, said = looked(r, [rec])
+                check(back == [rec] and "(it took longer than 20 s)" in said[0] and said[0].startswith("Not committed, since"),
+                      "sf_json_late: what was found stays found where a step behind the look fails (%r, %r)" % (back, said))
+                sb._less_json = lambda path, was, now: True
                 r.write(rec, json.dumps(given))
                 back, said = looked(r, [rec])
                 check(back == [rec] and stands_at(r, rec) == json.dumps(given) and "without it the file would be no JSON any more" in said[0],
-                      "sf_json_held: where it would not, the file stays as it is, out of the commit (%r, %r)" % (back, said))
+                      "sf_json_held: where a file would read as JSON no more, it stays as it is, out of the commit (%r, %r)" % (back, said))
             finally:
-                sb._take_out_of_json = real
+                sb._less_json = real
 
         def a_patch():
             """A scan's patch is held back, and not written over: with a mark in it, it would apply no more."""
@@ -43589,7 +43596,9 @@ exit 3
                     time.sleep(0.01)
                 return False
 
-            ask = ("import importlib.util, sys\ns = importlib.util.spec_from_file_location('sb', sys.argv[1])\nsb = importlib.util.module_from_spec(s)\nsys.modules['sb'] = sb\n"
+            # A test started by nohup hands its ignored SIGHUP on to each program it starts.
+            ask = ("import importlib.util, signal, sys\nsignal.signal(signal.SIGHUP, signal.SIG_DFL)\n"
+                   "s = importlib.util.spec_from_file_location('sb', sys.argv[1])\nsb = importlib.util.module_from_spec(s)\nsys.modules['sb'] = sb\n"
                    "s.loader.exec_module(sb)\nsb.%s(sys.argv[2], *([60] if %r else []), 'add', '--', 'a.md')\n")
             env = dict(os.environ, TMPDIR=logs)
             r.git("config", "filter.up.clean", slow + " -k hunter2")

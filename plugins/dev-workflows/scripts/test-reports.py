@@ -144,6 +144,13 @@ def _one(a, b):
     return False
 
 
+def _alike(root, a, b):
+    """Whether two spellings of a path below <root> are one, asked at each folder on the way: a link that has the one name and
+    leads to the folder that has the other is another thing."""
+    ways = ([os.path.join(root, *path.split("/")[:n]) for n in range(1, path.count("/") + 2)] for path in (a, b))
+    return all(map(_one, *ways))
+
+
 def _spellings(root, path):
     """<path>, below <root>, as it stands, then in each other spelling of its accents under which this disk finds the very same
     file: git on macOS writes a name composed into a tree, and the disk can hold it decomposed. Of a path that is not there, the
@@ -153,7 +160,7 @@ def _spellings(root, path):
         head, _, last = head.rpartition("/")
         tail = "/" + last + tail
     forms = dict.fromkeys(unicodedata.normalize(form, head) for form in ("NFC", "NFD"))
-    return [path] + [f + tail for f in forms if f != head and _one(os.path.join(root, f), os.path.join(root, head))]
+    return [path] + [f + tail for f in forms if f != head and _alike(root, f, head)]
 
 
 def held_by_git(folders):
@@ -686,6 +693,10 @@ def selftest():
             check("a tracked report is found in either spelling, held as " + held, list(said.values()) == ["git tracks a file there"] * 2, said)
             if not os.path.exists(os.path.join(tree, here)):  # on another disk they are two folders
                 check("a folder of the other spelling is another, held as " + held, held_by_git([os.path.join(tree, here)]) == {})
+                first, last = here.split("/")[0], there.split("/")[0]
+                os.symlink(last, os.path.join(tree, first))
+                check("and so is a link to it, held as " + held, held_by_git([os.path.join(tree, here)]) == {})
+                os.remove(os.path.join(tree, first))
             git("rm", "-q", "-f", there + "/TEST-x.xml")
         put(tree, "sub/.git", "gitdir: nowhere")
         subprocess.run(["git", "init", "-q", os.path.join(tree, "bad")], check=True, stdout=subprocess.DEVNULL)
