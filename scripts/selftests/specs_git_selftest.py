@@ -42617,8 +42617,8 @@ exit 3
                 r = staged_world(puts, at, had)
                 was, got = head(r), MOVES[how](r)
                 stood = stands_at(r, at) == "mine\n" and r.git("ls-files", "--", at) == at
-                check(stood and (got.returncode == 0 if at == "m/s.md" else got.returncode != 0 and head(r) == was and "changes what lies at n, and git would remove what is staged "
-                      "there" in said(got)), "own_staged: %s, %s (%d, %r)" % (how, at, got.returncode, said(got)))
+                check(stood and (got.returncode == 0 if at == "m/s.md" else got.returncode != 0 and head(r) == was and "changes what lies at n, where something is staged or changed "
+                      "that no commit holds" in said(got)), "own_staged: %s, %s (%d, %r)" % (how, at, got.returncode, said(got)))
         # own_staged_gone: and so does a file that is staged alone, the disk having no copy of it, where the other commit needs a folder in its place;
         # and one that is staged on a branch with no commit yet
         for how in MOVES:
@@ -42631,7 +42631,7 @@ exit 3
         r.git("rm", "-q", "-r", "-f", "--cached", ".")
         r.git("add", "n/s.md")
         got = MOVES["switch"](r)
-        check(got.returncode != 0 and stands_at(r, "n/s.md") == "mine\n" and "what is staged there" in said(got), "own_staged_unborn: (%d, %r)" % (got.returncode, said(got)))
+        check(got.returncode != 0 and stands_at(r, "n/s.md") == "mine\n" and "where something is staged or changed" in said(got), "own_staged_unborn: (%d, %r)" % (got.returncode, said(got)))
         # own_staged_back: a read-tree that takes a move back to HEAD's commit, all of the other commit staged, a file in a folder's place too, is made
         for first, then in ((("n/a.md",), "n"), (("n",), "n/a.md")):
             r = new_repo(base, "staged back %d" % len(then))
@@ -42658,7 +42658,7 @@ exit 3
             if gone:
                 o.git("remote", "set-url", "origin", os.path.join(base, "nowhere.git"))
             got = sb.git(there, "switch", "--no-track", "-c", "main", "refs/remotes/origin/main", check=False)
-            want = "where something is staged here, which git would remove without a word, cannot be read" if gone else "changes what lies at n, and git would remove what is staged"
+            want = "where something is staged here, which git can remove without a word, cannot be read" if gone else "changes what lies at n, where something is staged or changed"
             check((not at or stands_at(o, at) == "mine\n") and (got.returncode == 1 and want in said(got) if at == "n/s.md" else " is staged" not in said(got) and (got.returncode == 0 or gone)),
                   "own_staged_unlisted: %r, %s (%d, %r)" % (gone, at, got.returncode, said(got)))
         # own_named_staged: a printed command gets the line with the stash, which brings all of it back; where git can make none, the one for a hand

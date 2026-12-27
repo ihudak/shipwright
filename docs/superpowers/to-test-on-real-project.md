@@ -1445,6 +1445,13 @@ Install both. Not run live: the script was run, and two agents worked through a 
 - **CALLS-OF-THEIR-OWN — the same with `/workflows-core:answer-recommended` on**: expect every question with a recommended answer taken, and only the others asked.
 - **What a miss looks like**: an answer that stands under another threat's id; a line of `design.md` gone. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## A staged file on macOS and Windows — `workflows-core` 1.196.2, `dev-workflows` 4.95.1, `docs-workflows` 1.74.6, `product-workflows` 3.132.5, `security-workflows` 0.16.6
+
+Install the five together. Not run live: the scripts were run.
+
+- **STAGED-KEPT-NO-CASE — a staged new file `n` on macOS, where the default branch has `n/x`.** `/dev-workflows:vuln`: expect `Not moved: …` with the way to keep the file beneath it, and the file still there and staged.
+- **What a miss looks like**: a file gone after a run. A miss is a defect for `docs/superpowers/to-fix.md`.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.

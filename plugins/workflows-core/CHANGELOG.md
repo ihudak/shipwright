@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.196.2] — 2026-12-27
+
+**On macOS and Windows a run's switch in your specs repository no longer takes a file you have staged or changed.** 1.195.1 named the staged one and left it open. Update the five plugins together, `workflows-core` 1.196.2, `dev-workflows` 4.95.1, `docs-workflows` 1.74.6, `product-workflows` 3.132.5 and `security-workflows` 0.16.6, then restart Claude Code. The scripts were run, no session was.
+
+### Fixed
+
+- **No switch or pull of a run in your specs repository takes such a file where the other branch has a folder of that name, or has the file's name or its folder's in another case.** git ignores case in names on these systems, and then it takes the file without a word. The run stops and names it, a change you have not staged too, with the command that keeps it, and a command it prints for you gets the same line. Where a name in another case is the reason, it can stop where git would have refused; a file you have only renamed in its case stops nothing.
+- Where git refuses by itself to move a clone that a scan brings up to date, because another repository stands in the way, you get git's words. Before, the run said that git would remove that repository.
+
 ## [1.196.1] — 2026-12-27
 
 **The commands printed for you after a refused push name `origin`'s branch in full.** Update `workflows-core` and restart Claude Code. The scripts were run, no session was.

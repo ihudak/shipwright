@@ -1015,8 +1015,8 @@ def _one_file(root, a, b):
 
 
 class WouldTake(NotRun):
-    """A move that is not made, since git would take away without a word what a repository of its own holds (own_lost), what is staged,
-    or, in a sparse checkout, a file it does not track."""
+    """A move that is not made, since git would take away without a word what a repository of its own holds (own_lost), what is staged
+    or, where the disk folds case, changed, or, in a sparse checkout, a file it does not track."""
 
 
 # What git takes away without a word with a move is git-read.py's to tell, which the runs' moves of other repositories ask too.
@@ -1041,7 +1041,7 @@ def taken_by(root, commit, how="switch", start=None):
     merges = how in ("merge", "ff")
     if merges and start and is_ancestor(root, commit, start):
         return {}
-    lost = _from_git_read(root, git_read.taken_by, commit, merges and start is None)
+    lost = _from_git_read(root, git_read.taken_by, commit, merges and start is None, None, True)  # plain: what a person is given
     if how == "rebase" or how == "merge" and start and not is_ancestor(root, start, commit):
         lost = {p: own for p, own in lost.items() if own.holds != git_read.STAGED}
     if how == "merge":
@@ -1059,7 +1059,7 @@ def _refuse_own(root, args, puts, index, staged=None):
     lost.update({**_from_git_read(root, git_read.written_over, puts, index), **own_lost(root, puts, index=index)})
     for path, (within, module, holds) in sorted(lost.items())[:1]:
         if holds == git_read.STAGED:
-            raise WouldTake("%s changes what lies at %s, and git would remove what is staged there, which no commit holds, without a word%s" % (
+            raise WouldTake("%s changes what lies at %s, where something is staged or changed that no commit holds: git removes it without a word, or refuses%s" % (
                 _shown_end(args), path, "; and %d more" % (len(lost) - 1) if len(lost) > 1 else ""))
         if holds == git_read.SPARSE:
             raise WouldTake("%s puts a file where %s stands, which git does not track, and in a sparse checkout git writes over it without a word%s" % (
@@ -1090,7 +1090,7 @@ def _sides_brought(root, args, head, to, index, e):
         return _sides(root, head, to or head)
     except NotRun:
         if held is None and not loose:
-            raise WouldTake("whether %s changes what lies where something is staged here, which git would remove without a word, cannot be read: %s" % (
+            raise WouldTake("whether %s changes what lies where something is staged here, which git can remove without a word, cannot be read: %s" % (
                 _shown_end(args), " ".join(str(e).split()))) from None
         if held is None:
             raise WouldTake("whether %s puts a file where one stands that git does not track, which it writes over in a sparse checkout, cannot be read: %s" % (

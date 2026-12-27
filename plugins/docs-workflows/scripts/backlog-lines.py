@@ -818,7 +818,8 @@ file, by git merge's name and by git pull's. It prints {"in_the_way":
 others by name; and of a folder that holds more than one of them and no file git tracks or shows as untracked, the
 folder alone. A repository of its own that stands where that commit has a submodule is left as it is, and not named. A
 file only HEAD has is none, and neither is one no ignore rule hides, for which git stops by itself. taken is what git
-removes with a submodule's folder, or with that of another repository here, where that commit has a file or a link in its place, and,
+removes with a submodule's folder, or, where it does not refuse to, with that of another repository here, where that commit has a
+file or a link in its place, and,
 in a sparse checkout, what it writes over though it refuses to in any other, a file nobody ignores among it, and what stands
 where HEAD holds a file or a folder, which a merge git refuses puts back, a changed file that a sparse checkout's patterns
 leave out, which such a merge takes off the disk, and what is staged in a folder whose place that commit takes: why,
@@ -7214,7 +7215,8 @@ def cmd_in_the_way(top, ref):
         puts = GR.brings(read, ref, timeout=_slice(8)) if to else untold.append("ref") or {}
         for path, mode in GR.brings(read, ref, merge=True, timeout=_slice(12)).items() if to else ():
             puts[path] = mode if puts.get(path, "160000") == "160000" else puts[path]  # of the two, the one that takes more
-        lost = GR.all_lost(read, puts, timeout=_slice(16))
+        index = GR.index_of(read, timeout=_slice(16))
+        lost = GR.less_refused(read, GR.all_lost(read, puts, index, timeout=_slice(16)), index, plain=True, timeout=_slice(16))
         if to:
             lost = {**GR.put_back(read, ref, timeout=_slice(20)), **GR.staged_lost(read, ref, puts, timeout=_slice(20)), **lost}
         lost = {p: x for p, x in lost.items() if not any(p.startswith(y + "/") for y in lost)}
