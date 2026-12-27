@@ -11507,8 +11507,8 @@
     "id": "own_named_merge",
     "group": "own",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "git_read.taken_by, commit, merges and start is None)",
-    "new": "git_read.taken_by, commit, False)",
+    "old": "git_read.taken_by, commit, merges and start is None, None, True)",
+    "new": "git_read.taken_by, commit, False, None, True)",
     "fails": "own_named_chain:"
   },
   {
@@ -11539,8 +11539,8 @@
     "id": "own_named_sparse",
     "group": "own",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    lost = _from_git_read(root, git_read.taken_by, commit, merges and start is None)",
-    "new": "    lost = {p: own for p, own in _from_git_read(root, git_read.taken_by, commit, merges and start is None).items() if own.holds != git_read.SPARSE}",
+    "old": "    lost = _from_git_read(root, git_read.taken_by, commit, merges and start is None, None, True)",
+    "new": "    lost = {p: own for p, own in _from_git_read(root, git_read.taken_by, commit, merges and start is None, None, True).items() if own.holds != git_read.SPARSE}",
     "fails": "own_named_sparse:"
   },
   {

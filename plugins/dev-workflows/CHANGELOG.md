@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.95.1] — 2026-12-27
+
+**On macOS and Windows a file you have staged or changed is no longer lost to a run's switch.** 4.93.2 promised that for a staged file, and there it did not hold. Update the five plugins together, `workflows-core` 1.196.2, `dev-workflows` 4.95.1, `docs-workflows` 1.74.6, `product-workflows` 3.132.5 and `security-workflows` 0.16.6, then restart Claude Code. The scripts were run, no session was.
+
+### Fixed
+
+- **On macOS and Windows, `/implement`, `/upgrade` and `/vuln` see what git takes where it ignores case in names**: a file you have staged or changed, where the other branch has a folder of that name, or has the file's name or its folder's in another case. The run stops and says how to keep the file. Where a name in another case is the reason, it can stop where git would have refused; a file you have only renamed in its case stops nothing.
+- Where git refuses a move by itself because another repository of yours stands in the way, the run gives git's words. Before, it said that git would remove that repository.
+
 ## [4.95.0] — 2026-12-27
 
 **A script writes the entries of a design's threat review, so `/design` is done sooner where a design answers many threats.** Update `dev-workflows` 4.95.0 and `product-workflows` 3.132.4, then restart Claude Code. `dev-workflows` 4.95.0 needs `workflows-core` 1.195.0 or newer, so update that too if yours is older. The scripts were run, no session was.

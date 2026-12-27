@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.74.6] — 2026-12-27
+
+**On macOS and Windows, a file you have staged or changed is no longer lost to a run's switch or pull.** 1.74.3 promised that for a staged file, and there it did not hold: git ignores case in names on these systems, and then it takes the file where the other branch has a folder of that name, or has the file's name or its folder's in another case. Update the five plugins together, `workflows-core` 1.196.2, `dev-workflows` 4.95.1, `docs-workflows` 1.74.6, `product-workflows` 3.132.5 and `security-workflows` 0.16.6, then restart Claude Code. The scripts were run, no session was.
+
+### Fixed
+
+- **A run sees such a file before it switches or pulls ahead of its documentation branch.** It does not make the move, and says how to keep the file. Where a name in another case is the reason, it can stop where git would have refused; a file you have only renamed in its case stops nothing.
+- Where git refuses a move by itself because another repository of yours stands in the way, the run gives git's words. Before, it said that git would remove that repository.
+
 ## [1.74.5] — 2026-12-27
 
 No command of this plugin does anything differently. Update `workflows-core` 1.196.0, `dev-workflows` 4.94.3, `docs-workflows` 1.74.5 and `product-workflows` 3.132.3 together, then restart Claude Code. The scripts were run, no session was.
