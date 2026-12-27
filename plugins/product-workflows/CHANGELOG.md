@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.132.4] — 2026-12-27
+
+**With recommended answers taken for you, `/create-ard` asks you less about threats.** Update `dev-workflows` 4.95.0 and `product-workflows` 3.132.4, then restart Claude Code. The texts were read, no session was run.
+
+### Changed
+
+- **Threat questions of `/create-ard` whose recommended answer can be taken automatically no longer share a call with ones that only you can answer.** With `/workflows-core:answer-recommended` switched on, one of yours used to send the whole call to you. A line before the first question says how many there are of each.
+
 ## [3.132.3] — 2026-12-27
 
 No command of this plugin does anything differently. Update `workflows-core` 1.196.0, `dev-workflows` 4.94.3, `docs-workflows` 1.74.5 and `product-workflows` 3.132.3 together, then restart Claude Code. The scripts were run, no session was.

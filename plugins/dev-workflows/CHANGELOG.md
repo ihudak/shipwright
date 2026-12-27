@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.95.0] — 2026-12-27
+
+**A script writes the entries of a design's threat review, so `/design` is done sooner where a design answers many threats.** Update `dev-workflows` 4.95.0 and `product-workflows` 3.132.4, then restart Claude Code. `dev-workflows` 4.95.0 needs `workflows-core` 1.195.0 or newer, so update that too if yours is older. The scripts were run, no session was.
+
+### Changed
+
+- **The run no longer types the entries of `## Threat review`, nor the session file's records of them.** `threat-entries.py` writes and numbers them from a short list of your answers. It refuses what the design format does not allow, closes the series when an entry goes, and replaces each file whole or not at all. What somebody wrote into `design.md` meanwhile is not overwritten: the run is shown the lines.
+- **Threat questions whose recommended answer can be taken automatically no longer share a call with ones that only you can answer.** With `/workflows-core:answer-recommended` switched on, one of yours used to send the whole call to you. A line before the first question says how many there are of each.
+
 ## [4.94.3] — 2026-12-27
 
 No command of this plugin does anything differently. Update `workflows-core` 1.196.0, `dev-workflows` 4.94.3, `docs-workflows` 1.74.5 and `product-workflows` 3.132.3 together, then restart Claude Code. The scripts were run, no session was.
