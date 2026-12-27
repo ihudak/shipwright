@@ -5,6 +5,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.93.0] — 2026-12-27
+
+**`/design` looks again at the code it read before each review, and settles once how your product is put into operation.** Real runs showed the need. Update `workflows-core` 1.193.0, `product-workflows` 3.131.0, `dev-workflows` 4.93.0 and `security-workflows` 0.16.2 together, then restart Claude Code. The scripts were run, no session was.
+
+### Changed
+
+- **`/design` looks again at the code and the architecture repository** before each review and before the handoff. It reads again what has moved of the files the design cites, and each sentence on *every* or *no* of something. It moves no checkout.
+- **`/design` settles which files put your product into operation** before it speaks of the rollout: from the other Epics' merged designs and the notes in the PRD folder, or by one question. The answer stands in the design, where the next Epic finds it.
+- **`/design` reads what other runs left for it in the Epic's `epic.md`**, and names a note that arrives there while it works.
+- **The check program is given what `/design` knows**: the commits it scanned the code at and, where there was a threat review before, the design as it stood. So a cited line that is not there, a lost threat entry and a criterion the design leaves out are named before the review, and again after its repairs.
+- `/design` asks whether to stop where another session has changed the same design. Your answers are kept.
+- `/conformance` names the documents that changed while it worked.
+- The pages of the commands that hand a document over say that the handoff does not ask what you have said already in the run. A push needs its own word.
+
+### Fixed
+
+- `/design` could take a deployment file in the repository for what runs the product.
+- `/implement` did not see where an install's own script had committed something or moved the branch. It says so now, and stops there as at a changed file.
+
 ## [4.92.0] — 2026-12-27
 
 **One more question before a commit, and a set of rare faults mended.** `dev-workflows` can be updated alone; restart Claude Code after it. The scripts were run, no session was.
@@ -769,7 +788,7 @@ With `workflows-core` 1.126.0.
 
 ### Added
 
-- **`/design` reads what the PRD's other Epics say**, on a per-Epic design. It asks about work they hand to this Epic, anything this one rests on that they do not hold, and one thing two designs both take, such as a default server on the same port in one nginx file: two designs that did passed their reviews apart and could not have been deployed together. It looks again before the handoff, for what others merged or pushed meanwhile. Nothing stops the run.
+- **`/design` reads what the PRD's other Epics say**, on a per-Epic design. It asks about work they hand to this Epic, anything this one rests on that they do not hold, and one thing two designs both take, such as the same port: two designs can each claim it and pass their reviews apart, and could then not be deployed together. It looks again before the handoff, for what others merged or pushed meanwhile. Nothing stops the run.
 - **The threat review offers another design's answer** to a deferred threat that design has taken, in place of proposing to return it to the architect.
 
 ## [4.73.16] — 2026-12-23

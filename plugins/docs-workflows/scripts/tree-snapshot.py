@@ -32,6 +32,8 @@ settled() names it: a git that runs the filter has looked at it since, as somebo
 and nothing else became of it. compare looks at the file itself then, below the second snapshot's <dir>. An entry of a
 submodule holds "submodule", true, too; and one of a path either snapshot has a note for, or of a submodule changed
 further that holds a file in doubt, holds it as "note". One snapshot with --tracked and one without are not compared.
+With --tracked a snapshot holds "head" too, [the commit HEAD names, the branch it stands on], each "" where there is none, and
+where the two differ in it compare prints {"head": {"before", "after"}} beside the paths: a clean tree tells nothing of that.
 
 Path bytes are decoded with surrogateescape and printed as UTF-8, a lone surrogate as a \\udcXX escape.
 Exit codes: 0 done; 2 cannot run (not a git work tree, bad arguments, an unreadable or malformed
@@ -179,7 +181,8 @@ def read_tree(gr, read, directory, path, untracked="all"):
     inside = {relative(p): v for p, v in gr.inside(read, [p for _, paths in changes for p in paths], untracked).items()}
     return {"dir": directory, "top": text(top.stdout).rstrip("\n"), "prefix": prefix,
             "records": records, "fingerprints": fps, "inside": inside, "in_head": in_head, "notes": {relative(p): gr.FILTERED for p in sorted(doubt)},
-            "noted": gr.noted(read, doubt, untracked, content=lambda p: fps[relative(p)]) if doubt else {}, "untracked": untracked}
+            "noted": gr.noted(read, doubt, untracked, content=lambda p: fps[relative(p)]) if doubt else {}, "untracked": untracked,
+            **({"head": [text(git(*a).stdout).strip() for a in (("rev-parse", "-q", "--verify", "HEAD"), ("symbolic-ref", "-q", "HEAD"))]} if untracked == "no" else {})}
 
 
 def xy_map(snap):
@@ -236,7 +239,8 @@ def compare(before, after):
             **({"submodule": True} if p in bi or p in ai else {}),
             **({"note": notes[p]} if p in notes else {}),
         })
-    return {"paths": paths}
+    was, now = before.get("head"), after.get("head")
+    return {"paths": paths, **({"head": {"before": was, "after": now}} if was != now else {})}
 
 
 def load(path):
@@ -749,6 +753,13 @@ def selftest():
         sh(sub, "checkout", "--", "a.bin")
         got = [(e["path"], e["changed"]) for e in compare(second, snapshot(above, untracked="no"))["paths"]]
         check("--tracked, an edit in a submodule thrown away", got == [("plain.txt", False), ("sub", True)], got)
+        clean = snapshot(sub, untracked="no")
+        sh(sub, "switch", "-q", "-c", "other")
+        moved = [compare(clean, snapshot(sub, untracked="no"))]
+        sh(sub, "commit", "-q", "--allow-empty", "-m", "its own")
+        moved.append(compare(clean, snapshot(sub, untracked="no")))
+        got = [(m["paths"], [a != b for a, b in zip(*m.get("head", {"": [], " ": []}).values())]) for m in moved]
+        check("--tracked, HEAD moved over a clean tree", got == [([], [False, True]), ([], [True, True])], moved)
         files = [os.path.join(tmp, n) for n in ("with.json", "without.json")]
         for name, args in zip(files, (["--tracked"], [])):
             with open(name, "w", encoding="utf-8") as fh:

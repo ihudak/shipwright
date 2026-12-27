@@ -72,7 +72,7 @@ It asks no next-step question. The report ends with the steps that follow, also 
 2. Run [`/promote-decisions`](promote-decisions.md) in the architecture repository: it proposes the decisions worth an ADR.
 3. Run [`/apply-decisions`](apply-decisions.md) there: it carries what is decided into the chapters.
 
-What looks like a secret in the lines the commit adds is asked about first: see *A question about what a commit adds* on `workflows-core`'s Environment reference page. After you merge the harvest's pull request, `/workflows-core:after-merge`, which the run names once it has pushed, checks the merge, brings the specs checkout back to its default branch, deletes the merged branch and names those two commands.
+What looks like a secret in the lines the commit adds is asked about first: see *A question about what a commit adds* on `workflows-core`'s Environment reference page. If you have said in this run what to do with its files, the handoff does not ask again; a push needs its own word: see *What you have said about git counts* on the same reference page. After you merge the harvest's pull request, `/workflows-core:after-merge`, which the run names once it has pushed, checks the merge, brings the specs checkout back to its default branch, deletes the merged branch and names those two commands.
 
 A project with no architecture repository yet gets one from [`/init-architecture`](init-architecture.md).
 

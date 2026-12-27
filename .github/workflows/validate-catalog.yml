@@ -305,6 +305,17 @@ jobs:
         # are built at run time.
         run: python3 plugins/product-workflows/scripts/evidence-check.py --selftest
 
+      - name: Self-test the findings lookup
+        # /product-workflows:update-prd, create-ard and specify look up what /prd-ground found with it, and mark
+        # what they drew on; /prd-ground holds each agent's answer against its input with it. Its failure modes are
+        # silent: a finding it does not read is a requirement nobody looks at again, a mark it sets wrong says that a
+        # document used what it did not, and a field it lets through tells the blind check the first answer. The second
+        # script holds the names it carries against grounding-format, the command's prompts and the agent's answer.
+        # Fixtures are built at run time.
+        run: |
+          python3 plugins/product-workflows/scripts/findings.py --selftest
+          python3 scripts/selftests/findings_selftest.py
+
       - name: Self-test the question registry
         # /product-workflows:brd-intake and /product-workflows:brd-interview keep their question
         # registry, reopen cascade and account with it. Its failure modes are silent: a miscount
@@ -459,6 +470,12 @@ jobs:
         # are silent: a note read as a move asks about nothing, and a move read as a note lets a
         # consumer build on a stale upstream. Fixtures are throwaway git repositories built at run time.
         run: python3 plugins/workflows-core/scripts/lineage.py --selftest
+
+      - name: Self-test the check on a document
+        # workflows-core:pre-lint takes from it what does not hold together in a specification, a design, a PRD, an ARD or a
+        # threat model. Its failure modes are a wrong alarm, which sends a run to mend what is right, and a silent miss: an
+        # old item overwritten, a criterion no test names. Documents and repositories are built at run time.
+        run: python3 plugins/workflows-core/scripts/doc-check.py --selftest
 
       - name: Self-test the tree snapshot
         # /implement, /upgrade and /vuln hand off what a run changed by comparing two reads of the

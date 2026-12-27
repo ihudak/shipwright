@@ -37,6 +37,7 @@ Every rule name in `escalation-rules`, with the part that holds it; `core` comes
 - `A recorded verdict names the version it was taken against` → `version-line`
 - `Findings a review leaves open — the offer to apply them` → `review`
 - `A decision a finding needs — one question per finding` → `review`
+- `A finding that stood before the run` → `review`
 - `Edits after a verdict that is not BLOCK — the unspent re-review` → `review`
 - `The read after a BLOCK's fix cycle` → `review`
 - `The read after the last review` → `review`

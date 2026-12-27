@@ -18,6 +18,6 @@ Loaded when one of the two scripts, a core hook, or any plugin's command or refe
 ## Workflow map
 
 ```
-/epic-report (core)  → [no key, or none the default branch holds as a PRD's: stop] → `scripts/epic-report.py`: fetch, then the Epics, their steps, owners, open branches, dependencies and gaps, read off the default branches as git objects → [lineage.py check×1 per unbuilt Epic, four at a time] → report   (read-only: no agent, no resolve-address, branch-check, specs-preflight or commit-artifacts, no cost, feedback or resume pointer)
+/epic-report (core)  → [no key, or none the default branch holds as a PRD's: stop] → `scripts/epic-report.py`: fetch, then the Epics, their steps, owners, open branches, dependencies, gaps and what they ask of each other (`Asked of [[<KEY>]]:`, `workflows-core:sibling-epics` §5), read off the default branches as git objects → [lineage.py check×1 per unbuilt Epic, four at a time] → [the run holds each request against the passages the script lays beside it] → report   (read-only: no agent, no resolve-address, branch-check, specs-preflight or commit-artifacts, no cost, feedback or resume pointer)
 /answer-recommended (core) → [an argument other than on, off, status: stop] → `scripts/answer-recommended.py` writes or removes the session's switch → the `answer-recommended` hook takes the recommended options from there on → each run's `specs-git.py end` lists them in `<PRD-dir>/dev-workflows/answers/`   (typed by the user, never by another run)
 ```

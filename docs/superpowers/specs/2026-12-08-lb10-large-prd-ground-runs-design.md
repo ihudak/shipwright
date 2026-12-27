@@ -26,6 +26,8 @@ All figures are for 294 claims × 7 repositories, at about 1 KB a finding block.
 - **Goal.** A run of that size completes as written. No single tool call (a write, a here-document, a dispatch's input, a printed report) carries more than 64 KiB, and no step needs every finding in context at once.
 - **Goal.** Above a stated claim count, a repository's claims are split across `code-grounder` dispatches of a stated size.
 - **Non-goal (approach B, declined for now).** Moving Phase 5, 7 and 8's mechanical work into a script, with the agents returning JSON. The orchestrator still reads and composes; this design only bounds what each call carries.
+
+  *Amended 2026-12-26: a smaller program was built since, `product-workflows`' `scripts/findings.py`, which looks findings up, holds each answer against its input, copies entries and puts edits in place. It decides nothing, and approach B stays declined (`docs/maintainers/rationale.md`, *A program that checks and does not decide*).*
 - **Non-goal.** Merge and reconcile helpers, and a return parser. The operator suggested them. They are part of B, and B58's refusal still holds under A (`rationale.md`, *Refused: the script building the manifest itself*): the returns are YAML whose free-text notes no standard-library parser reads.
 - **Anti-goal.** Anything that weakens verification: a batch whose make-up depends on an answer, a sample, a cheaper tier, or a derive dispatch reading anything that carries a finding's answer (`.claude/rules/prd-ground-verification.md`; D4 below makes the one amendment, a file holding the claim list alone). Splitting touches grounding only. Phase 7's batches, their cap of 25 and their order are unchanged.
 

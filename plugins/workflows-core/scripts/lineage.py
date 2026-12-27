@@ -215,6 +215,45 @@ def _noted(kind, lines, code):
     return out
 
 
+_POINT = re.compile(r"(?P<at>[ \t]*)(?:[-*+]|[0-9]+[.)])[ \t]+(?:\[(?P<box>[ xX])\][ \t]+)?(?P<said>.*)")
+
+
+def points(path, text, notes):
+    """[(line, its words)] of a document's open points: every open `- [ ]` of it or, with <notes>, each in a section of notes, and each
+    plain bullet that opens at the margin there. A point takes along what is indented beneath it."""
+    kind = kind_of(path)
+    lines = _strip_frontmatter(text).split("\n")
+    above = text.replace("\r\n", "\n").count("\n") + 1 - len(lines)
+    code = _code(kind, lines) if kind else set()
+    among = (_noted(kind, lines, code) if kind else ()) if notes else range(len(lines))
+    out, held = [], None  # held: the point the next line can belong to, by its indent
+    for i, line in enumerate(lines):
+        m = _POINT.match(line) if i in among and i not in code else None
+        at = len(line) - len(line.lstrip())
+        if m and (m["box"] == " " or notes and not m["box"] and not at):
+            held = at
+            out.append([above + i + 1, m["said"]])
+        elif held is None or not line.strip() or at <= held:
+            held = None
+        elif not (m and m["box"]):
+            out[-1][1] += " " + line.strip()
+    return out
+
+
+def _new_notes(specs, ref, doc, read):
+    """[{path, line, text}] of each note (points) that ref's copy of an input holds and the copy the run read, by <read>, {path: its
+    blob}, does not: what another run left meanwhile. Of the documents in doc's own folder alone: a note on another folder's is that
+    folder's to take up. A copy the clone lacks tells none."""
+    folder, out = os.path.dirname(os.path.relpath(os.path.abspath(doc), os.path.abspath(specs))).replace(os.sep, "/"), []
+    for path, blob in read.items():
+        now = _blob_at(specs, ref, path) if os.path.dirname(path) == folder else None
+        old, new = (_cat_blob(specs, b) if now not in (None, blob) else None for b in (blob, now))
+        if old is not None and new is not None:
+            had = {" ".join(said.split()) for _, said in points(path, old, True)}
+            out += [{"path": path, "line": n, "text": said} for n, said in ((n, " ".join(t.split())) for n, t in points(path, new, True)) if said not in had]
+    return out
+
+
 def _own(kind, body):
     """A document's body less its notes (_noted)."""
     lines = body.split("\n")
@@ -1100,8 +1139,8 @@ def check(specs, ref, docs, output=None, accepted_from=()):
     every document the walk reached: each of docs, and each upstream a record it read names, wherever
     the ref holds that upstream. Each stale link carries `touches` and `unsure` (_Judge), and `unread`, why both are None where the Epic's
     ids cannot be told. recommend is "stop" where any
-    link's touches is not empty or cannot be told (None), else "neither" where any's unsure is not empty, else "proceed",
-    and None with nothing stale. highest is the topmost document among the links that decided it, or among them all where
+    link's touches is not empty or cannot be told (None), else "neither" where any's unsure is not empty or there is no Epic to read
+    it by (_Judge.nobodys), else "proceed", and None with nothing stale. highest is the topmost document among the links that decided it, or among them all where
     it is "proceed", and top_missing the topmost of missing and arrived (_topmost).
     absent lists each document ref does not hold: one of docs (downstream null), or an upstream a record names. An ARD file
     that is gone where its folder holds others is no such upstream: it was split, or two were joined, and its decisions are
@@ -1307,9 +1346,10 @@ def check(specs, ref, docs, output=None, accepted_from=()):
         d = _topmost(names, ways)
         return d, kinds()[kind_of(d)]["reviser"]
     if res["stale"]:
-        matter = [s for s in res["stale"] if s["touches"] != []]
-        res["recommend"] = "stop" if matter else "neither" if any(s["unsure"] for s in res["stale"]) else "proceed"
-        matter = matter or [s for s in res["stale"] if s["unsure"]] or res["stale"]
+        matter = [s for s in res["stale"] if s["touches"] != [] and not judge.nobodys(s)]
+        read = [s for s in res["stale"] if s["unsure"] or judge.nobodys(s)]
+        res["recommend"] = "stop" if matter else "neither" if read else "proceed"
+        matter = matter or read or res["stale"]
         res["highest"] = dict(zip(("downstream", "reviser"), top([s["downstream"] for s in matter])))
     lacks = [m["doc"] for m in res["missing"]] + [a["downstream"] for a in res["arrived"]]
     if lacks:
@@ -1985,9 +2025,10 @@ class _Judge:
     the PRD and ARD ids its text cites outside its notes, or, where the walk reached none, output, the epic.md the run rewrites.
     touches: the moved items _bears says yes to; unsure: those it cannot say, those it says yes to that changed in cited ids alone
     (_ids_alone), those it says no to that a note names (_notes_name), and text moved outside every item; a component the Epic builds in is
-    among touches, or among unsure where its entry is new (_asked_of leaves every other component out of the link). Both are None where no Epic's ids can be read against the link: no Epic or several, an Epic
-    whose ids _epic_ids cannot tell, a copy not comparable, an upstream whose kind row has no `epic_ids`, or one in the
-    Epic's own folder, whose ids are its own series, which the Epic does not name."""
+    among touches, or among unsure where its entry is new (_asked_of leaves every other component out of the link). With several Epics on
+    the walk a document is read by the Epic of its own folder. Both are None where no Epic's ids can be read against the link: no Epic, or
+    several and the document in the folder of none; an Epic whose ids _epic_ids cannot tell; a copy not comparable; an upstream whose kind
+    row has no `epic_ids`, or one in the Epic's own folder, whose ids are its own series, which the Epic does not name."""
 
     def __init__(self, specs, ref, walked, output, now, was):
         self.specs, self.ref, self.now, self.was = specs, ref, now, was
@@ -2002,10 +2043,19 @@ class _Judge:
         """The Epic a link can be read by, or None."""
         down, up = link["downstream"], link["upstream"]
         kind = kind_of(up) if up else None
-        doc = down if kind_of(down) == "epic" else self.epics[0] if len(self.epics) == 1 else None
+        doc = down if kind_of(down) == "epic" else self.epics[0] if len(self.epics) == 1 else next((e for e in self.epics if _same_folder(e, down)), None)
         if kind is None or not kinds()[kind].get("epic_ids") or doc is None or link["unavailable"] or _same_folder(up, doc):
             return None
         return doc
+
+    def nobodys(self, link):
+        """Whether a link's lists are None for one reason alone, that the run is on no one Epic: nothing says then that what moved
+        matters to it, and nothing that it does not, so the run reads it. A design is built from its whole specification, so
+        there it does."""
+        down, up = link["downstream"], link["upstream"]
+        return link["touches"] is None and not link["unavailable"] and len(self.epics) != 1 \
+            and not _in_epic(self.specs, self.ref, posixpath.dirname(down)) \
+            and not (kind_of(down) == "design" and kind_of(up) == "specification" and _same_folder(up, down))
 
     def lists(self, link, epic_text=None, notes=True):
         """(touches, unsure) of a link, by its Epic as ref holds it or as epic_text has it, or (None, None). notes: whether an item
@@ -2286,19 +2336,40 @@ def _read_at(specs, ref, doc, upstreams, read):
     return sorted(commits) if all(c and _commit(specs, c) for c in commits) else []
 
 
+def _own_moved(specs, ref, captured, doc):
+    """What became on ref, since the capture, of the document the run writes: {path, was, current, added, changed, withdrawn}, its blob
+    then and now, None where ref held none, and its items that differ; {path, untold}, why that cannot be said; or None where nothing did, or
+    where this checkout holds ref's copy, on disk or in its history, so that the run's own is built on it."""
+    path = os.path.relpath(os.path.join(specs, doc), specs).replace(os.sep, "/")
+    cur, then = _blob_at(specs, ref, path), next((e["ref_commit"] for e in captured if e.get("ref_commit")), None)
+    if then is None or _git(specs, "cat-file", "-e", then + "^{commit}")[0] != 0:
+        return {"path": path, "untold": "the clone lacks the commit this run began at" if then else "the capture names no commit"} if cur else None
+    was = _blob_at(specs, then, path)
+    if cur == was:
+        return None
+    disk = os.path.join(specs, path)
+    if cur and (os.path.isfile(disk) and _hash_bytes(specs, _read_input(specs, path), path) == cur or _commit(specs, "HEAD") and _was_at(specs, "HEAD", path, cur)):
+        return None
+    kind, old, new = kind_of(path), *(_text_at(specs, b, path) if b else "" for b in (was, cur))
+    return {"path": path, "was": was, "current": cur, **(compare(kind, old, new) if kind and was and cur else dict.fromkeys(HOWS, []))}
+
+
 def moved(specs, ref, captured, doc=None):
-    """The captured inputs the default branch has moved since the run read them (document-lineage §8): {moved, gone, landed}. An
+    """The captured inputs the default branch has moved since the run read them (document-lineage §8): {moved, gone, landed, noted, own}. An
     input is moved where ref's blob is not the copy the run read and either is not the one it held at the capture or that
     copy is an older one of ref's own, read from a checkout behind it; and a live item differs between that copy -- or,
     where the clone holds no such blob, the capture's default-branch copy -- and ref's. A copy that carried edits of its own
     branch, or that ref did not hold at all, is marked `amended`, and its items are those the default branch changed since
     the capture: read against that copy, its own edits would show as the branch's withdrawals. Where ref held none then, it
     is marked `new_there` too, and no item is listed. gone lists each the branch held then and holds no longer; landed, each
-    document it gained that the run would have read (_landed).
+    document it gained that the run would have read (_landed); noted, each note left since beside doc (_new_notes), which is no move; own, what
+    another session made of doc itself (_own_moved).
     With doc, the document the run writes, records at an altitude its kind does not consume are left out, as check does."""
     _need_ref(specs, ref)
     altitude = kinds()[kind_of(doc)].get("altitude") if doc and kind_of(doc) else None
-    out = {"moved": [], "gone": [], "landed": _landed(specs, ref, captured, doc)}
+    out = {"moved": [], "gone": [], "landed": _landed(specs, ref, captured, doc),
+           "noted": _new_notes(specs, ref, doc, {e["path"]: e["blob"] for e in captured}) if doc else [],
+           "own": _own_moved(specs, ref, captured, doc) if doc else None}
     for e in captured:
         cur, was = _blob_at(specs, ref, e["path"]), _at_ref(e)
         if cur == e["blob"]:
@@ -4324,7 +4395,7 @@ def test_an_item_that_changed_in_the_ids_it_names_alone():
 
 def test_links_above_an_epic_read_by_its_ids():
     """A stale link above the one Epic a check reaches -- the PRD-level specification behind the PRD -- is read
-    by the same ids; with no Epic on the walk nothing can be told, and Stop stays recommended."""
+    by the same ids; with no Epic on the walk nothing can be told, and no option is recommended."""
     def body(r):
         epic, _ = _epic_chain(r)
         _edit(r, r.prd, "within one minute", "within two minutes")
@@ -4334,8 +4405,72 @@ def test_links_above_an_epic_read_by_its_ids():
                json.dumps(res))
         _check("both links: proceed", res["recommend"] == "proceed", json.dumps(res))
         res = check(r.root, "main", [r.design])
-        _check("no Epic: stop", res["stale"][0]["touches"] is None and res["recommend"] == "stop", json.dumps(res))
+        _check("no Epic: neither", res["stale"][0]["touches"] is None and res["recommend"] == "neither" and res["highest"]["downstream"] == r.spec, json.dumps(res))
         _check("nothing stale: no recommendation", check(r.root, "main", [r.prd])["recommend"] is None)
+    _with_repo(body)
+
+
+def test_with_no_epic_on_the_walk_the_run_reads_what_moved():
+    """On a run on no one Epic no id says whether a move matters, so no option is recommended, and the run reads it: for a grounding file behind
+    its PRD as for the specification. Two cases keep Stop: a design behind the specification it stands beside, whole
+    and part of which it was built from, and a copy that cannot be compared, of which there is nothing to read."""
+    def body(r):
+        r.chain()
+        ground = f"{r.dir}/grounding/code-grounding.md"
+        os.makedirs(os.path.join(r.root, os.path.dirname(ground)))
+        r.write(ground, "---\nkind: grounding\n---\n\n- id: [CG#1]\n  claim: x\n")
+        stamp(r.root, "main", os.path.join(r.root, ground), capture(r.root, "main", [r.prd], []))
+        r.commit()
+        _edit(r, r.prd, "within one minute", "within two minutes")
+        res = check(r.root, "main", [r.prd, ground])
+        _check("the grounding behind the PRD", (res["recommend"], res["highest"]["downstream"], [(s["touches"], s["unsure"], s["unread"], s["changed"] != []) for s in res["stale"]])
+               == ("neither", ground, [(None, None, None, True)]), json.dumps(res))
+        res = check(r.root, "main", [r.prd, ground, r.design])
+        _check("with the specification behind it too", (res["recommend"], len(res["stale"])) == ("neither", 2), json.dumps(res))
+        _edit(r, r.spec, "shall record the payment.", "shall log the payment.")
+        res = check(r.root, "main", [r.prd, ground, r.design])
+        _check("the design behind its specification", (res["recommend"], res["highest"]["downstream"]) == ("stop", r.design), json.dumps(res))
+        epic = f"{r.dir}/EPIC-1-03-x/specification.md"  # an Epic's, whose record names no epic.md
+        os.makedirs(os.path.join(r.root, os.path.dirname(epic)))
+        r.write(epic, SPEC)
+        stamp(r.root, "main", os.path.join(r.root, epic), capture(r.root, "main", [r.prd], []))
+        r.commit()
+        _edit(r, r.prd, "within two minutes", "within three minutes")
+        res = check(r.root, "main", [epic])
+        _check("a document of an Epic's folder", (res["recommend"], res["stale"][0]["touches"]) == ("stop", None), json.dumps(res))
+        text = r.read(ground)
+        r.write(ground, re.sub(r"(blob: )[0-9a-f]{40}", r"\g<1>" + "0" * 40, text))
+        r.commit()
+        res = check(r.root, "main", [r.prd, ground])
+        _check("a copy that cannot be compared", (res["recommend"], res["stale"][0]["unavailable"]) == ("stop", True), json.dumps(res))
+    _with_repo(body)
+
+
+def test_with_several_epics_each_document_is_read_by_the_epic_of_its_folder():
+    """A run on a whole PRD walks each Epic's documents. A change that no Epic cites is no reason to stop at the specification beside an
+    epic.md that is clear of it, and one that an Epic does cite still is."""
+    def body(r):
+        first, ard = _epic_chain(r)
+        second = f"{r.dir}/EPIC-PRD-1-02-names/epic.md"
+        os.makedirs(os.path.join(r.root, os.path.dirname(second)))
+        r.write(second, EPIC.replace("PRD-1-01", "PRD-1-02").replace("- [US#1], [AC#1] (page side)\n- [U01/AC01] (API side), [U03]/[AC02]", "- [AC#2]").replace("[[PRD-1-02]]", "[[PRD-1-01]]"))
+        docs = [first, second]
+        for epic, cites in ((first, "AC#1"), (second, "AC#2")):
+            spec = f"{os.path.dirname(epic)}/specification.md"
+            r.write(spec, "---\nkind: specification\n---\n# S\n\n## User stories\n\n### [U01]: Pay\n\nIt meets [%s].\n" % cites)
+            docs.append(spec)
+        r.commit()
+        for doc in docs:
+            stamp(r.root, "main", os.path.join(r.root, doc), capture(r.root, "main", [r.prd], []))
+        r.commit()
+        _edit(r, r.prd, "within one minute", "within two minutes")  # neither cites it
+        res = check(r.root, "main", docs)
+        got = {s["downstream"]: (s["touches"], s["unsure"]) for s in res["stale"]}
+        _check("cited by neither", (res["recommend"], [got.get(d) for d in docs]) == ("proceed", [([], [])] * 4), json.dumps(res))
+        _edit(r, r.prd, "### [US#1]: Pay by card", "### [US#1]: Pay by any card")
+        res = check(r.root, "main", docs)
+        got = {s["downstream"]: s["touches"] for s in res["stale"]}
+        _check("cited by one", (res["recommend"], bool(got[docs[2]]), got[docs[3]]) == ("stop", True, []), json.dumps(res))
     _with_repo(body)
 
 
@@ -4363,7 +4498,7 @@ def test_the_epic_a_run_rewrites_is_the_epic_it_is_read_for():
         got = check(r.root, "main", [r.prd, r.spec], output=out)
         _check("and not sent back", [(s["downstream"], s["touches"], s["unsure"]) for s in got["stale"]] == [(r.spec, [], [])]
                and got["recommend"] == "proceed", json.dumps(got))
-        _check("no Epic, nothing told", check(r.root, "main", [r.prd, r.spec])["recommend"] == "stop")
+        _check("no Epic, nothing told", check(r.root, "main", [r.prd, r.spec])["recommend"] == "neither")
         _edit(r, r.prd, "### [US#1]: Pay by card", "### [US#1]: Pay by any card")  # now the Epic cites what the specification lags behind
         sent, got = check(r.root, "main", [epic]), check(r.root, "main", [r.prd, r.spec], output=out)
         _check("both send to the specification", [(c["recommend"], c["highest"]["downstream"]) for c in (sent, got)] == [("stop", r.spec)] * 2, json.dumps(got))
@@ -6027,6 +6162,73 @@ def test_epics_own_documents():
            and got["recommend"] == "neither", json.dumps(got))
 
 
+def test_the_document_the_run_writes_changed_meanwhile():
+    """moved says what another session made of the document the run writes: its items that differ, a first copy, one taken away. A copy
+    this checkout holds, on disk or in its history, is none; a clone without the commit the run began at cannot tell, and says so."""
+    def body(r):
+        r.chain()
+        doc = os.path.join(r.root, r.spec)
+        cap = capture(r.root, "main", [r.prd], [])
+        own = lambda c=cap, d=doc: moved(r.root, "main", c, d)["own"]
+        _check("nothing did", own() is None)
+        r.run("branch", "mine")
+        _edit(r, r.spec, "shall record the payment.", "shall log the payment.")  # another session's, on main
+        theirs = r.read(r.spec)
+        r.run("switch", "-q", "mine")
+        got = own()
+        _check("its items", (got["path"], got["changed"], got["added"], got["withdrawn"], got["was"] != got["current"]) == (r.spec, ["[U01]/[AC01]"], [], [], True), json.dumps(got))
+        r.write(r.spec, r.read(r.spec) + "\nA draft of this run.\n")
+        _check("whatever stands on disk", own() == got, json.dumps(own()))
+        r.write(r.spec, theirs)
+        _check("the same text is none", own() is None, json.dumps(own()))
+        r.run("checkout", "-q", "--", r.spec)
+        r.run("merge", "-q", "--no-edit", "main")
+        r.write(r.spec, r.read(r.spec) + "\nMore of this run.\n")
+        _check("one merged into this branch is none", own() is None, json.dumps(own()))
+        lost = [dict(e, ref_commit="d" * 40) for e in cap]
+        _check("a commit the clone lacks", own(lost) == {"path": r.spec, "untold": "the clone lacks the commit this run began at"}, json.dumps(own(lost)))
+        _check("no commit named", "names no commit" in own([{k: v for k, v in e.items() if k != "ref_commit"} for e in cap])["untold"])
+        r.run("checkout", "-q", "--", r.spec)
+        r.run("switch", "-q", "main")
+        first = f"{r.dir}/ard.md"
+        r.write(first, ARD)
+        r.commit()
+        r.run("switch", "-q", "mine")
+        got = own(d=os.path.join(r.root, first))
+        _check("a first copy", (got["was"], bool(got["current"]), got["changed"]) == (None, True, []), json.dumps(got))
+        r.run("switch", "-q", "main")
+        os.unlink(os.path.join(r.root, r.design))
+        r.commit()
+        r.run("switch", "-q", "mine")
+        got = own(d=os.path.join(r.root, r.design))
+        _check("one taken away", (bool(got["was"]), got["current"]) == (True, None), json.dumps(got))
+    _with_repo(body)
+
+
+def test_notes_left_meanwhile():
+    """moved names, beside its moves, each note another run left meanwhile in a document of doc's own folder, whole and once, and
+    none that stood there, that was ticked, or that stands in another folder's."""
+    def body(r):
+        r.chain()
+        r.write(r.spec, r.read(r.spec) + "\n## Refinement notes\n\n- One that stood there.\n")
+        other = f"{r.dir}/EPIC-1-09-x/epic.md"
+        os.makedirs(os.path.join(r.root, os.path.dirname(other)))
+        r.write(other, "---\nkind: epic\nkey: ACME-1-09\n---\n\n# X\n\n## Engineering review\n\n- [ ] One on another Epic.\n")
+        r.commit()
+        cap, doc = capture(r.root, "main", [other], [r.spec]), os.path.join(r.root, r.design)
+        _check("none left", moved(r.root, "main", cap, doc) == {"moved": [], "gone": [], "landed": [], "noted": [], "own": None}, str(moved(r.root, "main", cap, doc)))
+        r.write(r.spec, r.read(r.spec) + "- [[ACME-1-02]] asks for the expiry\n  in the answer.\n- [x] One that is settled.\n")
+        r.write(other, r.read(other) + "- [ ] A second.\n")
+        r.commit()
+        got = moved(r.root, "main", cap, doc)
+        _check("the one left meanwhile", got["moved"] == [] and [(n["path"], n["text"]) for n in got["noted"]] == [(r.spec, "[[ACME-1-02]] asks for the expiry in the answer.")]
+               and r.read(r.spec).split("\n")[got["noted"][0]["line"] - 1].startswith("- [[ACME-1-02]]"), json.dumps(got))
+        _check("without doc", moved(r.root, "main", cap)["noted"] == [])
+        lost = [dict(e, blob="0" * 40, at_ref=e["blob"]) for e in cap]
+        _check("a copy the clone lacks", moved(r.root, "main", lost, doc)["noted"] == [])
+    _with_repo(body)
+
+
 def test_moved_since_the_capture():
     """moved names each captured input the default branch has moved since the run read it, with its items, and nothing
     else: not a note, not a copy the run read that has since landed as read, not a file a working copy alone changed."""
@@ -6036,7 +6238,7 @@ def test_moved_since_the_capture():
         r.write(ard, ARD)
         r.commit()
         cap = capture(r.root, "main", [r.prd], [r.spec, ard])
-        _check("nothing moved", moved(r.root, "main", cap) == {"moved": [], "gone": [], "landed": []}, str(moved(r.root, "main", cap)))
+        _check("nothing moved", moved(r.root, "main", cap) == {"moved": [], "gone": [], "landed": [], "noted": [], "own": None}, str(moved(r.root, "main", cap)))
         _edit(r, r.spec, "- **Open questions**: 0", "- **Open questions**: 1")
         _edit(r, ard, "**Rule:** one gateway.", "**Rule:** two gateways.")
         got = moved(r.root, "main", cap)
@@ -6047,7 +6249,7 @@ def test_moved_since_the_capture():
         r.run("rm", "-q", ard)
         r.commit()
         got = moved(r.root, "main", cap)
-        _check("an input gone from the branch", got == {"moved": [], "gone": [ard], "landed": []}, json.dumps(got))
+        _check("an input gone from the branch", got == {"moved": [], "gone": [ard], "landed": [], "noted": [], "own": None}, json.dumps(got))
     _with_repo(body)
 
     def local(r):
@@ -6056,10 +6258,10 @@ def test_moved_since_the_capture():
         new = f"{r.dir}/epic.md"
         r.write(new, EPIC)                                                      # a file no commit holds
         cap = capture(r.root, "main", [], [r.prd, new])
-        _check("a working copy that differed when read", moved(r.root, "main", cap) == {"moved": [], "gone": [], "landed": []},
+        _check("a working copy that differed when read", moved(r.root, "main", cap) == {"moved": [], "gone": [], "landed": [], "noted": [], "own": None},
                str(moved(r.root, "main", cap)))
         r.commit()
-        _check("landed as read", moved(r.root, "main", cap) == {"moved": [], "gone": [], "landed": []}, str(moved(r.root, "main", cap)))
+        _check("landed as read", moved(r.root, "main", cap) == {"moved": [], "gone": [], "landed": [], "noted": [], "own": None}, str(moved(r.root, "main", cap)))
         _edit(r, r.prd, "within two minutes", "within three minutes")
         got = moved(r.root, "main", cap)
         _check("then moved on", [(m["path"], m["changed"]) for m in got["moved"]] == [(r.prd, ["[AC#4]"])], json.dumps(got))
@@ -6142,7 +6344,7 @@ def test_a_document_that_lands_while_the_run_works():
         _check("nothing landed", moved(r.root, "main", cap, own)["landed"] == [])
         land(r, "ard.md", "grounding/code-grounding.md", "threat-model.md", "notes.md", "EPIC-PRD-1-01-cards/ard.md", "EPIC-PRD-1-01-cards/ard-mail.md", "EPIC-PRD-1-01-cards/epic.md")
         got = moved(r.root, "main", cap, own)
-        _check("for the PRD's specification", got == {"moved": [], "gone": [], "landed": [f"{r.dir}/ard.md", f"{r.dir}/grounding/code-grounding.md"]}, json.dumps(got))
+        _check("for the PRD's specification", got == {"moved": [], "gone": [], "landed": [f"{r.dir}/ard.md", f"{r.dir}/grounding/code-grounding.md"], "noted": [], "own": None}, json.dumps(got))
         got = moved(r.root, "main", cap, os.path.join(r.root, epics, "specification.md"))["landed"]
         _check("for an Epic's, its own folder too", got == [f"{epics}/ard-mail.md", f"{epics}/ard.md", f"{epics}/epic.md", f"{r.dir}/ard.md", f"{r.dir}/grounding/code-grounding.md"], str(got))
         got = moved(r.root, "main", cap, os.path.join(r.root, epics, "ard.md"))["landed"]
@@ -7596,8 +7798,8 @@ def test_a_call_with_its_json_in_a_file_prints_one_line():
         for name, p in said.items():
             _check(f"{name}: one line", p.returncode == 0 and p.stdout.count("\n") == 1, p.stdout + p.stderr)
         got = {name: json.loads(p.stdout) for name, p in said.items()}
-        _check("counts", got["capture"] == {"out": a, "inputs": 2} and got["recapture"] == {"out": b, "inputs": 2} and got["moved"] == {"out": m, "moved": 1, "gone": 0, "landed": 0}
-               and (got["check"]["stale"], got["check"]["recommend"], got["check"]["highest"]) == (1, "stop", {"downstream": r.spec, "reviser": "/product-workflows:update-spec <KEY>"}), str(got))
+        _check("counts", got["capture"] == {"out": a, "inputs": 2} and got["recapture"] == {"out": b, "inputs": 2} and got["moved"] == {"out": m, "moved": 1, "gone": 0, "landed": 0, "noted": 0, "own": None}
+               and (got["check"]["stale"], got["check"]["recommend"], got["check"]["highest"]) == (1, "neither", {"downstream": r.spec, "reviser": "/product-workflows:update-spec <KEY>"}), str(got))
         whole = json.loads(_cli("check", *base, r.spec).stdout)
         _check("the file holds what is printed without one", whole == _load_json(c) and [s["changed"] for s in whole["stale"]] == [["[AC#4]"]], str(whole))
     _with_repo(body)

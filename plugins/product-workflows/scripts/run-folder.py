@@ -60,7 +60,9 @@ folder was removed by a Start over).
 
 A dispatch is saved before the agent runs (inputs/<id>.md) and names its result file, results/<id>.<nonce>.md,
 a nonce drawn anew by each dispatch and recorded with it, so that an agent of an earlier dispatch of the same
-id writes a file no record names; a re-dispatch removes the result files the earlier records named. A result
+id writes a file no record names; a re-dispatch removes the result files the earlier records named. In `blind` the
+name is the nonce alone, results/<nonce>.md: the agent is handed that path, and an id can say what it must not
+know, that it is a second opinion for one. A record of an earlier release, which names the id there, holds. A result
 is reused only once `done` has recorded it, from the file its record names, and its fingerprint still matches:
 SHA-256 over the input's bytes, each attached run-folder file's
 bytes (sorted by path), the agent definition file's SHA-256 and the model id. `done` records, in run.json
@@ -977,15 +979,15 @@ def take_result(a, rec, path):
 
 
 NONCE_HEX = 12
-RESULT_REL_RE = re.compile(r"^(main|blind)/results/(.+)\.[0-9a-f]{%d}\.md\Z" % NONCE_HEX)
+RESULT_REL_RE = re.compile(r"^(main|blind)/results/(?:(.+)\.)?[0-9a-f]{%d}\.md\Z" % NONCE_HEX)
 
 
 def recorded_result(folder, rec, did):
     """The result file a dispatch or result record names, as an absolute path, or None where the record names
-    none, or one not of this id's shape under its area (`<area>/results/<id>.<nonce>.md`)."""
+    none, or one not of this id's shape under its area (`<area>/results/<id>.<nonce>.md`, in `blind` without the id)."""
     rel = rec.get("result") if isinstance(rec, dict) else None
     m = RESULT_REL_RE.match(rel) if isinstance(rel, str) else None
-    if not m or m.group(1) != rec.get("area") or m.group(2) != did:
+    if not m or m.group(1) != rec.get("area") or m.group(2) != did and (m.group(2) or m.group(1) == "main"):
         return None
     return os.path.join(folder_path(folder), *rel.split("/"))
 
@@ -1016,7 +1018,7 @@ def cmd_dispatch(a):
         return 0
     # Each dispatch names a result file of its own, so an agent of an earlier dispatch of this id — a
     # superseded session's, still running — writes a file no record names, which is never read.
-    rel = "%s/results/%s.%s.md" % (a.area, a.id, uuid.uuid4().hex[:NONCE_HEX])
+    rel = "%s/results/%s%s.md" % (a.area, a.id + "." if a.area == "main" else "", uuid.uuid4().hex[:NONCE_HEX])
     result_path = os.path.join(folder, *rel.split("/"))
     for d in (os.path.dirname(input_path), os.path.dirname(result_path)):
         os.makedirs(d, mode=0o700, exist_ok=True)
@@ -2130,6 +2132,45 @@ def selftest():
             expect(o["input"] == os.path.join(f, "blind", "inputs", "d1.md") and os.path.isfile(o["input"]), o)
             expect(os.path.dirname(o["result"]) == os.path.join(f, "blind", "results"), o)
             expect(not os.path.exists(os.path.join(f, "main")), "something under main/")
+
+        @case("blind-result-names-no-pass")
+        def _():
+            home = newdir("home")
+            f, inp, af = nr(home), mkfile("hello"), definition('tools: ["Read"]\n')
+            did = "p7-first_second-derive-cg-api-1"
+
+            def write(path, text):
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(text)
+
+            _rc, o, _e = disp(home, f, did, inp, area="blind", afile=af)
+            expect(re.match(r"^[0-9a-f]{12}\.md\Z", os.path.basename(o["result"])), o["result"])
+            expect(o["prompt"] is None and not any(w in o["result"] for w in ("p7", "second", "derive", "cg-api")), o)
+            _rc, m, _e = disp(home, f, did + ".b", inp, afile=af)
+            expect(os.path.basename(m["result"]).startswith(did + ".b."), "a result in main keeps its id: " + m["result"])
+            # grounding-verifier ends the text it writes there with these 12 characters, in either area
+            ends = [x["result"][-15:-3] for x in (o, m)]
+            expect(len(set(ends)) == 2 and all(re.match(r"^[0-9a-f]{12}\Z", x) for x in ends), ends)
+            write(o["result"], "answer")
+            expect(cli(["done", f, did], home)[0] == 0, "a blind result is recorded")
+            _rc, o2, _e = disp(home, f, did, inp, area="blind", afile=af)
+            expect(o2["action"] == "reuse" and o2["result"] == o["result"], o2)
+            # A folder of an earlier release goes on: its records name the id, are reused, and are removed once replaced.
+            old = "blind/results/%s.%s.md" % (did, "0" * 12)
+            os.rename(o["result"], os.path.join(f, *old.split("/")))
+            run = run_json(f)
+            run["results"][did]["result"] = run["dispatches"][did]["result"] = old
+            write(os.path.join(f, "run.json"), json.dumps(run))
+            _rc, o3, _e = disp(home, f, did, inp, area="blind", afile=af)
+            expect(o3["action"] == "reuse" and o3["result"] == os.path.join(f, *old.split("/")), o3)
+            _rc, o4, _e = disp(home, f, did, mkfile("other"), area="blind", afile=af)
+            expect(o4["action"] == "dispatch" and "p7" not in os.path.basename(o4["result"]) and not os.path.exists(o3["result"]), o4)
+            # A record that names another id's old file, or a file of main without an id, names none.
+            for bad in (old.replace("first_second", "first"), "main/results/%s.md" % ("0" * 12)):
+                run = run_json(f)
+                run["dispatches"][did].update(result=bad, area=bad.split("/")[0])
+                write(os.path.join(f, "run.json"), json.dumps(run))
+                expect(cli(["done", f, did], home)[0] == 2, bad)
 
         @case("bad-id")
         def _():

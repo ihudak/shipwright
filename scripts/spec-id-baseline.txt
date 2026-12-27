@@ -103,6 +103,10 @@
 # requirement is, plugins/workflows-core/references/epic-coverage.md, names a story once (+1 [Uxx]).
 # Every concrete identifier is unmoved.
 #
+# 2026-12-26 (the check program): regenerated at -4 [ACxx], -3 [TCxx] and -2 [Uxx], from one file:
+# plugins/workflows-core/references/pre-lint.md, whose specification block no longer spells out the three series, the
+# markers and the test cases of a criterion, since scripts/doc-check.py reads them. Every concrete identifier is unmoved.
+#
 # Regenerate, preserving this header:
 #   ( grep '^#' scripts/spec-id-baseline.txt; \
 #     grep -rhoE '\[U0[0-9]+\]|\[AC0[0-9]+\]|\[TC0[0-9]+\]|\[Uxx\]|\[ACxx\]|\[TCxx\]' \
@@ -119,11 +123,11 @@
       2 [AC02]
       2 [AC03]
       2 [AC04]
-     39 [ACxx]
+     35 [ACxx]
       2 [TC01]
       1 [TC03]
       1 [TC07]
-     32 [TCxx]
+     29 [TCxx]
       6 [U01]
       3 [U02]
-     42 [Uxx]
+     40 [Uxx]

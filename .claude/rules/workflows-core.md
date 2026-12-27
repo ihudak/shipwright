@@ -9,7 +9,7 @@ paths:
 
 Loaded when a file under `plugins/workflows-core/`, or any plugin's command or agent file, is read: the consumer sets of the core authorities below and the core agents' caller lines change when a command or agent in another plugin does. Repo-wide rules are in `CLAUDE.md`; evidence is in `docs/maintainers/rationale.md`.
 
-Split out for the 20,000-character budget, each with its own `paths:`, which `CLAUDE.md`'s rules table maps: `finding-triage` (`workflows-core-triage.md`), `bounded-run` and the copied-scripts rule (`workflows-core-bounded-run.md`), `run-folder` (`workflows-core-run-folder.md`), `model-routing/classification` (`workflows-core-model-routing.md`), `implementation-format` (`workflows-core-implementation-format.md`), the git authorities (`workflows-core-git.md`, continued by `workflows-core-read-only.md` and `workflows-core-handoff.md`), the end-of-run tail split out of `workflows-core-git.md`, `workflows-core-tail.md`, and `/epic-report` and `/answer-recommended` with their map lines, `workflows-core-epic-report.md`. `instruction-file-maintenance` binds hand edits to `CLAUDE.md` and is stated there, in § Editing discipline.
+Split out for the 20,000-character budget, each with its own `paths:`, which `CLAUDE.md`'s rules table maps: `finding-triage` and the check program (`workflows-core-triage.md`), `bounded-run` and the copied-scripts rule (`workflows-core-bounded-run.md`), `run-folder` (`workflows-core-run-folder.md`), `model-routing/classification` (`workflows-core-model-routing.md`), `implementation-format` (`workflows-core-implementation-format.md`), the git authorities (`workflows-core-git.md`, continued by `workflows-core-read-only.md` and `workflows-core-handoff.md`), the end-of-run tail (`workflows-core-tail.md`), and `/epic-report` and `/answer-recommended` with their map lines, `workflows-core-epic-report.md`. `instruction-file-maintenance` binds hand edits to `CLAUDE.md` and is stated there, in § Editing discipline.
 
 ## Plugin facts
 
@@ -41,7 +41,7 @@ The host installs `workflows-core` alongside any of the four family plugins that
 
 **A reported code defect's fix is routed, never made in the session** — a `/dev-workflows:conformance` discrepancy or a `/security-workflows:scan` finding: who fixes it, when, and how the *Next step* names it are `workflows-core:next-phase-offer`'s *A reported code defect's fix is routed*.
 
-`plugins/workflows-core/references/sibling-epics.md` is the **single source of truth** for how `/dev-workflows:design` and `/product-workflows:specify`, on one Epic, read what the PRD's other Epics say, through the `sibling-epics` skill, `scripts/sibling-epics.py` and `sibling-reader`: advisory, no upstream, nothing written in a sibling's folder. The script finds and never judges; a change to its output changes the reference's §2 and its `--selftest` in the same commit.
+`plugins/workflows-core/references/sibling-epics.md` is the **single source of truth** for how `/design`, `/specify`, `/update-spec` and `/epics`, on one Epic, read what the PRD's other Epics say, through the `sibling-epics` skill, `scripts/sibling-epics.py` and `sibling-reader`: advisory, no upstream; a request is fetched, never written in a sibling's folder. The script finds and never judges; a change to its output changes the reference's §2 and its `--selftest` in the same commit.
 
 `references/epic-coverage.md` is that for `_coverage.md` and `scripts/epic-coverage.py`.
 
@@ -75,7 +75,7 @@ The `workflows-core` command's line of the family workflow map and the caller li
                       └── docs-grounder (workflows-core)        (used by /idea, /create-prd, /update-prd, /create-ard, /specify, /update-spec, /epics, /release-notes, /brd-intake, /prd-ground)
                       └── architecture-grounder (workflows-core) (used by /create-ard, /specify, /update-spec, /design)
                       └── overlap-reader (workflows-core)       (used by /design, /specify, /update-spec — the whole-artifact read before the play-back that precedes the first review, the read after a `BLOCK`'s fix cycle and the read after the last review; and /specify's Stage 4 Rule read, scope: rules, before that stage's gate)
-                      └── sibling-reader (workflows-core)       (used by /design, /specify, on one Epic: `workflows-core:sibling-epics`)
+                      └── sibling-reader (workflows-core)       (/design, /specify, /update-spec, /epics, on one Epic: `workflows-core:sibling-epics`)
                       └── threat-checker (workflows-core)       (used by /design, /create-ard, before a threat is taken with no question)
                       └── promotion-scout, adr-drafter (workflows-core) (used by /promote-decisions)
                       └── chapter-planner, chapter-reviewer (workflows-core) (used by /apply-decisions, /init-architecture)

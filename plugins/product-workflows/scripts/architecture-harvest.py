@@ -8,6 +8,7 @@ standard library only.
 
   architecture-harvest.py --specs <root> --ref <ref> [--layout vi|prd] [--dry-run]
   architecture-harvest.py --specs <root> --ref <ref> --pending-kb
+  architecture-harvest.py --specs <root> --ref <ref> [--layout vi|prd] --deviations <folder>
   architecture-harvest.py --lines
   architecture-harvest.py --selftest
 
@@ -20,6 +21,9 @@ The plan prints as JSON; without --dry-run it is also written into
 <root>/architecture/ in the working tree, and never outside it. Nothing is ever deleted.
 --pending-kb lists the kb/ branches not yet on <ref> — neither its ancestors nor carrying an
 architecture/ tree it has held, which is what a squash or rebase merge leaves.
+--deviations writes nothing, and lists for /create-ard what the documents on <ref> record as departing from a decision of the ARDs
+that stand right in <folder>, relative to <root>: {deviations: [{decision, status, superseded_by, file, line, text}]}, by the reading
+the harvest itself makes of them.
 --lines prints what it reads on standard input, another program's output, line by line as it may be shown: what
 cannot be read left out, at most 300 characters, and `| ` ahead of each, so that none passes for a line of the run's.
 
@@ -842,7 +846,7 @@ def render_record(r, preserved, group_key):
     out += ["Source: [%s, [AD#%d]](%s)" % (r["ard_title"], r["n"], link(r["source"])), "", "## Applied in", ""]
     out += ["- [%s](%s)" % (p, link(p)) for p in sorted(r["applied"])] or ["None."]
     out += ["", "## Deviated in", ""]
-    out += ["- [%s](%s) — %s" % (p, link(p), t) for p, t in r["deviated"]] or ["None."]
+    out += ["- [%s](%s) — %s" % (p, link(p), t) for p, _, t in r["deviated"]] or ["None."]
     return "\n".join(out) + "\n"
 
 
@@ -899,7 +903,8 @@ def _told(rid, src, parsed, problems):
     return bool(info["vague"] or n and int(n.group(1)) in info["unread"]) if info else any(p["file"] == src for p in problems)
 
 
-def harvest(root, ref, layout="vi", write=False):
+def harvest(root, ref, layout="vi", write=False, records=None):
+    """The plan. <records>, where given, is filled with what was read of each decision, by its id."""
     group_key, group_word = GROUP[layout]
     sha = resolve(root, ref)
     files = list_files(root, sha)
@@ -934,7 +939,7 @@ def harvest(root, ref, layout="vi", write=False):
             else:
                 e["areas"].append(a)
 
-    records = {}
+    records = {} if records is None else records
     for a in ards:
         info = parsed[a["path"]]
         ga = group_ard.get(a["group"])
@@ -987,7 +992,7 @@ def harvest(root, ref, layout="vi", write=False):
                         continue
                     if dev:
                         rest = re.sub(r"^[—–-]+\s*", "", dev.group(3))
-                        records[rid]["deviated"].append((p, FLAG_RE.sub("", rest)))
+                        records[rid]["deviated"].append((p, i, FLAG_RE.sub("", rest)))
                     else:
                         records[rid]["applied"].add(p)
 
@@ -1088,6 +1093,14 @@ def harvest(root, ref, layout="vi", write=False):
             with open(full, "w", encoding="utf-8", newline="\n") as fh:
                 fh.write(texts[path])
     return plan
+
+
+def deviations(root, ref, layout, folder):
+    records = {}
+    harvest(root, ref, layout, records=records)
+    folder = folder.strip("/")
+    return [{"decision": "[AD#%d]" % r["n"], "status": r["own"], "superseded_by": r["superseded_by"], "source": r["source"], "file": p, "line": i, "text": t}
+            for r in sorted(records.values(), key=lambda x: natural(x["id"])) if os.path.dirname(r["source"]) == folder for p, i, t in r["deviated"]]
 
 
 def unmerged(root, sha, *patterns):
@@ -1710,6 +1723,15 @@ def selftest():
         deviated = prec("ACME-90-01-AD1").split("## Deviated in", 1)[1]
         check(all(x in deviated for x in ("— the plain line — why one\n", "— an older open item — why two\n", "— one an update kept — why three\n")),
               "a deviation is read as a plain line, as an older open item and as one an update kept: %s" % deviated)
+        r = cli("--specs", tmp, "--ref", "HEAD", "--layout", "prd", "--deviations", cart)
+        left = json.loads(r.stdout.decode("utf-8") or "{}").get("deviations", [])
+        check([d["text"].split(" — ")[0] for d in left if d["file"].endswith("specification.md")]
+              == ["the plain line", "an older open item", "one an update kept", "one below them <!-- kept -->", "one below a fence nobody closed"]
+              and {(d["decision"], d["status"], d["source"]) for d in left} == {("[AD#1]", "accepted", cart + "ard.md")}
+              and all(d["text"] in text(tmp, d["file"]).split("\n")[d["line"] - 1] for d in left),
+              "--deviations lists what departs from the ARDs of one folder, with its place: %s" % left)
+        r = cli("--specs", tmp, "--ref", "HEAD", "--layout", "prd", "--deviations", "specifications/PRD-ACME-2-data-import")
+        check(r.returncode == 0 and json.loads(r.stdout.decode("utf-8")) == {"deviations": []}, "--deviations of an ARD nothing departs from: %s" % r.stdout)
         check("ended" not in deviated and shop + "design.md" not in prec("ACME-90-AD1"),
               "a ticked deviation that ended is neither Deviated in nor Applied in")
         check("quoted" not in deviated and "quoted" not in prec("ACME-90-AD1"),
@@ -2022,6 +2044,7 @@ def main():
     ap.add_argument("--layout", choices=sorted(GROUP), default="vi", help="vi (<KEY>_ARD.md) or prd (ard.md)")
     ap.add_argument("--dry-run", action="store_true", help="print the plan and write nothing")
     ap.add_argument("--pending-kb", action="store_true", help="print the kb/ branches not yet on --ref, and exit")
+    ap.add_argument("--deviations", metavar="FOLDER", help="print what departs from the ARDs in this folder, and write nothing")
     ap.add_argument("--lines", action="store_true", help="print another program's output, read on standard input, as it may be shown")
     ap.add_argument("--selftest", action="store_true", help="run the built-in fixtures and exit")
     a = ap.parse_args()
@@ -2041,6 +2064,9 @@ def main():
     try:
         if a.pending_kb:
             print(json.dumps(printed({"pending": pending_kb(a.specs, a.ref)}, {"pending": a_branch}), indent=2))
+            return 0
+        if a.deviations:
+            print(json.dumps(printed({"deviations": deviations(a.specs, a.ref, a.layout, a.deviations)}, dict(FILES, superseded_by=an_id)), indent=2))
             return 0
         plan = harvest(a.specs, a.ref, a.layout, write=not a.dry_run)
     except Exception as e:  # anything unexpected is "could not run", never a partial plan

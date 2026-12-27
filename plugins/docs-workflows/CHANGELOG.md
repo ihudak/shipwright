@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.74.1] — 2026-12-27
+
+**One sentence on a page.** `/release-notes`' page says that its handoff does not ask what you have said already in the run. `tree-snapshot.py`, of which this plugin carries a copy, notes the commit too where another plugin asks for that. Nothing else changes, and nothing has to be updated with it.
+
 ## [1.74.0] — 2026-12-27
 
 **One more question before a commit, and a set of rare faults mended, most of them on a Mac or with ignored files in the way.** `docs-workflows` can be updated alone; restart Claude Code after it. The scripts were run, no session was.

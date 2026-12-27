@@ -4,7 +4,7 @@ Approved by the maintainer on 2026-12-23. Closes SIBLING-EPICS of `docs/superpow
 
 ## Why
 
-Epics under one PRD are specified and designed in separate runs, and no run reads another Epic's documents. Reported: two sibling designs each added a default server on one port to the same nginx file, which nginx refuses to start with, and both passed review; a sibling's merged design gave a start-up check to an Epic whose specification put it out of scope with no owner; a contract line said a sibling builds a stub its merged design does not hold; and the threat review proposed returning to the architect 22 threats a sibling's design had already placed.
+Epics under one PRD are specified and designed in separate runs, and no run reads another Epic's documents. Reported: two sibling designs each claimed one port in the same file, which cannot be started so, and both passed review; a sibling's merged design gave a check to an Epic whose specification put it out of scope with no owner; a contract line said a sibling builds a part its merged design does not hold; and the threat review proposed returning to the architect threats a sibling's design had already placed.
 
 ## What it does
 
@@ -16,7 +16,7 @@ On an Epic-level run of `/dev-workflows:design` or `/product-workflows:specify` 
 
 ## Measured first
 
-On 22 real designs and 61 Epics of one PRD (2026-12-23, read only): a design shares at most 19 files with all its siblings together, and 5 of 22 share none; a sibling line names an Epic 34 times at the median and 135 at most, 34,000 characters at most. The nginx file of the reported clash is named in both designs. So passages are few enough to read whole, and exact paths are enough to find them; no similarity search is needed.
+On a PRD with some dozens of Epics, about a third of them designed (2026-12-23, read only): a design shares some twenty files at most with all its siblings together, and several share none; the siblings' lines name an Epic some dozens of times as a rule, and are never more text than an agent reads at once. The file of the reported clash is named in both designs. So passages are few enough to read whole, and exact paths are enough to find them; no similarity search is needed.
 
 ## Parts
 

@@ -1773,7 +1773,7 @@ and Phase 11's maintenance dispatch runs unsaved, its step guarded whole on a ru
 - **What a reply carries besides its result**: after the reply, write each
   `Untrusted-content notice:` line a `code-grounder`, `design-grounder` or `grounding-verifier` reply
   puts after its receipt to `<folder>/scratch/notices/<name>.txt`, before `done`, `<name>` being the name of the
-  file `dispatch` returned as `result` without its `.md` — `<id>.<nonce>`, which no other dispatch
+  file `dispatch` returned as `result` without its `.md` — `<id>.<nonce>`, or a derive dispatch's nonce alone, which no other dispatch
   takes — through a here-document of `workflows-core:run-folder` §1's
   (`cat >| '<folder>/scratch/notices/<name>.txt' <<'<delimiter>'`, `mkdir -p` of its directory
   first). A reused result's notices are read from the file
@@ -1798,6 +1798,25 @@ and Phase 11's maintenance dispatch runs unsaved, its step guarded whole on a ru
 Where the run folder is unavailable, each dispatch is made as before and nothing is saved, save
 that the claim-list files and `cg_findings` parts a dispatch uses are the `mktemp` files *Bounded
 parts* (below) makes in their place.
+
+**Every answer is held against what was asked, before anything is decided on it.** Once an answer of a
+`code-grounder`, `design-grounder` or `grounding-verifier` stands at its `result`, run
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/findings.py" check --run '<folder>' <the dispatch's id>`, or,
+without a run folder, `… check --asked '<its input>' --answer '<its answer>'`. A line `<id>: <test>: <what>` names
+what does not fit, and a line for each entry gives the fields the rules turn on, so that you open an entry's
+text only where a rule needs it:
+- `missing`, `twice` and `not-asked` of a grounder → *A chunk's return numbers no further than its claims*,
+  below; of the verifier, with `blank`, `echo` and `position` → *Retry once* (Phase 7);
+- `unread` and `word` → read that entry in the saved answer, and go on from your own reading. An id no entry was
+  read for stands there in another form, or the answer skipped it, and it is `missing`;
+- `blank` of a grounder → its finding lacks a field the record has to carry: read the entry, and report it;
+- a line that ends `not-blind` → *A derive entry whose `notes` open `Not blind:`* (Phase 7).
+
+**Before a Phase 7 dispatch goes out**, once its input is saved, `… check --run '<folder>' --before <its id>`:
+`unblind`, a field a blind input may not hold → correct the input and make its `dispatch` call again, before the
+agent is called; `round`, a unit in the id that the finding's earlier answers do not bear out → correct the id,
+or leave the finding out, once you have read the earlier answers it names as not read. A find you set aside is named in the Final report, with why. Where the script exits
+other than 0, print its line, make these comparisons by hand, and say so in the Final report.
 
 **Bounded parts.** Each step this paragraph lists builds what it writes, and the input it hands on,
 in parts held to a bound, and reads what it ranges over one part at a time: **64 KiB** (65,536 bytes) is the target for each part, and **128 KiB**
@@ -1825,9 +1844,8 @@ saved result, a part or a state file whose file it can no longer read, as the se
 it. A shell tool that reads a
 saved result or a part only locates, slices or copies it — `grep -n` for a `finding_id:` or an id
 line, `sed -n` for a range of lines — and never interprets a field's value: no `jq`, `awk` or
-inline Python testing a verdict, an outcome or a claim id. The one other use is Phase 0 step 10's test
-that each part of Phase 8's record is one JSON object, a parse that tests no field's value and
-decides nothing a field says. Every decision is the orchestrator's own reading. The steps:
+inline Python testing a verdict, an outcome or a claim id. `scripts/findings.py` does more, and so does
+Phase 0 step 10's test that each part of Phase 8's record is one JSON object; neither decides anything. Every decision is the orchestrator's own reading. The steps:
 
 - **The claim list, as claim-list files.** As this phase begins, before any dispatch below, write
   the claim list in parts — the claim-list files — read from its source as Phase 0 step 8 reads it
@@ -1897,9 +1915,9 @@ decides nothing a field says. Every decision is the orchestrator's own reading. 
   stable number, without its `CG#`, that the chunk's `CG#1` takes, whether or not its return holds
   one: so a chunk dispatched again, or one whose findings' stable numbers have moved since an earlier
   invocation wrote its part — `H`, `P` or the claims of the chunks before it having changed — has a
-  new part, and no input names the old one. Write each as a claim-list file is written,
-  `put <folder> 'scratch/cg/<its name>' --from -`, save one already at its path, which is read as it
-  stands and never written again. **Under `--no-code`**, which has no return to cut them from, cut
+  new part, and no input names the old one. Write each by copying, which renames every id at once and types nothing, save one already at its path, which is read as it
+  stands and never written again: `t=$(command mktemp -t prd-ground-cg-XXXXXX) && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/findings.py" entry --answer '<the chunk's result>' --fields claim,verdict,evidence,commit --rename 'CG#1=CG#<its stable number>,…' [<id>…] >| "$t" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run-folder.py" put '<folder>' 'scratch/cg/<its name>' --from "$t"; s=$?; command rm -f -- "$t"; ( exit "$s" )`,
+  never through a pipe. On an exit other than 0, type the part from the result, with a here-document, as a claim-list file is written. Where `entry` names an id it was given no new one for, or says that two may be swapped, put the part again, the reference reworded or the table corrected, before any dispatch names it. **Under `--no-code`**, which has no return to cut them from, cut
   the parts from the set read from file (this phase's opening paragraph), as the design pass begins
   too: each holds at most **30** of its findings, in the order `code-grounding.md` holds them — the
   first part its first 30, the next the next 30, and so on, the last the rest — in the same shape, each `id` and
@@ -2010,8 +2028,8 @@ decides nothing a field says. Every decision is the orchestrator's own reading. 
 - **Phase 7's set and batches.** Phase 7 builds its set and cuts its batches one group at a time — a
   repository's `[CG#n]` or a frame set's `[DG#n]` (Phase 7, *Batches*) — from files alone: a
   repository's baseline as Phase 3 fixes it, its chunks' results through fact `counts`, and the
-  blocks on file pinned to it, located with `grep -n` on their `commit:` lines and read with
-  `sed -n`; a frame set's passes' results; for either, the successors fact `successors` names, with
+  blocks on file pinned to it, which `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/findings.py" list --dir '<BRD-dir>' --run '<folder>' --commit <the pin>`
+  names, those it could not compare too, and `… show` prints; a frame set's passes' results; for either, the successors fact `successors` names, with
   Phase 6's findings parts; and the claim-list files, which give the order. A group is listed by each finding's id, stable
   number and requirement id alone — at most its own findings, never every group's at once — and the
   same files cut the same batches in every session.
@@ -2020,7 +2038,7 @@ decides nothing a field says. Every decision is the orchestrator's own reading. 
   back from then on, never decided again — save a settlement whose first blind verdict has been
   derived again since (below): one **state file** for each derive and each compare
   dispatch it acts on, `scratch/p7/<its id>.yaml`. It holds `result:`, the name of the file that
-  dispatch returned as `result`, without its `.md` — `<id>.<nonce>`, which a dispatch made again
+  dispatch returned as `result`, without its `.md` — `<id>.<nonce>`, or a derive dispatch's nonce alone, which a dispatch made again
   changes — or `none` where no `dispatch` call named one, and so is an entry's `derive` or `first`
   where none named the derive result it names; then `findings:`, an entry for each
   finding this phase decided on that return, in the dispatch's order: on a derive return, each one
@@ -2086,7 +2104,8 @@ decides nothing a field says. Every decision is the orchestrator's own reading. 
     its blocks.
   - `scratch/p8/code-edit-<n>.md` and `scratch/p8/design-edit-<n>.md` — each block on file Phase 8
     changes, in id order, at most 30 a part: its `id:` line as the block on file holds it, then the
-    lines Phase 8 writes into it — each field it sets or replaces, in the order
+    lines Phase 8 writes into it — each field it sets or replaces, whole, `notes` with every line they hold on
+    file unless an `outcome` is staged with them, in the order
     `workflows-core:grounding-format` §2.1 gives a block's keys, and each evidence entry an `extend`
     adds or widens — and nothing the block keeps as it stands.
   - `scratch/p8/baselines-1.md` — Phase 3's held `grounding/baselines.md` entries, one for each
@@ -2124,30 +2143,15 @@ decides nothing a field says. Every decision is the orchestrator's own reading. 
   quoted here-document, its path, kind and place held for the session; the `mktemp` parts are
   removed at the run's end (Phase 11, step 5).
 - **Phase 8's writes, one part or one block at a time.** Phase 8 writes its staged parts into the
-  grounding files: an append copies a part and types none of its bytes again, and an Edit types only
-  the lines it changes and the few beside them that make them unique. **A file is appended to one part at a
-  time**, in the parts' order, one call for each: `[ ! -L '<the file>' ] && command touch -- '<the file>' && command cat -- '<the part>' >> '<the file>'`, the `touch` since zsh under `noclobber` appends to no file that is not there yet. **A
-  block on file is edited where it stands, one Edit for each run of contiguous lines it changes**
-  — a supersession's `verdict` and the `prior_verdict` written after it one run, its note another; an
-  `extend`'s `outcome` and `notes` one run, and each run of the evidence entries it adds or widens
-  another — after the
-  block's lines have been read with the Read tool: located with `grep -n` on its `id:` line, consecutive
-  blocks of one staged edit part, at most 30, read in one slice, and read again only where something
-  other than an Edit, an append among them, has changed the file since. A block whose staged lines
-  are what it holds already is left as it stands. An Edit's old text is its run — or, for lines only
-  inserted, the line they go after — and lines of the block beside it, taken toward the end of the
-  block its run is nearer until the text occurs once in the file, and at most through that end's
-  boundary line: at its head the block's own `id:` line, which no other block carries, and
-  at its tail the line that opens what follows the block — the next block's `- id:` line, which no
-  other block carries, a `##` heading, or any other line. **Where the run stands within two lines of
-  that boundary line** — a supersession's `verdict`, below the `id:` line and the `claim`; a tail's
-  `outcome` and `notes`, above the empty line and the next block's `- id:` line — the old text runs
-  through the boundary line at once. Otherwise it starts at the run alone and takes one line more
-  toward that boundary each time Edit refuses it as found more than once. Where the block ends the
-  file, or the text through its tail's boundary line still occurs more than once, it runs toward its
-  own `id:` line instead. Its new text is the same
-  lines with the run as the staged edit makes it — for an insertion, the line it goes after, then the
-  lines inserted. **A section is written from its staged parts**: appended, as blocks are, where the file
+  grounding files, and types none of their bytes again. **A file is appended to one part at a
+  time**, in the parts' order, one call for each: `[ ! -L '<the file>' ] && command touch -- '<the file>' && command cat -- '<the part>' >> '<the file>'`, the `touch` since zsh under `noclobber` appends to no file that is not there yet. **The blocks
+  on file are edited from their staged edit parts**, one call for each part:
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/findings.py" set --file '<the grounding file>' --from '<the part>'`. It writes all
+  of the part or none of it, and changes nothing beside it. Exit 3 says what
+  it refused, and why: correct the part, and call it again; where the file changed meanwhile, see what changed it, and
+  call it again as it was; where the file is a link or read-only, its edits are not written, and the Final report says so. On any other exit but 0, make the part's edits with
+  Edit, one for each run of contiguous lines, the block's own `id:` line or the next one's in the old text wherever
+  the run alone stands more than once. **A section is written from its staged parts**: appended, as blocks are, where the file
   holds none; and, where it replaces one on file, by copying the file's lines outside every section
   of that name, with `sed -n`, and the staged parts in the first one's place, into a `mktemp` file,
   then that file over the grounding file, an exit other than 0 being a section not written,
@@ -2358,10 +2362,8 @@ finding, never one on file, whatever number an on-file finding carries: `code-gr
 other finding, and its output contract says so. **Which finding a reference means is settled by
 the return it stands in, never by its number** — on a re-run the dispatch's numbers and the ones on
 file overlap. A reference is a finding prefix, `CG` or `DG`, then `#` and a number, standing as a
-token of its own, bracketed or bare. Rewrite every one in a **single simultaneous pass**, each read against the ids the dispatch
-returned and never against an id this pass has already written, so that `CG#1 → CG#2` and
-`CG#2 → CG#3` cannot chain `CG#1` into `CG#3`; write each bracketed, `[CG#n]`, whatever form the
-agent gave it; and leave `claim` alone, which quotes the requirement as Phase 0 handed it. A
+token of its own, bracketed or bare. `entry --rename` (*Bounded parts*, above) rewrites every one at once, in brackets, and leaves `claim` alone, which quotes
+the requirement; by hand, do the same in a **single simultaneous pass**, never over an id this pass has written. A
 reference the dispatch's table does not hold — an id that dispatch did not return, or one *A
 chunk's return numbers no further than its claims* left out of the numbering — is never matched
 against the findings on file, nor is one to a number that paragraph found carried twice, which
@@ -2839,7 +2841,7 @@ Phase 5, *Phase 7's set and batches*).
   >   [… every finding of this batch, in the order *Batches* (above) gives them within their group]
   > Write no file but the one at result_path, where you are given one, and its temporary file — none in the session's scratchpad, /tmp or any other directory, not even one you remove before replying."
 
-**The derive dispatch carries the question and never the answer.** It names no finding's `verdict`, `evidence`, `control` or `cites`, and no path under `$SPECS_PATH` other than `frame_set_dir`. Nothing in an agent's context can be un-read, so the agent refuses a derive dispatch carrying any of those fields, or naming a claim-list file that holds more than claims (`INPUT_UNBLIND`, below), so a slip here stops the run instead of passing as a verification.
+**The derive dispatch carries the question and never the answer.** It says nothing of the pass it belongs to, a retry's or a second opinion's least of all, in its prompt as in its `result_path`, whose name in the `blind` area holds no id: an agent that knows it is the second goes looking for what the first got wrong. It names no finding's `verdict`, `evidence`, `control` or `cites`, and no path under `$SPECS_PATH` other than `frame_set_dir`. Nothing in an agent's context can be un-read, so the agent refuses a derive dispatch carrying any of those fields, or naming a claim-list file that holds more than claims (`INPUT_UNBLIND`, below), so a slip here stops the run instead of passing as a verification.
 
 → Agent (subagent_type: "product-workflows:grounding-verifier", model: `<review_model — as the derive dispatch>`):
   > "mode: compare
@@ -2877,7 +2879,7 @@ would write — a retired finding brought back to life beside its successor, its
 on a block whose verdict is no longer `SUPERSEDED`, where §2.1 forbids it. The class-4 sweep below
 excludes, for the same reason, any finding this phase has itself marked `SUPERSEDED`.
 
-**Match every returned entry to its finding by `finding_id`, read back through the stable numbers (Phase 5), never by position.** An agent may return a batch's entries in another order, or leave one out; a finding with no entry in a return is incomplete (*Retry once*, below).
+**Match every returned entry to its finding by `finding_id`, read back through the stable numbers (Phase 5), never by position.** A finding with no entry in a return is incomplete (*Retry once*, below).
 
 **`own_verdict`, `own_evidence` and `own_control` are read from the derive return, never from the compare return.** Relay each finding's derive entry into its compare dispatch's `derived` verbatim. Compare passes the three through unchanged by its contract, copying them from `derived` and checking the copy against it before it returns, and its echo **differs** from the derive return only where a structured value does: `own_verdict`; the `path` and `lines` of each `own_evidence` entry, entry for entry; or `own_control`'s result, the trailing `<path:line>` or `— no match` of `workflows-core:grounding-format` §2.2's shape. Never the free-text `note` of an evidence entry, `own_control`'s method text or `notes`, and never key order or formatting: **a reworded note is not a difference**, since a relay can paraphrase one without touching anything the record is built from. Where the echo differs, compare revised a blind result it must not touch, and that finding's compare entry is incomplete (*Retry once*, below).
 
@@ -2968,6 +2970,11 @@ finding exactly as hard as any other without being told which it is.
 - **`REPO_MISSING` / `FRAME_SET_MISSING` / `NO_INDEX` / `STALE_INDEX`** — the source this batch rests on is gone or unusable (a repository unmounted mid-run, a frame set removed or exported without an index since it was ground). Stop, naming the batch's findings and the path the agent reported — and the command that resolves it: on `NO_INDEX` that is `/workflows-core:frames <this run's KEY>`, then re-run this command. **On `STALE_INDEX` it is not** — the index is there and its descriptions are intact; the frames are gone. Re-running `/frames` on an empty directory writes nothing (`workflows-core:grounding-format` §6.2 step 6 forbids it), so naming it would send the operator to a no-op. Name the missing frames instead: restore them to the directory, then re-run this command — and `/frames` only if the set changed while they were away.
 - **No status at all — the dispatch failed outright** (Phase 5, *A dispatch that fails outright*): its Agent call ended in an error, it left nothing this run can read, or what it returned carries no batch `status` its contract names. That is no incomplete return: no finding of the batch has an entry, and the batch has no answer this phase could act on, as under any batch status but `OK`, so it is met as those are, by a stop, never by *Retry once* — as `code-grounder` and `design-grounder` dispatches that fail outright are. Stop as Phase 5's rule says, with `PRD_GROUND_DISPATCH_FAILED`. Nothing is recorded for it, and it writes no state file, so the session that resumes the run dispatches it again under the same id. **So the waits *Retry once* and *The second opinion* (below) state stay defined**: a dispatch counts as returned once its call has ended, a failed one too, and no retry or second-opinion dispatch is built after a dispatch it waits on has failed, since the run stops at that dispatch's Agent message; each wait closes, in the session that resumes the run, on the return of the dispatch made again.
 
+**A derive entry whose `notes` open `Not blind:`** saw words of this conversation that speak of its finding, which
+Claude Code can copy into an agent's context. It is acted on like any other and the words decide nothing. They are
+never written into the record: where the comparison's `notes` repeat them, take them out there. The Final report
+names the finding, with those words, one an earlier session of this run saved included.
+
 **Finding statuses.** `INPUT_MISSING` stops the run (below). Test any other compare entry, a retry's
 included, in this order, each test as the rule it names states it, and take the first that sends the
 finding to a retry, to a second opinion or to its outcome:
@@ -3005,7 +3012,14 @@ does the incomplete-return stop below (*Act on `outcome`*, own-run), so a findin
 is never written into the package; whatever was on file from a previous
 run stands untouched until a clean run replaces it. This is the invariant `/brd-split`'s Phase 0
 gate depends on — it counts findings carrying no outcome and refuses to split while any exists, so
-a run that wrote one would deadlock the route rather than merely leave a gap.
+a run that wrote one would deadlock the route rather than merely leave a gap. **Once this phase is through**,
+the sweep below included, and never where `effect <folder> p8-write state` reads `started` or `done`, run
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/findings.py" check --run '<folder>' --settled` over its state files. `no-outcome`: that
+finding goes back to the rule that left it so. `settling`: settle it again by *Settling* (below), and correct its
+state file. `pair`: the two words are one verdict only where both answers say that the commit lacks the thing
+(*Reconcile*, below); see that the result follows. Those it lists as settled with no first answer named
+are *Retry once*'s, and no find, save one whose `why` says that its retry served as its second opinion: put its
+`first` in, and run the check again.
 
 **Reconcile `outcome` against `own_verdict` before acting on either.** The agent returns its
 re-derived verdict on **every** outcome, and the two verdicts decide the outcome
@@ -3299,6 +3313,20 @@ first write, read `effect <folder> p8-write state`:
 
 The run never reaches this phase with the effect `done` (Phase 0 step 10, *A run Phase 8 began*).
 
+**What another session changed in these files comes first**: a mark that one put on a finding while this run
+worked would be lost or collide under this phase's edits. So on `none`, and on a run with no run folder, before anything here is staged or copied,
+on a specs tree that is a git repository with a `<default-ref>`, fetch the default branch as
+`workflows-core:document-lineage` §8 step 1 does, and ask what it holds of them that this checkout lacks, `<P>`
+the BRD-dir relative to `$SPECS_PATH`:
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --no-renames --name-only --relative 'HEAD...<default-ref>' -- ':(literal)./<P>/grounding' ':(literal)./<P>/coverage-ledger.md' 2>/dev/null`.
+Where it prints a path, stop, writing nothing and keeping the run folder:
+`PRD_GROUND_FILES_MOVED: <the paths> changed on <default> while this run worked, and no finding was written over them. Bring <default> into this checkout with the command beneath, then re-run '/product-workflows:prd-ground <KEY>' with the flags this run was given: it takes up what this run saved.`,
+and beneath it, `<SPECS_PATH>` resolved, `git -C "<SPECS_PATH>" pull --ff-only origin <default>` where HEAD is on
+`<default>`, else `git -C "<SPECS_PATH>" merge <default-ref>`. Where the run folder is unavailable a stop would
+lose the grounding, so the run goes on, and the Final report and the pull request name the paths and that the
+request can conflict with them. Where nothing is printed and the fetch failed, or was not made since the run is offline, and
+where a command exits other than 0, nobody has looked: the Final report says `Grounding files on <default>: not looked at again`.
+
 **None of these files is written through a symbolic link.** Before `start`, or, with no run folder,
 before the phase's first write, and again before Phase 0 step 10's *Restore the files …* puts one back, for each file listed under `none`, whether it exists or not:
 `python3 -I -X utf8 -c 'import os, sys; o = os.path; t = o.realpath(sys.argv[1]); c = [""] + [x for x in o.join(os.getcwd(), sys.argv[2]).split("/") if x not in ("", ".")]; k = next((i for i in range(1, len(c)) for p in ["/".join(c[:i]) or "/"] if o.realpath(p) == t or o.exists(p) and o.exists(t) and o.samefile(p, t)), len(c)); l = [x for x in ("/".join(c[k:i + 1]) for i in range(k, len(c))) if o.islink(o.join(t, x)) or o.islink(o.normpath(o.join(t, x)))] + [".."] * (o.relpath(o.join(t, *c[k:]), t).split("/")[0] in (".", "..")); sys.exit("stopped at %r" % l[0] if l else 0)' "$SPECS_PATH" '<the file, absolute>'` (`workflows-core:read-only-repos` §10's path test, which needs no load). Where one exits other than 0, stop, having written nothing:
@@ -3320,14 +3348,24 @@ staged parts*), whether or not the run folder is open. Compose everything this p
 grounding file but the lineage stamp (below) — every block it appends, every change the rules below
 make to a block on file, Phase 3's held `grounding/baselines.md` entries and each section below — one
 staged part at a time, each from its sources, read one part at a time as *Bounded parts* reads them:
-a finding's saved result, or its block on file, located with `grep -n` on its `id:` line and read with `sed -n`; its horizon from
+a finding's saved result, or its block on file, which `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/findings.py" show --dir '<BRD-dir>' --run '<folder>' <id>` prints; its horizon from
 Phase 6's findings parts; its outcome, and whatever else Phase 7 decided for it, from the state files
 and the results they name; its id from the counts and fact `successors`. A file's first part opens
 with what this phase writes there before its blocks — on a file this run creates, its opening lines
 (point 1, below), and on `design-grounding.md` this run's heading and, where Phase 5 produced no
 `[DG#n]`, the note saying so (below). Points 2 to 5 then read what this phase is about to write from
 the staged parts, one part at a time, and points 3 to 5 make each change they make there, so that once point 5 has
-acted on every result the parts hold exactly what the files take, and the writes below copy them.
+acted on every result the parts hold exactly what the files take, and the writes below copy them. **Nothing an
+answer holds is typed into a part**: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/findings.py" entry --answer '<its result>' --rename '<stable number>=<id>,…' [<id>…]`
+copies as the `cg_findings` parts are copied (Phase 5, *Bounded parts*). It prints a grounder's findings as the file spells them, each under an empty line, and a verifier's `own_` fields as
+the record's own, `--fields verdict,evidence,control` those alone, `--drop <n>,… <id>` one finding less its flagged places. What
+Phase 7 decided goes into a staged block as a staged edit does into a file, with `… set --file '<the part>' --from '<the edit>'`,
+`--whole-evidence` behind it where a `contradict` replaces the evidence, and a field the finding no longer owes, its `control:` say, staged with nothing behind it.
+`entry` names on standard error each id it was given no new one for, each key it left out and each number it read no
+entry for: put in from the answer what belongs in the part. Where it says that two new ids may be swapped, hold the
+table against the counts first. Before the first write, `… check --blocks '<part>'…`
+over the parts that hold the blocks this phase appends names a field missing, twice or out of place, an id given
+twice, and a number no block was read for.
 Each entry this phase gives the Final report goes to Phase 8's lists as it is found — each rewrite
 and each hit left standing (point 3), each reference found unresolved (point 4), each result of the
 evidence check the report names (point 5), and each finding, entry and image the steps below
@@ -3457,9 +3495,7 @@ but the same agents write both:
 **First make the folder the writes go into**: `mkdir -p '<BRD-dir>/grounding'`.
 
 **Every write below copies the staged parts** (*Stage what this phase writes*, above), as *Bounded
-parts* (Phase 5, *Phase 8's writes, one part or one block at a time*) says: each grounding file is
-appended from its parts, in their order, one call for each part; each block on file is edited where
-it stands, one Edit for each run of contiguous lines it changes; and each section is written from its parts. What a block, an
+parts* (Phase 5, *Phase 8's writes, one part or one block at a time*) says. What a block, an
 entry or a section holds, as the paragraphs below give it, is what its staged part was composed to
 hold and points 3 to 5 left it holding.
 
@@ -3594,10 +3630,7 @@ report, beside the Phase 7 sweep's own states and never folded into them.
 appended for it** — among them every supersession: Phase 6's for a moved horizon, Phase 7's on a
 `contradict`, a `--rebaseline` pass's, a reworded claim's, an earlier baseline's, the cascade's above, and a re-ground
 frame set's (below). A successor is a new block with a new id, appended; it is never written over
-the block it succeeds. Each such edit is made with one Edit for each run of contiguous lines it
-changes in its one block — a supersession's `verdict` and `prior_verdict` one, its note another —
-located with `grep -n` on its `id:` line and read before it, each Edit's old text its run and the few lines beside it that
-make it unique (*Bounded parts*, Phase 5, *Phase 8's writes, one part or one block at a time*).
+the block it succeeds.
 The Phase 7 sweep edits none of them: every finding it re-derives is one this run holds, written
 like any other of this run's. **This applies on a `--no-design` run too**, which writes no
 `[DG#n]` of Phase 5's: on such a run an on-file design finding changes by Phase 6's horizon
@@ -4449,12 +4482,13 @@ is the output a reader always sees:
 
 ```
 Verification: <K> repositories × <N> claims · batches: <repo> <n>[, <repo> <n> …] | none; frame sets: <set> <n>[, <set> <n> …] | none · dispatches: <d> derive, <c> compare, of which <r> retries and <s> second opinions · on-file claim findings re-verified: <m> (Phase 1's M: <M>)
+Checks: <each test> <n, 0 too>[, …] (this session's calls, summed) | not run — <the line the script printed>; set aside: <id>, <why>[; <id>, <why> …] | none
 ```
 
 — then every retry by finding id, the unit it was made in (the first pass, the class-4 sweep's, or
 a second opinion's), the step or steps retried (derive then compare, or compare alone) and, where it served as the finding's second opinion, that it did, with
 both blind verdicts where the retry's fresh derive differs from a usable one it replaced, and, where the replaced result's compare entry disputed it, that it did and every entry that compare entry flagged, by path and lines (Phase 7,
-*Retry once*), or "no retries"; every disputed
+*Retry once*), or "no retries"; every finding whose derive entry opens its notes with `Not blind:`, by id, with those words and, on a `[CG#n]`, that a later run checks it again while its repository has not moved, or nothing where there is none; every disputed
 `contradict` *Settling* settled, by finding id, with both blind verdicts, every entry its first compare entry flagged, by path and lines, and how its second opinion — its retry, where that served as one — settled it — upheld (as **upheld, still disputed by the comparison** where the second opinion's own compare entry disputed its blind result too, Phase 7, *Settling*),
 or `unprovable` as **verification inconclusive — two blind re-derivations disagreed**, and, on one
 so settled whose second blind verdict equals the finding's own verdict, that it does, and that the
