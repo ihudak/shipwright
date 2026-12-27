@@ -384,7 +384,7 @@ which of the customer's sentences is their reason is a reading the run cannot te
 The run makes **two** handoff offers, and they are two different questions: the first hands off the
 customer's document — the contract-answer record, in contract mode — the second hands off what the run decided about it. Both land on one `brd/`
 branch and one pull request, in the order they happened.
-What looks like a secret in the lines the commit adds is asked about first: see *A question about what a commit adds* on `workflows-core`'s Environment reference page.
+What looks like a secret in the lines the commit adds is asked about first: see *A question about what a commit adds* on `workflows-core`'s Environment reference page. If you have said in this run what to do with its files, the handoff does not ask again; a push needs its own word: see *What you have said about git counts* on the same reference page.
 After you merge the pull request, run `/workflows-core:after-merge`, which the run names once it has
 pushed: it checks the merge, brings the checkout back to the default branch, deletes the merged
 branch and names the next command.

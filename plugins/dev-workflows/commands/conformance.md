@@ -923,6 +923,15 @@ verbatim:
   choices: ["Branch + commit + push + open PR to main (Recommended)", "Just write the files — I'll handle git (no command stops on this; what reads it reads your working copy)", "Cancel"]
   ```
 
+**First look whether a document this run traced has changed meanwhile**, where `documents_at` is a commit: fetch the default branch
+as `workflows-core:document-lineage` §8 step 1 does, then
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --no-renames --name-only --relative '<documents_at>' '<default-ref>' -- ':(literal)./<prd_folder>' 2>/dev/null`.
+Of what it prints, the documents Phase 0 step 4 gated are named in one line above the array, and in the report and the pull request:
+`Changed on <default> while this run worked: <the documents> — this record judges the text it names under Documents at; run /dev-workflows:conformance <KEY> again for what changed.`
+Nothing is asked and nothing is traced again: the next run traces each requirement whose text is another. Where nothing is printed and the
+fetch failed, or was not made since the run is offline, where a command exits other than 0, and where `documents_at` is none, nobody has
+looked: `Documents on <default>: not looked at again`, in the report.
+
 On a PRD run whose record carries a `withdraws:`, print one line above whichever array this phase
 presents, verbatim with the count filled in: `This record withdraws <N> follow-up line(s) — /fix and /implement
 on another clone skip them only once the record is on the default branch; declined, it keeps them in
@@ -993,6 +1002,7 @@ Emit the terminal report:
 - Conformance branches: [the `conformance/` fetch's failure, where Phase 0 step 5 could not fetch — the record check read those branches as last fetched; omit otherwise]
 - Lineage: [the `Lineage:` line (`workflows-core:document-lineage` §7), naming each accepted link]
 - [each `Not read:` line of Phase 0 step 4's look — omit where none]
+- [Phase 6's line on documents that changed on the default branch, or were not looked at again — omit where neither]
 - Not checked here: test cases, and the design's decisions save a threat review's Rules — `/dev-workflows:implement`'s code review, where one ran, reads the change against both, and that run notes under `## Engineering review` each requirement it left missing or contradicted
 - Not traced: [each document not read, each folder under the PRD folder Phase 0 step 3 refused by its name, in that step's words, its position and remedy among them, each untraced repository, with why, and the requirements it left not traced — on an Epic run, its branch too; on a PRD run each Epic that gave no requirement of its own — or "none"; the record's `Not traced:` line holds the requirement-bearing subset of this report line, never a `design.md` (Phase 5)]
 

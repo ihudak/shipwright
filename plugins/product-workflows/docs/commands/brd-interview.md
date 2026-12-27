@@ -589,7 +589,7 @@ next answer to re-decide.
 
 Behind the handoff phase's consent choice, these are committed, pushed, and a pull request opened
 against the specs repo's default branch under the shared `brd/<BRD-KEY>-<slug>` branch prefix (the slug in ASCII, `ö` as `o`).
-What looks like a secret in the lines the commit adds is asked about first: see *A question about what a commit adds* on `workflows-core`'s Environment reference page.
+What looks like a secret in the lines the commit adds is asked about first: see *A question about what a commit adds* on `workflows-core`'s Environment reference page. If you have said in this run what to do with its files, the handoff does not ask again; a push needs its own word: see *What you have said about git counts* on the same reference page.
 After you merge the pull request, run `/workflows-core:after-merge`, which the run names once it has
 pushed: it checks the merge, brings the checkout back to the default branch, deletes the merged
 branch and names the next command. The consent

@@ -92,7 +92,7 @@ The table abbreviates each file's `paths:` frontmatter, which is authoritative: 
 | `workflows-core-bounded-run.md` | `*/scripts/`: `bounded.py` and the five other copied scripts; `*/commands/*.md`, `*/agents/*.md`, `*/references/**`; `.github/workflows/validate-catalog.yml` (repo root) | the bounded-run authority and the copied-scripts rule |
 | `workflows-core-run-folder.md` | `*/scripts/run-folder.py`, `*/commands/*.md`, `*/agents/*.md`, `*/references/**` | the run-folder authority and its invariants |
 | `workflows-core-after-compaction.md` | `workflows-core/hooks/**`, three scripts | the note after a compaction |
-| `workflows-core-triage.md` | as `workflows-core.md` | the finding-triage authority |
+| `workflows-core-triage.md` | as `workflows-core.md` | finding triage; `doc-check.py` |
 | `workflows-core-implementation-format.md` | as `workflows-core.md`, plus `*/references/**` | the implementation-format authority |
 | `workflows-core-git.md` | `workflows-core/scripts/`: `session-branch.py`, `specs-git.py`, `specs_git_*.py`; `workflows-core/skills/specs-git/**`; `*/commands/*.md`, `*/references/**` (the git references among them), `*/agents/*.md` | git authorities and invariants |
 | `workflows-core-read-only.md`, `-handoff.md` | as `workflows-core-git.md` | the read-only-repos and `phase-handoff` authorities |

@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.16.2] — 2026-12-27
+
+**Nothing changes for you.** `run-folder.py`, of which this plugin carries a copy, names some of its files otherwise for `/prd-ground`'s independent check. The copies are the same in every plugin that has one.
+
 ## [0.16.1] — 2026-12-27
 
 A few rare faults. `security-workflows` can be updated alone; restart Claude Code after it. The scripts were run, no session was.

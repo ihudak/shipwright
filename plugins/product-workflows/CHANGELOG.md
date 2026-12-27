@@ -5,6 +5,34 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.131.0] — 2026-12-27
+
+**`/update-spec` finds what your specification still cites although it was replaced, `/prd-ground` checks every agent's answer, and the commands look again at what moved while they worked.** Real runs showed the need. Update `workflows-core` 1.193.0, `product-workflows` 3.131.0, `dev-workflows` 4.93.0 and `security-workflows` 0.16.2 together, then restart Claude Code. The scripts were run, no session was.
+
+### Added
+
+- **`findings.py`, a program beside the findings of `/prd-ground`.** `/update-prd`, `/create-ard`, `/specify` and `/update-spec` look up what they need with it, a line for each finding, and no longer read a large grounding whole. They mark the findings they used in one step. Ask Claude for the findings on a requirement, and it can use it too.
+
+### Changed
+
+- **`/update-spec` lists citations that no longer hold**: a decision, a requirement or an Epic the specification still names although it was replaced or is not there. It is one item for each, however many places name it. You are asked only about the places its replacement does not decide alike.
+- **`/update-spec` and `/update-prd` compare what they wrote with the archived copy, item by item**, and give one that nobody meant to change its old text back.
+- **`/update-spec` on an Epic, and `/epics` on an Epic's address, read what the PRD's other Epics ask of it.** `/update-spec` can ask another Epic in turn, where only that one's document can settle a point.
+- **In `/update-prd` and `/update-spec` the second review** still reads the whole document, and looks first at what the repairs touch: what speaks of the same situation, term or value. Each finding says whether your update caused it or whether it stood there before. A blocking one that stood there before is put to you and no longer mended unasked.
+- **Any other finding that stood there before your update is written down as an open point** and not put to you. The summary and the pull request name each in a line.
+- **The commands look again.** `/specify` reads the other Epics again before each review and before its handoff. `/update-prd` checks what it read, which it never did; it asks once where something moved. `/create-ard` looks again at the code, the organisation's answers, the documents below it and the threats sent back.
+- **`/create-ard`, on a refine, first corrects cited lines of code that only moved**, and brings only those into the interview whose claim no longer holds. It lists the departures from the ARD's decisions that the documents below it record, and asks about them once for each rule and reason.
+- **`/prd-ground` holds every agent's answer against what was asked** and says in its report how often a check spoke. Long runs type much less, since a script copies the findings.
+- **`/prd-ground` stops before its first write where another session has changed the files it writes**, and goes on from what it saved once you have brought the change in.
+- `/create-prd`, where it writes over a finished PRD, names a requirement of the old one that is gone.
+- The pages of the commands that hand a document over say that the handoff does not ask what you have said already in the run. A push needs its own word.
+
+### Fixed
+
+- **The independent check in `/prd-ground` could see from a file's name that it was a second opinion.** It cannot any more. Where Claude Code copies a remark of yours to it, it takes nothing from that, and the report names the finding.
+- `/update-spec` had no place for a point that only another Epic's document can settle.
+- An open question of an ARD that a later run had answered stayed open.
+
 ## [3.130.0] — 2026-12-27
 
 **One more question before a commit, and a set of rare faults mended.** Update `product-workflows` and `workflows-core` 1.192.0 together, then restart Claude Code. The scripts were run, no session was.

@@ -5,6 +5,31 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.193.0] — 2026-12-27
+
+**A program checks your documents for what a program can tell, and an Epic that needs something of another says so in its own document.** Real runs showed the need. Update `workflows-core` 1.193.0, `product-workflows` 3.131.0, `dev-workflows` 4.93.0 and `security-workflows` 0.16.2 together, then restart Claude Code. The scripts were run, no session was.
+
+### Added
+
+- **`doc-check.py`, one check program for a PRD, a specification, a design, an ARD or a threat model.** It names an id given twice or skipped, a citation of an item that was replaced or is not there, an old item that is lost or whose text changed, a criterion without its tests or its row in the design, a stale threat, and a cited line of code that moved. It only reports: it asks nothing and stops nothing. It can be wrong about a line, and the run reads the place first. Runs no longer write a program of their own for this.
+- **`took_over: [<KEY>]` in the frontmatter of an `epic.md`.** An Epic that took over another one is found under the old key too. `/epics` writes it, or you do.
+
+### Changed
+
+- **What an Epic asks of another stands in its own document**, as a line `Asked of [[<KEY>]]: …`. The other Epic's next run finds it once it is merged. Nothing is written in the other Epic's folder, so there is no second pull request.
+- **Each such request is held against that Epic's documents first.** What they hold already is named with the words that hold it. A detail of something they hold is taken in and shown. Only the rest is asked, one at a time, with a recommendation where the run has one.
+- **`/epic-report` lists the requests nobody has taken up**, those to Epics that are built first.
+- **The question on an older document recommends *Stop* only where something speaks for it.** On a run for a whole PRD, and where an Epic's text holds each change already, it says what changed and recommends nothing or going on.
+- A run says when another session has changed the document it is writing.
+- **With `/answer-recommended` on, you are still asked** before a request in doubt is taken in, before another Epic is asked for something or told that its design has to change, and before a decision of an ARD is changed or upheld.
+- A finding of a review that stood in the document before a small update, and blocks nothing, is written down as an open point and not put to you.
+
+### Fixed
+
+- A request that another run left in an Epic's `epic.md` while a run worked on that Epic was not named.
+- The comparison of Epics did not search the `epic.md` of an Epic that has a specification, and asked again what had been requested before.
+- After an edit that answers a review, the checks were not made again. They are now, by the program, and an old document's lines are not taken for new ones because an edit above moved them.
+
 ## [1.192.0] — 2026-12-27
 
 **One more question before a commit, and a set of rare faults mended.** Update `workflows-core` and `product-workflows` 3.130.0 together, then restart Claude Code. The scripts were run, no session was.

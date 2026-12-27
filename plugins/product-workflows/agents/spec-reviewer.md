@@ -22,12 +22,16 @@ The caller passes:
 
 - **`ard_paths`** and **`applicable_ard`** (optional, together) — the absolute path of each ARD file that applies and, under each, the ids of the `[AD#N]` decisions in it that bind this specification; absent when the run resolved no ARD. Read each of those decisions in its file, at its heading (an older file has a dash in place of the `#`), its Binds, Prevents and Rule word for word; one the list does not name binds nothing here, and one you cannot read there is named in the Rules line of your output. Enables the conditional ARD-conformance check below.
 - **`prd_path`** (optional) — the absolute path of the PRD the specification is built on. Enables the conditional check of dates and figures below, and is read for nothing else.
-- **`Settled`** (optional) — what the user has settled in this run: per line the item, the point and their answer. Raise nothing only to reopen one; a contradiction, a departure from a Rule or a broken rule of the format that such an answer causes is a finding at its own severity, and names the answer.
+- **`Settled`** (optional) — what the user has settled in this run: per line the item, the point and their answer. Raise nothing only to reopen one, and nothing that a line there calls left open: such a one counts for no verdict; a contradiction, a departure from a Rule or a broken rule of the format that such an answer causes is a finding at its own severity, and names the answer.
 - **`contracts`** (optional) — the PRD-level ARD's `## Contracts` rows and its `components`, passed on a PRD-level spec of a multi-component PRD only. Enables the conditional contract-citation check below.
 - **`covers`** (optional) — on an Epic's specification, each requirement the Epic covers, its id and its text, then the Epic's `### In scope` and `### Out of scope` lists, as `specification-format.md` § What an Epic covers gives the list. Absent on a PRD-level specification, and where the Epic has no such list. Enables the conditional covered-requirements check below.
-- **`Base`** and **`Change list`** (optional, together — `/update-spec` only) — the absolute path to the archived copy of the specification the run revised, and the run's confirmed change list, as text or as the absolute path of a file that holds it: each item with its ID, its kind (`wording`, `meaning`, `withdrawn` or `new`) and its source (`upstream <input>`, `correction`, `note` or `review`). Enables the conditional revision check below. Absent on a `/specify` run.
+- **`Base`** and **`Change list`** (optional, together — `/update-spec` only) — the absolute path to the archived copy of the specification the run revised, and the run's confirmed change list, as text or as the absolute path of a file that holds it: each item with its ID, its kind (`wording`, `meaning`, `withdrawn` or `new`) and its source (`upstream <input>`, `correction`, `note`, `request`, `citation` or `review`). Enables the conditional revision check below, and the `Cause` of each finding. Absent on a `/specify` run.
+- **`Changed since Base`** (optional, with `Base`) — the absolute path of a file whose lines ending `since the copy before` name each item and section that differs from the base, as a program compared them.
+- **`Look first`** (optional) — the absolute path of a file that says where a second review looks first: one line for each item, with its id, its lines and why it is listed, and one for each line outside every item. It is a help and no limit: the whole document is read.
 
 ## Review method
+
+**Where `Look first` is given, this is a second review.** The file lists what was edited since the first one, and what speaks of the same situation, term, name or value. Read the whole document as ever, the listed items first, and hold them against the edits. Then ask of each edit what in the rest of the document it makes untrue, also where that is said in other words or in another unit (*48 hours* here, *the day after tomorrow* there): a program made the list, and sees neither.
 
 1. Read the specification end-to-end before judging.
 2. Verify header fields populated; `Published` is `yes`/`no`; the `Open questions` count equals the
@@ -107,7 +111,10 @@ Return only findings, no preamble, ordered `BLOCKER` → `MAJOR` → `MINOR` →
 [BLOCKER|MAJOR|MINOR|NIT] — <Section or Uxx/ACxx/TCxx>
 Violation: <what rule is broken and where>
 Fix: <concrete recommendation, or "needs product input">
+Cause: <edit [the id changed] | untouched — in the base too: <the place there, and its words, that make it a defect>>
 ```
+
+**`Cause`, where `Base` is given:** `untouched` where the base has the same defect, and no change since brought it about or made it worse; read the base at that place before you say so, and look whether `Changed since Base` names it. Two places that contradict each other have both to stand in the base: a sentence that a change made untrue stands there too, and what it contradicts does not. Everything else is `edit`, with the id of what was changed: a defect of an item that is new since the base, and what a change makes untrue in text that nobody touched. Where you cannot tell, it is `edit`.
 
 Then, where `applicable_ard` was given, one line: `[AD#N] Rules read: <each id, under its file>; not found: <ids | none>`.
 

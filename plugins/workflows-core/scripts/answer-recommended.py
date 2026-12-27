@@ -51,13 +51,13 @@ RECOMMENDED = re.compile(r"\(Recommended\b")
 # Recommended options that stay with the user, by how the label opens: approving a plan, starting the next Epic, ending the
 # run, whatever throws away, hides, replaces or hands out work, what says that a person did or found something, a
 # customer's answers, which a person confirms before they are frozen (/brd-reconcile), a review's verdict set aside, an
-# offer's hours and the profile behind them, our answer to a customer, and what confirms a summary of the run's own work, however a run words it:
+# offer's hours and the profile behind them, our answer to a customer, whether a decision of an ARD changes, and what confirms a summary of the run's own work, however a run words it:
 # every *Confirm…* but the two that TAKEN weighs.
 # Anywhere in it: a text to give, something the user does, an acceptance recorded in the user's name, a large download.
 # LEFT holds those that only their own words tell: worded anew, one drops out in silence, so the self-test looks for each in
 # the family's commands, and for a new label with a word of WEIGHTY that stands neither here nor in TAKEN.
-LEFT = ("Accept all as recommended", "All correct (Recommended", "Both have", "Carry it", "Confirm the answer", "Not a threat", "Not this design's", "Proceed as if the verdict", "Proceed — no BLOCKER", "Replace it", "Same requirement as",
-        "Take the correction", "Take the list as it stands", "Use it as shown", "Use these hours")
+LEFT = ("Accept all as recommended", "All correct (Recommended", "Both have", "Carry it", "Change the decision", "Confirm the answer", "It belongs here", "Keep it — the sibling", "Keep this design", "Not a threat", "Not this design's", "Proceed as if the verdict", "Proceed — no BLOCKER", "Replace it", "Same requirement as",
+        "Take the correction", "Take the list as it stands", "Use it as shown", "Use these hours", "The decision stands")
 # In the question's own text: /brd-interview closes each question of the team's with it, since its options' words are new each time.
 TEAMS = "Your answer is recorded as the team's decision."
 USERS_OWN = re.compile(
@@ -294,7 +294,7 @@ def selftest():
                       "Confirm (Recommended)", "Confirm — write it (Recommended)", "Confirm it (Recommended)", "Confirm all (Recommended)", "Confirm the summary (Recommended)", "Confirm the specification — go on (Recommended)",
                       "Confirm version 2 (Recommended)", "Confirm this summary (Recommended)", "Confirm as shown (Recommended)", "Confirm and go on (Recommended)", "Confirm the answer and every answer applied from it (Recommended)", "Proceed as if the verdict were PASS — every disposition is recorded (Recommended)",
                       "Proceed — no BLOCKER survived triage, and every disposition is recorded (Recommended)", "Take the list as it stands (Recommended)", "Use it as shown (Recommended)",
-                      "Accept all as recommended (Recommended)", "All correct (Recommended)", "Same requirement as [BR#7] (Recommended)", "Not a threat — drop it (Recommended)", "Not this design's (Recommended)", "Not this design\u2019s (Recommended)", "[[ACME-1-03]]'s design answers it (Recommended)", "[[ACME-1-03]]\u2019s design answers it (Recommended)",
+                      "Accept all as recommended (Recommended)", "All correct (Recommended)", "Same requirement as [BR#7] (Recommended)", "Not a threat — drop it (Recommended)", "It belongs here — take it in (Recommended — its scope has the same screen)", "Keep it — the sibling still has to provide it (Recommended — its scope names it)", "Keep this design — the sibling's has to change (Recommended)", "Change the decision — a new [AD#M] allows it (Recommended — two Epics depart from it)", "The decision stands — the departure is [[ACME-1-03]]'s alone (Recommended)", "Not this design's (Recommended)", "Not this design\u2019s (Recommended)", "[[ACME-1-03]]'s design answers it (Recommended)", "[[ACME-1-03]]\u2019s design answers it (Recommended)",
                       "[[ACME-1-03]] has it (Recommended)", "[[ACME-1-03]] has them (Recommended)", "Return them to the architect (Recommended)", "Return it to the architect (Recommended)", "Take them as [[ACME-1-03]]'s (Recommended)",
                       "Use these hours (Recommended)", "Take the correction (Recommended)", "Take the correction for each, as listed (Recommended)", "Carry it — a new [AD#M] with the condition supersedes the decision (Recommended)", "Replace it — mark the earlier note superseded (Recommended)", "Accept the risk (Recommended)",
                       "I'll relaunch /dev-workflows:design on Opus (Recommended)", "Mount the missing repo(s) now — I'll wait, then re-scan (Recommended)", "Proceed — record that I accepted these documents as they stand (Recommended)",

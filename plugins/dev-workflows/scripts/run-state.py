@@ -1887,7 +1887,8 @@ def install_step(check, text, plugin):
                 ("a git status of its own, over a touched file", lambda top, sub: (touch(top), touch(sub)), lambda top, sub: git(top, "status"), []),
                 ("an edit", nothing, lambda top, sub: write(top, "b.txt", "its\n"), ["b.txt"]),
                 ("your edit put back", lambda top, sub: write(top, "a.bin", "mine\n"), lambda top, sub: git(top, "checkout", "--", "a.bin"), ["a.bin"]),
-                ("your edit committed", lambda top, sub: write(top, "a.bin", "mine\n"), lambda top, sub: git(top, "commit", "-qam", "x"), ["a.bin"]),
+                ("your edit committed", lambda top, sub: write(top, "a.bin", "mine\n"), lambda top, sub: git(top, "commit", "-qam", "x"), ["a.bin", "HEAD"]),
+                ("a commit of its own", nothing, lambda top, sub: (write(top, "b.txt", "its\n"), git(top, "commit", "-qam", "x")), ["HEAD"]),
                 ("your edit marked", lambda top, sub: write(top, "a.bin", "mine\n"), lambda top, sub: git(top, "update-index", "--assume-unchanged", "a.bin"), ["a.bin"]),
                 ("a submodule reset over your edit", lambda top, sub: write(sub, "a.bin", "mine\n"), lambda top, sub: git(sub, "reset", "-q", "--hard"), ["sub"])):
             top = os.path.join(tmp, "it's " + name)
@@ -1903,7 +1904,8 @@ def install_step(check, text, plugin):
             install(top, sub)
             second = subprocess.run(["bash", "-c", calls[1].replace("<top level>", at).replace("<that file>", first.stdout.strip())],
                                     env=env, capture_output=True, text=True)
-            got = [e["path"] for e in json.loads(second.stdout)["paths"] if e["changed"]] if second.returncode == 0 else second.stderr
+            got = json.loads(second.stdout) if second.returncode == 0 else second.stderr
+            got = [e["path"] for e in got["paths"] if e["changed"]] + ["HEAD"] * ("head" in got) if second.returncode == 0 else got
             check("around an install, %s: %s" % (name, got), first.returncode == 0 and got == want)
             os.unlink(first.stdout.strip())  # which the run does by the text's third command
         gone = subprocess.run(["bash", "-c", calls[0].replace("<top level>", os.path.join(tmp, "nowhere"))], env=env, capture_output=True, text=True)

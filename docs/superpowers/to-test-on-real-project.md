@@ -1385,6 +1385,22 @@ Install the first two together. Not run live: the scripts were run, the texts we
 - **IGNORED-IN-THE-WAY — an ignored file where the branch brings a folder.** `/docs-workflows:docs-write` on a branch behind such a commit: expect the file to be named before the merge.
 - **What a miss looks like**: a question on a harmless line at every second commit; a folder taken for another; a file gone after a merge that no line had named. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## Documents checked by a program, and Epics that ask each other — `workflows-core` 1.193.0, `product-workflows` 3.131.0, `dev-workflows` 4.93.0
+
+Install the three together, and `security-workflows` 0.16.2 with them. Not run live: the scripts were run, the texts were read.
+
+- **OLD-CITATIONS — `/product-workflows:update-spec <KEY>`** on a specification that still cites a replaced decision: expect one entry on the list for each such id, with the count of the places its replacement decides alike, questions only on the others, and no item changed that the list does not name.
+- **LOST-ITEM — a requirement cut by mistake.** During `/product-workflows:update-prd <PRD>` have a criterion deleted by hand: expect the run to name it as gone and to put it back.
+- **MOVED-LINES — `/product-workflows:create-ard <PRD>`**, a refine after its code has moved: expect new line numbers in one line with their count, and a question only on a claim that no longer holds.
+- **ASKED-OF — a request between two Epics.** `/product-workflows:specify <EPIC>` that needs something of another Epic: expect a line `Asked of [[<KEY>]]: …` in its own document and no second pull request. Merge it, then `/product-workflows:update-spec <the other Epic>`: expect the request found, named as met with the words, taken in, or asked. Before that, `/workflows-core:epic-report` lists it.
+- **TOOK-OVER — an Epic merged into another**, with `took_over:` in the `epic.md` that stays: expect a request under the old key to be found by the next `/dev-workflows:design`.
+- **WHOSE-FINDING — the second review of `/product-workflows:update-spec`** on an old specification: expect a cause on each finding, none called old that an edit brought about, and an old one that blocks put to you.
+- **CODE-MOVED — `/dev-workflows:design <EPIC>`** while somebody merges a change to a file it cites: expect a line with the number of files, a second read of the cited ones, and no checkout moved.
+- **WHAT-RUNS-IT — `/dev-workflows:design` where no document says how the product is released**: expect one question, and none on the next Epic.
+- **ANSWERS-HELD — `/product-workflows:prd-ground <PRD>`**: expect a line for each check with how often it spoke, no finding typed twice, and the time and price beside an earlier run of that size.
+- **GROUND-ELSEWHERE — two sessions on one PRD's findings**: let `/update-prd` mark some and merge while `/prd-ground` works: expect `PRD_GROUND_FILES_MOVED` before its first write, and the second start to go on from what was saved.
+- **What a miss looks like**: a line of the program that is wrong and was followed; a request named as met by words that do not meet it; a finding called old that the update caused. A miss is a defect for `docs/superpowers/to-fix.md`.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.

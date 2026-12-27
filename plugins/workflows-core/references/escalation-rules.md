@@ -628,6 +628,36 @@ the cap still holds one, covers it where it is taken; after the last review the 
 it among the edits the verdict predates, and a command that dispatches `overlap-reader` has it read first (*The read after the last review*, below). **Leave it open** leaves the finding open, recorded as *A
 finding left open is recorded in the artifact* says for the command, and the run does not put it to the user again.
 
+### A finding that stood before the run
+
+In `/product-workflows:update-prd` and `/product-workflows:update-spec` each finding names its `Cause`: `edit`, with what was changed, or
+`untouched`, which the document had before the run. One that names an edit, or no cause, is dealt with as this file says of every
+finding, also where it is on text the run did not change.
+
+**`untouched` is taken only where the comparison bears it out.** Before each dispatch, wherever the run has written to the document, the command makes
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/doc-check.py" '<the document>' --kind <prd or specification> --base '<the archived copy the run started from>' --changes --max 2000 >| '<a temporary file>'`,
+and the brief names that file under `Changed since Base`. Where a line of it ending `since the copy before` names the item or the
+section a finding is on, or an item the finding names, the finding is dealt with as one that names an edit. So is one on an open question
+this run wrote or answered, which the list leaves out, and so is every one where the call exited other than 0.
+
+**A `BLOCKER` that is `untouched` is asked about, never mended unasked**: the person came with another change. It is put to them as *A
+decision a finding needs* (above) says, those that one edit or one answer mends together in one question, a departure from an `[AD#N]` Rule by its own question, before the fix cycle or,
+from the re-review, before the escalation. The text says that it stood there before this run; where its fix is only an edit, that edit is the
+one option beside *Leave it open*. No option of this question is marked. An answer is applied with the fix cycle's edits, or, after the re-review, as an edit that no
+review follows. One left open is recorded as a finding that needs a decision is, whatever its fix, its line opening `Blocks: `, so that
+the next run and `/dev-workflows:design` meet it as an open question. It stands under `Settled` in the re-review's brief, as left open, and
+counts for no verdict any more, which is recorded as `<the reviewer's verdict>, <n> of its BLOCKERs from before this run and left open`: where no
+other `BLOCKER` is left, the run goes on as after a verdict that is not `BLOCK`.
+
+**Any other finding that is `untouched` is not put to the person at all**: who changes one line is not asked about the rest of the
+document. It stands neither in the offer to apply findings nor in a question of its own nor among those to fold in, whether its fix
+is an edit or needs a decision. It is recorded as *A finding left open is recorded in the artifact* says, and the run's summary, its
+final report and the pull request name each, since nobody was asked: `<n> findings that stood before this run are open points now:`, and
+beneath it a line for each, the severest first, `<severity> <place> — <the finding, in one sentence>`.
+Each stands under `Settled` in the re-review's brief, as left open with nobody asked, and is written once. A finding on a citation that
+`doc-check.py` names on the base too is that script's: it stands in the line `workflows-core:pre-lint` has for those, with their count, and
+is written nowhere.
+
 ## Edits after a verdict that is not BLOCK — the unspent re-review
 
 **A verdict that is not `BLOCK` spends neither half of the cap**, nor does a `BLOCK` the first triage
@@ -659,6 +689,11 @@ step — stays under the reporting rule above and makes no offer.
   goes on to the step that follows the review gate, as after the command's own re-review, and none
   starts a fix cycle: a command that fixes inline, or `/implement`, puts its findings to the offer above — and a command of the asking set each decision one needs to its own question — whose edits no review follows, and every other reports them. The version line then names the re-review's verdict, and
   an edit after it falls back to the reporting rule above, the cap now spent — read first, in a command that dispatches `overlap-reader`, as *The read after the last review* (below) says.
+- **Where it looks first, in `/product-workflows:update-spec` and `/product-workflows:update-prd`.** The re-review reads the whole
+  document, since an edit can make a sentence far from it untrue, and is told what was edited. Before its first dispatch the command copies what that review reads:
+  `d=$(command mktemp -d -t dw-reviewed-XXXXXX) && command cp -- '<the document>' "$d"/ && printf '%s\n' "$d"`.
+  Before the re-review, one after a `BLOCK`'s fix cycle too, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/doc-check.py" '<the document>' --kind <prd or specification> --base '<that folder>/<the document's name>' --again >| '<that folder>/scope.txt'`,
+  and the brief carries `Look first: <that folder>/scope.txt`, left out where the call exits other than 0 or printed nothing.
 - **Declined**, the run goes on exactly as before, and the version line says the verdict predates
   the edits.
 

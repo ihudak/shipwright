@@ -186,7 +186,8 @@ reach.
    *Post-release checks* do.
 9. **## Risks & mitigations** (scaled) — engineering risks (performance, concurrency, data-loss, blast
    radius) and the mitigation or explicit acceptance for each. Each `Architecture deviation:` line and each `Known weakness:` line (§ Architecture governance) is recorded here, and each `- Left open by the review: …` line, a review finding nobody has settled yet. A repository added to a targeted Epic's design at `/design` Phase 3, or another component of the target's own repository the design must change, is recorded here as `- Target span: <component> — <why>`: in another repository `/implement` will plan the change as a companion change, and in the same one it implements it beyond the Epic's target, and the line is what says so before it does.
-10. **## Migration / rollout / backward-compatibility** (scaled) — schema/data migration, feature
+10. **## Migration / rollout / backward-compatibility** (scaled) — for a change that is deployed, first the line
+    `Put into operation from: <the files, or where they lie>`, as it was read or answered; then schema/data migration, feature
     flags, rollout order, compat guarantees. `_N/A — why_` when the change is additive and
     self-contained.
 11. **## Observability & release verification** (scaled) — how the team will know, once the change

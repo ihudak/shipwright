@@ -1761,31 +1761,6 @@ def pending(specs, default_ref, paths, prefixes, record=None):
 
 # ==== the command line ====
 
-_POINT = re.compile(r"(?P<at>[ \t]*)(?:[-*+]|[0-9]+[.)])[ \t]+(?:\[(?P<box>[ xX])\][ \t]+)?(?P<said>.*)")
-
-
-def _points(path, text, notes):
-    """[(line, its words)] of a document's open points: every open `- [ ]` of it or, with <notes>, each in a section of notes, and each
-    plain bullet that opens at the margin there. A point takes along what is indented beneath it."""
-    lineage, kind = _load("lineage"), _load("lineage").kind_of(path)
-    lines = lineage._strip_frontmatter(text).split("\n")
-    above = text.replace("\r\n", "\n").count("\n") + 1 - len(lines)
-    code = lineage._code(kind, lines) if kind else set()
-    among = (lineage._noted(kind, lines, code) if kind else ()) if notes else range(len(lines))
-    out, held = [], None  # held: the point the next line can belong to, by its indent
-    for i, line in enumerate(lines):
-        m = _POINT.match(line) if i in among and i not in code else None
-        at = len(line) - len(line.lstrip())
-        if m and (m["box"] == " " or notes and not m["box"] and not at):
-            held = at
-            out.append([above + i + 1, m["said"]])
-        elif held is None or not line.strip() or at <= held:
-            held = None
-        elif not (m and m["box"]):
-            out[-1][1] += " " + line.strip()
-    return out
-
-
 def asked(specs, name, key, pointers=None, notes=(), asks=()):
     """What waits for a run of <name> on <key>, in the checkout."""
     rp, lineage = _load("resume_pointers"), _load("lineage")
@@ -1814,7 +1789,7 @@ def asked(specs, name, key, pointers=None, notes=(), asks=()):
         text = read(path) if os.path.lexists(os.path.join(specs, path)) else None
         if text is not None:
             own = _fields(text.encode("utf-8")).get("key") == key  # a question that names no key is of the folder its document stands in
-            found += [(path, line, said) for line, said in _points(path, text, path in notes) if path in notes or rp.asks(said, name, key, family, own)]
+            found += [(path, line, said) for line, said in lineage.points(path, text, path in notes) if path in notes or rp.asks(said, name, key, family, own)]
     once = {}
     for path, line, said in found:
         said = re.sub(r"^[-*+]\s+", "", " ".join(said.split()))
