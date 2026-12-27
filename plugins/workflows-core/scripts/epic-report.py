@@ -18,13 +18,15 @@ conformance, open_questions, out_of_date, then, follow_ups}} of the Epics the re
 - step: `drafted`, `specified`, `designed`, `code written, not checked`, `code merged, not checked`, `code changed after the
   check`, `checked, code not merged`, `checked, merge not known`, `done`: by the documents the default branch holds, the last
   block of implementation.md, the At: line of _conformance.md, and whether the code's commit is on its repository's default branch.
-- next: the command that comes next, or what to merge first; null for `done`. Before an Epic is built, a document that is out of
+- next: the command that comes next, or what to merge first; null for `done`. A branch that holds nothing but unfinished documents
+  (`unfinished: true` in the head, no lineage record) is no merge: there the command that goes on with the document comes next. Before an Epic is built, a document that is out of
   date comes first, then an open question of the document the next command builds on: a design's before /implement, a
   specification's before /design. A specification's question does not hold up an Epic that is designed: /implement goes on past
   it, and an answer now would make the design out of date.
 - then: where a document that is out of date gave `next`, the command that would come next without that.
 - out_of_date: {document, of, changed}, for an Epic that is specified or designed and not built: the topmost document its
-  code would rest on that was built on an older copy of another, `changed` naming those. lineage.py's check finds it, as every
+  code would rest on that was built on an older copy of another, `changed` naming those, or that is on the default branch and still marked as
+  unfinished, `unfinished` true. lineage.py's check finds it, as every
   command of the family does before it builds, and an answer somebody gave there counts here too.
 - owner: the first of these that names somebody, and owner_from says which: `assignee:` in the head of epic.md, a branch of
   origin that holds a specification, a design or a record of the Epic the default branch lacks, and whoever committed most
@@ -117,6 +119,12 @@ def head(text):
     m = re.match(r"---\n(.*?)\n---(?:\n|$)", text or "", re.S)
     found = re.findall(r"(?m)^([a-z_]+):[ \t]*(\S.*?)[ \t]*$", m.group(1)) if m else []
     return {k: re.sub(r"\s+#.*$", "", v).strip("\"'") for k, v in found}
+
+
+def unfinished(text):
+    """Whether a document carries the mark its command writes with the first version, and no lineage record, which it writes last."""
+    text = (text or "").lstrip("\ufeff").replace("\r\n", "\n")
+    return head(text).get("unfinished") == "true" and not re.search(r"^upstreams:", text.split("\n---", 1)[0], re.M)
 
 
 def section(text, name):
@@ -246,7 +254,8 @@ def merged(clone, ref, commit, key, at):
 
 
 def open_branches(root, ref, prd, held, folders, heads):
-    """{Epic: [(branch, last author, [documents])]}: what origin's unmerged branches hold and the default branch lacks."""
+    """{Epic: [(branch, last author, [documents], [those of them that are unfinished])]}: what origin's unmerged branches hold and the
+    default branch lacks."""
     out = collections.defaultdict(list)
     refs = (git(root, "for-each-ref", "--format=%(refname)", "--no-merged", ref, *("refs/remotes/origin/%s/" % k for k in KINDS)) or "").split()
     for r in refs:
@@ -262,10 +271,10 @@ def open_branches(root, ref, prd, held, folders, heads):
             if name in READ and name != "follow-ups.md" and folder in folders and blob not in (before.get(path), held.get(path)):
                 # squashed, and revised since: the default branch has held this very text
                 if not (git(root, "log", "-1", "--format=%H", "--find-object=" + blob, ref, "--", ":(top,literal)" + folder) or "").strip():
-                    found[folders[folder]].append(name)
+                    found[folders[folder]].append((name, unfinished(git(root, "cat-file", "blob", blob))))
         by = tuple((git(root, "log", "-1", "--format=%aN%x09%aE", r, "--") or "\t").rstrip("\n").split("\t", 1))
         for k, names in found.items():
-            out[k].append((short, by, sorted(names)))
+            out[k].append((short, by, sorted(n for n, _ in names), sorted(n for n, half in names if half)))
     return out
 
 
@@ -283,18 +292,20 @@ def authors(root, ref, prd, folders):
 
 
 def behind(specs, base, ref, folder, folders, prd_key):
-    """What an Epic's specification and design rest on that is out of date, None where nothing is, False where it could not be checked."""
+    """What an Epic's specification and design rest on that is out of date, or that somebody merged while it was marked as unfinished, one of
+    the two among them; None where nothing is, False where it could not be checked."""
     unit = [folder[len(base):] + "/" + n for n in ("epic.md", *DOCS)]
     there = [p for p in unit[1:3] if base + p in folders["held"]]
     r = subprocess.run([sys.executable, _script("lineage.py").__file__, "check", "--specs", specs, "--ref", ref, *(x for p in unit for x in ("--accepted-from", os.path.join(specs, p))), *there],
                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     try:
         found = json.loads(r.stdout)
-        if r.returncode or found["recommend"] != "stop":
+        half = {} if r.returncode else found["top_missing"] or {}
+        if r.returncode or found["recommend"] != "stop" and not half.get("unfinished"):
             return False if r.returncode else None
-        path, reviser = found["highest"]["downstream"], found["highest"]["reviser"]
+        path, reviser = (half["doc"], half["reviser"]) if half.get("unfinished") else (found["highest"]["downstream"], found["highest"]["reviser"])
         owner = folders["keys"].get(base + os.path.dirname(path), prd_key)
-        return {"document": os.path.basename(path), "of": owner, "revise": reviser and reviser.replace("<KEY>", owner),
+        return {"document": os.path.basename(path), "of": owner, "revise": reviser and reviser.replace("<KEY>", owner), **({"unfinished": True} if half.get("unfinished") else {}),
                 "changed": sorted({os.path.basename(s["upstream"]) for s in found["stale"] if s["downstream"] == path and s["upstream"] and s["touches"] != []})}
     except (KeyError, TypeError, ValueError):
         return False
@@ -333,6 +344,9 @@ def requests(folders, read, paths, wanted):
 
 def folder_of(folders, key):
     return next(f for f, k in folders.items() if k == key)
+
+
+REVISERS = {"specification.md": "/product-workflows:specify ", "design.md": "/dev-workflows:design "}  # what goes on with a revision that stopped
 
 
 def stand(key, docs, code, conf, questions, waiting):
@@ -390,7 +404,7 @@ def collect(specs, repos, key, who, fetching=True):
     worked, everybody = authors(root, ref, prd, folders)
     waiting = open_branches(root, ref, prd, held, folders, heads)
     mine = (said(git(root, "config", "user.name") or ""), (git(root, "config", "user.email") or "").strip())
-    everybody |= {by for rows in waiting.values() for _, by, _ in rows} | ({mine} if mine[0] else set())
+    everybody |= {by for rows in waiting.values() for _, by, _, _ in rows} | ({mine} if mine[0] else set())
     person = people(everybody)
     me = person.get(mine, "")
     low = who.lower()
@@ -424,11 +438,15 @@ def collect(specs, repos, key, who, fetching=True):
                  "merged": merged(where[b["repo"]], refs[b["repo"]], b.get("commit"), k, b.get("at")) if b.get("repo") in ready else None} for b in blocks[k]]
         conf = {n: said(m.group(1), 300) for n in ("At", "Not shown merged", "Verdicts") for m in [re.search(r"^- \*\*%s:\*\* (.*)$" % n, read(folder + "/_conformance.md"), re.M)] if m}
         questions = {d: q for n, d in list(DOCS.items())[:2] for q in [len(re.findall(r"^\s*- \[ \]", read(folder + "/" + n), re.M))] if q}
-        step, nxt = stand(k, docs, code, conf, questions, [b for b, _, _ in waiting[k]])
+        to_merge = [b + (" (its %s is unfinished: go on with it there first)" % " and ".join(half) if half else "") for b, _, names, half in waiting[k] if names != half]
+        step, nxt = stand(k, docs, code, conf, questions, to_merge)
+        begun = next((run for n, run in REVISERS.items() if DOCS[n] in docs and any(n in half for *_, half in waiting[k])), None)
+        if begun and not to_merge and "implementation" not in docs:
+            nxt = begun + k
         late, then = old.get(folder) or {}, None
-        if late.get("revise") and not waiting[k] and late["revise"] != nxt:
+        if late.get("revise") and not to_merge and late["revise"] != nxt:
             nxt, then = late["revise"], nxt
-        claims = [by for _, by, names in waiting[k] if set(names) & set(DOCS)]  # a change to epic.md alone is nobody's claim
+        claims = [by for _, by, names, _ in waiting[k] if set(names) & set(DOCS)]  # a change to epic.md alone is nobody's claim
         if h.get("assignee"):
             owner, source = said(h["assignee"], 80), "assignee"
         elif claims:
@@ -443,8 +461,8 @@ def collect(specs, repos, key, who, fetching=True):
         follow = [x[4:] for x in bullets(read(folder + "/follow-ups.md"), 210) if x.startswith("[ ]")]
         out[k] = {"title": said(title.group(1), 160) if title else "", "repo": h.get("target"), "owner": owner and said(owner), "owner_from": source, "step": step, "next": nxt,
                   "tracker": h.get("workitem_key"), "depends_on": bullets(section(text, "Dependencies"), 330), "goal": said(section(text, "Goal"), 260),
-                  "covers": said(section(text, "Covers"), 260), "open_branches": [{"branch": b, "by": person[by], "documents": n} for b, by, n in waiting[k]],
-                  "code": [{x: c[x] for x in ("repo", "branch", "merged")} for c in code], "conformance": conf, "open_questions": questions, "out_of_date": {x: late[x] for x in ("document", "of", "changed") if x in late}, "then": then,
+                  "covers": said(section(text, "Covers"), 260), "open_branches": [dict({"branch": b, "by": person[by], "documents": n}, **({"unfinished": half} if half else {})) for b, by, n, half in waiting[k]],
+                  "code": [{x: c[x] for x in ("repo", "branch", "merged")} for c in code], "conformance": conf, "open_questions": questions, "out_of_date": {x: late[x] for x in ("document", "of", "unfinished", "changed") if x in late}, "then": then,
                   "follow_ups": {"open": len(follow), "first": follow[:5]} if follow else None}
     for e in out.values():
         e["names_epics"] = {d: out[d]["step"] for b in e["depends_on"] for d in re.findall(_siblings().KEY, b) if d in out}
@@ -556,6 +574,8 @@ def selftest():
         run(specs, "checkout", "-q", "main")
         run(specs, "checkout", "-q", "-b", "epics/ACME-1")
         commit(specs, {folder("04") + "epic.md": epic("04", title="Other")}, push="epics/ACME-1", who=BEA2)
+        run(specs, "checkout", "-q", "-b", "design/ACME-1-02", "main")
+        commit(specs, {folder("02") + "design.md": "---\nkind: design\nunfinished: true\n---\n# D\n"}, push="design/ACME-1-02", who=BEA2)
         run(specs, "checkout", "-q", "-b", "design/deleted", "main")
         commit(specs, {folder("03") + "design.md": "# D\n"}, push="design/deleted")
         run(specs, "fetch", "-q", "origin")
@@ -587,6 +607,10 @@ def selftest():
         check(e["ACME-1-02"]["tracker"] == "T-17" and e["ACME-1-02"]["open_questions"] == {"specification": 1}, "the ID and the open question", e["ACME-1-02"])
         check(e["ACME-1-03"]["names_epics"] == {"ACME-1-02": "specified", "ACME-1-05": "done"} and len(e["ACME-1-03"]["depends_on"]) == 2, "the Epics it names, by their whole key", e["ACME-1-03"])
         check(e["ACME-1-08"]["follow_ups"] == {"open": 1, "first": ["One more"]}, "what is still to do", e["ACME-1-08"].get("follow_ups"))
+        check(e["ACME-1-02"].get("open_branches") == [{"branch": "design/ACME-1-02", "by": "Bea Holm", "documents": ["design.md"], "unfinished": ["design.md"]}],
+              "an unfinished document on a branch is named, and nothing says to merge it", e["ACME-1-02"].get("open_branches"))
+        check([unfinished(t) for t in ("\ufeff---\nunfinished: true\n---\n", "---\r\nkind: x\r\nunfinished: true  # by the run\r\n---\r\n")] == [True] * 2, "the mark is read under a byte order mark and with CRLF")
+        check([unfinished(t) for t in ("---\nunfinished: true\nupstreams:\n  - path: x\n---\n", "# D\n\nunfinished: true\n", "---\nkey: x\n---\nunfinished: true\n", None)] == [False] * 4, "the mark counts in the head, and where no record stands")
         check("open_branches" not in e["ACME-1-03"], "a branch that origin has deleted is no claim", e["ACME-1-03"].get("open_branches"))
         check((o["asks"], o["asks_more"]) == ([], 0), "nobody asks anything", o["asks"])
         check(o["notes"] == ["No clone of gone was found: whether its code is merged is not known."], "what is not known is said", o["notes"])
@@ -685,6 +709,21 @@ def selftest():
         check(["Out" if "no courier" in n["text"] else "in" for a in got["asks"] if a["of"] == "ACME-1-02" for n in a["near"]][:1] == ["Out"], "what declines it stands first", got["asks"])
         check([(n["asked"], n["by"]) for n in got["asks_nobody"]] == [("ACME-1-98", "ACME-1-01")], "a key that no folder has, once", got["asks_nobody"])
         check([n for n in got["notes"] if "took over" in n] == ["ACME-1-02 and ACME-1-03 say that they took over ACME-1-04: what is asked of it is told under ACME-1-03."], "two that took over one", got["notes"])
+        # a document a run left half way: a revision on a branch, one beside a finished one there, and one that somebody merged
+        halves = os.path.join(tmp, "halves")
+        full, half = "---\nkind: %s\nupstreams: []\n---\n# D\n", "---\nkind: %s\nunfinished: true\n---\n# D\n\nHalf.\n"
+        repository(halves)
+        commit(halves, {PRD + "prd.md": "---\nkind: prd\nkey: ACME-1\nupstreams: []\n---\n", **{folder(n) + "epic.md": epic(n) for n in ("01", "02", "03", "04")},
+                        **{folder(n) + "specification.md": full % "specification" for n in ("01", "03", "04")}, folder("01") + "design.md": full % "design", folder("03") + "design.md": half % "design"})
+        for branch, files in (("design/ACME-1-01-2", {folder("01") + "design.md": half % "design"}), ("spec/ACME-1-02", {folder("02") + "specification.md": full % "specification", folder("02") + "design.md": half % "design"}),
+                              ("spec/ACME-1-04-2", {folder("04") + "specification.md": half % "specification"})):
+            run(halves, "checkout", "-q", "-b", branch, "main")
+            commit(halves, files, push=branch)
+        run(halves, "checkout", "-q", "main")
+        got = report(specs=halves)["epics"]
+        check([got["ACME-1-0%d" % n]["next"] for n in (1, 2, 3, 4)] == ["/dev-workflows:design ACME-1-01", "merge spec/ACME-1-02 (its design.md is unfinished: go on with it there first) of the specs repository",
+              "/dev-workflows:design ACME-1-03", "/product-workflows:specify ACME-1-04"], "what a run left half way is gone on with, on a branch and on the default branch", {k: v["next"] for k, v in got.items()})
+        check(got["ACME-1-03"].get("out_of_date") == {"document": "design.md", "of": "ACME-1-03", "unfinished": True, "changed": []} and got["ACME-1-03"]["then"] == "/dev-workflows:implement ACME-1-03", "and the one that was merged is named so", got["ACME-1-03"])
         # as the command calls it
         call = lambda *a: subprocess.run([sys.executable, os.path.abspath(__file__), *a], stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=dict(env, TMPDIR=tmp))
         r = call("collect", "--specs", specs, "--repos", "/workspace", "--prd", "acme-1", "--for", "Bea Holm")

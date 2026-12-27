@@ -20321,6 +20321,23 @@ exec '%s' "$@"
             r.git("branch", "-q", "-D", SPEC)
             say("rom_stop_d_no_local: no local branch, only origin's: nothing pushed, the forge's merge",
                 stop_ok(d(env), "D", df(v), [forge], v))
+            marked = S("rom.stop.de.unfinished")
+            for name, front, since, more in (("marked", "unfinished: true\n", None, [marked]), ("stamped", "unfinished: true\nupstreams: []\n", None, []), ("plain", "key: ACME-1-01\n", None, []),
+                                             ("finished here since", "unfinished: true\n", "upstreams: []\n", [C("rom.stop.push-branch")]), ("begun again here since", "upstreams: []\n", "unfinished: true\n", [marked, C("rom.stop.push-branch")])):
+                r, env = de_world("d-" + name.replace(" ", "-"))
+                r.git("switch", "-q", SPEC)
+                r.write(EPIC, "---\n%s---\n\nunfinished: true\n" % front)
+                r.commit_all("ACME-1-01 half")
+                r.git("push", "-q", r.bare, SPEC)
+                r.git("update-ref", "refs/remotes/origin/" + SPEC, SPEC)
+                if since:  # the copy the stop has pushed is this clone's
+                    r.write(EPIC, "---\n%s---\n" % since)
+                    r.commit_all("ACME-1-01 since")
+                r.git("switch", "-q", "main")
+                for pr in (True, False):
+                    v = V(r, EPIC, SPEC, **({"<n>": 7} if pr else {}))
+                    say("rom_stop_de_unfinished: %s, %s: a copy its command marked as unfinished is named so ahead of the merge" % (name, "D" if pr else "E"),
+                        stop_ok(d(env, pr=pr), "D" if pr else "E", df(v) if pr else lines.fill(PT["rom.finding.e"], v), more + [forge if pr else S("rom.stop.e.forge")], v))
             r, env = de_world("d-missing")
             r.git("update-ref", "-d", "refs/remotes/origin/" + SPEC)
             say("rom_stop_d_push_missing: origin's ref missing: the push",
@@ -20425,11 +20442,11 @@ exec '%s' "$@"
         def e_forms():
             bad = "spec/q\"$(touch${IFS}pwned)'y"
             for name, branch in (("gone", SPEC), ("gone_local", SPEC), ("gone_head", SPEC), ("gone_ahead", SPEC),
-                                 ("gone_apart", SPEC), ("gone_dropped", SPEC), ("gone_worktree", SPEC), ("unnamed", bad), ("unnamed_gone", bad),
+                                 ("gone_apart", SPEC), ("gone_dropped", SPEC), ("gone_worktree", SPEC), ("gone_half", SPEC), ("unnamed", bad), ("unnamed_gone", bad),
                                  ("unnamed_narrow", bad)):
                 r, env = rworld("e-" + name)
                 r.git("switch", "-q", "-c", branch)
-                r.write(EPIC, "# Spec\n")
+                r.write(EPIC, "---\nunfinished: true\n---\n# Spec\n" if name == "gone_half" else "# Spec\n")
                 r.commit_all("ACME-1-01 spec")
                 r.git("push", "-q", "origin", "HEAD:refs/heads/" + branch)
                 if name == "gone_apart":
@@ -20445,7 +20462,7 @@ exec '%s' "$@"
                     r.git("switch", "-q", "main")
                 if name == "gone_worktree":
                     r.git("worktree", "add", "-q", os.path.join(tmp, "rs-e-gone-wt"), branch)
-                if name == "gone" or name.startswith("unnamed"):
+                if name in ("gone", "gone_half") or name.startswith("unnamed"):
                     r.git("branch", "-q", "-D", branch)
                 if name == "unnamed_narrow":
                     r.git("config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main")
@@ -20464,10 +20481,10 @@ exec '%s' "$@"
                         (ok and got.get("branch") is None and "pwned" not in got["_raw"].decode()
                          and b"spec/q" in found.stdout, why + repr(found.stdout)))
                     continue
-                v = V(r, EPIC, SPEC, **{"<ref>": ("refs/remotes/origin/" if name in ("gone", "gone_dropped") else "refs/heads/")
+                v = V(r, EPIC, SPEC, **{"<ref>": ("refs/remotes/origin/" if name in ("gone", "gone_dropped", "gone_half") else "refs/heads/")
                                         + SPEC, "<tip>": r.git("rev-parse", "-q", "--verify", "refs/heads/" + SPEC, check=False)})
-                items = [S("rom.stop.e.gone.say"), C("rom.stop.e.gone.push"), S("rom.stop.e.forge")]
-                if name in ("gone", "gone_local"):
+                items = [S("rom.stop.de.unfinished")] * (name == "gone_half") + [S("rom.stop.e.gone.say"), C("rom.stop.e.gone.push"), S("rom.stop.e.forge")]
+                if name in ("gone", "gone_local", "gone_half"):
                     items += [S("rom.stop.e.gone.drop.say")] + ([C("rom.stop.e.gone.local")] if name == "gone_local" else [])
                     items += [C("rom.stop.e.gone.tracking")]
                 if name in ("gone_ahead", "gone_dropped"):
@@ -20483,7 +20500,7 @@ exec '%s' "$@"
                 say("rom_stop_e_%s: a branch origin has no longer: the push brings back the newest copy here, and the "
                     "deletes are named only where they lose nothing and git takes them" % name,
                     (ok and set(ends) == {0} and back == ("" if name == "gone_apart" else at)
-                     and (left == "") == (name in ("gone", "gone_local")), why + " / %r %r %r" % (ends, left, back)))
+                     and (left == "") == (name in ("gone", "gone_local", "gone_half")), why + " / %r %r %r" % (ends, left, back)))
                 if name == "gone_apart":  # merged as the stop says, the local branch is ahead, and its push is named
                     r.git("switch", "-q", SPEC)
                     r.git("merge", "-q", "--no-edit", "refs/remotes/origin/" + SPEC)
@@ -42594,7 +42611,8 @@ exit 3
         r.git("sparse-checkout", "set", "--no-cone", "/*")
         r.write("kept/new", "mine\n")
         got = printed_by(types.SimpleNamespace(path=os.path.join(r.path, "below")), 'git -C "%s/below" switch next' % r.path)
-        check([x.replace("'%s'" % r.path, '"%s"' % r.path) for x in got] == [fix("rom.own.sparse", r, "kept/new")], "own_named_sparse: from a folder of the checkout (%r)" % got)
+        top = os.path.realpath(r.path)  # as git gives it: on macOS the temporary folder stands behind a link
+        check([x.replace("'%s'" % top, '"%s"' % r.path) for x in got] == [fix("rom.own.sparse", r, "kept/new")], "own_named_sparse: from a folder of the checkout (%r)" % got)
         got = printed_by(r, 'git -C "%s" switch next\n%s' % (r.path, commands(fix("rom.own.sparse", r, "kept/new"))[0]))
         check(got == [], "own_named_sparse: a line whose command the call prints already (%r)" % got)
         # own_named_chain: a merge behind a switch goes on from where that ends, whatever HEAD holds of it already

@@ -20,6 +20,6 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/waiting-versions.py" pending --specs "${S
 
 One `--prefix` for each prefix and one `--path` for each document that the sentence names. Print nothing of its JSON, and of an exit other than 0 the line on stderr alone: the text that sent you says what each means.
 
-- **`pending`** — an entry for each branch and document: `branch`, `ref`, `path`, `line`, which says it, `finished`, whether the copy there carries `upstreams:`, and `at`, where the branch holds it: null where a folder's name there is one no command may hold, and then nothing of it is read from the branch.
+- **`pending`** — an entry for each branch and document: `branch`, `ref`, `path`, `line`, which says it, `finished`, whether the copy there carries `upstreams:`, `unfinished`, whether it carries `unfinished: true` and no `upstreams:`, as a run that stopped leaves one, and `at`, where the branch holds it: null where a folder's name there is one no command may hold, and then nothing of it is read from the branch.
 - **`unread`** — `branch`, `ref` and `path` of each that git could not read.
 - **`unnamed`** — how many branches with such a change, or that git could not read, have a name no line may show; **`more`** — how many entries are left out.

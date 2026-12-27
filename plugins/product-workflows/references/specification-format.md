@@ -16,6 +16,7 @@ upstreams:                   # the lineage record — written by workflows-core'
   - path: <input path, relative to $SPECS_PATH>
     blob: <blob id of the bytes the writing run read: 40 lowercase hex, or 64 in a SHA-256 repository>
     version: null
+unfinished: true             # only while the run that writes the file is not over; the stamp takes it out
 ---
 ```
 

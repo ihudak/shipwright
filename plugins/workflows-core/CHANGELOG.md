@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.197.0] — 2026-12-27
+
+**A document that a stopped run left half written says so itself, wherever it goes.** Until now it was told apart by what it lacks, and on a branch of its own that looked like an older document that is finished. Update `workflows-core` 1.197.0, `dev-workflows` 4.96.0 and `product-workflows` 3.133.0 together, then restart Claude Code. The scripts were run, no session was.
+
+### Added
+
+- **`unfinished: true` in the head of a PRD, an ARD, a specification or a design whose run is not over.** The command writes it with its first version, and the script that stamps the finished document takes it out. A document without that line is judged as before, so nothing you have already is taken for unfinished.
+
+### Fixed
+
+- **An unfinished document that somebody commits and pushes by hand is no longer called finished**, a half-written revision of a finished one neither. The look for newer versions names it as unfinished and does not ask you to merge it, `/epic-report` names the command that goes on with it in place of a merge, and a stop that sends you to such a branch says first that the document has to be gone on with there.
+- **Where somebody has merged one, the next command that builds on it says so** and recommends finishing it first. It took the document for one from before the record of what a document was built from, and recommended going on.
+- **A stop on a design that a stopped `/design` left half written names `/design`, to go on with it.** It gave the git commands that put the file on the default branch as it was. A PRD and a specification had this already.
+
 ## [1.196.3] — 2026-12-27
 
 **What 1.196.2 left open on macOS and Windows, where git ignores case in names: three rare cases round a file you have changed.** Update the five plugins together, `workflows-core` 1.196.3, `dev-workflows` 4.95.2, `docs-workflows` 1.74.7, `product-workflows` 3.132.6 and `security-workflows` 0.16.7, then restart Claude Code. The scripts were run, no session was.

@@ -1000,16 +1000,28 @@ def _write(specs, doc, text):
         raise
 
 
+_UNFINISHED = re.compile(r"unfinished[ \t]*:")  # the mark a command writes with a document's first version (document-lineage §1)
+
+
+def _unfinished(text):
+    """Whether the frontmatter of a document that holds no record says that its run is not over."""
+    fm, _, _ = _split_frontmatter(text.lstrip("\ufeff"))
+    return any(re.match(r"unfinished[ \t]*:[ \t]*[\"']?true\b", line) for line in fm or [])
+
+
 def _write_record(specs, doc, upstreams=None, accepted=None):
     """Rewrite only the upstreams:/accepted: blocks of doc's frontmatter, where the first of them
     stood (at its end where neither did), in the frontmatter's own line ending; every other line and
-    the body are kept byte for byte. None keeps a block as is."""
+    the body are kept byte for byte, save that a stamp, which gives upstreams, takes the mark `unfinished:` out. None keeps a
+    block as is."""
     text = _read(specs, doc)
     mark = "\ufeff" if text.startswith("\ufeff") else ""
     text = text[len(mark):]
     fm, body, eol = _split_frontmatter(text)
     if fm is None:
         fm, body = [], text
+    if upstreams is not None:  # the stamp: the document is finished
+        fm = [line for line in fm if not _UNFINISHED.match(line)]
     found, other, seen, at = _blocks(fm)
     ups = found["upstreams"] if upstreams is None else upstreams
     acc = found["accepted"] if accepted is None else accepted
@@ -1141,7 +1153,8 @@ def check(specs, ref, docs, output=None, accepted_from=()):
     ids cannot be told. recommend is "stop" where any
     link's touches is not empty or cannot be told (None), else "neither" where any's unsure is not empty or there is no Epic to read
     it by (_Judge.nobodys), else "proceed", and None with nothing stale. highest is the topmost document among the links that decided it, or among them all where
-    it is "proceed", and top_missing the topmost of missing and arrived (_topmost).
+    it is "proceed", and top_missing the topmost of missing and arrived (_topmost), or, where missing holds one that a run left marked as
+    unfinished, `unfinished` true in its entry, the topmost of those, with `unfinished` too.
     absent lists each document ref does not hold: one of docs (downstream null), or an upstream a record names. An ARD file
     that is gone where its folder holds others is no such upstream: it was split, or two were joined, and its decisions are
     compared with what the others hold (_parts), `now_in` naming them, and an acceptance of any of them with the state of them all it
@@ -1275,7 +1288,7 @@ def check(specs, ref, docs, output=None, accepted_from=()):
             if accepted(doc, doc, blob)[0] == blob:
                 res["accepted"].append({"missing": doc, "blob": blob})
             else:
-                res["missing"].append({"doc": doc, "blob": blob})
+                res["missing"].append(dict({"doc": doc, "blob": blob}, **({"unfinished": True} if _unfinished(_text_at(specs, blob, doc)) else {})))
             return
         altitude, read, gone = kinds()[kind].get("altitude"), set(), {}
         for n, e in enumerate(record["upstreams"], 1):
@@ -1352,9 +1365,13 @@ def check(specs, ref, docs, output=None, accepted_from=()):
         matter = matter or read or res["stale"]
         res["highest"] = dict(zip(("downstream", "reviser"), top([s["downstream"] for s in matter])))
     lacks = [m["doc"] for m in res["missing"]] + [a["downstream"] for a in res["arrived"]]
+    half = [m["doc"] for m in res["missing"] if m.get("unfinished")]
     if lacks:
-        d, reviser = top(lacks)
-        res["top_missing"] = {"doc": d, "reviser": reviser, **next(({"without": a["upstream"]} for a in res["arrived"] if a["downstream"] == d), {})}
+        d, reviser = top(half or lacks)
+        if half and kind_of(d) == "specification":  # what goes on with one that is unfinished: /update-spec revises a finished one alone
+            reviser = "/product-workflows:specify <KEY>"
+        res["top_missing"] = {"doc": d, "reviser": reviser, **({"unfinished": True} if half else {}),
+                              **next(({"without": a["upstream"]} for a in res["arrived"] if a["downstream"] == d and not half), {})}
     return res
 
 
@@ -7385,6 +7402,28 @@ def test_a_prd_is_told_which_rows_and_decisions_moved():
         _check("an architecture decision is no PRD's", moved_items() == {inv: ["[BR#3]"]})
         r.write(reg, REGISTER.replace("Buyers pay by card.", "Buyers pay by card or wallet."))
         _check("a product decision", moved_items() == {inv: ["[BR#3]"], reg: ["[VD#1]"]})
+    _with_repo(body)
+
+
+def test_a_stamp_ends_what_is_unfinished():
+    """A stamp takes the mark of an unfinished document out of its frontmatter and nothing else; an acceptance leaves it."""
+    def body(r):
+        for front, want in (("kind: design\nunfinished: true\nkey: A-1\n", "kind: design\nkey: A-1\nupstreams: []\n"),
+                            ("kind: design\naccepted: []\nunfinished: true  # by the run\nmine: x\n", "kind: design\nupstreams: []\nmine: x\n"),
+                            ("kind: design\nnotes:\n  unfinished: here\nunfinished_parts: 2\n", "kind: design\nnotes:\n  unfinished: here\nunfinished_parts: 2\nupstreams: []\n")):
+            r.write("d.md", "---\n" + front + "---\n# D\n\nunfinished: a line of the text\n")
+            stamp(r.root, "main", os.path.join(r.root, "d.md"), [])
+            got = r.read("d.md")
+            _check("unfinished: %r" % front, got == "---\n" + want + "---\n# D\n\nunfinished: a line of the text\n", got)
+        for front, want in (("unfinished: true\n", True), ("", None), ("notes: unfinished\n", None)):
+            r.write(r.spec, "---\nkind: specification\nkey: X-1\n%s---\n# S\n" % front)
+            r.commit()
+            res = check(r.root, "main", [r.spec])
+            _check("unfinished: on the default branch, %r" % front, ([m.get("unfinished") for m in res["missing"]], res["top_missing"].get("unfinished"), res["top_missing"]["doc"], res["top_missing"]["reviser"]) == (
+                [want], want, r.spec, "/product-workflows:%s <KEY>" % ("specify" if want else "update-spec")), json.dumps(res))
+        r.write("d.md", "---\nkind: design\nunfinished: true\n---\n# D\n")
+        _write_record(r.root, os.path.join(r.root, "d.md"), accepted=[{"path": "x.md", "blob": "a" * 40}])
+        _check("unfinished: an acceptance is no stamp", "unfinished: true" in r.read("d.md"), r.read("d.md"))
     _with_repo(body)
 
 

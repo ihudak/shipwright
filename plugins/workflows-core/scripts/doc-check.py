@@ -613,7 +613,7 @@ class Check:
                         self.find(b[0], f"{shown(path)} has another {field} than in the copy before: that makes it a new entry")
         keys = [[m.group(1) for m in map(L._FIELD.match, d.front) if m] for d in (base, doc)]
         for key in keys[0]:
-            if key not in keys[1] and key not in ("upstreams", "inputs_at"):
+            if key not in keys[1] and key not in ("upstreams", "inputs_at", "unfinished"):
                 self.find(None, f"the frontmatter key {key}: is gone: the copy before held it")
         if doc.kind in ("prd", "specification"):
             plain = lambda line: " ".join(re.sub(r"[*`_]", "", re.sub(r"^\s*[-*]\s+(?:\[[ xX]\]\s+)?", "", line)).split())

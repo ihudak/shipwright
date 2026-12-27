@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.96.0] — 2026-12-27
+
+**A design that a stopped `/design` left half written is no longer sent to the default branch as if it were finished.** Update `workflows-core` 1.197.0, `dev-workflows` 4.96.0 and `product-workflows` 3.133.0 together, then restart Claude Code. The scripts were run, no session was.
+
+### Fixed
+
+- **`/implement` names `/design` for such a design, to go on with it.** It gave the git commands that commit and merge the file as it was, and said not to run `/design` again.
+- **On a specs folder without git, `/design`, `/implement`, `/conformance` and `/ready` count a document that is still marked as unfinished as missing.** They took any file there for a finished one.
+
+### Changed
+
+- `/design` marks `design.md` with `unfinished: true` in its head from the first version on, until the run is over: `workflows-core`'s changelog says what reads it.
+
 ## [4.95.2] — 2026-12-27
 
 **A run's switch no longer takes a file you have changed in a clone made with `git clone --filter=tree:0`, which fetches the folders of a commit only when it needs them.** Update the five plugins together, `workflows-core` 1.196.3, `dev-workflows` 4.95.2, `docs-workflows` 1.74.7, `product-workflows` 3.132.6 and `security-workflows` 0.16.7, then restart Claude Code. The scripts were run, no session was.

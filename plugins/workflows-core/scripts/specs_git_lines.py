@@ -869,6 +869,7 @@ PH_T = {
     "rom.stop.d.back": "git -C \"$SPECS_PATH\" switch --no-overwrite-ignore <the branch the run stands on>",
     "rom.stop.d.wt.pull": "git -C '<worktree>' pull --no-rebase --no-autostash origin refs/heads/<branch>",
     "rom.stop.d.wt.push": "git -C '<worktree>' push -u origin refs/heads/<branch>",
+    "rom.stop.de.unfinished": "<path> is marked unfinished on that branch, as a run that stopped leaves one: before you merge it, switch to that branch and go on with it by the command that writes it.",
     "rom.stop.d.forge": "Then merge pull request #<n> in the forge.",
     "rom.stop.e.forge": "Then open a pull request from <branch> into <default> and merge it, in the forge.",
     "rom.stop.e.gone.say": "Where <path> is still wanted, push that branch again:",

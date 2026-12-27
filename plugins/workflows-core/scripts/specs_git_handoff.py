@@ -1855,19 +1855,34 @@ def _once_merged(ctx):
     return [_say(ctx, "rom.stop.once-merged")] + _form_c(ctx)
 
 
+def _unfinished(ctx, branch, ref=None):
+    """Whether <branch>'s copy of the gated path, or the one of <ref>, carries the mark its command writes with the first
+    version, and no lineage record, which it writes last (document-lineage §1): this clone's where its branch holds commits origin's
+    lacks, which the stop has pushed, else origin's. False where git cannot read it."""
+    sb, root, mine, theirs = ctx.sb, ctx.root, "refs/heads/" + branch, "refs/remotes/origin/" + branch
+    if ref is None:
+        here, there = sb.rev(root, mine), sb.rev(root, theirs)
+        ref = mine if here and (not there or sb.git(root, "merge-base", "--is-ancestor", here, there, check=False).returncode != 0) else theirs if there else None
+    r = ref and sb.git(root, "cat-file", "blob", _obj(ref, ctx.path), check=False)
+    if not r or r.returncode != 0:
+        return False
+    front = re.match(r"\ufeff?---[ \t]*\r?\n(.*?)^---[ \t]*$", r.stdout.decode("utf-8", "replace").replace("\r\n", "\n"), re.M | re.S)
+    return bool(front and re.search(r"^unfinished[ \t]*:[ \t]*true\b", front[1], re.M) and not re.search(r"^upstreams[ \t]*:", front[1], re.M))
+
+
 def _form_de(ctx, row):
-    """§4.4's D and E: with origin, the push D's ref test and two lists select -- pushed where origin lacks the branch
+    """§4.4's D and E, a line ahead of the rest where the branch's copy is marked unfinished: with origin, the push D's ref test and two lists select -- pushed where origin lacks the branch
     or the local one is ahead alone; on diverged branches the merge of origin's commits first, on <branch>, or in the
     worktree that has it checked out (_held), or, where each worktree that holds it is prunable, on <branch> after the
     prune's line (_held_lines); nothing where the local branch is behind or in sync, or there is none -- then the
     forge's step, and on a read-only mount what follows it (_once_merged); with no origin (E), the switch onto
     <default> in §3.3's form, the line naming a worktree that holds it before it (_switch, _held_lines), and the
     merge."""
+    fix = [_say(ctx, "rom.stop.de.unfinished")] if _unfinished(ctx, ctx.values["<branch>"]) else []
     if ctx.remote != "origin":
         sw, held = _switch(ctx)
-        return _held_lines(ctx, held) + ([sw] if sw else []) + [_cmd(ctx, "rom.stop.e.merge")]
+        return fix + _held_lines(ctx, held) + ([sw] if sw else []) + [_cmd(ctx, "rom.stop.e.merge")]
     sb, root, branch = ctx.sb, ctx.root, ctx.values["<branch>"]
-    fix = []
     if sb.rev(root, "refs/heads/" + branch):
         mine, theirs = "refs/heads/" + branch, "refs/remotes/origin/" + branch
         ahead = sb.rev(root, theirs) is None or _lines_of(ctx, "rev-list", "%s..%s" % (theirs, mine))
@@ -1937,7 +1952,8 @@ def _form_gone(ctx):
     look = _cmd(ctx, "rom.stop.e.gone.look")
     if g.ref is None:
         return [_say(ctx, "rom.stop.e.gone.apart"), look]
-    fix = [_say(ctx, "rom.stop.e.gone.say"), _cmd(ctx, "rom.stop.e.gone.push", {"<ref>": g.ref}),
+    fix = ([_say(ctx, "rom.stop.de.unfinished")] if _unfinished(ctx, ctx.values["<branch>"], g.ref) else []) + [
+           _say(ctx, "rom.stop.e.gone.say"), _cmd(ctx, "rom.stop.e.gone.push", {"<ref>": g.ref}),
            _say(ctx, "rom.stop.e.forge")]
     if g.ahead:
         return fix + [_say(ctx, "rom.stop.e.gone.look.say"), look]

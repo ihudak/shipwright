@@ -11768,6 +11768,30 @@
     "fails": "rr_ways: beside a rename in case"
   },
   {
+    "id": "rom_de_unfinished",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    fix = [_say(ctx, \"rom.stop.de.unfinished\")] if _unfinished(ctx, ctx.values[\"<branch>\"]) else []",
+    "new": "    fix = []",
+    "fails": "rom_stop_de_unfinished: marked, D"
+  },
+  {
+    "id": "rom_de_unfinished_stamped",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": " and not re.search(r\"^upstreams[ \\t]*:\", front[1], re.M))",
+    "new": ")",
+    "fails": "rom_stop_de_unfinished: stamped, D"
+  },
+  {
+    "id": "rom_de_unfinished_here",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        ref = mine if here and (not there or sb.git(root, \"merge-base\", \"--is-ancestor\", here, there, check=False).returncode != 0) else theirs if there else None",
+    "new": "        ref = theirs if there else mine",
+    "fails": "rom_stop_de_unfinished: finished here since, D"
+  },
+  {
     "id": "rr_ways_dropped",
     "group": "rom_repair",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",

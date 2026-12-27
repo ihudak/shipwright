@@ -83,7 +83,11 @@ that holds:
 
 1. **A draft** — the folder's copy carries no `upstreams:` in its frontmatter. The stamp is the run's
    last write to it, and `/create-prd`'s, `/specify`'s, `/update-spec`'s and `/design`'s first write over an
-   earlier copy leaves that block out, so a rewrite that stopped half way is a draft too. A copy without it is no draft where it was
+   earlier copy leaves that block out, so a rewrite that stopped half way is a draft too. **A copy without it that carries
+   `unfinished: true` is a draft wherever it stands but on the default branch**, on a branch of its own prefix too: those commands write
+   that mark with the same first write, and the stamp takes it out (`${CLAUDE_PLUGIN_ROOT}/references/document-lineage.md` §1). What the default
+   branch holds somebody merged, and the check of the chain above it says that it is unfinished (§6 step 3 there). Any other copy without
+   `upstreams:` is no draft where it was
    written before the record existed or was handed off as it stands, which is one of these:
    - the default branch's, now (`${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §3.2, *Worktree
      matches the ref*) or at an earlier commit, by the read below with that branch's ref in place of

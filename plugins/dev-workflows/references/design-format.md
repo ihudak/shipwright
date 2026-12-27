@@ -41,6 +41,7 @@ repository, at that commit.
 ---
 kind: design                 # what this document is
 key: <KEY>                   # this folder's key — must match the folder name
+unfinished: true             # only while the run that writes the file is not over; the stamp takes it out
 ---
 ```
 
@@ -51,7 +52,7 @@ BRD-route slice, `idea.md` or `prd.md` in an idea-route PRD folder, `epic.md` in
 and passes over `kind: design`, so the carrier is never this file. The filename is `design.md` and
 carries no key: the folder supplies identity, the filename supplies kind.
 
-**The lineage record.** `/design` adds `upstreams:` — and, where an operator accepted a moved input, `accepted:` — to this frontmatter after writing the file (`workflows-core:document-lineage` §1): the exact version of the `specification.md`, the ARDs and the `epic.md` the design was built from, and, where the design holds `## Threat review` (section 15), of each `threat-model.md` the run read. **A rewrite keeps every frontmatter key it does not author** — `accepted:`, which `/design` re-stamps itself, and any key of the user's own — in place and unchanged, save `upstreams:`: its first write leaves that block out, and the stamp puts it back once the review is over, so a design whose run stopped in between reads as a draft (`/design` Phase 0 step 4).
+**The lineage record.** `/design` adds `upstreams:` — and, where an operator accepted a moved input, `accepted:` — to this frontmatter after writing the file (`workflows-core:document-lineage` §1): the exact version of the `specification.md`, the ARDs and the `epic.md` the design was built from, and, where the design holds `## Threat review` (section 15), of each `threat-model.md` the run read. **A rewrite keeps every frontmatter key it does not author** — `accepted:`, which `/design` re-stamps itself, and any key of the user's own — in place and unchanged, save `upstreams:`: its first write leaves that block out and holds `unfinished: true` instead, and the stamp puts the block back and takes that line out once the review is over, so a design whose run stopped in between reads as a draft (`/design` Phase 0 step 4).
 
 ## Header
 

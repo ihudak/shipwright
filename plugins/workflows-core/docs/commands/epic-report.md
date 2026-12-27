@@ -42,7 +42,7 @@ Anybody, in any role, whenever the question comes up. It belongs to no phase of 
 | `checked, merge not known` | No clone of the code repository was found on this machine. |
 | `done` | Checked, and merged. |
 
-Only what is on the default branch counts. Where a branch of the specs repository holds newer documents of an Epic that is not built yet, the next step is to merge that branch.
+Only what is on the default branch counts. Where a branch of the specs repository holds newer documents of an Epic that is not built yet, the next step is to merge that branch. One that holds nothing but unfinished documents, which a stopped run left and somebody pushed, is not named for merging: the next step is the command that goes on with the document. So it is where somebody has merged one.
 
 **A document that is out of date comes first.** Where a specification changed after the design was made from it, say, the next command is the one that revises the design, and the one after it is named too. It is the same check every command makes before it builds, so what you accepted there counts here.
 

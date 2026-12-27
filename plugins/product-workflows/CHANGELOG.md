@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.133.0] — 2026-12-27
+
+**A PRD, an ARD or a specification says itself that its run is not over.** Update `workflows-core` 1.197.0, `dev-workflows` 4.96.0 and `product-workflows` 3.133.0 together, then restart Claude Code. The scripts were run, no session was.
+
+### Changed
+
+- `/create-prd`, `/create-ard`, `/specify` and `/update-spec` write `unfinished: true` into the document's head with their first version, and the finished document no longer has it. So a half-written one that somebody commits and pushes by hand is not taken for finished: `workflows-core`'s changelog says what reads it. Where a stop tells you to merge a PRD you know to be finished, it says to take that line out first.
+- On a specs folder without git, `/create-ard`, `/specify` and `/epics` stop on a PRD that is still marked as unfinished, as they do elsewhere.
+
 ## [3.132.6] — 2026-12-27
 
 No command of this plugin does anything differently. Update the five plugins together, `workflows-core` 1.196.3, `dev-workflows` 4.95.2, `docs-workflows` 1.74.7, `product-workflows` 3.132.6 and `security-workflows` 0.16.7, then restart Claude Code. The scripts were run, no session was.
