@@ -1206,7 +1206,8 @@ def _resume(ctx, data):
     where the PRD directory (prd_dir) is a directory there, the body -- redact_text over the whole body (_redacted),
     a final line end added where it has none, "\r\n" where the body's first line end is one -- is written through
     _write_entry to a new file, <PRD-dir>/dev-workflows/resume/<_resume_name>, created and never overwritten (create),
-    so a name that already stands is a failed write, which prints rp.taken and sets error; no other file there is
+    so where the name already stands it is written in the next second, under that one's name, and where that stands too, in the one
+    after; then it is a failed write, which prints rp.taken and sets error; no other file there is
     changed or removed, another run's pointer or the legacy resume.md. Where the run resolved no folder, or the folder
     is not a directory there, nothing is written and nothing printed. A write the seam refuses, a link in its path
     among them, and any other write that fails, prints rp.no-specs and sets error. Returns path (the pointer's file,
@@ -1221,14 +1222,19 @@ def _resume(ctx, data):
     where = prd_dir(ctx["specs"], data["folder"], data["level"])
     if where is None or not os.path.isdir(where):
         return out
-    name = _resume_name(ctx["session"], datetime.datetime.now(datetime.timezone.utc))
-    rel = os.path.relpath(os.path.join(where, "dev-workflows", RESUME_DIR, name), os.path.realpath(ctx["specs"]))
-    out["path"] = _target(ctx, rel)[0]
     text, out["redacted_lines"] = _redacted(host, data["body"])
     first = -1 if isinstance(data["body"], list) else data["body"].find("\n")
     if not text.endswith("\n"):
         text += "\r\n" if first > 0 and data["body"][first - 1] == "\r" else "\n"
-    wrote = _write_entry(ctx, rel, None, text, "create")
+    for again in range(TRIES):
+        if again:
+            time.sleep(1 - time.time() % 1)  # the name goes by the second, so the next one brings a name of its own
+        name = _resume_name(ctx["session"], datetime.datetime.now(datetime.timezone.utc))
+        rel = os.path.relpath(os.path.join(where, "dev-workflows", RESUME_DIR, name), os.path.realpath(ctx["specs"]))
+        out["path"] = _target(ctx, rel)[0]
+        wrote = _write_entry(ctx, rel, None, text, "create")
+        if wrote.get("taken") is not True:
+            break
     if not wrote["ok"]:
         return _unwritten(ctx, out, wrote["error"], wrote.get("taken") is True)
     return dict(out, written=True, paths=[wrote["path"]])
@@ -2288,7 +2294,7 @@ NO_HARD_LINK = frozenset(getattr(errno, name) for name in ("EPERM", "ENOTSUP", "
 # The name of every temporary file _apply writes beside its target: specs-repo-git §2.1 step 1 passes such a name over
 # (session-branch.py's transient), so one a killed process leaves is never staged and never G1's.
 TMP_PREFIX = ".tmp-"
-TRIES = 3  # how often a file is read, changed and written before it is left to whatever else keeps writing it
+TRIES = 3  # how often a file is read, changed and written before it is left to whatever else keeps writing it, and a pointer named
 
 
 def _apply(target, text, mode, held=None):

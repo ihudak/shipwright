@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.194.2] — 2026-12-27
+
+Update `workflows-core`, then restart Claude Code. The scripts were run, no session was.
+
+### Fixed
+
+- **A resume pointer whose name is taken is written in the next second by itself.** The name goes by the second, and a second pointer of one session within the same one failed, with a line that asked you to write it again.
+
 ## [1.194.1] — 2026-12-27
 
 **`doc-check.py` gives its own messages whole, with the reason or the command at their end; and the look before a move of a checkout sees what you have staged.** Update the five plugins together, `workflows-core` 1.194.1, `dev-workflows` 4.93.2, `docs-workflows` 1.74.3, `product-workflows` 3.131.2 and `security-workflows` 0.16.4, then restart Claude Code. The scripts were run, no session was.
@@ -33,6 +41,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 ### Fixed
 
 - **An address with a login name in one item of a resume pointer** could take the items behind it along when it was cleaned, up to the next `@`. Each line is cleaned by itself now.
+
 ## [1.193.1] — 2026-12-27
 
 **A run now looks before it moves a checkout, since git can take files of yours away there without a word.** Such cases are rare. The changelog of `dev-workflows` has the one that matters most: `git bisect` in your own checkout. Update the five plugins together, `workflows-core` 1.193.1, `dev-workflows` 4.93.1, `docs-workflows` 1.74.2, `product-workflows` 3.131.1 and `security-workflows` 0.16.3, then restart Claude Code. The scripts were run, no session was.

@@ -37177,6 +37177,17 @@ exit 3
             check(named(r, one) and named(r, two) and one.get("path") != two.get("path")
                   and text_of(r, one) == b"one\n" and text_of(r, two) == b"two\n" and len(pointers(r)) == 2,
                   "tr_once: two calls in a row with no session id write two files (%r, %r)" % (one, two))
+            # The names of this second and the next: a call that starts in either waits for one that is free. One that starts later, on a
+            # slow host, has a free name at once.
+            now, both = time.time(), dict(env, CLAUDE_CODE_SESSION_ID="AB12-cd34-ef57")
+            for i in range(2):
+                r.write(DIR + "/" + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(now + i)) + "-ab12cd34.md", "first\n")
+            got = rp(r, both, dict(KEYED, body="waited\n"))
+            check(got["_rc"] == 0 and got.get("written") is True and got.get("print") == [] and got.get("paths") == [got.get("path")]
+                  and text_of(r, got) == b"waited\n" and len(pointers(r)) == 5, "tr_wait: a taken name is waited out, and nobody is told to write again (%r)" % (got,))
+            for p in pointers(r):
+                if p.endswith("-ab12cd34.md"):
+                    os.remove(os.path.join(at(r, DIR), os.path.basename(p)))
             now = time.time()
             # Every name the call can take from now to 30 seconds on, so a slow host's start-up never outruns them.
             taken = ["%s-ab12cd34.md" % time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(now + i)) for i in range(30)]

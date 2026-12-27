@@ -1531,8 +1531,8 @@
     "id": "tail_resume_create_only",
     "group": "tail_resume",
     "file": "plugins/workflows-core/scripts/specs_git_tail.py",
-    "old": "    wrote = _write_entry(ctx, rel, None, text, \"create\")",
-    "new": "    wrote = _write_entry(ctx, rel, None, text, \"replace\")",
+    "old": "        wrote = _write_entry(ctx, rel, None, text, \"create\")",
+    "new": "        wrote = _write_entry(ctx, rel, None, text, \"replace\")",
     "fails": "tr_once: a name that already stands, pre-placed"
   },
   {
@@ -3614,6 +3614,14 @@
     "old": "                                    os.remove(target)  # the file this call made, cut off part way",
     "new": "                                    pass",
     "fails": "tl_seam_atomic: where the file system makes no hard link"
+  },
+  {
+    "id": "tr_wait",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        if wrote.get(\"taken\") is not True:",
+    "new": "        if True:",
+    "fails": "tr_wait: a taken name is waited out"
   },
   {
     "id": "tr_taken_line",
