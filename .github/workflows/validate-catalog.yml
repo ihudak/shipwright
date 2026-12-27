@@ -353,6 +353,13 @@ jobs:
         # designs change that neither run shows, or a branch's stale copy read as news.
         run: python3 plugins/workflows-core/scripts/sibling-epics.py --selftest
 
+      - name: Self-test the reader of proposals on threats
+        # It holds what an agent proposes on threats against the brief the agent was sent, for the design
+        # and the architecture. Its failure modes are silent: a finding's id shown to a person, a proposal
+        # for a threat nobody gave, a title taken for a field, or a text that asks for another form than
+        # the script reads: it holds the agents' files and the two walks to itself.
+        run: python3 plugins/workflows-core/scripts/threat-reply.py --selftest
+
       - name: Self-test the coverage of a PRD by its Epics
         # It says which requirements a PRD has, which Epic takes each, and writes the table. Its failure
         # modes are silent: a replaced requirement counted as live, a use case missed, a half-built

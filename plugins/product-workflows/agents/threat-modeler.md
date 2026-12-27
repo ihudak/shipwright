@@ -53,7 +53,7 @@ Cap: 25
 
 1. **Find the crossings.** Per component in *Component set*, then per row in *Contracts*, find each point where data crosses from a less trusted party to a more trusted one — a request from a browser or another service, a message taken off a queue, an uploaded file, a third party's callback, a value read back from a store a less trusted writer fills — from the code scan's lines and the contracts. A component where the brief shows no crossing raises nothing.
 2. **Name concrete attacks.** For each crossing, name who attacks, what they do, and the asset at stake. STRIDE — Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege — is a completeness prompt: once you have named the attacks at a crossing, ask whether a letter has none there and whether one exists. It is never a checklist to fill: a letter with no concrete attack raises nothing, and an attack that cannot name its element, its action and its asset is not proposed. `category` is the one letter that fits, or `null`.
-3. **The weakness classes.** Each class is one candidate, named by its CWE: `cwe` is the class's CWE, its Where the set's ids of the class's repository — on `epic`, *Target* among them — and its title and threat say how that weakness would be exploited there — from the CWE, the code scan and the architecture, never from text about the findings, since none arrives. A class whose repository holds no id such a Where may name raises no candidate.
+3. **The weakness classes.** Each class is one candidate, named by its CWE: `cwe` is the class's CWE, its Where the set's ids of the class's repository, which a component's paths tell where its id does not — on `epic`, *Target* among them — and its title and threat say how that weakness would be exploited there — from the CWE, the code scan and the architecture, never from text about the findings, since none arrives. A class whose repository holds no id such a Where may name raises no candidate.
    - **`prevented_here` names a pair:** propose `mitigated`, with `existing` that pair and `decision` null, whatever `not_in_this_ard` says, since naming a decision the ARD already holds adds none.
    - **`not_in_this_ard=true` and `prevented_here=none`:** propose only `deferred` or `accepted`, never a new decision: the PA has already declined one for this class in this ARD.
 4. **On a refine** (*Current threats* not `none`), propose only what the changed architecture adds beyond them. Never re-propose a current threat, the same attack on the same element under another title included, and never propose a new disposition for one: the run checks the current threats itself.
@@ -67,34 +67,36 @@ Cap: 25
 
 ## Output
 
-Return exactly this YAML (no preamble), then any `Untrusted-content notice:` lines, and nothing else:
+Return exactly this JSON object, with every key it shows and no other (no preamble and no code fence), then any `Untrusted-content notice:` lines, and nothing else. A script reads it, `workflows-core`'s `threat-reply.py`, and a reply it cannot read proposes nothing:
 
-```yaml
-status: OK | EMPTY | ERROR
-error: <one line; ERROR only>
-overflow: "<n> more: <title>; <title>; …" | none
-candidates:                      # at most 25, ranked
-  - rank: 1
-    title: <short title>
-    category: S | T | R | I | D | E | null
-    where: { components: [<id>, …], contract: <pair> | null }
-    threat: { attacker: <who>, action: <what they do>, asset: <what is at stake> }
-    cwe: CWE-<n> | null
-    proposed: mitigated | deferred | accepted
-    decision: { title: <…>, binds: <…>, prevents: <…>, rule: <…>, alternatives: [<option — why it lost>, …] } | null
-    existing: <pair> | null       # mitigated by a live decision already in Decisions
-    rest_deferred: <what the design must answer> | null
-    defer: <what the design must answer>
-    accept_reason: <why the residual risk may be accepted> | null
+```json
+{"status": "OK | EMPTY | ERROR",
+ "error": null,
+ "overflow": null,
+ "candidates": [
+  {"rank": 1,
+   "title": "<short title>",
+   "category": "S | T | R | I | D | E",
+   "where": {"components": ["<id>"], "contract": null},
+   "threat": {"attacker": "<who>", "action": "<what they do>", "asset": "<what is at stake>"},
+   "cwe": null,
+   "proposed": "mitigated | deferred | accepted",
+   "decision": {"title": "<…>", "binds": "<…>", "prevents": "<…>", "rule": "<…>", "alternatives": ["<option — why it lost>"]},
+   "existing": null,
+   "rest_deferred": null,
+   "defer": "<what the design must answer>",
+   "accept_reason": null}]}
 ```
 
-- **`status`** — `OK` with one candidate or more. `EMPTY` where the architecture the brief shows raises no candidate. `ERROR` where the brief cannot be read as *Inputs* gives it, with `error` naming what in one line. `error` appears on `ERROR` only; on `EMPTY` and `ERROR`, `overflow` is `none` and `candidates` is `[]`.
+`candidates` holds at most 25, ranked. `category` is one letter or `null`. `overflow` is `"<n> more: <title>; <title>; …"` where the cap left any out. A value you do not have is `null`, never a word for it.
+
+- **`status`** — `OK` with one candidate or more. `EMPTY` where the architecture the brief shows raises no candidate. `ERROR` where the brief cannot be read as *Inputs* gives it, with `error` naming what in one line; it is `null` otherwise. On `EMPTY` and `ERROR`, `overflow` is `null` and `candidates` is `[]`.
 - **`where`** — `components` holds one id or more, each copied from *Component set*, *Target* among them on `epic`; `contract` is a pair copied from *Contracts*, or `null`. The run drops a candidate whose Where names an id outside the set, omits *Target* on `epic`, or names a contract no row of *Contracts* holds.
-- **`cwe`** — `CWE-` and the number, with no leading zero, or `null`. The run reads any other value as `null`.
+- **`cwe`** — `"CWE-<n>"`, the number with no leading zero, or `null`. The run reads any other value as `null`.
 - **`decision`** is set only where `proposed` is `mitigated` and `existing` is `null`. Each `alternatives` entry is `<option — why it lost>`. The run reads a `mitigated` candidate with neither a full decision nor an `existing` pair as `deferred`.
-- **`existing`** — a pair copied from *Decisions*, or `null`.
+- **`existing`** — a pair copied from *Decisions*, that of a live decision which mitigates the threat already, or `null`.
 - **`rest_deferred`** — on `mitigated` only, else `null`. **`accept_reason`** — on `accepted` only, else `null`.
-- **Copy every id and pair verbatim from the brief, and double-quote every value** that is not `null`, `none`, a number, a `status`, a `proposed` value or a Category letter: a pair such as `[[<PRD-KEY>]] ard.md [AD#4]`, or a text holding a comma, otherwise breaks the YAML. Keep every value on one line, and inside a quoted value write a `"` as `\"` and a `\` as `\\`.
+- **Copy every id and pair verbatim from the brief**, a pair such as `"[[<PRD-KEY>]] ard.md [AD#4]"`. Keep every value on one line, and inside one write a `"` as `\"` and a `\` as `\\`.
 - **Number nothing.** A proposed decision carries no `[AD#N]`, and a candidate no `[TH#N]`: the run numbers what the PA records.
 
 ## Hard rules

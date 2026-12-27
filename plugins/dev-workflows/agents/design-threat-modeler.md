@@ -37,7 +37,7 @@ Cap: 15
 - **`Component set`** — the component set the run resolved, one line per id with its kind and paths. A Where names only these ids.
 - **`Contracts`** — the ARD's interface rows, each named by its decision pair: `ard.md [AD#N]` on a PRD-level design, `[[<PRD-KEY>]] ard.md [AD#N]` on an Epic's — on an Epic with a target, only the rows whose producer or consumers name it. A Where's contract names only these pairs.
 - **`Interfaces`** — the interfaces the design has settled, numbered `1…n` by the run in the order they were settled, each with its label — the name the design states it under — whether it is a boundary interface, and its boundary behaviour. You name an interface by its number, never by its label.
-- **`Deferred threats`** — each live threat an applicable threat model deferred to design: its `[[<KEY>]] [TH#N]`, its title, Where, Threat and CWE, and what the design must answer. Each is one answer you return, in this order, save one a held entry already answers (*Method* step 5). One shown to be another design's is not among them.
+- **`Deferred threats`** — each live threat an applicable threat model deferred to design: its `[[<KEY>]] [TH#N]`, its title, Where, Threat and CWE, and what the design must answer. Each is one answer you return, in this order, save one a held entry already answers (*Method* step 5). One already answered is not among them.
 - **`Context threats`** — the applicable threats the architecture has already disposed of, mitigated by a decision or accepted as a risk, each with its Disposition. They are context, never yours to answer.
 - **`Code scan`** — per repository, the as-is lines the run's code scan stored. Where data enters and crosses, as the code stands today.
 - **`Weakness classes`** — one line per class the security registers show for the design's repositories: its repository, its CWE and the CWE's page, counts and flags, and one value of the run's own — `answered_in_grill`, `true` where the grill already recorded a `Known weakness:` line for that CWE in that repository. No finding's text arrives, and none is needed.
@@ -61,47 +61,49 @@ Cap: 15
    - **`title`** is the entry's own: one short line naming what the design does about the threat, never the threat's title, since the entry cites the threat and copies none of its text.
    - *Context threats* are context: never answer one, and never propose anything that falsifies the reason an acceptance states — an `accepted` threat's, or a `mitigated` one's whose Disposition holds an accepted rest, `; the rest accepted — <owner>; <reason>; review by <date>`.
 3. **Name the threats the architecture could not see.** For each boundary interface of *Interfaces*, then each other interface, name the concrete attacks this design's own shape invites, from its stated behaviour, the code scan and the contracts: who attacks, what they do at that interface, and the asset at stake. Each is one candidate. No generic STRIDE item: an attack that cannot name its interface or component, its action and its asset is not proposed, and neither is one a line of *Deferred threats* or *Context threats* already names — the same attack on the same element under another title included.
-4. **The weakness classes.** Each class with `answered_in_grill=false` is one candidate, named by its CWE: `cwe` is the class's CWE, its Where the set's ids of the class's repository — on `epic` with a target, *Target* among them — with the interface it would be exploited through, where one is, and its title and threat say how that weakness would be exploited in this design — from the CWE, the code scan and the interfaces, never from text about the findings, since none arrives. A class with `answered_in_grill=true` raises none: the grill has answered it. A class whose repository holds no id such a Where may name raises none.
+4. **The weakness classes.** Each class with `answered_in_grill=false` is one candidate, named by its CWE: `cwe` is the class's CWE, its Where the set's ids of the class's repository, which a component's paths tell where its id does not — on `epic` with a target, *Target* among them — with the interface it would be exploited through, where one is, and its title and threat say how that weakness would be exploited in this design — from the CWE, the code scan and the interfaces, never from text about the findings, since none arrives. A class with `answered_in_grill=true` raises none: the grill has answered it. A class whose repository holds no id such a Where may name raises none.
 5. **On a revision** (*Held entries* not `none`), propose nothing a held entry already answers or records: no answer to a deferred threat a held entry with a `Mitigated` or `Not this design's` Disposition answers, since the run does not put that threat again, and no candidate a held entry records — the same attack on the same element under another title included. A deferred threat a held `Returned to the architect` entry names is put again, so it still gets its answer.
 6. **On `epic` with a target** (*Target* not `none`), every Where — of an answer and of a candidate — holds *Target*, and a threat that crosses the Epic's boundary names the row's pair as *Contracts* gives it.
-7. **Rank, then cap.** Order the candidates: those on a boundary interface first, then those whose `cwe` is a class in *Weakness classes*, then the rest; within each group, the greater harm first. Return the first *Cap* of them, never more than 15, and name the rest in `overflow` as `"<n> more: <title>; <title>; …"`, or `none` where there is no rest. The cap counts candidates only: every deferred threat still gets its answer.
+7. **Rank, then cap.** Order the candidates: those on a boundary interface first, then those whose `cwe` is a class in *Weakness classes*, then the rest; within each group, the greater harm first. Return the first *Cap* of them, never more than 15, and name the rest in `overflow` as `"<n> more: <title>; <title>; …"`, or `null` where there is no rest. The cap counts candidates only: every deferred threat still gets its answer.
 
 ## Output
 
-Return exactly this YAML (no preamble and no code fence), then any `Untrusted-content notice:` lines, and nothing else:
+Return exactly this JSON object, with every key it shows and no other (no preamble and no code fence), then any `Untrusted-content notice:` lines, and nothing else. A script reads it, `workflows-core`'s `threat-reply.py`, and a reply it cannot read proposes nothing:
 
-```yaml
-status: OK | EMPTY | ERROR
-error: <one line; ERROR only>
-overflow: "<n> more: <title>; <title>; …" | none
-answers:                         # one per line of Deferred threats, in its order
-  - answers: "[[<KEY>]] [TH#N]"
-    title: <the entry's own short title>
-    where: { components: [<id>, …], contract: <pair> | null, interface: <number> | null }
-    proposed: mitigated | returned
-    rule: <a testable statement> | null
-    lands_in: <what the design's interface, error-handling and test sections gain> | null
-    test: <the test that checks the rule> | null
-    return_reason: <why the design cannot answer it>
-candidates:                      # at most 15 new threats, ranked
-  - rank: 1
-    title: <short title>
-    where: { components: [<id>, …], contract: <pair> | null, interface: <number> | null }
-    threat: { attacker: <who>, action: <what they do>, asset: <what is at stake> }
-    cwe: CWE-<n> | null
-    proposed: mitigated | returned
-    rule: <a testable statement> | null
-    lands_in: <…> | null
-    test: <…> | null
-    return_reason: <why the design cannot answer it>
+```json
+{"status": "OK | EMPTY | ERROR",
+ "error": null,
+ "overflow": null,
+ "answers": [
+  {"answers": "[[<KEY>]] [TH#N]",
+   "title": "<the entry's own short title>",
+   "where": {"components": ["<id>"], "contract": null, "interface": null},
+   "proposed": "mitigated | returned",
+   "rule": "<a testable statement>",
+   "lands_in": "<what the design's interface, error-handling and test sections gain>",
+   "test": "<the test that checks the rule>",
+   "return_reason": "<why the design cannot answer it>"}],
+ "candidates": [
+  {"rank": 1,
+   "title": "<short title>",
+   "where": {"components": ["<id>"], "contract": null, "interface": null},
+   "threat": {"attacker": "<who>", "action": "<what they do>", "asset": "<what is at stake>"},
+   "cwe": null,
+   "proposed": "mitigated | returned",
+   "rule": "<a testable statement>",
+   "lands_in": "<…>",
+   "test": "<…>",
+   "return_reason": "<why the design cannot answer it>"}]}
 ```
 
-- **`status`** — `OK` with one answer or candidate or more. `EMPTY` where you return no answer and no candidate. `ERROR` where the brief cannot be read as *Inputs* gives it, with `error` naming what in one line. `error` appears on `ERROR` only; on `EMPTY` and `ERROR`, `overflow` is `none` and `answers` and `candidates` are `[]`.
+`answers` holds one item per line of *Deferred threats*, in its order, and `candidates` at most 15 new threats, ranked. A value you do not have is `null`, never a word for it.
+
+- **`status`** — `OK` with one answer or candidate or more. `EMPTY` where you return no answer and no candidate. `ERROR` where the brief cannot be read as *Inputs* gives it, with `error` naming what in one line; it is `null` otherwise. On `EMPTY` and `ERROR`, `overflow` is `null` and `answers` and `candidates` are `[]`.
 - **`answers`** — one per line of *Deferred threats*, in its order, save one *Method* step 5 leaves out. Each `answers` value is that line's `[[<KEY>]] [TH#N]`, copied whole, and no ref appears twice. The run drops an answer whose ref is not one *Deferred threats* gives, or repeats one; a dropped answer leaves its threat for the Dev to answer with no proposal.
-- **`where`** — `components` holds one id or more, each copied from *Component set*, *Target* among them on `epic` with a target; `contract` is a pair copied from *Contracts*, or `null`; `interface` is a number *Interfaces* gives, or `null`. The run writes an interface's label from its own record, never from your reply. It drops an answer or a candidate whose Where names no id or an id outside the set, omits *Target* on `epic` with a target, names a contract no row of *Contracts* holds, or names an interface number *Interfaces* does not give.
-- **`cwe`** — `CWE-` and the number, with no leading zero, or `null`. The run reads any other value as `null`.
+- **`where`** — `components` holds one id or more, each copied from *Component set*, *Target* among them on `epic` with a target; `contract` is a pair copied from *Contracts*, or `null`; `interface` is a number *Interfaces* gives, written as the brief writes it, or `null`. The run writes an interface's label from its own record, never from your reply. It drops an answer or a candidate whose Where names no id or an id outside the set, omits *Target* on `epic` with a target, names a contract no row of *Contracts* holds, or names an interface number *Interfaces* does not give.
+- **`cwe`** — `"CWE-<n>"`, the number with no leading zero, or `null`. The run reads any other value as `null`.
 - **`proposed`** — `mitigated` or `returned`, never anything else. `rule`, `lands_in` and `test` are set only on `mitigated`, else `null`; the run reads a `mitigated` proposal lacking any of the three as `returned`. `return_reason` is set on every answer and every candidate.
-- **Copy every ref, id, pair and interface number verbatim from the brief, and double-quote every value** that is not `null`, `none`, a number, a `status`, a `proposed` value or a `cwe`: a ref such as `[[<KEY>]] [TH#N]`, a pair such as `[[<PRD-KEY>]] ard.md [AD#4]`, or a text holding a comma, otherwise breaks the YAML. Keep every value on one line, and inside a quoted value write a `"` as `\"` and a `\` as `\\`.
+- **Copy every ref, id, pair and interface number verbatim from the brief**: a ref such as `"[[<KEY>]] [TH#N]"`, a pair such as `"[[<PRD-KEY>]] ard.md [AD#4]"`. Keep every value on one line, and inside one write a `"` as `\"` and a `\` as `\\`.
 - **Number nothing.** An answer or a candidate carries no `[DT#N]`: the run numbers what the Dev records.
 
 ## Hard rules

@@ -1418,6 +1418,16 @@ Install the five together. Not run live: the scripts were run.
 - **STAGED-KEPT — a staged new file `n/s.md`, where the default branch has a file `n`.** `/dev-workflows:vuln`, or `/dev-workflows:implement` answered with *Proceed anyway*: expect `Not moved: …` with a `git stash push` beneath it, and the file still there and staged. After that command and a new start the run goes on, and `git stash pop` on the first branch brings the file back.
 - **What a miss looks like**: the file gone after a run; a stop where git would have kept the file. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## One line that rules several threats out — `workflows-core` 1.195.0, `dev-workflows` 4.94.0, `product-workflows` 3.132.0
+
+Install the three together. Not run live: the scripts were run, and two of the agents were tried by themselves on made-up threats.
+
+- **LINE-RULES-OUT — `/dev-workflows:design <EPIC>`** where the specification leaves out something that several deferred threats attack: expect one question that gives the line, its place and each threat by its title, with *None of them arises here* recommended, and in `design.md` an entry for each with that line.
+- **LINE-TAKEN-FOR-YOU — the same with `/workflows-core:answer-recommended` on**: expect no question on the line, the entries in `design.md` with it, and the question in the list of the answers taken.
+- **WALK-GOES-ON — a session ended among the threat questions**, after the first new threat was answered: expect the next `/dev-workflows:design` on that Epic to put the others, each once.
+- **SAME-LINE-BACK — `/product-workflows:create-ard <PRD>`** after such a design: expect one question on that line, and not one for each threat.
+- **What a miss looks like**: a threat in the question that the line does not rule out; a line that is another Epic's or no longer in force; a deferred threat that neither the design nor a question names. A miss is a defect for `docs/superpowers/to-fix.md`.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.

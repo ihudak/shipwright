@@ -5,6 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.94.0] — 2026-12-27
+
+**Where one line rules several of the architecture's threats out, `/design` asks you once, about that line.** An agent has held each threat against it before. Update `workflows-core` 1.195.0, `dev-workflows` 4.94.0 and `product-workflows` 3.132.0 together, then restart Claude Code. The scripts were run, no session was.
+
+### Changed
+
+- **Threats that one line rules out here are one question on that line**: a scope line, a criterion, an `[AD#N]` Rule or a line of the code. The question shows the line, its place and every threat by its title, and asks whether the line makes each of these attacks impossible. *None of them arises here* is recommended, since the agent found so for each; you can also answer each by a Rule, return them with one reason, or go one by one. Until now each threat was a question of its own, with a second one and a typed reason. A threat the line does not rule out is put to you apart, with the reason.
+- **Two or more threats that the check leaves to this design are one question too**, with *Answer each in this design* recommended; one Rule for each is then settled with you.
+- **With `/workflows-core:answer-recommended` switched on, both are answered for you**, and the run goes on. The threats a line rules out then stand in the design, each with that line, and the question in the list of the answers taken.
+- **A session that ended among the threat questions is followed by one that goes on** with the proposals not asked yet. Until now they were lost.
+
+### Fixed
+
+- **What `design-threat-modeler` proposes is read by a script.** It leaves out what names a threat, a contract or an interface the agent was not given; each run used to do that in its own way. A reply that cannot be read is asked for once more.
+- A script looks at the written design before `overlap-reader` reads it, and again after an edit that answers a review, so a cited line that is not there is settled first.
+- A brief found wrong before its agent runs is corrected, and the reviewer of a design gets the threats that apply to it in a file.
+
 ## [4.93.2] — 2026-12-27
 
 **A file you have staged, new or changed, is no longer removed without a word when a run moves your checkout.** git does that where the other branch has a file in the place of your file's folder. 4.93.1 named the case and left it open. Update the five plugins together, `workflows-core` 1.194.1, `dev-workflows` 4.93.2, `docs-workflows` 1.74.3, `product-workflows` 3.131.2 and `security-workflows` 0.16.4, then restart Claude Code. The scripts were run, no session was.

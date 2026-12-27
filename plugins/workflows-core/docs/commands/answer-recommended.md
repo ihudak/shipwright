@@ -37,7 +37,7 @@ It answers only where each question of the dialog has **exactly one** recommende
 - to confirm what your customer answered, before `/brd-reconcile` records it as their decision;
 - for each decision of your team in `/brd-interview`, its table and its closing list among them, since the register goes to your customer; and where `/brd-intake` takes two of their requirements for one;
 - before a review that ended in BLOCK is passed after all;
-- before a threat is dropped or given to another Epic or to the architect, before what another run or Epic asks for is taken in where that is in doubt, before another Epic is asked for something or told that its design has to change, and before a decision of an ARD is changed or upheld;
+- before a threat is dropped or given to another Epic or to the architect (save, in `/design`, one that a line of the documents or of the code makes impossible, as a second agent found: it is written down as not arising, with that line), before what another run or Epic asks for is taken in where that is in doubt, before another Epic is asked for something or told that its design has to change, and before a decision of an ARD is changed or upheld;
 - for the profile a proposal is priced against and for the hours of its packages, and before `/brd-reconcile` turns down or puts off a change your customer asked for;
 - where the answer needs a text from you;
 - before a download of more than a gigabyte;

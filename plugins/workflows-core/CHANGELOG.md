@@ -5,6 +5,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.195.0] — 2026-12-27
+
+**A script reads what an agent proposes on threats, and an agent can judge whether one line rules a threat out.** Both are for `/design` and `/create-ard`, whose changelogs say what you will notice. Update `workflows-core` 1.195.0, `dev-workflows` 4.94.0 and `product-workflows` 3.132.0 together, then restart Claude Code. The scripts were run, no session was.
+
+### Added
+
+- **`threat-reply`, a skill and a script.** They hold an agent's proposals on threats against what the agent was sent, and leave out what names something it was not given.
+
+### Changed
+
+- `threat-checker` also judges whether one line rules a threat out, for the whole attack.
+- `sibling-epics` lays such a line beside the threats said to rest on it, and refuses one that is another Epic's, archived, superseded, a question or a note.
+- **With `/answer-recommended` switched on, `/design` writes threats that a line rules out down as not arising without asking you**, once an agent has held each against that line. The switch's page and its first message say so.
+
+### Fixed
+
+- **An answer you give in an interview is written no wider than it was asked and given.** A sentence that says *every* where the question and the answer named some is narrowed, or played back to you.
+- A brief found wrong before its agent has run is corrected where it stands, and the run goes on with the new one.
+
 ## [1.194.2] — 2026-12-27
 
 Update `workflows-core`, then restart Claude Code. The scripts were run, no session was.
