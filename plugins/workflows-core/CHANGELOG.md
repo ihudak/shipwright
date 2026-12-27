@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.194.1] — 2026-12-27
+
+**`doc-check.py` gives its own messages whole, with the reason or the command at their end; and the look before a move of a checkout sees what you have staged.** Update the five plugins together, `workflows-core` 1.194.1, `dev-workflows` 4.93.2, `docs-workflows` 1.74.3, `product-workflows` 3.131.2 and `security-workflows` 0.16.4, then restart Claude Code. The scripts were run, no session was.
+
+### Fixed
+
+- **`doc-check.py` no longer cuts its own messages at 120 characters.** The end was gone: the reason behind a long path, as for a document or a commit that is not there, and always the command that fetches what a partial clone lacks. What it quotes out of a document is still cut.
+
+### Changed
+
+- **`git-read.py` and *The look before a move* (`read-only-repos` §3) also know what is staged**, which git removes without a word where the other branch has a file in the place of its folder. The changelogs of `dev-workflows` and `docs-workflows` say what that mends. For a clone that is scanned nothing changes: one with uncommitted changes was not moved before either.
+
+**Not mended yet:** in your specs repository a run does not look for a staged file. A run's start moves nothing while a file of yours is uncommitted there, but the handoff of a document can switch. Commit or stash such a file there first.
+
 ## [1.194.0] — 2026-12-27
 
 **The end of a run is written in one call.** Every command that logs feedback, follow-ups, its cost or a resume pointer now hands them to a script and reads one short text for it, in place of up to four long ones. No command's own text changed. Update `workflows-core`, then restart Claude Code. The scripts were run, and the end of one made-up run was played by an agent from the new texts; no session was.

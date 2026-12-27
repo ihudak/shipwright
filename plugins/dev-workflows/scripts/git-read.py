@@ -43,8 +43,11 @@ The module. Nothing runs at import; a script loads it by path (importlib.util.sp
   written_over(read, paths, index=None)  in a sparse checkout, of what such a move writes, {path: Own} for each file here that git does
       not track and would write over or take away without a word, as it does in no other. Raises NotRun.
   all_lost(read, paths, index=None)    the two together, less what lies in a folder that is named itself. Raises NotRun.
-  taken_by(read, commit, merge=False, timeout=None)  all_lost() of what brings() gives. Raises NotRun.
-  Own, HOLDS, INSTEAD, SPARSE          what own_lost() says of a path, and its words
+  put_back(read, commit, index=None)   what git takes away where it refuses a merge of the commit that is no fast-forward, {path: Own}:
+      for a merge that somebody makes by hand, since a run makes none but with --ff-only. Raises NotRun.
+  staged_lost(read, commit, paths)     what is staged that a switch or a fast-forward to the commit takes away, {path: Own}. Raises NotRun.
+  taken_by(read, commit, merge=False, timeout=None)  all_lost() of what brings() gives, and staged_lost(). Raises NotRun.
+  Own, HOLDS, INSTEAD, SPARSE, PUT_BACK, LEFT_OUT, STAGED  what own_lost() says of a path, and its words
   told(top, path, own, commit)         of such a path, for a person: why, and the command that brings to safety what stands there
   only_here(read, path)                what goes with the folder of one such repository, as a place in HOLDS, or None
   index_of(read, timeout=None), stands(root, path)  what the index says of each path, and what tells that one was written since
@@ -644,8 +647,9 @@ def settled(read: Inert, was: "Mapping[str, list]", untracked: "str | None" = No
 
 # What goes with the folder of a repository of its own, by only_here(); and what own_lost() says of a path: the repository it is or
 # stands in, whether that is a submodule, and a place in HOLDS, None for a path in one, and INSTEAD for a file or a link that
-# stands where the index has a submodule. SPARSE is written_over()'s: what git does not track, in a sparse checkout.
-INSTEAD, SPARSE = -1, -2
+# stands where the index has a submodule. SPARSE is written_over()'s: what git does not track, in a sparse checkout. PUT_BACK and
+# LEFT_OUT are put_back()'s, and STAGED is staged_lost()'s.
+INSTEAD, SPARSE, PUT_BACK, STAGED, LEFT_OUT = -1, -2, -3, -4, -5
 HOLDS = ("work no commit holds", "the repository in it, its commits too", "files of yours", "what it holds, which could not be read")
 Own = collections.namedtuple("Own", "within module holds")
 
@@ -778,8 +782,11 @@ def written_over(read: Inert, paths: "Mapping[str, str]", index: "Mapping[str, t
     others too, each of them. In any other checkout git refuses such a move, and {} is the answer; here it refuses none,
     --no-overwrite-ignore given or not (git 2.56.1), save where the patterns leave the path out, which it does not write then.
     git tells those from 2.41 on; before, each counts. A path that lies in a repository of its own, a submodule too, is own_lost()'s."""
-    if not is_sparse(read, timeout):
-        return {}
+    return _in_the_place(read, paths, index, timeout, True) if is_sparse(read, timeout) else {}
+
+
+def _in_the_place(read, paths, index, timeout, sparse):
+    """written_over()'s answer, in a checkout that is `sparse` or not."""
     index, met = index_of(read, timeout) if index is None else index, {}  # {what stands in the way: every path that meets it}
     r = run(read, "config", "--type=bool", "--get", "core.ignoreCase", capture_output=True, timeout=timeout)
     fold = str.casefold if r.stdout.strip() == b"true" else str
@@ -815,30 +822,130 @@ def written_over(read: Inert, paths: "Mapping[str, str]", index: "Mapping[str, t
             whole = whole and all(map(mine, files))
         meets([there] if inner and whole else inner, p)
         meets([there] if inner and whole else inner, p + "/x")  # git writes it under a pattern for the folder that stands there, `/q/`, too
-    if met:
-        listed = b"".join(os.fsencode(p) + b"\0" for p in set().union(*met.values()))
-        r = run(read, "sparse-checkout", "check-rules", "-z", input=listed, capture_output=True, timeout=timeout)
-        if r.returncode == 0:
-            inside_ = set(os.fsdecode(r.stdout).split("\0"))
-            met = {at: every for at, every in met.items() if every & inside_}  # one of them is enough
-    return {at: Own(at, False, SPARSE) for at in met}
+    inside_ = _let_in(read, set().union(*met.values()), timeout) if met and sparse else None
+    return {at: Own(at, False, SPARSE) for at, every in met.items() if inside_ is None or every & inside_}  # one of them is enough
+
+
+def _let_in(read, paths, timeout):
+    """Of the paths, those the patterns of this sparse checkout let in; None where git, one before 2.41, does not tell."""
+    listed = b"".join(os.fsencode(p) + b"\0" for p in paths)
+    r = run(read, "sparse-checkout", "check-rules", "-z", input=listed, capture_output=True, timeout=timeout)
+    return None if r.returncode else set(os.fsdecode(r.stdout).split("\0"))
 
 
 def all_lost(read: Inert, paths: "Mapping[str, str]", index: "Mapping[str, tuple[str, str]] | None" = None, timeout: "float | None" = None) -> "dict[str, Own]":
     """own_lost() and written_over() of {path: its mode where the move goes}, less what lies in a folder that is named itself: the
     command that brings the folder to safety takes it along."""
     index = index_of(read, timeout) if index is None else index
-    lost = {**written_over(read, paths, index, timeout), **own_lost(read, paths, index=index, timeout=timeout)}
+    return _outermost({**written_over(read, paths, index, timeout), **own_lost(read, paths, index=index, timeout=timeout)})
+
+
+def _outermost(lost):
     return {p: x for p, x in lost.items() if not any(p[:i] in lost for i, c in enumerate(p) if c == "/")}
 
 
+def put_back(read: Inert, commit: str, index: "Mapping[str, tuple[str, str]] | None" = None, timeout: "float | None" = None) -> "dict[str, Own]":
+    """What git takes away without a word where it refuses a merge of `commit` that is no fast-forward, from the work tree's top level: {path:
+    Own}. Such a merge begins with a stash of its own, and one that is refused, for any file, ends with a reset to HEAD that writes
+    over what git does not track (`read-tree --reset -u`, git 2.38 on), in a whole checkout as in a sparse one. The stash brings
+    back a file changed in its place, and nothing of a folder that stands where HEAD holds a file, nor a file where it holds a
+    folder: each of these counts, whatever the merge changes, since nothing here tells for certain that git will not refuse it.
+    In a sparse checkout with anything staged, for which git refuses each such merge, it brings back no changed file that the
+    patterns leave out either: LEFT_OUT. A fast-forward puts nothing back, and neither does a switch."""
+    top = _top(read, timeout)
+    to, here, paths, out = _named(top, commit, timeout), _commit(top, timeout).strip(), {}, {}
+    if not here or _holds(top, to, here, timeout) or _holds(top, here, to, timeout):
+        return {}
+    for entry in _answer(top, "ls-tree", "-r", "-z", here, timeout=timeout).split("\0"):  # <mode> <type> <id>\t<path>
+        meta, tab, p = entry.partition("\t")
+        if not tab or not _git_writes(p):  # a tree made on purpose can hold `../x`: nothing outside is looked at, nor told to be moved
+            continue
+        try:
+            if meta[:6] != "160000" and stat.S_ISDIR(os.lstat(os.path.join(top.repo, p)).st_mode):
+                paths[p] = meta[:6]
+        except NotADirectoryError:
+            paths[p] = meta[:6]
+        except OSError:
+            pass  # nothing stands there
+    index, sparse = index_of(top, timeout) if index is None else index, is_sparse(top, timeout)
+    if sparse:
+        listed = changes(top, untracked="no", timeout=timeout)[0]
+        changed = {at[0] for xy, at in listed if xy[1] in "MT" and index.get(at[0], " ")[1:] != ("160000",)}
+        if changed and any(xy[0] != " " for xy, _ in listed):
+            out = {p: Own(p, False, LEFT_OUT) for p in changed - (_let_in(top, changed, timeout) or set())}
+    if paths:
+        lost = {**_in_the_place(top, paths, index, timeout, sparse), **own_lost(top, paths, index=index, timeout=timeout)}
+        out.update((p, Own(p, False, PUT_BACK)) for p in lost)
+    return _outermost(out)
+
+
+_BLOB_MODES = ("100644", "100755", "120000")
+
+
+def _staged(read, timeout):
+    """(HEAD's commit, the empty tree where it has none yet; whether the checkout is a sparse one; {path: whether HEAD lacks it} of the
+    files the index holds otherwise than HEAD, in a sparse one those of a `git add -N` too, which git takes there alone; of
+    none while an entry is in conflict, since git moves nothing then)."""
+    here = _commit(read, timeout).strip() or _answer(read, "hash-object", "-t", "tree", "/dev/null", timeout=timeout).strip()
+    sparse = is_sparse(read, timeout)
+    said = _answer(read, "diff-index", "--cached", "-z", "--raw", "--no-renames", *["--ita-invisible-in-index"] * (not sparse), here, "--", timeout=timeout).split("\0")
+    entries = [(meta.split(" "), p) for meta, p in zip(said[::2], said[1::2])]  # :<its mode there> <in the index> <id> <id> <status>\0<path>
+    conflict = any(meta[4] == "U" for meta, _ in entries)
+    return here, sparse, {p: meta[0] == ":000000" for meta, p in entries if meta[1] in _BLOB_MODES and not conflict}
+
+
+def _stash_takes(read, timeout=None):
+    """Whether git can put into a stash what is staged here. It refuses on a branch with no commit yet, and while the index holds an entry in
+    conflict or one of a `git add -N`, wherever it is; and in a sparse checkout it leaves what the patterns leave out."""
+    return not is_sparse(read, timeout) and bool(_commit(read, timeout).strip()) \
+        and not _answer(read, "diff-files", "--name-only", "-z", "--diff-filter=AU", timeout=timeout)
+
+
+def staged_lost(read: Inert, commit: str, paths: "Mapping[str, str]", timeout: "float | None" = None) -> "dict[str, Own]":
+    """What is staged that a switch or a fast-forward to `commit` takes away without a word, `paths` being what brings() says it writes, from
+    the work tree's top level: {path: Own}. Where the commit has a file at the place of a folder that stands here, and HEAD none, or
+    HEAD has one there and the commit none, git (2.56.1) takes the topmost such folder with all that is staged in it, a change
+    of a file both hold too, from the disk and from the index. And a new file that is staged and gone from the disk goes from
+    the index where a folder comes to its place. In a sparse checkout the first of these leaves both where HEAD has nothing
+    there, and else goes by what the index holds last, so it counts; and the last takes one that stands, as staged or not. git
+    refuses by itself, and nothing is named, where a file in such a folder is changed since or is none it tracks; one in doubt,
+    under a filter that was not run, counts as unchanged. Not told is of a new submodule that is staged: its folder stays, and
+    its entry goes."""
+    to, (here, sparse, staged) = _named(read, commit, timeout), _staged(read, timeout)
+    above = sorted({p[:i] for p in staged for i, c in enumerate(p) if c == "/"})
+
+    def there(end, names):
+        said = dict(x for i in range(0, len(names), 500) for x in _modes_at(read, end, names[i:i + 500], timeout))
+        return {p: said[p] for p in names if p in said}
+
+    def takes(one, other, p):
+        return one.get(p) in _BLOB_MODES and other.get(p) in (None, "040000")
+    had, has, out = there(here, above), there(to, above), {}
+    places = [p for p in above if isinstance(stands(read.repo, p), int) and (takes(had, has, p) or takes(has, had, p) and (p in had or not sparse))]
+    for p in places:
+        listed, doubt = changes(read, ":(top,literal)" + p, untracked="all", timeout=timeout)
+        found = {xy[0] + " " if at[0] in doubt else xy for xy, at in listed}
+        if not any(p.startswith(x + "/") for x in places) and any(xy[0] not in " D?" for xy in found) and not any(xy[1] in "MTAU?" for xy in found):
+            out[p] = Own(p, False, STAGED)
+    for p in {x[:i] for x in paths for i, c in enumerate(x) if c == "/"} & {p for p, new in staged.items() if new}:
+        # a change of a file HEAD holds in that folder meets its staged deletion, and git refuses
+        if (sparse or stands(read.repo, p) is None) and not there(here, [x for x in paths if x.startswith(p + "/")]):
+            out[p] = Own(p, False, STAGED)
+    return out
+
+
+def _holds(read, a, b, timeout):
+    """Whether the commit <b> holds the commit <a>."""
+    return run(read, "merge-base", "--is-ancestor", a, b, capture_output=True, timeout=timeout).returncode == 0
+
+
 def _modes_at(read, end, paths, timeout):
-    """(path, mode) of what the commit `end` holds at each of the paths. On macOS git composes a path ls-tree is given: a tree can
+    """(path, mode) of what the commit `end` holds at each of the paths, and at the folders above them. On macOS git composes a path ls-tree is given: a tree can
     hold it decomposed. So one is asked for as it is spelled, and where that finds nothing as the clone's own setting has it."""
     said, ways = "", [("-c", "core.precomposeunicode=false"), ()]
     for settings in ways[all(p.isascii() for p in paths):]:
         try:
-            said = _answer(read, "ls-tree", "-z", end, "--", *(":(literal)./" + p for p in paths), timeout=timeout, settings=settings)
+            said = _answer(read, "ls-tree", "-t", "-z", end, "--", *(":(literal)./" + p for p in paths), timeout=timeout, settings=settings)
         except NotRun:
             if settings:
                 continue
@@ -876,12 +983,9 @@ def brings(read: Inert, commit: str, merge: bool = False, timeout: "float | None
     def between(read, end):
         said = _answer(read, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", here, end, timeout=timeout).split("\0")
         return {p: meta.split(" ")[1] for meta, p in zip(said[::2], said[1::2]) if meta.split(" ")[1] != "000000" and _git_writes(p)}
-
-    def holds(a, b):  # whether <b> holds the commit <a>
-        return run(top, "merge-base", "--is-ancestor", a, b, capture_output=True, timeout=timeout).returncode == 0
-    if merge and holds(to, here):
+    if merge and _holds(top, to, here, timeout):
         return {}
-    if merge and not holds(here, to):
+    if merge and not _holds(top, here, to, timeout):
         objects = _answer(top, "rev-parse", "--git-path", "objects", timeout=timeout).removesuffix("\n")
         with tempfile.TemporaryDirectory(prefix="git-read-") as store:
             lent = [os.path.abspath(os.path.join(top.repo, objects)), top.env.get("GIT_ALTERNATE_OBJECT_DIRECTORIES", "")]
@@ -904,10 +1008,11 @@ def _git_writes(path):
 
 
 def taken_by(read: Inert, commit: str, merge: bool = False, timeout: "float | None" = None) -> "dict[str, Own]":
-    """all_lost() of what brings() gives: what a switch to the commit, or with `merge` a merge of it, would take away without a word.
+    """all_lost() of what brings() gives: what a switch to the commit, or with `merge` a merge of it, would take away without a word, with
+    staged_lost(), but of a merge that can be no fast-forward: a run's, with --ff-only, git refuses then by itself.
     Where a side cannot be read, as in a clone that lacks the folders of the commit, nothing is lost where no submodule here
-    holds a thing, nor a sparse checkout a file git does not track; and else NotRun, since nothing says then that no file
-    comes in its place."""
+    holds a thing, nor a sparse checkout a file git does not track, and nothing is staged; and else NotRun, since nothing says
+    then that no file comes in its place."""
     top = _top(read, timeout)
     index = index_of(top, timeout)
     _named(top, commit, timeout)  # a commit nobody has here is no side that cannot be read
@@ -921,8 +1026,11 @@ def taken_by(read: Inert, commit: str, merge: bool = False, timeout: "float | No
                     raise NotRun(_line("%s, and %s, a submodule, holds %s" % (e, p, "a file in its place" if holds == INSTEAD else HOLDS[holds]))) from None
         if loose_in_sparse(top, timeout):
             raise NotRun(_line("%s, and this sparse checkout holds files git does not track" % e)) from None
+        if _staged(top, timeout)[2]:
+            raise NotRun(_line("%s, and files are staged here" % e)) from None
         return {}
-    return all_lost(top, paths, index, timeout)
+    refused = merge and _commit(top, timeout).strip() and not _holds(top, "HEAD", commit, timeout)
+    return _outermost({**({} if refused else staged_lost(top, commit, paths, timeout)), **all_lost(top, paths, index, timeout)})
 
 
 _LOOK = 20.0  # the seconds one look takes, unless its caller gives it others: it must not outlast the call it stands in
@@ -1451,9 +1559,17 @@ def told(top: Inert, path: str, lost: Own, commit: str) -> "tuple[str, str | Non
     what stands there to safety, all of it, in a folder of its own; None for one whose name no line can show."""
     to = re.sub("^refs/(?:heads|remotes)/", "", commit)
     to = to[:7] if re.fullmatch("[0-9a-f]{40,64}", to) else _line(to)
-    kind, folder = "a submodule" if lost.module else "a repository of its own", lost.holds not in (None, SPARSE)
+    kind, folder = "a submodule" if lost.module else "a repository of its own", lost.holds not in (None, SPARSE, PUT_BACK, LEFT_OUT, STAGED)
     if lost.holds == SPARSE:
         why = "%s puts a file where %s stands, which git does not track, and in a sparse checkout git writes over it without a word" % (to, _quoted(path))
+    elif lost.holds == PUT_BACK:
+        why = "where git refuses the merge of %s, it puts back what HEAD holds at %s, and takes away without a word what stands there, which git does not track" % (
+            to, _quoted(path))
+    elif lost.holds == LEFT_OUT:
+        why = "where git refuses the merge of %s, it takes %s off the disk without a word, which is changed here and which the patterns of this sparse checkout leave out" % (
+            to, _quoted(path))
+    elif lost.holds == STAGED:
+        why = "%s changes what lies at %s, and git would remove what is staged there, which no commit holds, without a word" % (to, _quoted(path))
     elif lost.holds == INSTEAD:
         why = "%s changes the submodule %s, in whose place a file or a link stands here, and git would write over that without a word" % (to, _quoted(path))
     elif folder:
@@ -1463,6 +1579,8 @@ def told(top: Inert, path: str, lost: Own, commit: str) -> "tuple[str, str | Non
         why = "%s has a file that takes the place of %s in the folder of %s, %s, and git would write over it or remove it without a word" % (
             to, _quoted(path), _quoted(lost.within), kind)
     at = shlex.quote(os.path.join(top.repo, path))
+    if lost.holds == STAGED:  # git's own stash takes it as it stands and as it is staged
+        return why, None if not at.isprintable() or not _stash_takes(top) else "git -C %s stash push -- %s" % (shlex.quote(top.repo), shlex.quote(":(literal)" + path))
     return why, "d=$(mktemp -d ~/kept-XXXXXX) && mv -n -- %s \"$d\"/ &&%s printf 'kept in %%s\\n' \"$d\"" % (
         at, " mkdir -- %s &&" % at if folder else "") if at.isprintable() else None
 
@@ -1476,8 +1594,9 @@ def _print_taken_by(repo, args):
     lost, lines = taken_by(top, args[-1], merge), []
     for path in sorted(lost, key=os.fsencode)[:_MOST]:
         why, way = told(top, path, lost[path], args[-1])
-        lines += ["Not moved: %s. %s\n" % (why, "The command beneath moves it out of the repository, and nothing of it is lost." if way
-                                           else "Move it out by hand: its name holds a character that no line can show.")] + [line + "\n" for line in [way] if line]
+        says = (("Commit it, or move it out by hand.", "The command beneath puts it into a stash, and nothing of it is lost.") if lost[path].holds == STAGED else
+                ("Move it out by hand: its name holds a character that no line can show.", "The command beneath moves it out of the repository, and nothing of it is lost."))
+        lines += ["Not moved: %s. %s\n" % (why, says[bool(way)])] + [line + "\n" for line in [way] if line]
     _print(lines + ["Not moved: and %d more of this kind.\n" % (len(lost) - _MOST)] * (len(lost) > _MOST))
     return 1 if lost else 0
 
@@ -2702,6 +2821,298 @@ def _other_cases(lab):
         lab.git("sparse-treeless", "sparse-checkout", "disable")
         if (code := lab.cli("-C", lab.path("sparse-treeless"), "taken-by", "origin/other").returncode) != 0:  # git refuses there by itself
             wrong.append(("treeless, a whole checkout", code))
+        lab.git("sparse-treeless", "add", "a")
+        if (code := lab.cli("-C", lab.path("sparse-treeless"), "taken-by", "origin/other")).returncode != NOT_READ or b"files are staged" not in code.stderr:
+            wrong.append(("treeless, a staged file", code))
+        lab.git("sparse-treeless", "reset", "-q")
+        lab.git("sparse-treeless", "sparse-checkout", "set", "--no-cone", "/*")
+        lab.git("sparse-treeless", "add", "-N", "--sparse", "a")
+        if (code := lab.cli("-C", lab.path("sparse-treeless"), "taken-by", "origin/other")).returncode != NOT_READ or b"files are staged" not in code.stderr:
+            wrong.append(("treeless, git add -N in a sparse checkout", code))
+        lab.git("sparse-treeless", "sparse-checkout", "disable")
+        lab.git("sparse-treeless", "add", "a")
+        lab.git("sparse-treeless", "symbolic-ref", "HEAD", "refs/heads/unborn")
+        if (code := lab.cli("-C", lab.path("sparse-treeless"), "taken-by", "origin/other")).returncode != NOT_READ or b"files are staged" not in code.stderr:
+            wrong.append(("treeless, a branch with no commit", code))
+        return _problem(not wrong, *wrong)
+
+    def a_refused_merge_puts_back():
+        """Where git refuses a merge that is no fast-forward it puts back each file HEAD holds, over what stands in its place: put_back()
+        names that, touched by the other side or not, in a sparse checkout and a whole one, a clone too; not for a fast-forward,
+        which puts nothing back, nor what the patterns leave out, nor a file changed or untracked in its own place, which git
+        keeps -- save, with anything staged, one the patterns leave out. The command told() gives keeps it, and the merge
+        refused then takes nothing. `taken-by --merge` is silent on all of it: the merges it stands ahead of are --ff-only."""
+        wrong = []
+        slash, out = ("/a", "/in/", "/q/", "/d/"), ("/a", "/in/")
+
+        def folder(r):
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(lab.path(r, "q"))
+            lab.put(r + "/q/c/mine", b"mine\n")
+
+        def ignored(r):
+            os.remove(lab.path(r, "q"))
+            lab.put(r + "/q/i.log", b"mine\n")
+
+        def clone(r):
+            os.remove(lab.path(r, "q"))
+            lab.git(lab.tmp, "init", "-q", r + "/q")
+            lab.put(r + "/q/mine", b"mine\n")
+
+        def file(r):
+            shutil.rmtree(lab.path(r, "d"))
+            lab.put(r + "/d", b"mine\n")
+
+        def same(r):
+            lab.git(r, "rm", "-q", "--cached", "q")
+            lab.put(r + "/q", b"mine\n")
+
+        def empty(r):
+            os.remove(lab.path(r, "q"))
+            os.mkdir(lab.path(r, "q"))
+
+        def left_out(*staged):
+            def do(r):
+                lab.put(r + "/q", b"mine\n")
+                for at in staged:
+                    lab.put(r + "/" + at, b"staged\n")
+                    lab.git(r, "add", "--sparse", at)
+            return do
+
+        def deletion(r):
+            left_out()(r)
+            lab.git(r, "rm", "-q", "in/x")
+
+        def let_in(r):
+            lab.put(r + "/d/y", b"mine\n")
+            lab.put(r + "/new", b"staged\n")
+            lab.git(r, "add", "new")
+        worlds = (("changed and left out, one staged", "a", out, left_out("in/new"), "q", "q"), ("changed and left out, a deletion staged", "a", out, deletion, "q", "q"),
+                  ("staged, changed again and left out", "a", out, lambda r: (left_out("q")(r), lab.put(r + "/q", b"mine\n")), "q", "q"),
+                  ("changed and left out, nothing staged", "a", out, left_out(), None, "q"), ("changed and let in, one staged", "a", slash + ("/new",), let_in, None, "d/y"),
+                  ("deleted there", "q", None, folder, "q", "q/c/mine"), ("deleted there, sparse", "q", slash, folder, "q", "q/c/mine"),
+                  ("untouched", "a", None, folder, "q", "q/c/mine"), ("untouched, sparse", "a", slash, folder, "q", "q/c/mine"),
+                  ("ignored files", "a", None, ignored, "q", "q/i.log"), ("a clone", "a", None, clone, "q", "q/mine"),
+                  ("a file for a folder", "a", None, file, "d", "d"), ("left out", "a", out, folder, None, "q/c/mine"),
+                  ("a file in its place", "a", None, same, None, "q"), ("an empty folder", "a", None, empty, None, None), ("nothing", "a", slash, None, None, None))
+        for what, theirs, patterns, do, named, mine in worlds:
+            for ahead in (True, False):
+                r = "back-%d" % len(os.listdir(lab.tmp))
+                lab.git(lab.tmp, "init", "-q", "-b", "main", r)
+                for name in ("a", "q", "in/x", "d/y"):
+                    lab.put(r + "/" + name, b"x\n")
+                lab.put(r + "/.git/info/exclude", b"*.log\n")
+                lab.commit(r, "one")
+                lab.git(r, "switch", "-q", "-c", "other")
+                if theirs == "q":
+                    lab.git(r, "rm", "-q", "q")
+                else:
+                    lab.put(r + "/a", b"theirs\n")
+                lab.commit(r, "two")
+                lab.git(r, "switch", "-q", "main")
+                if ahead:
+                    lab.put(r + "/in/x", b"ours\n")
+                    lab.commit(r, "three")
+                if patterns:
+                    lab.git(r, "sparse-checkout", "set", "--no-cone", *patterns)
+                if do:
+                    do(r)
+                lab.put(r + "/a", b"changed\n")
+                read, leaves = inert(lab.path(r), lab.env), "left out, " in what or what.endswith("again and left out")
+                want = {named: Own(named, False, LEFT_OUT if leaves else PUT_BACK)} if named and ahead else {}
+                got = put_back(read, "refs/heads/other"), taken_by(read, "refs/heads/other", True), taken_by(read, "refs/heads/other")
+                if got != (want, {}, {}):
+                    wrong.append((what, ahead, got))
+                    continue
+                if lab.version < (2, 38) or not mine:  # git before it puts nothing back
+                    continue
+                where = lab.path(r)
+                if want:
+                    shutil.copytree(where, where + "-plain", symlinks=True)
+                    lab.git(r + "-plain", "merge", "-q", "--no-edit", "other", check=False)
+                    said = globals()["told"](read, named, want[named], "refs/heads/other")  # this function has another told()
+                    done = lab.start(["sh", "-c", said[1]])
+                    if os.path.isfile(where + "-plain/" + mine) or (" leave out" if leaves else " puts back ") not in said[0]:
+                        wrong.append((what, "plain git keeps it, or the words", said))
+                    where = done.stdout.decode().strip().replace("kept in ", "") or "nowhere"
+                lab.git(r, "merge", "-q", "--no-edit", *([] if ahead else ["--ff-only"]), "other", check=False)
+                try:
+                    with open(os.path.join(where, mine), "rb") as fh:
+                        kept = fh.read() == b"mine\n"
+                except OSError:
+                    kept = False
+                if not kept:
+                    wrong.append((what, ahead, "is lost"))
+        # a tree made by hand holds paths git writes nowhere, one that leads out of the repository first: none is looked at or named
+        r = "back-made"
+        lab.git(lab.tmp, "init", "-q", "-b", "main", r)
+        lab.put(r + "/a", b"x\n")
+        lab.commit(r, "one")
+        lab.git(r, "branch", "other")
+        lab.git(r, "commit", "-q", "--allow-empty", "-m", "two")
+        lab.git(r, "update-ref", "refs/heads/other", lab.git(r, "commit-tree", "HEAD^{tree}", "-p", "other", "-m", "theirs").stdout.decode().strip())
+        text = lab.git(r, "hash-object", "-w", "a").stdout.decode().strip()
+
+        def tree(*entries):
+            return lab.git(r, "mktree", input="".join("%s %s\t%s\n" % ("040000 tree" if len(e) > 2 else "100644 blob", e[1], e[0]) for e in entries).encode()).stdout.decode().strip()
+        out, inner = tree(("back-out", text), ("back-file", text)), tree(("x", text))
+        beyond = tree(("back-file", inner, 1))
+        lab.put("back-out/mine", b"mine\n")
+        lab.put("back-file", b"mine\n")
+        lab.put(r + "/q/mine", b"mine\n")
+        for entries, want in (((("..", out, 1),), []), ((("..", beyond, 1),), []), ((("..", text), (".git", text)), []), (((".GIT", inner, 1), ("a", tree(("..", out, 1)), 1)), []),
+                              ((("..", out, 1), (".git", text), ("q", text)), ["q"])):
+            lab.git(r, "update-ref", "HEAD", lab.git(r, "commit-tree", tree(*entries), "-p", "HEAD", "-m", "made").stdout.decode().strip())
+            got = sorted(put_back(inert(lab.path(r), lab.env), "refs/heads/other"))
+            if got != want:
+                wrong.append(("a tree made by hand", entries, got))
+        return _problem(not wrong, *wrong)
+
+    def what_is_staged_goes_too():
+        """A switch and a fast-forward take away what is staged, and unchanged since, where the commit has a file at a folder above it, or
+        lacks the file HEAD has there, and what is staged and gone from the disk where a folder comes: `taken-by` names the place.
+        It says nothing where git refuses by itself, for a file changed again, one git add -N, an untracked one beside it or the
+        same path with other content, nor where it keeps it. The command printed keeps what is staged, and the move goes through."""
+        wrong = []
+
+        def write(r, *paths, text=b"mine\n"):
+            for p in paths:
+                lab.put(r + "/" + p, text)
+
+        def staged(*paths):
+            def do(r):
+                write(r, *paths)
+                lab.git(r, "add", "--sparse", *paths)
+            return do
+
+        def then(first, *more):
+            def do(r):
+                first(r)
+                for step in more:
+                    step(r)
+            return do
+
+        def gone(p):
+            return lambda r: os.remove(lab.path(r, p))
+
+        def bare(p):
+            return lambda r: shutil.rmtree(lab.path(r, p))
+
+        def git(*args):
+            return lambda r: lab.git(r, *args)
+        def filtered_(r):  # its file on the disk is not what the index holds, as with git-lfs
+            lab.git(r, "config", "filter.first.clean", "sed 1q")
+            lab.put(r + "/.git/info/attributes", b"*.bin filter=first\n")
+            write(r, "f/new.bin", text=b"mine\nmore\n")
+            lab.git(r, "add", "f/new.bin")
+
+        def conflict(r):
+            for at, text in (("theirs", b"1\n"), ("main", b"2\n")):
+                lab.git(r, "switch", "-q", *(["-c"] if at == "theirs" else []), at)
+                write(r, "a", text=text)
+                lab.git(r, "commit", "-q", "-a", "-m", at)
+            lab.git(r, "merge", "-q", "theirs", check=False)
+            staged("n/s")(r)
+        new, folded = staged("n/s"), then(gone("q"), staged("q/s"), git("add", "-A"))
+        filed = then(bare("f"), staged("f"), git("add", "-A"))
+        theirs = {"file n": lambda r: write(r, "n", text=b"theirs\n"), "file f": then(bare("f"), lambda r: write(r, "f", text=b"theirs\n")), "no q": gone("q"),
+                  "q/x": then(gone("q"), lambda r: write(r, "q/x", text=b"theirs\n")), "q/s": then(gone("q"), lambda r: write(r, "q/s", text=b"theirs\n")),
+                  "other q": lambda r: write(r, "q", text=b"theirs\n"), "n/x": lambda r: write(r, "n/x", text=b"theirs\n"), "n/s": lambda r: write(r, "n/s", text=b"theirs\n"),
+                  "the same n/s": lambda r: write(r, "n/s"), "no f": bare("f"), "no f/g": gone("f/g"), "f/x": lambda r: write(r, "f/x", text=b"theirs\n"), "a": lambda r: write(r, "a", text=b"theirs\n"),
+                  "q/m": then(gone("q"), lambda r: write(r, "q/m", text=b"theirs\n")), "f/g": lambda r: write(r, "f/g", "f/x", text=b"theirs\n")}
+        worlds = (("saved again under a filter", filtered_, "file f", None, "f"), ("git add -N elsewhere", then(new, lambda r: write(r, "z"), git("add", "-N", "z")), "file n", None, "n"),
+                  ("a conflict", conflict, "file n", None, None), ("a new file", new, "file n", None, "n"), ("a rename", then(git("mv", "q", "moved"), staged("n/s")), "file n", None, "n"),
+                  ("two of them", staged("n/s", "n/m/t"), "file n", None, "n"), ("one of a folder's", staged("f/new"), "file f", None, "f"),
+                  ("a change", staged("f/g"), "file f", None, "f"), ("q made a folder, q gone there", folded, "no q", None, "q"),
+                  ("q made a folder, one there", folded, "q/x", None, "q"), ("q made a folder, the same path", folded, "q/s", None, "q"),
+                  ("q made a folder, sparse", folded, "no q", ("/*",), "q"), ("gone from the disk", then(staged("n"), gone("n")), "n/x", None, "n"),
+                  ("f made a file, gone from the disk", then(filed, gone("f")), "f/x", None, "f"),
+                  ("f made a file, gone, and f/g changed there", then(filed, gone("f")), "f/g", None, None),
+                  ("gone from a folder of HEAD's", then(staged("f/new"), gone("f/new")), "file f", None, "f"),
+                  ("one there, one gone", then(staged("f/new", "f/k/two"), gone("f/new")), "file f", None, "f"),
+                  ("q made a folder, one gone", then(folded, staged("q/t"), gone("q/t")), "no q", None, "q"),
+                  ("q made a folder, gone", then(folded, bare("q")), "no q", None, None), ("a change, gone", then(staged("f/g"), gone("f/g")), "file f", None, "f"),
+                  ("gone, its folder there", then(new, gone("n/s")), "file n", None, "n"),
+                  ("changed again", then(new, lambda r: write(r, "n/s", text=b"mine\nmore\n")), "file n", None, None), ("git add -N", then(lambda r: write(r, "n/s"), git("add", "-N", "n/s")), "file n", None, None),
+                  ("an untracked one beside it", then(new, lambda r: write(r, "n/u")), "file n", None, None), ("one beside it changed", then(staged("n/s", "n/t"), lambda r: write(r, "n/t", text=b"mine\nmore\n")), "file n", None, None),
+                  ("one of a folder's, sparse", staged("f/new"), "file f", ("/*",), "f"), ("a file for a folder, sparse", staged("n"), "n/x", ("/*",), "n"),
+                  ("a file for a folder, left out", staged("n"), "n/x", ("/a",), "n"),
+                  ("a link in its place, sparse", then(staged("n"), gone("n"), lambda r: os.symlink("a", lab.path(r, "n"))), "n/x", ("/*",), "n"),
+                  ("a link in its place", then(staged("n"), gone("n"), lambda r: os.symlink("a", lab.path(r, "n"))), "n/x", None, None), ("git add -N, sparse", then(lambda r: write(r, "n"), git("add", "-N", "--sparse", "n")), "n/x", ("/*",), "n"),
+                  ("changed again, sparse", then(staged("n"), lambda r: write(r, "n", text=b"mine\nmore\n")), "n/x", ("/*",), "n"),
+                  ("changed again, left out", then(staged("n"), lambda r: write(r, "n", text=b"mine\nmore\n")), "n/x", ("/a",), "n"),
+                  ("an untracked one beside it, sparse", then(folded, lambda r: write(r, "q/u")), "no q", ("/*",), None),
+                  ("two places, and an untracked one", then(gone("q"), staged("q/m/s"), git("add", "-A"), lambda r: write(r, "q/u")), "q/m", None, None),
+                  ("one two folders down, sparse", staged("f/r/new"), "file f", ("/*",), "f"),
+                  ("git add -N, and gone", then(lambda r: write(r, "n"), git("add", "-N", "n"), gone("n")), "n/x", None, None),
+                  ("the same path", new, "n/s", None, None), ("the same path and content", new, "the same n/s", None, None), ("a new file, sparse", new, "file n", ("/*",), None),
+                  ("gone, a file comes", then(new, bare("n")), "file n", None, None), ("a file for a folder", staged("n"), "n/x", None, None),
+                  ("q made a folder, q changed there", folded, "other q", None, None), ("a staged deletion", git("rm", "-q", "f/g"), "file f", None, None), ("q made a folder, untouched", folded, "a", None, None), ("a change, deleted there", staged("f/g"), "no f/g", None, None),
+                  ("a folder's, deleted there", staged("f/new"), "no f", None, None), ("f made a file", filed, "no f", None, None), ("elsewhere", staged("a2", "f/g", "z/y"), "n/x", None, None))
+        for what, do, other, patterns, named in worlds:
+            base = "staged-%d" % len(os.listdir(lab.tmp))
+            lab.git(lab.tmp, "init", "-q", "-b", "main", base)
+            write(base, "a", "q", "f/g", "f/h", text=b"base\n")
+            lab.commit(base, "one")
+            lab.git(base, "switch", "-q", "-c", "other")
+            theirs[other](base)
+            lab.git(base, "add", "-A")
+            lab.git(base, "commit", "-q", "-m", "two")
+            lab.git(base, "switch", "-q", "main")
+            if patterns:
+                lab.git(base, "sparse-checkout", "set", "--no-cone", *patterns)
+            do(base)
+            for n, move in enumerate((("switch", "-q", "--no-overwrite-ignore", "other"), ("merge", "-q", "--ff-only", "--no-overwrite-ignore", "other"))):
+                r = "%s-%d" % (base, n)
+                shutil.copytree(lab.path(base), lab.path(r), symlinks=True)
+                lab.git(r, "status", check=False)  # the copies' times into the index, as a person's git status brings them there
+
+                def mine(r):
+                    on = [os.path.relpath(os.path.join(at, p), lab.path(r)) for at, _, names in os.walk(lab.path(r)) if ".git" not in at.split(os.sep)
+                          for p in names if open(os.path.join(at, p), "rb").read(5) == b"mine\n"]
+                    return on, [p for p in lab.git(r, "ls-files", "-z").stdout.decode().split("\0") if p and lab.git(r, "show", ":" + p, check=False).stdout[:5] == b"mine\n"]
+                again_ = [at for at in ("f/new.bin",) if what.startswith("saved again")]
+                for at in again_:
+                    os.utime(lab.path(r, at), (2e9, 2e9))
+                before = mine(r)
+                got = taken_by(inert(lab.path(r), lab.env), "refs/heads/other", bool(n))
+                if got != ({named: Own(named, False, STAGED)} if named else {}):
+                    wrong.append((what, move[0], got))
+                    continue
+                if not named:
+                    lab.git(r, *move, check=False)
+                    if [len(x) for x in mine(r)] != [len(x) for x in before]:
+                        wrong.append((what, move[0], "plain git takes it, unnamed", before, mine(r)))
+                    continue
+                plain = r + "-plain"
+                shutil.copytree(lab.path(r), lab.path(plain), symlinks=True)
+                lab.git(plain, "status", check=False)
+                for at in again_:
+                    os.utime(lab.path(plain, at), (2e9, 2e9))
+                if lab.git(plain, *move, check=False).returncode or mine(plain) == before and not (patterns and named == "f"):  # which q, behind it, saves there
+                    wrong.append((what, move[0], "plain git takes nothing", mine(plain)))
+                look = ["-C", lab.path(r), "taken-by", *(["--merge"] if n else []), "refs/heads/other"]
+                said = os.fsdecode(lab.cli(*look).stdout).splitlines()
+                if patterns or what == "git add -N elsewhere":
+                    if len(said) != 1 or "Commit it, or move it out by hand." not in said[0]:
+                        wrong.append((what, move[0], "no stash takes it", said))
+                    continue
+                had = {at + "/" + p for at, ps in zip(("stash", "stash^2"), before) for p in ps if (p + "/").startswith(named + "/")}
+                lab.start(["sh", "-c", said[-1]])  # whose exit is 128 for a file gone from the disk, though the stash then holds it
+                held = {at + "/" + p for at in ("stash", "stash^2") for p in {*before[0], *before[1]} if lab.git(r, "show", at + ":" + p, check=False).stdout[:5] == b"mine\n"}
+                again = lab.cli(*look)
+                if not had or not had <= held or again.returncode or lab.git(r, *move, check=False).returncode or lab.git(r, "diff", "--quiet", "HEAD", "other", check=False).returncode:
+                    wrong.append((what, move[0], "the command, or the move after it", said, had - held, again, lab.git(r, "status", "--short").stdout))
+        # a branch with no commit yet
+        r = "staged-unborn"
+        lab.git(lab.tmp, "init", "-q", "-b", "main", r)
+        lab.git(r, "fetch", "-q", lab.path(base), "other:other")
+        write(r, "a/s")
+        lab.git(r, "add", "a/s")
+        for merge in (False, True):
+            got = taken_by(inert(lab.path(r), lab.env), "refs/heads/other", merge)
+            if got != {"a": Own("a", False, STAGED)} or globals()["told"](inert(lab.path(r), lab.env), "a", got["a"], "refs/heads/other")[1]:
+                wrong.append(("a branch with no commit", merge, got))
         return _problem(not wrong, *wrong)
 
     def a_submodule_is_marked():
@@ -3357,7 +3768,7 @@ def _other_cases(lab):
         caller_count_kept, caller_parameters_refused, odd_names, no_keys, config_unreadable, git_not_answering,
         old_git_refused, old_git_runs, repo_held_absolute, changes_in_submodules, inside_a_submodule,
         changes_with_the_work_tree_elsewhere, an_include_the_listing_misses, a_moved_work_tree_answers_as_plain_git,
-        changes_under_a_filter, what_became_of_a_file_in_doubt, a_move_that_takes_work_away, a_submodule_is_marked, a_move_in_a_sparse_checkout,
+        changes_under_a_filter, what_became_of_a_file_in_doubt, a_move_that_takes_work_away, a_submodule_is_marked, a_move_in_a_sparse_checkout, a_refused_merge_puts_back, what_is_staged_goes_too,
         changes_of_a_mode,
         rules_never_fetched, module_by_path, cli_names, cli_hash_object, cli_refused, cli_accepted,
         cli_becomes_git, cli_changes, cli_links_out, links_of_a_repository_inside, a_link_that_leads_out_in_two_steps,

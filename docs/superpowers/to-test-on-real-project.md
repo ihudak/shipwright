@@ -1409,7 +1409,14 @@ Install the five together. Not run live: the scripts were run, and the commands 
 - **SUBMODULE-KEPT — work in a submodule that the other branch replaces by a file.** `/dev-workflows:fix` on such a branch: expect `Not moved: …` with the command beneath it, the folder still there, and after that command the run going on.
 - **SPARSE-KEPT — the same in a sparse checkout**, with a file git does not track at a path the other branch brings.
 - **STASH-HONEST — changes in a submodule alone.** `/dev-workflows:implement`: expect a question without a stash, which says how to keep them, and *look again* to go on once they are committed on a branch there.
-- **What a miss looks like**: a file gone after a run with no line about it; a stop where nothing would have been lost. A miss is a defect for `docs/superpowers/to-fix.md`, which has one already: STAGED-NOT-SEEN, a new file that is staged and not committed.
+- **What a miss looks like**: a file gone after a run with no line about it; a stop where nothing would have been lost. A miss is a defect for `docs/superpowers/to-fix.md`, which has one already: STAGED-NOT-SEEN, a file that is staged and not committed in the specs repository.
+
+## A staged file is kept when a run moves a checkout — `workflows-core` 1.194.1, `dev-workflows` 4.93.2, `docs-workflows` 1.74.3, `product-workflows` 3.131.2, `security-workflows` 0.16.4
+
+Install the five together. Not run live: the scripts were run.
+
+- **STAGED-KEPT — a staged new file `n/s.md`, where the default branch has a file `n`.** `/dev-workflows:vuln`, or `/dev-workflows:implement` answered with *Proceed anyway*: expect `Not moved: …` with a `git stash push` beneath it, and the file still there and staged. After that command and a new start the run goes on, and `git stash pop` on the first branch brings the file back.
+- **What a miss looks like**: the file gone after a run; a stop where git would have kept the file. A miss is a defect for `docs/superpowers/to-fix.md`.
 
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 

@@ -828,6 +828,11 @@ def clean(text):
     return text if len(text) <= 120 else text[:119] + "…"
 
 
+def in_full(text):
+    """A message of the scripts' own as a line shows it: whole, since what stands at its end can be the reason, or the command to run."""
+    return "".join(c if c.isprintable() else "?" for c in " ".join(text.splitlines()))
+
+
 def fields(doc, part):
     """{name: [(line, value)]} of an item's `- **Name:** value` list items at a line's start, in their order."""
     out = {}
@@ -945,7 +950,7 @@ class Repo:
         self.slug, self.path = slug, path
         self.commit = L._commit(path, commit)
         if self.commit is None:
-            raise L.LineageError(f"{path} holds no commit {commit}")
+            raise L.LineageError(f"no commit {commit} in {path}")
         self._names, self._texts = {}, {}
 
     def at(self, commit):
@@ -1080,7 +1085,7 @@ def code_citations(check, repos, whole=True, given=None):
                 try:
                     what = one_citation(name, first, last, own, repos, before, whole)
                 except L.LineageError as exc:
-                    unread.add(clean(str(exc)))
+                    unread.add(in_full(str(exc)))
                     continue
                 if what:
                     check.find(i, f"{clean(name)}:{first} {what}")
@@ -1277,7 +1282,7 @@ def lines_of(argv):
     if folder is None:
         check.missed.append("what the document builds on (no --folder)")
     if tree.why:
-        check.missed.append(f"all it builds on ({clean(tree.why)})")
+        check.missed.append(f"all it builds on ({in_full(tree.why)})")
     check.run(a.changes, a.places)
     repos = []
     for given in a.repo:
@@ -1288,7 +1293,7 @@ def lines_of(argv):
         try:
             repos.append(Repo(slug, path, commit))
         except L.LineageError as exc:
-            check.missed.append(f"the citations of {clean(slug)} ({clean(str(exc))})")
+            check.missed.append(f"the citations of {clean(slug)} ({in_full(str(exc))})")
     read_at_ = dict(given.rpartition("=")[::2] for given in a.read_at)
     if any(not slug or not commit for slug, commit in read_at_.items()) or set(read_at_) - {given.partition("=")[0] for given in a.repo}:
         raise NotRun("--read-at takes <slug>=<commit>, of a repository --repo names")
@@ -1309,7 +1314,7 @@ def main(argv):
         for line in lines_of(argv):
             print(line)
     except (NotRun, L.LineageError) as exc:
-        print(f"doc-check: not run ({clean(str(exc))})", file=sys.stderr)
+        print(f"doc-check: not run ({in_full(str(exc))})", file=sys.stderr)
         return 2
     return 0
 
@@ -1915,7 +1920,9 @@ def selftest():
         eq("an archived copy says its kind", call(os.path.join(base, "specification.md"), "--counts")[1][-1], "counts: 2 stories, 3 criteria, 6 test cases live, 6 not live, 1 open questions")
         eq("counts of a PRD", call(product, "--counts"), (0, ["counts: 2 stories, 3 criteria, 1 metrics live, 2 not live, 1 open questions"], ""))
         eq("a repository that cannot be read", call(ard, "--repo", "shop=%s@%s" % (os.path.join(tmp, "nowhere"), now))[1][0].split(" (")[0], "not checked: the citations of shop")
-        eq("a commit that is not there", call(ard, "--repo", "shop=%s@%s" % (shop, "0" * 40))[1], ["not checked: the citations of shop (%s holds no commit %s)" % (shop, "0" * 40)])
+        eq("a commit that is not there", call(ard, "--repo", "shop=%s@%s" % (shop, "0" * 40))[1], ["not checked: the citations of shop (no commit %s in %s)" % ("0" * 40, shop)])
+        far = os.path.join(tmp, "far/" * 40 + "design.md")
+        eq("a document that is not there", call(far), (2, [], "doc-check: not run (%s cannot be read: %s)\n" % (far, os.strerror(2))))
 
         # where a second review looks first: what was edited, and what speaks of the same thing elsewhere
         more = "".join("### [U%02d]: Story %d\n\nAs a buyer, I want thing %d.\n\n#### [AC01]: Thing %d\n\nWhen it comes in, the shop shall keep it.\n\n" % (n, n, n, n) for n in range(4, 9))
@@ -1990,6 +1997,7 @@ def selftest():
         eq("a line of nothing but one id", call(many, "--kind", "prd", "--folder", tmp)[1], ["specification.md:2: [AC#2] names [AC#1], which was withdrawn"])
         put(many, "### [AD#1]: a\u202eb\x1b[31m\n\n**Superseded by:** [AD#1]\n")
         eq("what cannot be seen", call(many, "--kind", "ard", "--folder", tmp)[1][0], "specification.md:1: [AD#1] is superseded by itself")
+        eq("in_full", in_full("a\nb  c" + "d" * 200 + "\x1b"), "a b  c" + "d" * 200 + "?")
         eq("clean", clean("a\u202eb\x1b[31m\nc" + "d" * 200), "a?b?[31m c" + "d" * 109 + "…")
 
         for what, argv in (("no document", ()), ("one that is not there", (os.path.join(tmp, "prd.md"),)), ("a name of no kind", (os.path.join(prd, "notes.md"),)), ("a ref alone", (product, "--ref", "main")),

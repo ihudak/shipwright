@@ -819,8 +819,11 @@ others by name; and of a folder that holds more than one of them and no file git
 folder alone. A repository of its own that stands where that commit has a submodule is left as it is, and not named. A
 file only HEAD has is none, and neither is one no ignore rule hides, for which git stops by itself. taken is what git
 removes with a submodule's folder, or with that of another repository here, where that commit has a file or a link in its place, and,
-in a sparse checkout, what it writes over though it refuses to in any other, a file nobody ignores among it: why,
-and the command that moves it out of the repository, null where no line can show its name (git-read.py's all_lost and told). A path is in one of the two lists alone.
+in a sparse checkout, what it writes over though it refuses to in any other, a file nobody ignores among it, and what stands
+where HEAD holds a file or a folder, which a merge git refuses puts back, a changed file that a sparse checkout's patterns
+leave out, which such a merge takes off the disk, and what is staged in a folder whose place that commit takes: why,
+and the command that moves it out of the repository, or into a stash where it is staged, null where no line can show its name and
+where no stash takes it, as in a sparse checkout (git-read.py's all_lost, put_back, staged_lost and told). A path is in one of the two lists alone.
 untold is true where git could not make a read this takes, as in a clone that lacks that commit's folders: more can then stand in the
 way. Not seen is what a rebase puts back on the way. It
 is the test workflows-core's own stops make (specs_git_handoff.py, in_the_way), to which --selftest holds it.
@@ -7212,6 +7215,9 @@ def cmd_in_the_way(top, ref):
         for path, mode in GR.brings(read, ref, merge=True, timeout=_slice(12)).items() if to else ():
             puts[path] = mode if puts.get(path, "160000") == "160000" else puts[path]  # of the two, the one that takes more
         lost = GR.all_lost(read, puts, timeout=_slice(16))
+        if to:
+            lost = {**GR.put_back(read, ref, timeout=_slice(20)), **GR.staged_lost(read, ref, puts, timeout=_slice(20)), **lost}
+        lost = {p: x for p, x in lost.items() if not any(p.startswith(y + "/") for y in lost)}
     except (GR.NotRun, OSError, subprocess.SubprocessError):
         untold.append("brings")
     root, kinds = os.fsencode(top), {}

@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.74.3] — 2026-12-27
+
+**A file you have staged, new or changed, is no longer removed without a word when a run moves a checkout.** git does that where the other branch has a file in the place of your file's folder. 1.74.2 named the case and left it open. Update the five plugins together, `workflows-core` 1.194.1, `dev-workflows` 4.93.2, `docs-workflows` 1.74.3, `product-workflows` 3.131.2 and `security-workflows` 0.16.4, then restart Claude Code. The scripts were run, no session was.
+
+### Fixed
+
+- **A run looks for what you have staged before it switches or pulls ahead of its documentation branch.** Where git would take it away the run does not make the move. It names the place and prints a command that puts what is staged there into a stash. Back on the branch you were on, `git stash pop` brings the file back; on the other branch it ends in a conflict, though the stash keeps the file.
+- Where git can make no such stash, in a sparse checkout, on a branch with no commit yet or beside a `git add -N`, the run says to commit the file or to move it out by hand.
+- **Where `/docs-write`, `/docs-verify` or `/docs-capture` tells you to merge, it names two more things git takes away when it refuses such a merge**: a folder of yours that stands in the place of a committed file, or a file in the place of a folder; and, in a sparse checkout, a changed file that its patterns leave out.
+
+`/document` still asks about uncommitted changes only after its first switch. It stops at that switch only where git refuses it, or would take something away.
+
 ## [1.74.2] — 2026-12-27
 
 **A run now looks before it moves a checkout, since git can take files of yours away there without a word.** Such cases are rare. Update the five plugins together, `workflows-core` 1.193.1, `dev-workflows` 4.93.1, `docs-workflows` 1.74.2, `product-workflows` 3.131.1 and `security-workflows` 0.16.3, then restart Claude Code. The scripts were run, no session was.
