@@ -4313,16 +4313,16 @@ def _wout(tmp, data, line, reason, name="top", mendable=False):
 
 NO_STAMP = {"state": "none", "page": None, "blob": None, "reason": None}
 EC_SLOTS = [{"slot": "img-order-form", "after_step": 2}]
-# walk-check's last lines, as main prints them, on a walkthrough holding no attestation entry: the four keys of a step's
-# retarget and removal, the last of them, then the four of the attestations (F8), which came after them.
-NO_ATTEST_TAIL = ('  "gone_kept": [],\n  "attestations": [],\n  "attestation_outcomes": {\n    "attested": [],\n'
+# walk-check's last lines, as main prints them, on a walkthrough holding no attestation entry: the last of the keys of a
+# step's retarget and removal, the last clicks that failed, then the four of the attestations (F8), which came after them.
+NO_ATTEST_TAIL = ('  "gone_kept": [],\n  "failed_last_click": [],\n  "attestations": [],\n  "attestation_outcomes": {\n    "attested": [],\n'
                   '    "differs": [],\n    "blocked": [],\n    "none": []\n  },\n  "attested_no_basis": [],\n'
                   '  "attestation_differs_no_observed": []\n}\n')
 
 
 def _wok(steps, confirmed=(), differs=(), blocked=(), dno=(), bnn=(), stamp=None, slots=(), outside=0,
          wid="W-001", unit="U-001", ret=(), renamed=(), gone=(), kept=(), atts=(), attested=(), adiffers=(),
-         ablocked=(), anb=(), adno=(), rnn=(), run=()):
+         ablocked=(), anb=(), adno=(), rnn=(), run=(), failed=()):
     answered = set(confirmed) | set(differs) | set(blocked)
     attested_set = set(attested) | set(adiffers) | set(ablocked)
     return {"shape": "ok", "id": wid, "unit": unit, "steps": list(steps),
@@ -4331,7 +4331,8 @@ def _wok(steps, confirmed=(), differs=(), blocked=(), dno=(), bnn=(), stamp=None
             "differs_no_observed": list(dno), "blocked_no_note": list(bnn), "stamp": stamp or NO_STAMP,
             "slots": list(slots), "slots_outside_class": outside, "renamed": list(renamed),
             "renamed_no_name": list(rnn), "renamed_untargetable": list(run), "gone": list(gone),
-            "retargetable": list(ret), "gone_kept": list(kept), "attestations": list(atts),
+            "retargetable": list(ret), "gone_kept": list(kept), "failed_last_click": list(failed),
+            "attestations": list(atts),
             "attestation_outcomes": {"attested": list(attested), "differs": list(adiffers), "blocked": list(ablocked),
                                      "none": [n for n in atts if n not in attested_set]},
             "attested_no_basis": list(anb), "attestation_differs_no_observed": list(adno)}
@@ -5340,11 +5341,11 @@ MOVES_WITHOUT_A_LOOK = (
     ("dev-workflows/references/code-handoff.md", "switch --detach --no-overwrite-ignore refs/remotes/origin/<base>", "looked: 2.8.1 step 3 puts one look ahead of its three moves"),
     ("dev-workflows/references/code-handoff.md", "switch --no-overwrite-ignore <base>", "looked: 2.8.1 step 3 puts one look ahead of its three moves"),
     ("docs-workflows/commands/docs-brand.md", "switch --no-overwrite-ignore <start>", "a person's"),
-    ("docs-workflows/commands/docs-capture.md", "switch -c '<work branch>', since", "a person's"),
+    ("docs-workflows/commands/docs-capture.md", "switch -c '<work branch>'] ⏎", "a person's"),
     ("docs-workflows/commands/docs-capture.md", "switch --no-track --no-overwrite-ignore -c '<new branch>' '<base ref>'", "a person's"),
-    ("docs-workflows/commands/docs-verify.md", "switch -c '<work branch>', since", "a person's"),
+    ("docs-workflows/commands/docs-verify.md", "switch -c '<work branch>'] ⏎", "a person's"),
     ("docs-workflows/commands/docs-verify.md", "switch --no-track --no-overwrite-ignore -c '<new branch>' '<base ref>'", "a person's"),
-    ("docs-workflows/commands/docs-write.md", "switch -c '<work branch>', since", "a person's"),
+    ("docs-workflows/commands/docs-write.md", "switch -c '<work branch>'] ⏎", "a person's"),
     ("docs-workflows/commands/docs-write.md", "switch --no-track --no-overwrite-ignore -c '<new branch>' '<base ref>'", "a person's"),
     *(("docs-workflows/commands/docs-%s.md" % c, "checkout 'refs/heads/<<branch> | <work branch>>' -- '<its path>'", "a person's") for c in ("capture", "verify", "write")),
     ("docs-workflows/commands/docs-init.md", "switch --no-overwrite-ignore <start>", "a person's"),
@@ -5358,6 +5359,7 @@ MOVES_WITHOUT_A_LOOK = (
     ("docs-workflows/commands/document.md", "switch --no-overwrite-ignore '<base>'", "a person's"),
     ("docs-workflows/commands/document.md", "merge --ff-only --no-overwrite-ignore '<base-ref>'", "a person's"),
     ("docs-workflows/commands/document.md", "switch --no-overwrite-ignore '<branch>'", "a person's"),
+    ("docs-workflows/commands/document.md", "switch --detach --no-overwrite-ignore '<commit>'", "a person's"),
     ("docs-workflows/references/finish-and-handoff.md", "switch --detach`;", "a person's"),
     ("docs-workflows/references/finish-and-handoff.md", "switch --no-overwrite-ignore '<base>'`, in the person's own", "a person's, and only where the look let the run's own through"),
     ("docs-workflows/references/finish-and-handoff.md", "switch --no-overwrite-ignore '<start>'", "a person's"),
@@ -6733,11 +6735,11 @@ def case_walk_mend_compares_values(tmp):
 
 
 def case_walk_mend_stops_pinned(tmp):
-    """Each stop on a walkthrough's shape, or a record's, gives a person walk-mend's call, whole and between a colon and
-    a dash, so that no comma or period is copied with it, where walk-check's answer is mendable: /docs-verify's,
+    """Each stop on a walkthrough's shape, or a record's, gives a person walk-mend's call, whole and last, on a line of
+    its own, so that no comma or period is copied with it, where walk-check's answer is mendable: /docs-verify's,
     /docs-write's, and /docs-capture's two, a discard's and a record's. backlog-run section 2, which the three commands
     read whole, says once how an apostrophe in a value of such a call is written."""
-    call = ": python3 '${CLAUDE_PLUGIN_ROOT}/scripts/backlog-lines.py' walk-mend --repo '<top>' --id '<%s>'%s \u2014 "
+    call = "[ \u23cepython3 '${CLAUDE_PLUGIN_ROOT}/scripts/backlog-lines.py' walk-mend --repo '<top>' --id '<%s>'%s]`"
     with open(BR_PATH, encoding="utf-8") as fh:
         br = fh.read()
     rule = [s for s in br[br.index("\n## 2. "):br.index("\n## 3. ")].split(". ") if "`walk-mend`" in s]
@@ -6753,6 +6755,30 @@ def case_walk_mend_stops_pinned(tmp):
             held = [ln for ln in lines if call % args in ln]
             _eq(len(held), 1, "%s: %r" % (path, args))
             _true("`mendable` is `true`" in held[0], "%s: %r turns on mendable" % (path, args))
+
+
+def case_printed_commands_stand_last(tmp):
+    """A message of the three backlog commands, of /docs-drift, or of backlog-run.md, that writes out a command for a person has its
+    sentences first and each command behind them on a line of its own, a \u23ce, which backlog-run section 2 says how to print; so
+    nothing is copied with one. A command is any program with an option or a path behind it: git's bare names, as in "run git status",
+    and the mktemp that a line says could not make a file, are words."""
+    command, found = re.compile(r"\b(?:git (?:-|[a-z-]+ (?:-|'|origin ))|python3 '|(?:command )?(?:mkdir|rm|cp|mv|ln|chmod|touch|cat) -|npm |npx |gh [a-z]+ [a-z]+ )"), 0
+    for path in (DW_PATH, DV_PATH, DC_PATH, os.path.join(HERE, os.pardir, "commands", "docs-drift.md"), BR_PATH):
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        for span in re.findall(r"`([^`\n]*)`", text):
+            first = command.search(span)
+            if not first or not re.search(r"[a-z]{2,}[^=]* [\w<]", span[:first.start()]) or "$(" in span[:first.start()] or re.match(r"\w+=|\(|printf|(?:python3|git|for|if|while|test|command|env|builtin) |GIT_", span):
+                continue
+            said, *commands = span.split("\u23ce")
+            found += len(commands)
+            _true(not command.search(said) and all(command.match(one) for one in commands), "%s: a sentence holds a command: %s" % (path, span[:200]))
+            _true(all(re.search(r"(?:'|\w)\]?\s?\[?$", one) for one in commands), "%s: a sentence behind a command: %s" % (path, span[-200:]))
+            _true("beneath" in said, "%s: no sentence names the command: %s" % (path, span[:200]))
+        _true("\u23ce" in text, path)
+    with open(BR_PATH, encoding="utf-8") as fh:
+        _true("**A `\u23ce` in a line written here, or in a command that reads this file, is a line break**" in fh.read(), "what the sign means")
+    _true(found > 30, "commands found: %d" % found)
 
 
 # ---- the record ----
@@ -6818,11 +6844,11 @@ def _rcheck(top, *args, wid="U-001"):
 
 
 def _rok(steps, confirmed=(), differs=(), blocked=(), form=None):
-    """walk-check --record's object for U-001's record in its shape: today's, less the six keys of a step's retarget
-    and removal and the four of the attestations, and form."""
+    """walk-check --record's object for U-001's record in its shape: today's, less the seven keys that are a
+    walkthrough's alone and the four of the attestations, and form."""
     got = dict(_wok(steps, confirmed, differs, blocked, wid="U-001"), form=form or WRITTEN)
     for key in ("renamed", "renamed_no_name", "renamed_untargetable", "gone", "retargetable", "gone_kept",
-                "attestations", "attestation_outcomes", "attested_no_basis", "attestation_differs_no_observed"):
+                "failed_last_click", "attestations", "attestation_outcomes", "attested_no_basis", "attestation_differs_no_observed"):
         del got[key]
     return got
 
@@ -7342,8 +7368,8 @@ def case_record_form_paragraph_pinned(tmp):
 
 def case_walk_unchanged_without_record(tmp):
     """Without --record, walk-new, walk-append and walk-check print and write what they did before the record: each
-    stdout and the file's bytes equal literals taken from the script before it, walk-check's with the six keys of a
-    step's retarget and removal after them, and the four of the attestations after those, which came later, as the
+    stdout and the file's bytes equal literals taken from the script before it, walk-check's with the seven keys that
+    are a walkthrough's alone after them, and the four of the attestations after those, which came later, as the
     comment above each top-level key did."""
     top = os.path.join(tmp, "top")
     os.makedirs(os.path.join(top, BACKLOG_DIR))
@@ -7985,8 +8011,9 @@ def case_walk_check_renamed_gone(tmp):
         got = _obj(out)
         _eq(got["slots"], [{"slot": "s3", "after_step": 3}] + [{"slot": "s9", "after_step": a} for a in after],
             name + ": the slots")
-        _eq(list(got)[-10:-4], ["renamed", "renamed_no_name", "renamed_untargetable", "gone", "retargetable",
-                                "gone_kept"], name + ": after today's keys, the attestations' four after them")
+        _eq(list(got)[-11:-4], ["renamed", "renamed_no_name", "renamed_untargetable", "gone", "retargetable",
+                                "gone_kept", "failed_last_click"],
+            name + ": after today's keys, the attestations' four after them")
         _eq({k: got[k] for k in ("renamed", "renamed_no_name", "renamed_untargetable", "gone", "retargetable",
                                  "gone_kept")},
             {"renamed": [2], "renamed_no_name": [], "renamed_untargetable": [], "gone": [1, 3, 5, 7, 9, 11, 15],
@@ -8215,6 +8242,47 @@ def case_walk_check_renamed_untargetable(tmp):
     _eq((code, err, _obj(out)), (0, "", {"retargets": [_rt(3, [_line_of(want, "    target: \"/b\"")])],
                                          "ambiguous": [], "blob": _blob_of(want.encode("utf-8"))}))
     _eq(_wget(top).decode("utf-8"), want, "the two untargetable steps as they stand")
+
+
+def case_walk_check_failed_last_click(tmp):
+    """walk-check lists in failed_last_click each step answered differs whose expect's kind is unstated, the page saying
+    nothing of what follows, and which renamed does not list, since the page would then keep the words of an act that
+    did something else: with no renamed, with one that is no name, and with one on a step no retarget takes; the
+    expect a flow mapping or a block one, its word plain or quoted, as walk-new writes it, and as a hand can write it:
+    the key quoted, a comma after the last entry, or the word alone. No other step is listed: one given a new name, one
+    answered otherwise or not at all, one whose expect says what follows, that word in another key's value or inside a
+    longer text; and a record's object has no such key."""
+    no = "{ outcome: differs, observed: \"Error 500\" }"
+    save, says = "{ label: \"Save\" }", "{ kind: \"unstated\" }"
+    steps = (("click", save, says, no, True), ("click", save, "{ kind: unstated }", no, True),
+             ("click", save, "\n      kind: 'unstated'", no, True),
+             ("click", save, says, "{ outcome: differs, observed: \"o\", renamed: \"Store\" }", False),
+             ("click", save, says, "{ outcome: differs, observed: \"o\", renamed: \"  \" }", True),
+             ("click", "{ name: \"Save\" }", says, "{ outcome: differs, observed: \"o\", renamed: \"Store\" }", True),
+             ("click", "\"#save\"", says, no, True), ("click", save, says, "{ outcome: confirmed }", False),
+             ("click", save, says, "{ outcome: blocked, note: \"Error 500\" }", False), ("click", save, says, None, False),
+             ("click", save, "{ kind: \"visible\", label: \"Saved\" }", no, False),
+             ("click", save, "{ kind: \"text\", text: \"unstated\" }", no, False), ("click", save, "\"unstated\"", no, True),
+             ("click", save, None, no, False), ("click", save, says, "{ outcome: differs }", True),
+             ("click", save, "{ \"kind\": \"unstated\" }", no, True), ("click", save, "{ \"kind\" : unstated }", no, True),
+             ("click", save, "{kind: unstated,}", no, True), ("click", save, "unstated", no, True),
+             ("click", save, "{ \"text\": \"unstated\", }", no, False), ("click", save, "\"unstated yet\"", no, False))
+    data = F7_HEAD + "".join(_step(n, *row[:4]) for n, row in enumerate(steps, 1))
+    top = os.path.join(tmp, "top")
+    _wput(top, data)
+    got = _wcheck(top)
+    _eq(got["failed_last_click"], [n for n, row in enumerate(steps, 1) if row[4]], "the last clicks that failed")
+    _eq((got["renamed"], got["renamed_no_name"], got["renamed_untargetable"]), ([4], [5], [6]), "the names beside them")
+    spec = dict(NEW_SPEC, unit="U-1", steps=[{"action": "click", "target": {"label": "Save"}, "expect": {"kind": "unstated"}}])
+    os.makedirs(os.path.join(tmp, "new", BACKLOG_DIR))
+    top = os.path.join(tmp, "new")
+    for verb, *args in (("walk-new", "--from", _json_file(tmp, spec, "spec.json")),
+                        ("walk-record", "--n", "1", "--answer",
+                         _json_file(tmp, {"outcome": "differs", "observed": "Error 500"}, "answer.json"))):
+        code, _, err = _wcall(verb, top, *args, wid="U-1")
+        _eq((code, err), (0, ""), verb)
+    code, out, _ = _wcall("walk-check", top, wid="U-1")
+    _eq((code, _obj(out)["failed_last_click"]), (0, [1]), "the step as the verbs write it")
 
 
 def case_record_older_format_characters(tmp):
@@ -8863,7 +8931,7 @@ def case_walk_append_onto_no_step(tmp):
 
 
 def case_walk_check_attestations(tmp):
-    """walk-check prints, after the four keys of a step's retarget and removal, the attestation entries' numbers in
+    """walk-check prints, after the seven keys of the steps that are a walkthrough's alone, the attestation entries' numbers in
     file order, each by its result's outcome -- none an entry with no result: -- each attested entry whose basis is
     absent or reads as no text, as differs_no_observed reads an observed text, and each differs entry whose observed
     is, by the same rule, a differs entry with text left out; a walkthrough with no block prints them empty, and
@@ -8894,8 +8962,8 @@ def case_walk_check_attestations(tmp):
     got = _wcheck(top)
     _eq(got, _wok([1], atts=list(range(1, 11)), attested=[1, 2, 3, 7, 8], adiffers=[4, 9, 10], ablocked=[5],
                   anb=[2, 3, 7, 8], adno=[9, 10]), "the members")
-    _eq(list(got)[-5:], ["gone_kept", "attestations", "attestation_outcomes", "attested_no_basis",
-                         "attestation_differs_no_observed"], "after the four keys of a step's retarget and removal")
+    _eq(list(got)[-5:], ["failed_last_click", "attestations", "attestation_outcomes", "attested_no_basis",
+                         "attestation_differs_no_observed"], "after the keys of the steps")
     code, plain, err = _wcall("walk-check", top)
     claims = os.path.join(tmp, "claims.json")
     code, out, err = _wcall("walk-check", top, "--claims", claims)
@@ -9057,7 +9125,7 @@ IMAGE_LEAD = "**A capture's image.**"
 CAPTURE_KEYS_PHRASE = "its entries' keys among "
 NUMBER_WORDS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight")
 # walk-check's stdout on EC section 4's first example as the script printed it before a capture could hold an image
-# (base 9bf68569d), with the four keys of a step's retarget and removal after it, and the four of the attestations
+# (base 9bf68569d), with the seven keys that are a walkthrough's alone after it, and the four of the attestations
 # after those, which came later: where no capture holds image, the output is this, byte for byte.
 EC_CHECK_OUT = ('{\n  "shape": "ok",\n  "id": "W-001",\n  "unit": "U-001",\n  "steps": [\n    1,\n    2\n  ],\n'
                 '  "outcomes": {\n    "confirmed": [],\n    "differs": [],\n    "blocked": [],\n    "none": [\n'
@@ -9138,10 +9206,10 @@ def case_walk_new_captures(tmp):
         "walk-check")
     _eq([list(e) for e in got["slots"]], [["slot", "after_step", "image", "image_kind"],
                                            ["slot", "after_step", "image_kind"]], "a slot's keys, in order")
-    _eq(list(got)[-12:-4], ["slots_outside_class", "images_outside_class", "renamed", "renamed_no_name",
-                            "renamed_untargetable", "gone", "retargetable", "gone_kept"],
-        "images_outside_class after slots_outside_class, and the six keys of a "
-        "step's retarget and removal after it, the attestations' four after those")
+    _eq(list(got)[-13:-4], ["slots_outside_class", "images_outside_class", "renamed", "renamed_no_name",
+                            "renamed_untargetable", "gone", "retargetable", "gone_kept", "failed_last_click"],
+        "images_outside_class after slots_outside_class, and a walkthrough's seven keys after it, "
+        "the attestations' four after those")
     _true("cdn.example" not in out, "a URL is never printed")
     prefix = "https://cdn.example/"
     url, long_url, long_path = prefix + "a\"b\u200e.png", prefix + "a" * (URL_CAP - len(prefix)), "a/" * 2045 + "bc.png"
@@ -9273,7 +9341,7 @@ def case_walk_check_image_outside_class(tmp):
 
 def case_walk_check_no_image_unchanged(tmp):
     """Where no capture holds image, walk-check prints neither image key: on EC section 4's first example, a literal
-    taken from the script before the key, byte for byte, the six keys of a step's retarget and removal after it and
+    taken from the script before the key, byte for byte, the seven keys that are a walkthrough's alone after it and
     the four of the attestations after those; on captures: [], a block capture, and one whose slot is outside its
     class, no image key at all."""
     top = os.path.join(tmp, "top")
@@ -16150,7 +16218,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_byte_order_mark, case_unpro
          case_walk_shape_paragraph_pinned,
          case_slot_comment_pinned, case_states_definition_pinned,
          case_visibility_marker_pinned, case_walk_examples_protected, case_walk_protection_kept, case_walk_mend,
-         case_walk_mend_record, case_walk_mend_record_list, case_walk_mend_compares_values, case_walk_mend_stops_pinned,
+         case_walk_mend_record, case_walk_mend_record_list, case_walk_mend_compares_values, case_walk_mend_stops_pinned, case_printed_commands_stand_last,
          case_shape_paragraph_pinned, case_callers_rule_found, case_marker_phrase_pinned,
          case_record_new_written, case_record_append_differs_escaped, case_record_not_done_digest,
          case_record_digest_vectors, case_record_answer_rules, case_record_shape_refuses_captures_stamp,
@@ -16161,6 +16229,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_byte_order_mark, case_unpro
          case_walk_retarget_label, case_walk_retarget_route, case_walk_retarget_expect_rule,
          case_walk_retarget_at_once, case_walk_retarget_refused, case_walk_check_renamed_no_name,
          case_walk_check_gone_word_edge, case_walk_invisible_text, case_walk_check_renamed_untargetable,
+         case_walk_check_failed_last_click,
          case_record_older_format_characters, case_blank_text_copies_pinned, case_walk_remove_step, case_walk_restore_blob_guard,
          case_walk_check_renamed_gone, case_walk_check_record_refuses_rename, case_walk_rename_name_text,
          case_walk_attest_append, case_walk_attested_reads_back, case_walk_attest_never_rewrites,

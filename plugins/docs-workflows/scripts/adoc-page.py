@@ -25,10 +25,18 @@ holds `..`, names git's own folder, or meets a symbolic link at or below <top> i
 unread, and never guessed at. A crafted file costs a bounded time: each kind of file has a size it is read up to, and a call
 ends after TIME_LIMIT seconds.
 
-components -> {"components": [Component], "unread": [{"path", "why"[, "key"]}]}
+components -> {"components": [Component], "unread": [{"path", "why"[, "key"]}], "unused": [<path of an antora.yml>]}
   Component: {"root", "layout": "modules"|"pages", "name", "version": {"from": "antora.yml"|"playbook"|"branch"|"unknown",
   "value"}, "nav": [<path from the top>]|null, "modules": [{"name", "images": <its image folder>|null}]}, by root. Each
-  antora.yml counts that git tracks or would, or, outside git, that a walk finds, but none in a node_modules/. The value of a
+  antora.yml counts that git tracks or would, or, outside git, that a walk finds, but none in a node_modules/, and of unused
+  those alone whose folder, or modules/ or pages/ in it, a space of .dev-workflows/docs-profile.yml has as its content_root.
+  unused names those that no playbook here takes: a test's, an example's, or one that another repository's playbook builds,
+  which nothing here can tell apart. By the playbooks git tracks or would, those are, where a source of one is this
+  repository, by a path or by the address of a remote of its own, and its start paths name a folder here, each antora.yml in
+  another folder; and, whatever the rest says, each that a playbook takes from a folder below the top, which is no
+  repository there. A folder that the start paths of a source on any other server name is never among them, since that
+  address can be this repository's too. Which branches a source reads says nothing of that. Where no playbook takes a folder
+  here, or one cannot be read, as a playbook in TOML never can here, each counts. The value of a
   version is null where the component has none. nav is null where antora.yml names no navigation file. In unread, why is link,
   outside, not-a-file, too-large, unreadable, or form for text this reader does not know; key is the key of antora.yml it is
   true of, name, version or nav, and then why can be absent, characters (a name of more than letters, digits, `.`, `_` and
@@ -37,8 +45,12 @@ components -> {"components": [Component], "unread": [{"path", "why"[, "key"]}]}
 form -> {"paths": [Form]}, in order; a path need not exist
   Form: {"path", "format": "asciidoc"|"markdown"|null, "kind": "page"|"partial"|"nav"|"image"|"attachment"|"example"|"other",
   "component": Component|null, "module", "published": true|false|null, "why", "suggest", "target", "images", "address"}
+  A component whose root is . holds its antora.yml, its modules/, or pages/ and what stands beside it, and the files nav
+  names, and nothing else of the repository; a new .adoc file elsewhere has no component then, and a suggest all the same.
+  So does one of unused that components leaves out, wherever its root is. A page there has published null and why unused, and a
+  suggest where it would have to stand elsewhere, or have another ending, to be published.
   published is whether a build publishes a page there, null where that cannot be told. why is null, outside-pages, ending,
-  private-name, no-component, outside or unread; null for a navigation file, a partial, an image, an attachment and an
+  private-name, unused, no-component, outside or unread; null for a navigation file, a partial, an image, an attachment and an
   example too, which are no pages and need none. suggest is the path that would do, null where there is none, where somebody
   keeps the place private, and where something stands there already. target is how a page of the same module names it: one of
   another module puts that module's name and a `:` before it. images is the folder its module's images go to, which need not
@@ -82,21 +94,26 @@ built --before -> {"pages": [{"path", "words"}]}
 built --after -> {"proved", "pages": [{"path", "proved", "why"}][, "proved-earlier": true]}
   Whether this build read the pages as they stand: proved only where it must have, and in every doubt not. --before, after the
   last edit and right before the build, notes what the site shows of each page: up to RUNS runs of plain words that the run
-  wrote and the site does not show yet, or that it took out and the site still shows; words is how many there are. --after,
-  right after the build, looks at the one file of the site that is the page's own, by its component, version, module and
-  path. The page is proved where that file was written in between, shows every such run the run wrote and none it took out,
-  and still shows what stayed. A partial is looked for in the file of a page here that takes it in, a navigation file in that
-  of a page of its component, by words that stand nowhere in that page. Words elsewhere in the site prove nothing.
+  wrote and the site does not show yet, or that it took out and the site still shows; words is how many there are. Five words
+  make a run, or ten signs of a script that puts no blank between words; an edit with less in a row is looked for with the
+  words beside it. --after, right after the build, looks at the one file of the site that is the page's own, by its component,
+  version, module and path. The page is proved where that file was written in between, shows every such run the run wrote and
+  none it took out, and still shows what stayed. A partial is looked for in the file of a page here that takes it in, a
+  navigation file in that of a page of its component, by words that stand nowhere in that page. Words elsewhere in the site
+  prove nothing.
   why is null, or: no-site (the folder is not there or empty, is none of the repository's own, or holds more than SITE_CAP
   pages); what the playbook says against it, whatever the site shows: remote-source, other-branch (or the branch was changed
   since --before), worktrees-off, not-built for a component it does not name; not-built, too, where the page was edited after
   --before, or its file in the site is not there, was not written since, or shows none of the words; in-part where it shows
-  some; and no-words where nothing tells this build from another. What was taken out alone proves a page only with a playbook
-  that takes the page's folder as it stands. Where a page was proved before by the same playbook, site folder and branch, and
-  nothing new is to be seen, its file has to be written again and to show its words still: proved-earlier says so. <dir> of
-  --site is a path from the top, or a whole one inside it, and --playbook goes with both calls. Where no playbook can be read,
-  a page of another branch that already holds the same words, and an old page that something writes anew, are taken for this
-  one.
+  some; and no-words where nothing tells this build from another. Three edits prove a page only with a playbook that is known
+  to take the page's folder as it stands, since a build of an old page, on another branch say, can show the same: one that only
+  took words out; one with less than a run of its own, which says nothing either where it is not found; and one that took
+  nothing but markup from between words, wrote out what a {name}, an include or a link with no text stood for, or says what a
+  text the page took in, or the site's menu, showed already. What the new page can still show was not taken out. Where a page
+  was proved before by the same playbook, site folder and branch, and nothing new is to be seen, its file has to be written
+  again and to show its words still: proved-earlier says so. <dir> of --site is a path from the top, or a whole one inside it,
+  and --playbook goes with both calls. Where no playbook can be read, a page of another branch that already holds the same
+  words, and an old page that something writes anew, are taken for this one.
 
 faults -> {"old", "why", "errors": [{"path", "line", "kind", "target", "said", "old", "why"[, "ref"]}][, "more": <how many are left out>]}
   Whether a build that failed did so only on dead links, missing images and missing includes that stood there before the run.
@@ -125,6 +142,7 @@ built_before, built_after and faults. Standard library only, Python 3.9 or newer
 """
 import argparse
 import bisect
+import collections
 import contextlib
 import fcntl
 import hashlib
@@ -618,9 +636,10 @@ class Tree:
         self.given = os.path.abspath(repo)
         if not os.path.isdir(self.top):
             raise NotRun("--repo is no folder")
-        self._stands, self._components, self._playbooks, self._names = {}, None, {}, {}
+        self._stands, self._components, self._playbooks, self._names, self._values = {}, None, {}, {}, {}
         self._sights, self._facts, self._named, self._aliases = {}, {}, None, None
         self._spelled, self._below = {}, {}
+        self.menus = None  # what _menus says of this tree
 
     def spelled(self, path):
         """A clean path as everything here is compared by: with its accents composed where this disk finds the very same file so.
@@ -707,20 +726,53 @@ class Tree:
         return sorted({self.spelled(path) for path in found if not PASSED_OVER & set(path.split("/"))})
 
     def components(self):
-        """({root: Component}, [what was not read], {root whose antora.yml was not read})"""
+        """({root: Component}, [what was not read], {root whose antora.yml was not read}). Those whose root is in aside are none
+        that the verb components names, and unread says nothing of them."""
         if self._components is None:
-            known, unread, closed = {}, [], set()
-            for path in self._candidates():
+            known, unread, closed, found = {}, [], set(), self._candidates()
+            self.unused = _unused(self, {posixpath.dirname(path) or "." for path in found})
+            self.aside = self.unused - _recorded(self, self.unused)
+            for path in found:
                 root = posixpath.dirname(path) or "."
+                told = [] if root in self.aside else unread
                 try:
-                    known[root] = self._component(root, _yaml(self.read(path, YAML_CAP)), unread)
+                    known[root] = self._component(root, _yaml(self.read(path, YAML_CAP)), told)
                 except Unread as problem:
                     if problem.why == "absent":  # git still lists it
                         continue
                     closed.add(root)
-                    unread.append({"path": path, "why": problem.why})
+                    told.append({"path": path, "why": problem.why})
             self._components = known, unread, closed
         return self._components
+
+    def listed(self):
+        """The components that the verb of that name gives, by root."""
+        known, _, _ = self.components()
+        return [known[root] for root in sorted(known) if root not in self.aside]
+
+    def root_of(self, path):
+        """The root of the component a clean path is a part of, or None. One at the top, and one of aside, holds what Antora reads
+        of it alone: the rest is somebody else's, a Markdown site's too. An example's own component is a part of the one whose
+        examples/ hold it."""
+        known, _, closed = self.components()
+        aside, root = None, posixpath.dirname(path)
+        while True:
+            at = root or "."
+            if at in known or at in closed:
+                if at in self.aside:
+                    aside = aside or (at if self._reads(at, path) else None)
+                elif root or self._reads(at, path):
+                    return at if aside is None or at in known and self._lies(known[at], path, path if at == "." else path[len(at) + 1:])["kind"] != "other" else aside
+            if not root:
+                return aside
+            root = posixpath.dirname(root)
+
+    def _reads(self, root, path):
+        """Whether Antora reads the file at a clean path below root as one of the component whose antora.yml stands there."""
+        known, _, _ = self.components()
+        first = (path if root == "." else path[len(root) + 1:]).split("/")[0]
+        flat = known[root]["layout"] == "pages" if root in known else self.at(_join(root, "modules")) != "folder"
+        return first in ("antora.yml", "modules") or flat and (first == "pages" or first in FAMILIES) or path in (known.get(root, {}).get("nav") or ())
 
     def _component(self, root, said, unread):
         def not_read(key, why):
@@ -760,6 +812,7 @@ class Tree:
         set_ = _look(said, "asciidoc", "attributes")
         # a name that ends in ! or stands over nothing is unset
         self._names[root] = {name.rstrip("@").lower() for name, value in set_.items() if "!" not in name and value not in (None, False)} if isinstance(set_, Mapping) else set()
+        self._values[root] = {name.lower(): value[:-1] if value.endswith("@") else value for name, value in set_.items() if isinstance(value, str)} if isinstance(set_, Mapping) else {}
         modules = _join(root, "modules")
         layout = self.at(modules)
         if layout in ("link", "outside", "unreadable"):
@@ -800,18 +853,23 @@ class Tree:
         return None
 
     def named(self):
-        """{name: [Component]}"""
+        """{name: [Component]}. One of aside stands there only where no other has its name: a test's is often called as the site's."""
         if self._named is None:
-            self._named = {}
-            for component in self.components()[0].values():
+            self._named, aside = {}, {}
+            for root, component in self.components()[0].items():
                 if component["name"] is not None:
-                    self._named.setdefault(component["name"], []).append(component)
+                    (aside if root in self.aside else self._named).setdefault(component["name"], []).append(component)
+            self._named = dict(aside, **self._named)
         return self._named
 
     def attributes(self, component):
         """The names that the antora.yml of a component, or of another part of it here, sets on each page."""
         parts = [component] + [one for one in self.named().get(component["name"], []) if one["version"] == component["version"]]
         return set().union(*(self._names[one["root"]] for one in parts))
+
+    def values(self, component):
+        """{name: value} of the texts that the antora.yml of a component sets, and of the two folders Antora names itself."""
+        return dict(self._values[component["root"]], partialsdir="partial$", examplesdir="example$")
 
     def place(self, path):
         """What form says of a path in a component, with name, its path below its family's folder."""
@@ -899,37 +957,34 @@ class Tree:
             if found["format"] != "asciidoc" and (path or found["format"]) and not self._by_a_component(path):
                 return found  # a Markdown site's own page: a link on its way, or a place elsewhere, is nothing of Antora
             return dict(found, kind="other", why="outside" if stands == "outside" else "unread")
-        known, _, closed = self.components()
-        root = posixpath.dirname(path)
-        while root and root not in known and root not in closed:
-            root = posixpath.dirname(root)
-        root = root or "."
+        (known, _, closed), root = self.components(), self.root_of(path)
         if root in closed:
             return dict(found, kind="other", why="unread")
-        if root not in known:
-            return dict(found, kind="other", why="no-component") if found["format"] == "asciidoc" else found
+        if root is None:
+            if found["format"] != "asciidoc":
+                return found
+            if "." not in known or "." in self.aside or stands != "absent":
+                return dict(found, kind="other", why="no-component")
+            lies = self._lies(known["."], path, path)  # a page to be made beside what the component at the top holds
+            return dict(found, kind="other", published=False, why="outside-pages", suggest=self._suggest(known["."], lies["below"], lies["rest"]))
         component = found["component"] = known[root]
         inner = path if root == "." else path[len(root) + 1:]
         found.update(self._lies(component, path, inner))
         below, rest, _ = found.pop("below"), found.pop("rest"), found.pop("name")
         if found["published"] is False and found["why"]:
             found["suggest"] = self._suggest(component, below, rest)
+        if root in self.aside and (found["published"] or found["suggest"]):
+            return dict(found, published=None, why="unused")
         if found["published"]:
             found["address"] = self._address(component, found["module"], found["target"], playbook)
         return found
 
     def _by_a_component(self, path):
-        """Whether a clean path that is not looked at, or the place its links lead to, lies below an antora.yml here."""
+        """Whether a clean path that is not looked at, or the place its links lead to, is a component's here."""
         if path is None:
             return False
-        known, _, closed = self.components()
         real = os.path.realpath(os.path.join(self.top, path))
-        for one in (path, self.spelled(real[len(self.top.rstrip("/")) + 1:]) if real.startswith(self.top.rstrip("/") + "/") else ""):
-            while one:
-                one = posixpath.dirname(one)
-                if (one or ".") in known or (one or ".") in closed:
-                    return True
-        return False
+        return any(one and self.root_of(one) for one in (path, self.spelled(real[len(self.top.rstrip("/")) + 1:]) if real.startswith(self.top.rstrip("/") + "/") else ""))
 
     def _lies(self, component, path, inner):
         """What the place says, with below, the folder of the pages it belongs to, rest, its segments there, and name, its path
@@ -947,6 +1002,8 @@ class Tree:
             old = ("images", "assets/images")
         elif flat and segments[0] != "modules" and (not fresh or segments[0] == "pages" or segments[0] in FAMILIES):
             folder, module, rest, old = root, "ROOT", segments, ("images",)
+        elif path in (component["nav"] or ()):
+            return dict(found, kind="nav", why=None)
         else:  # a page of one layout where the root has the other: Antora passes it over
             rest = segments[2:] if segments[0] == "modules" else segments
             return dict(found, rest=rest[1:] if rest[:1] == ["pages"] and len(rest) > 1 else rest or segments)
@@ -1184,6 +1241,138 @@ def _source(said, source, name, unread):
             unread.append("%s.%s" % (name, key))
             found[key] = None
     return found
+
+
+# A list of sources under content, in each way TOML has to write it.
+TOML_BOOK = re.compile(rb"""^[ \t]*(?: \[\[ [ \t]* content [ \t]* \. [ \t]* sources [ \t]* \]\]
+    | (?: content [ \t]* \. [ \t]* | content [ \t]* = [ \t]* \{ [^\n]{0,1000}? \b | \[ [ \t]* content [ \t]* \] [^\n]* \n (?: (?! [ \t]* \[ ) [^\n]* \n ){0,200}? [ \t]* )
+      sources [ \t]* = [ \t]* \[ )""", re.M | re.X)
+
+
+def _json_book(data):
+    """The Mapping of a playbook in JSON, or None for any other file. Antora reads JSON5 there: Unread where it is one in a form
+    that JSON has not, such as a comment or a name without quotes."""
+    def read(value):
+        return Mapping((key, read(one)) for key, one in value.items()) if isinstance(value, dict) else [read(one) for one in value] if isinstance(value, list) else value
+
+    try:
+        said = read(json.loads(data.decode("utf-8-sig")))
+    except (ValueError, RecursionError):
+        if re.search(rb"""\bcontent["']?\s{0,99}:\s{0,99}\{""", data) and re.search(rb"""\bsources["']?\s{0,99}:\s{0,99}\[""", data):
+            raise Unread("form") from None
+        return None
+    return said if isinstance(_look(said, "content", "sources"), list) else None
+
+
+def _playbooks(tree):
+    """[(its folder, what playbook_answer says of it)] of each playbook that git tracks or would, or None where one cannot be
+    read, or git cannot say."""
+    reader, found = _git_read(), []
+    try:
+        listed = reader.run(reader.inert(tree.top, _git_env(), GIT_TIMEOUT), "grep", "-l", "-z", "-w", "--untracked", "--all-match", "-e", "sources", "-e", "content",
+                            "--", "*.yml", "*.yaml", "*.json", "*.toml", settings=AS_SPELLED, capture_output=True, timeout=GIT_TIMEOUT)
+    except (reader.NotRun, OSError, subprocess.SubprocessError):
+        return None
+    if listed.returncode not in (0, 1):  # 1: none holds both words
+        return None
+    for path in sorted(os.fsdecode(name) for name in listed.stdout.split(b"\0") if name):
+        if PASSED_OVER & set(path.split("/")):
+            continue
+        try:
+            data = tree.read(tree.spelled(path), YAML_CAP)
+        except Unread as problem:
+            if problem.why == "too-large":  # a playbook is written by hand: this is a source map, or a lock file
+                continue
+            return None
+        try:
+            if path.endswith(".json"):
+                said = _json_book(data)
+            elif path.endswith(".toml"):
+                if TOML_BOOK.search(data):
+                    return None  # what reads TOML came to Python with 3.11
+                continue
+            else:  # as a playbook has it
+                said = _yaml(data) if re.search(rb"^(?:content[ \t]*:|\{)", data, re.M) else None
+        except Unread:
+            return None
+        if said is None:
+            continue
+        said = playbook_answer(said)
+        if any(name.startswith("sources") for name in said["unread"]):
+            return None
+        if said["sources"]:
+            found.append((posixpath.dirname(tree.spelled(path)), said))
+    return found
+
+
+def _is_set(tree, name, *but):
+    """Whether a YAML file here, a playbook perhaps, holds the name of a setting; True where git cannot say. but: which are none of these."""
+    reader = _git_read()
+    try:
+        return reader.run(reader.inert(tree.top, _git_env(), GIT_TIMEOUT), "grep", "-q", "-w", "-F", "--untracked", "-e", name, "--", "*.yml", "*.yaml", *but,
+                          settings=AS_SPELLED, capture_output=True, timeout=GIT_TIMEOUT).returncode != 1
+    except (reader.NotRun, OSError, subprocess.SubprocessError):
+        return True
+
+
+def _place_of(url):
+    """A repository's address as host and path alone, by which two ways to write it are told for one."""
+    found = re.sub(r"(?i)\A[a-z][a-z0-9+.-]*://", "", _shown(url)).replace(":", "/", 1)
+    host, _, path = re.sub(r"(?:\.git)?/*\Z", "", found).partition("/")
+    return host.lower(), path.strip("/")
+
+
+def _named(tree, root, starts):
+    """Whether the start paths of a source name a folder of its repository, or None where one is in a form not known here."""
+    return _matches(root, [start if start in (".", "") else ("!" if start[0] == "!" else "") + (tree.spelled(_clean(start.lstrip("!").strip("/")) or "") or ".") for start in starts], "[^/]*")
+
+
+def _recorded(tree, roots):
+    """Those of the folders that a space of the docs profile names, by itself or by its modules/ or pages/: somebody said that a
+    site has them. All of them where the profile cannot be read."""
+    if not roots:
+        return set()
+    try:
+        spaces = _look(_yaml(tree.read(".dev-workflows/docs-profile.yml", YAML_CAP)), "spaces")
+    except Unread as problem:
+        return set() if problem.why == "absent" else set(roots)
+    named = [_look(space, "content_root") for space in spaces] if isinstance(spaces, list) else [spaces]
+    if UNREAD in named:
+        return set(roots)
+    named = {tree.spelled(_clean(one) or ".") for one in named if isinstance(one, str)}
+    return {root for root in roots if named & {root, _clean(_join(root, "modules")), _clean(_join(root, "pages"))}}
+
+
+def _unused(tree, roots):
+    """Those of the folders that hold an antora.yml which are no component here, as the docstring says of components."""
+    books = _playbooks(tree) if roots and _in_git(tree.top) else None
+    if not books:
+        return set()
+    listed = _git(tree.top, "config", "--get-regexp", r"^remote\..*\.url$")
+    own = {_place_of(line.partition(" ")[2]) for line in os.fsdecode(listed or b"").splitlines()}
+    taken, apart, perhaps = set(), set(), set()  # perhaps: by a source on a server, whose address can be another one of this repository
+    for folder, said in books:
+        for source in said["sources"]:
+            url, starts = source["url"], source["start_paths"] or ["."]
+            if url is None:
+                return set()
+            here = not _is_remote(url) or _place_of(url) in own
+            if _is_remote(url):
+                bases = {"."}
+            else:  # Antora takes `.` for the playbook's folder, and any other path from where it runs
+                near = [os.path.join(tree.top, folder, url)] + ([] if url == "." or url.startswith("./") else [os.path.join(tree.top, url), os.path.expanduser(url)])
+                bases = {"." if tree.is_top(one) else _clean(tree.inside(one)) for one in map(os.path.normpath, near) if tree.is_top(one) or (one + "/").startswith(tree.top.rstrip("/") + "/")}
+            for base in {"."} if "." in bases else bases:
+                for root in roots:
+                    below = root if base == "." else posixpath.relpath(root, base)
+                    if below.startswith("../") or below == "..":
+                        continue
+                    named = _named(tree, below, starts)
+                    if named is None and here:
+                        return set()
+                    if named or named is None:
+                        (apart if base != "." else taken if here else perhaps).add(root)
+    return (roots - taken if taken else apart) - perhaps
 
 
 def _repository_of(path):
@@ -1571,6 +1760,14 @@ FAILING = {
     "component-target": "This names a component as if it were a module, and leads nowhere. Write `::` after its name.",
     "sample-pass": "A code sample shows its text as it stands, `pass:c[…]` too. Write the text alone.",
     "raw-passthrough": "This lets HTML through to the page as it is. Write `pass:c[…]` around a text that has to show as it stands, or a code sample.",
+    "frontmatter": "Frontmatter shows as text here. Take its lines away: the title is the first line, `= <title>`, and `:description: <text>` the next. A key "
+                   "that has no such form is left out.",
+    "html-tag": "An HTML tag shows as text here. For a line break write ` +` at the line's end and go on in the next; for `<b>`, `<i>`, `<sub>` and `<sup>` "
+                "`*…*`, `_…_`, `~…~` and `^…^`; for a key or a button `*<its name>*`; for a rule `'''` on a line of its own; for a text that opens "
+                "`[%collapsible]`, its title behind a `.`, and `====` above and below it; for a link or a picture the form of page-formats. A tag that is "
+                "meant to show stands in backquotes.",
+    "include-ring": "By this line a text takes itself in again: the build fails, or never ends. Take this line out, or have it take in only a tagged part "
+                    "that holds no such line.",
     "page-link": "`link:` leads to a file of this name on the site, and a page has another there. Write `xref:` in its place.",
 }
 REPORTED = {
@@ -1594,7 +1791,8 @@ OTHERWISE = {
     "pairs": "Each block is closed as the page stands, but the lines that open and close them no longer go together as they did. Check that each "
              "still has its own.",
 }
-BY_LINE = {"section-text", "section-id", "component-target", "page-link"} | set(REPORTED)  # rows that rest on one line and on other files
+RING_CAP = 200000  # lines of the texts taken in that are looked through for a ring at most
+BY_LINE = {"section-text", "section-id", "component-target", "page-link", "include-ring"} | set(REPORTED)  # rows that rest on one line and on other files
 ROWS_CAP = 200  # rows of a page at most, failed and reported each; `more` says how many are left out
 
 DELIMITER = re.compile(r"(?:-{4,}|\.{4,}|={4,}|\*{4,}|_{4,}|\+{4,}|/{4,}|--|[|,:!]={3,}|```(?!`).*)\Z")
@@ -1641,6 +1839,14 @@ def _comment(line):
     return line.startswith("//") and not line.startswith("///")
 
 
+def _frontmatter(lines):
+    """(the line the frontmatter of a Markdown page opens on, on top of this one, from 0; the line below it), or None."""
+    first = next((at for at, line in enumerate(lines) if line), 0)
+    if lines[first:first + 1] != ["---"] or not re.match(r"(?!(?:%s):)[\w-]+:(?:\s|\Z)" % "|".join(NOTES), "\n".join(lines[first + 1:first + 2])):
+        return None  # a rule, a note and another rule are none
+    return next(((first, at + 1) for at, line in enumerate(lines[first + 1:first + 1000], first + 1) if line == "---"), None)
+
+
 class _List:
     """The list a line may belong to: the markers from the outer level in, its first and last line, and the first line of
     the list that it carries on from 1 again, where there is one."""
@@ -1663,10 +1869,15 @@ class _Reading:
     run's own, since the lines that open and close a block look alike."""
 
     def __init__(self, lines, whole=True, was=None, numbers=None, depth=0):
+        front = _frontmatter(lines) if numbers is None else None
         self.lines, self.was, self.depth = lines, was, depth
         self.numbers = range(1, len(lines) + 1) if numbers is None else numbers
+        if front:
+            self.lines = lines = [""] * front[1] + lines[front[1]:]
         self.rows, self.restarts, self.links, self.names, self.roles = [], [], [], [], {}
         self.whole, self.language, self.styled = whole, None, None  # styled: the attributes of the last sample that is a paragraph
+        if front:
+            self.row("frontmatter", front[0])
         self.signs = {}
         for at, line in enumerate(lines):
             if line and line[0] in "-.=*_+/|,:!`" and DELIMITER.match(line):
@@ -2010,7 +2221,10 @@ class _Reading:
 
     def paragraph(self, para, kind):
         if kind in ("text", "item", "verse"):
-            self.inline(para)
+            at = para[0] - 1 if para else -1
+            while at >= 0 and self.lines[at] and (ATTRIBUTES.match(self.lines[at]) or TITLE.match(self.lines[at])):
+                at -= 1
+            self.inline(para, None, any(re.search(r"\bsubs\s*=", line) for line in self.lines[at + 1:para[0]] if line[0] == "[") if para else False)
         elif kind == "sample":
             self.sample(para, self.styled, None)
 
@@ -2068,7 +2282,7 @@ class _Reading:
                 self.links += inner.links
                 self.names += inner.names
             elif style not in ("l", "a") and held:
-                self.inline([line for line, _ in held], [text for _, text in held])
+                self.inline([line for line, _ in held], [text for _, text in held], style == "m")
 
     def bars(self, rows):
         """A bar that closes a row, in a table whose every row is one line of plain cells."""
@@ -2089,8 +2303,9 @@ class _Reading:
             self.row("bracket-text", at)
         self.used(at, text)
 
-    def inline(self, held, texts=None):
-        """Reads the text of some lines as one. texts stand in for the lines where a cell holds a part of each."""
+    def inline(self, held, texts=None, code=False):
+        """Reads the text of some lines as one. texts stand in for the lines where a cell holds a part of each. code: a cell that is
+        shown as code, where a form that would show as typed is meant to, or a paragraph with substitutions of its own."""
         texts = [self.lines[at] for at in held] if texts is None else texts
         starts, place = [], 0
         for text in texts:
@@ -2109,8 +2324,10 @@ class _Reading:
         text, raws = _masked(whole)
         for place in raws:
             self.row("raw-passthrough", line(place))
-        for found in re.finditer("<!--", text):
+        for found in re.finditer("<!--", text) if not code else ():
             self.row("html-comment", line(found.start()))
+        for place in _tags(text) if "<" in text and not code else ():
+            self.row("html-tag", line(place))
         macros, targets = [], []
         ends = [found.start() for found in re.finditer(r"\]", text) if found.start() and text[found.start() - 1] != "\\"]
         place = 0
@@ -2148,9 +2365,33 @@ class _Reading:
                 self.row("bracket-text", line(place))
             place = stop + 1
         bare = _blanked(text, macros)
-        for found in MARKDOWN_LINK.finditer(bare):
+        for found in MARKDOWN_LINK.finditer(bare) if not code else ():
             self.row("markdown-image" if found.group(1) else "markdown-link", line(found.start()))
         self.names += [(self.numbers[line(place)], name) for place, name in _references(_blanked(text, targets))]
+
+
+TAG = re.compile(r"""<(/?)(br|img|kbd|b|i|u|s|em|strong|sub|sup|small|mark|code|pre|tt|span|div|p|a|center|font|details|summary|ul|ol|li|table|h[1-6]|del|ins|button|blockquote|iframe|video|hr)(?=[\s/>])([^<>]{0,1000})>""", re.I)
+
+
+def _tags(text):
+    """The place of the first tag of HTML of each line that a writer meant to work: a line break, a rule, a picture, one that a later
+    one closes, and one of a block alone on its line. Any other, such as a lone <b>, can be the name of something."""
+    found, ends, places, last = list(TAG.finditer(text)), {}, [], -1
+    for tag in found:
+        if tag.group(1):
+            ends[tag.group(2).lower()] = tag.start()
+    for tag in found:
+        name, place = tag.group(2).lower(), tag.start()
+        line = text.rfind("\n", 0, place) + 1
+        if line <= last:
+            continue
+        end = text.find("\n", tag.end())
+        alone = not text[line:place].strip() and not text[tag.end():None if end < 0 else end].strip()
+        if (name in ("br", "hr") or (name == "img" and re.search(r"\bsrc\s*=", tag.group(3))) or (not tag.group(1) and ends.get(name, -1) > place)
+                or (alone and (tag.group(1) or name in ("details", "div", "center")))):
+            places.append(place)
+            last = line
+    return places
 
 
 MACRO = re.compile(r"(\\?)(?:(xref|link|image|icon|mailto):(?!:)([^\s\[\]][^\[\]\n]{0,400})?\[|((?:https?|file|ftp|irc)://[^\s\[\]<>]+)(\[)?|<<([\w#\"][^<>\n]{0,400})>>)")
@@ -2468,7 +2709,61 @@ class _Sight:
         if target.startswith("/") or inner.startswith("../") or inner in ("..", "."):
             return None
         found = _clean(_join(root, inner))
-        return self.tree.spelled(found) if found and self.tree.at(found) == "file" else None
+        found = found and self.tree.spelled(found)
+        return found if found and self.tree.at(found) == "file" and self.tree.root_of(found) == root else None
+
+    def rings(self, lines):
+        """[(line, the files of the ring)] for each include line of this file by which a text takes itself in again, so that a
+        build fails, or never ends where one of the ring does so twice."""
+        names, left, told, used, anew = self.tree.values(self.component), [RING_CAP], {}, set(), set()
+        top, under = next((at for at, line in enumerate(lines) if at and not line and lines[at - 1]), len(lines)), 0
+        for at, line in enumerate(lines):
+            found = SETTING.match(line)
+            if found:  # one name is known where the antora.yml or the page's header sets it, that once, and nothing sets it below
+                name = found.group(1).strip("!").lower()
+                names[name] = None if name in names or under or at > top else found.group(2)
+            elif at < top and CONDITION.match(line):
+                under = max(0, under - 1) if line.startswith("endif") else under + line.endswith("[]") + line.startswith("ifeval")
+
+        def filled(target):
+            def value(found):
+                name = (found.group(3) or "").lower()
+                used.add(name)
+                return not found.group(1) + found.group(4) and names.get(name) or "{"
+            value = NAMED.sub(value, target)
+            return None if "{" in value else re.sub(r"\$/+", "$", value)
+
+        def ring(node, above):
+            """The files from the first of a ring to that one again, where node leads into one."""
+            if node in above:
+                return [path for path, _ in above[above.index(node):] + [node]]
+            if node not in told:
+                told[node] = None
+                if len(above) < 64 and node[0].endswith(WITH_INCLUDES):
+                    try:
+                        text = lines if node[0] == self.path else _page_lines(self.tree.read(node[0], PAGE_CAP))
+                    except Unread:
+                        return None
+                    left[0] -= len(text)
+                    if node[0] != self.path:
+                        anew.update((found.group(1).strip("!").lower() for found in map(SETTING.match, text) if found))
+                    for _, target, words in _at_work(text, node[1]) if left[0] > 0 else ():
+                        told[node] = told[node] or follow(self.tree.sight(node[0]), target, words, above + [node])
+            return told[node]
+
+        def follow(sight, target, words, above):
+            target = filled(target)
+            at = target and sight.include(target)
+            return ring((at, words), above) if at else None
+
+        while True:  # again without each name that a text on the way sets anew, or that a playbook may set
+            found = [(line, follow(self, target, words, [(self.path, "")])) for line, target, words in _at_work(lines, "")]
+            found = [one for one in found if one[1]]
+            unsure = {name for name in used if names.get(name) and name not in ("partialsdir", "examplesdir") and (name in anew or found and (len(used) > 20 or _is_set(self.tree, name, ":(exclude,glob)**/antora.yml")))}
+            if not found or not unsure:
+                return found
+            names.update(dict.fromkeys(unsure))
+            told.clear()
 
     def parts(self, target, family):
         """(component's name or None, version or None, module, family, path) of a target as Antora writes one,
@@ -2497,7 +2792,7 @@ class _Sight:
             wanted = {"from": "antora.yml", "value": None if version == "_" else version}
             return [one for one in known if one["version"] == wanted]
         if name:
-            return known
+            return known if name != self.component["name"] or own in known else [own] + known
         return [own] + [one for one in known if one is not own and one["version"] == own["version"] and own["version"]["from"] == "antora.yml"]
 
     def resource(self, target, family):
@@ -2597,6 +2892,62 @@ class _Sight:
         return "target-unseen", "No file of this module answers this target, but the module `%s` holds one: write `%s:` before it." % (module, module)
 
 
+PART = re.compile(r"""(?:\A|,)[ \t]*(lines|tags?)[ \t]*=[ \t]*(?:"([^"]*)"|'([^']*)'|([^,]*))""")
+MARK = re.compile(r"\b(?:tag|(end))::(\S+?)\[\](?= |\Z)")
+WITH_INCLUDES = (".adoc", ".asciidoc", ".ad", ".asc", ".txt")  # in a file of any other name Asciidoctor leaves an include line as it stands
+
+
+def _at_work(lines, words):
+    """[(line, target, words)] of the include lines that are followed where a file of these lines is taken in by an include
+    line whose brackets hold words. One under a condition, or whose part of the file this cannot tell, is left out."""
+    asked = {found.group(1): (found.group(2) or found.group(3) or found.group(4) or "").strip() for found in PART.finditer(words)}
+    taken, tags, open_tags = None, asked.get("tag", asked.get("tags")), []
+    if asked.get("lines"):
+        taken = []
+        for one in re.split("[,;]", asked["lines"]):
+            found = re.fullmatch(r"(\d{1,9})(?:(\.\.)(\d{1,9}|-1)?)?", one)
+            if not found:
+                return []
+            first, last = int(found.group(1)), found.group(3)
+            taken.append((first, first if not found.group(2) else len(lines) if last in (None, "-1") else int(last)))
+    elif tags:
+        tags = re.split("[,;]", tags)
+        if any(not one or re.search(r"[!*{\s]", one) for one in tags):
+            return []
+    found, under, hidden, noted = [], 0, None, False  # hidden: the line that ends a comment, "" for a blank one; noted: below a [comment]
+    for at, line in enumerate(lines, 1):
+        if taken is not None:
+            if not any(first <= at <= last for first, last in taken):
+                continue
+        elif tags:
+            mark = MARK.search(line) if "[]" in line else None
+            if mark and mark.group(2) in tags:
+                if not mark.group(1):
+                    open_tags.append(mark.group(2))
+                elif mark.group(2) in open_tags:
+                    open_tags.remove(mark.group(2))
+            if mark or not open_tags:
+                continue
+        if hidden is not None:
+            hidden = None if line == hidden else hidden
+            continue
+        if line.startswith("////") and not line.strip("/"):
+            hidden = line
+            continue
+        if noted and line and not ATTRIBUTES.match(line) and not TITLE.match(line):  # it hides a -- block, and a paragraph but for its first line
+            noted, hidden = False, "--" if line == "--" else None if DELIMITER.match(line) else ""
+        noted = noted or bool(re.match(r"\[comment[\],#.%]", line))
+        if line.startswith(("ifdef::", "ifndef::", "ifeval::")):
+            under += line.endswith("[]") or line.startswith("ifeval")
+        elif line.startswith("endif::"):
+            under = max(0, under - 1)
+        elif line.startswith("include::") and not under:
+            target = INCLUDE.match(line)
+            if target:
+                found.append((at, target.group(1), target.group(2)))
+    return found
+
+
 def _read_page(lines, whole, old):
     """(the _Reading of a page, {line: its line in old}, whether a row stood in old, asked by its id and its line there).
     old is None for a new page."""
@@ -2638,10 +2989,14 @@ def check(tree, known, paths):
         old = kept(known, held) if is_kept else None
         reading, shared, stood_there = _read_page(lines, whole, None if old is None else _page_lines(old))
         found = list(reading.rows)
+        if found and found[0][0] == "frontmatter" and (not place["component"] or found[0][1] == 1 and ("skip-front-matter" in tree.attributes(place["component"]) or _is_set(tree, "skip-front-matter"))):  # which looks at the first line alone
+            del found[0]
         names = BUILT_IN
         if place["component"]:
             sight = tree.sight(path)
             found += sight.rows(reading.links)
+            found += [("include-ring", line, "%s The ring: %s." % (FAILING["include-ring"], " -> ".join("`%s`" % one for one in (ring if len(ring) < 9 else ring[:7] + ["…", ring[-1]]))), True)
+                      for line, ring in sight.rings(lines)]
             names = names | sight.all()["names"] | tree.attributes(place["component"])
         else:
             names = names | _facts(lines)["names"]
@@ -2886,40 +3241,210 @@ def tool(tree, text):
 SITE_CAP = 20000             # .html files of a site read at most
 HTML_CAP = 16 * 1024 * 1024  # bytes of one
 RUN_LEAST, RUN_MOST = 5, 10  # words one after the other that are looked for in the site
+WEAK_CAP = 200               # runs of an edit too short for one of its own
+# The scripts that put no blank between words: Chinese, Japanese, Thai, Lao, Burmese, Khmer. A sign of theirs is half a word here.
+UNSPACED = "\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f\U00020000-\U0003ffff"
+WORD = re.compile(r"(?=[^\W_])[%s]|[^\W_%s]+" % (UNSPACED, UNSPACED))
 RUNS = 3                     # such runs a page is proved by at most
 LOOKS_CAP = 20               # pages a partial or a navigation file is looked for in at most, and versions of a page
 
 
 def _words(text):
-    return re.findall(r"[^\W_]+", text)
+    return WORD.findall(text)
 
 
-def _runs(lines, other):
+def _enough(words, at, wanted=2 * RUN_LEAST):
+    """Where the words from at on come to as much as wanted, half words; None where they do not."""
+    while wanted > 0:
+        if at == len(words):
+            return None
+        wanted -= 1 if "\u0e00" <= words[at][0] and re.match("[%s]" % UNSPACED, words[at]) else 2
+        at += 1
+    return at
+
+
+def _grams(lines):
+    """Each run of RUN_LEAST words that lines hold."""
+    words, found = _words("\n".join(lines)), set()
+    for at in range(len(words)):
+        end = _enough(words, at)
+        if end is None:
+            break
+        found.add(" ".join(words[at:end]))
+    return found
+
+
+NUMBERED = re.compile(r"\A[ \t]*(?:[0-9]{1,9}\.|[A-Za-z]\.|[ivxIVX]{1,9}\))[ \t]+")  # a step whose number is written out: the site makes its own
+
+
+def _runs(lines, other, across=False):
     """Runs of plain words out of lines, each as the site shows it whatever becomes of its quotes and dashes, and none that
-    stands in other, a text's words too."""
-    found, shut, depth = [], False, 0
+    other, the _grams of a text, holds: of each line the first. across: each of RUN_LEAST words, from one line into the next too."""
+    found, shut, depth, words = [], False, 0, []
+
+    def take():
+        for at in range(len(words)):
+            end = _enough(words, at)
+            if end is None or len(found) == (WEAK_CAP if across else 10 * RUNS):
+                break
+            if " ".join(words[at:end]) not in other:
+                run = " ".join(words[at:end if across else _enough(words, at, 2 * RUN_MOST)])
+                if run not in found:
+                    found.append(run)
+                    if not across:
+                        break
+        words.clear()
+
     for line in lines:
         if line.startswith("////") and DELIMITER.match(line):
             shut = not shut
         if CONDITION.match(line):  # what stands on a condition may not show
             depth = max(0, depth - 1) if line.startswith("endif") else depth + line.endswith("[]") + line.startswith("ifeval")
-        if shut or depth or line.startswith(("//", "include::")) or SETTING.match(line) or ATTRIBUTES.match(line) or CONDITION.match(line):
+        if (shut or depth or line.startswith(("//", "include::")) or SETTING.match(line) or ATTRIBUTES.match(line) or CONDITION.match(line)
+                or re.match(r"\w+::", line) or "(((" in line):  # the last two, a picture's description and a word for the index, are no text of the page
+            take()
             continue
-        if re.match(r"\w+::", line) or "(((" in line:  # a picture's description, a word for the index: no text of the page
-            continue
-        words = []
-        for part in re.sub(r"\bimage:[^\s\[]{1,400}\[[^\]]{0,1000}\]", " : ", line).split() + [":"]:
+        line = NUMBERED.sub("", line)
+        for part in re.sub(r"\bimage:[^\s\[]{1,400}\[[^\]]{0,1000}\]", " : ", line).split() + ([] if across else [":"]):
             # A mark such as `*` or a quote stands between words here, and so does the tag in the site. What holds one of
             # these signs can be a target, a name or a sign the site shows as another.
             if not re.search(r"[]:/@{}<>|=+\\&$%[]|\((?:C|R|TM)\)", part):
                 words += _words(part)
-                continue
-            run, words = " ".join(words[:RUN_MOST]) if len(words) >= RUN_LEAST else "", []
-            if run and " %s " % run not in other and run not in found:
-                found.append(run)
-                if len(found) == 10 * RUNS:
-                    return found
+            else:
+                take()
+        if len(found) == (WEAK_CAP if across else 10 * RUNS):
+            break
+    take()
     return found
+
+
+GAP = 25  # words of one mark, a link's address left out, that can stand between two words a reader sees side by side
+WITH_ADDRESS = re.compile(r"(?<![^\s\[\]])[^\s\[\]]+\[")
+ADDRESS = re.compile(r"(?:xref|link|https?|ftp|mailto):")
+UNTITLED = re.compile(r"xref:([^\s\[\]]{1,400})\[[ \t]*\]|<<([^<>,\n]{1,400})>>")
+# What the site puts a text in the place of, or puts one behind: a name, a file taken in, a page's title where a link has no text.
+FILLED = re.compile(r"\{[^{}\s]{1,200}\}|^include::[^\n]*|(?:xref|link|https?):[^\s\[\]]{0,400}\[[ \t]*\]|<<[^<>,\n]{1,400}>>", re.M)
+
+
+def _seen(lines):
+    """The lines a reader can see: none that is a comment, a setting, the attributes of a block or a condition, nor what stands in a
+    block of comments, nor, as may be, what stands on a condition."""
+    found, shut, depth = [], None, 0
+    for line in lines:
+        if shut or (line.startswith("////") and DELIMITER.match(line)):
+            shut = shut if shut and line != shut else None if shut else line
+        elif CONDITION.match(line):
+            depth = max(0, depth - 1) if line.startswith("endif") else depth + line.endswith("[]") + line.startswith("ifeval")
+        elif not (depth or line.startswith("//") or SETTING.match(line) or ATTRIBUTES.match(line)):
+            found.append(re.sub(r"\(\(\([^()]{0,1000}\)\)\)", " ", line))
+    return found
+
+
+def _places(text):
+    """{word: [each place it stands at]} of a text"""
+    found = {}
+    for at, word in enumerate(_words(text)):
+        found.setdefault(word, []).append(at)
+    return found
+
+
+def _can_show(places, run):
+    """Whether a text whose words stand at places shows a run of words where markup between them is not shown."""
+    first, *words = _words(run)
+    at = places.get(first, ())
+    for word in words:
+        held, low, after = at, 0, []
+        for place in places.get(word, ()):
+            while low < len(held) and held[low] < place - GAP:
+                low += 1
+            if low < len(held) and held[low] < place:
+                after.append(place)
+        at = after
+        if not at:
+            return False
+    return bool(at)
+
+
+def _as_it_was(tree, known, path):
+    """The lines of a file before the run: those keep took, or, of a file the run was not to change, those that stand there. None is
+    there where the file is not; Unread for one that cannot be read, since what it says is then not known."""
+    held = _file_of(tree, known, path)
+    if held is not None:
+        return _page_lines(kept(known, held) or b"")
+    try:
+        return _page_lines(tree.read(path, PAGE_CAP))
+    except Unread as problem:
+        if problem.why == "absent":
+            return []
+        raise
+
+
+def _as_shown(tree, known, path, lines):
+    """Two texts of lines of a file at path: as they stand, and as a reader has them, without what markup alone says, and with the
+    title of the page a link leads to where the link has no text. Unread where such a page cannot be read."""
+    sight, titles = tree.sight(path), {}
+
+    def title(found):
+        target = (found.group(1) or found.group(2)).partition("#")[0]
+        if target not in titles:
+            page, titles[target] = sight.resource(target, "page") if target and "{" not in target else None, ""
+            for line in _as_it_was(tree, known, page)[:200] if page else ():
+                if line.startswith(("= ", "# ", ":navtitle:")):  # the last is what a menu shows in place of the title
+                    titles[target] += " " + line.lstrip("=# ").replace(":navtitle:", "")
+                elif titles[target] and not line:
+                    break  # the header's end
+        return titles[target]
+
+    text = UNTITLED.sub(title, "\n".join(_seen(lines)))
+    return "\n".join(lines), WITH_ADDRESS.sub(lambda found: ADDRESS.split(found.group(), 1)[0] + "[", text)
+
+
+def _menus(tree, known):
+    """The _places of the site's menus as they were before the run, which each page of it can show. Unread where one cannot be read."""
+    if tree.menus is None:
+        files = sorted({nav for component in tree.components()[0].values() for nav in component["nav"] or ()})
+        tree.menus = [_places(text) for path in files for text in _as_shown(tree, known, path, _as_it_was(tree, known, path))]
+    return tree.menus
+
+
+def _sure(tree, known, page, path, runs):
+    """Those of runs, words the run wrote into the file at path, that no build of page as it was before the run can show: they
+    prove it whatever branch the build has read. Such a build shows what the page and each text it took in said, and the site's
+    menu. None is sure where one of them cannot be read, or where the run took something out of one that the site puts a text for
+    which is not known here."""
+    try:
+        return _not_shown(tree, known, page, path, runs)
+    except Unread:
+        return []
+
+
+def _not_shown(tree, known, page, path, runs):
+    """What _sure says, where each file could be read."""
+    if page == path and _file_of(tree, known, path) is not None and kept(known, _file_of(tree, known, path)) is None:
+        return list(runs)  # there was no such page
+    files, todo, held = {page, path}, [page, path], []
+    while todo:
+        at = todo.pop()
+        old = _as_it_was(tree, known, at)
+        gone = collections.Counter(FILLED.findall("\n".join(old)))
+        for line in old:
+            found = INCLUDE.match(line)
+            taken = tree.sight(at).include(found.group(1)) if found and "{" not in line else None
+            if taken:
+                gone.pop(line, None)
+                if taken not in files:
+                    files.add(taken)
+                    todo.append(taken)
+        if _file_of(tree, known, at) is not None and gone:
+            try:
+                gone -= collections.Counter(FILLED.findall("\n".join(_page_lines(tree.read(at, PAGE_CAP)))))
+            except Unread:
+                pass
+            if gone:
+                return []
+        held += map(_places, _as_shown(tree, known, at, old))
+    held += _menus(tree, known)
+    return [run for run in runs if not any(_can_show(places, run) for places in held)]
 
 
 def _site_files(tree, given):
@@ -2959,19 +3484,23 @@ def _branch(tree):
     return name[len("refs/heads/"):] if name.startswith("refs/heads/") else name
 
 
-def _matches(branch, patterns):
-    """Whether Antora takes branch by these patterns, or None where one is in a form not known here."""
+def _matches(branch, patterns, star=".*"):
+    """Whether Antora takes branch by these patterns, or None where one is in a form not known here. A `*` stands for star:
+    for a folder and start paths, for no `/`."""
     taken = False
     for pattern in patterns:
         no, pattern = pattern.startswith("!"), pattern.lstrip("!")
-        if pattern in ("HEAD", "."):
+        if star != ".*" and pattern in ("", "."):
+            taken = not no if branch == "." else taken
+            continue
+        if star == ".*" and pattern in ("HEAD", "."):
             taken = not no
             continue
         parts = []
         for part in re.split(r"(\*+|\{[^{}]*\})", pattern):
             span = re.fullmatch(r"\{([0-9]{1,4})\.\.([0-9]{1,4})\}", part)
-            if part.startswith("*"):
-                parts.append(".*")
+            if part.startswith("*"):  # of a folder's name the first sign is no dot then
+                parts.append(star if star == ".*" or "".join(parts)[-1:] not in ("", "/") else "(?!\\.)" + star)
             elif span:
                 parts.append("(?:%s)" % "|".join(str(at) for at in range(int(span.group(1)), int(span.group(2)) + 1)))
             elif part.startswith("{") and ".." not in part:
@@ -2980,7 +3509,7 @@ def _matches(branch, patterns):
                 return None
             else:
                 parts.append(re.escape(part))
-        if parts.count(".*") > 3:  # more could take long, on a name made for it
+        if sum(part.endswith(star) for part in parts) > 3:  # more could take long, on a name made for it
             return None
         if re.fullmatch("".join(parts), branch):
             taken = not no
@@ -3007,12 +3536,11 @@ def _reason(tree, playbook, branch, component):
             continue
         if not any(map(tree.is_top, (os.path.normpath(os.path.join(folder, url)), os.path.normpath(os.path.join(tree.top, url)), os.path.normpath(os.path.expanduser(url))))):
             continue  # another folder of this machine
-        starts = source["start_paths"] or ["."]
-        roots = [tree.spelled(_clean(start.strip("/")) or ".") for start in starts]
-        if not any(re.search(r"[*{}!]", start) for start in starts) and component["root"] not in roots:
+        named = _named(tree, component["root"], source["start_paths"] or ["."])
+        if named is False:
             continue  # another folder of this repository
         taken = True if source["branches"] is None else _matches(branch, source["branches"])
-        if taken is None or component["root"] not in roots:
+        if taken is None or named is None:
             return None
         trees = source["worktrees"]
         trees = [trees] if isinstance(trees, str) else trees
@@ -3069,9 +3597,9 @@ def _versions(tree, component, playbook):
 def _own_files(tree, files, page, playbook):
     """Of the outputs of a page, those that are its own by its component's version. Where that is not known and more than one
     could be, none is: which is ours cannot be told."""
-    place = tree.place(page)
-    if not place["published"]:
+    if not tree.form(page)["published"]:  # none, too, where the playbook was changed since the look, and takes its component no more
         return []
+    place = tree.place(page)
     component, module, target = place["component"], place["module"], place["target"]
     found, versions = _outputs(files, component, module, target), _versions(tree, component, playbook)
     if versions is None:
@@ -3124,7 +3652,9 @@ def _looks(tree, known, path, files, site):
     """What to look at for a file the run wrote: [{"page", "wrote", "took", "stays", "files"}]. A page is looked for in the file
     a build writes it to. A partial is, in the file of a page here that takes it in, and a navigation file in that of a page
     of its component, by words that stand nowhere in that page and in what else it takes in: whose words the site shows is
-    otherwise not known. wrote, took and stays are runs of words that the run wrote, that it took out, and of lines it left;
+    otherwise not known. wrote, took and stays are runs of words that the run wrote, that it took out, and of lines it left.
+    Where the lines of an edit are too short for either, wrote is made of them and the lines beside them, and weak is set.
+    sure are those of wrote that no build of the page as it was before can show.
     files holds each file the page can stand in, with its stamp and the runs it shows."""
     place, held, path = tree.form(path), _file_of(tree, known, path), tree.spelled(path)
     if held is None or place["component"] is None or place["kind"] not in ("page", "partial", "nav"):
@@ -3137,10 +3667,21 @@ def _looks(tree, known, path, files, site):
         new = []
     old = _page_lines(kept(known, held) or b"")
     same = _shared(old, new)
-    texts, there = [" %s " % " ".join(_words("\n".join(lines))) for lines in (old, new)], set(same.values())
+    texts, there = [_grams(lines) for lines in (old, new)], set(same.values())
     wrote = _runs([line if at not in same else "" for at, line in enumerate(new, 1)], texts[0])
     took = _runs([line if at not in there else "" for at, line in enumerate(old, 1)], texts[1])
-    stays = _runs([line if at in same else "" for at, line in enumerate(new, 1)], "")
+    if took:  # What the new page can still show, with a mark in it or by a text it takes in, was not taken out.
+        still = []
+        for one in sorted(tree.sight(path).all()["files"] | {path}):
+            try:
+                still.append(_places(_as_shown(tree, known, one, _page_lines(tree.read(one, PAGE_CAP)))[1]))
+            except Unread:  # gone, or out of reach: nothing is said by it
+                continue
+        took = [run for run in took if not any(_can_show(places, run) for places in still)]
+    stays = _runs([line if at in same else "" for at, line in enumerate(new, 1)], ())
+    weak = not wrote and not took
+    if weak:
+        wrote = _runs(new, texts[0] | _grams(_seen(old)), True)
     if place["kind"] == "page":
         pages = [(path, "")]
     else:
@@ -3157,7 +3698,9 @@ def _looks(tree, known, path, files, site):
     looks = []
     for page, others in pages:
         at = tree.place(page)
-        look = {"page": page, **{key: [run for run in runs if " %s " % run not in others] for key, runs in (("wrote", wrote), ("took", took), ("stays", stays))}}
+        sure = [] if weak or not wrote else _sure(tree, known, page, path, wrote)
+        wrote.sort(key=lambda run: run not in sure)
+        look = {"page": page, "weak": weak, "sure": sure, **{key: [run for run in runs if " %s " % run not in others] for key, runs in (("wrote", wrote), ("took", took), ("stays", stays))}}
         outputs = _outputs(files, at["component"], at["module"], at["target"]) if at["published"] else ()
         look.update(files={}, many=len(outputs) > LOOKS_CAP)
         for name in list(outputs)[:LOOKS_CAP]:
@@ -3169,7 +3712,7 @@ def _looks(tree, known, path, files, site):
 
 def _ready(look, shown):
     """(runs the run wrote that the file did not show, runs it took out that the file showed, runs that have to stay)"""
-    return ([run for run in look["wrote"] if run not in shown][:RUNS], [run for run in look["took"] if run in shown][:RUNS],
+    return ([run for run in look["wrote"] if run not in shown][:WEAK_CAP if look["weak"] else RUNS], [run for run in look["took"] if run in shown][:RUNS],
             [run for run in look["wrote"] + look["stays"] if run in shown][:RUNS])
 
 
@@ -3187,14 +3730,18 @@ def _verdict(tree, look, name, site, before, taken):
     now = set(_shows(tree, full, wrote + took + stays))
     changed = [run in now for run in wrote] + [run not in now for run in took]
     kept_all = all(run in now for run in stays)
+    if look["weak"] and changed:  # Of a page the playbook is known to take, one that is found is enough. An old page can hold it too, where
+        # what stood between two lines was not seen; and none that is not found says anything, since a site can put something there.
+        return None if taken and any(changed) and kept_all else "earlier" if before and kept_all and any(run in shown for run in look["wrote"]) else "no-words"
     if not changed:
         return "no-words" if not stays or not before and kept_all else "earlier" if kept_all else "not-built"
     if not any(changed):
         return "not-built"
     if not all(changed) or not kept_all:
         return "in-part"
-    # What was taken out is missing from an empty page too, and from another branch's page that never had it.
-    return None if wrote or stays and taken else "no-words"
+    # What was taken out is missing from an empty page too, and from another branch's page that never had it. What was written can
+    # stand on an old page all the same, where the run took nothing but markup from between its words.
+    return None if taken and (wrote or stays) or any(run in look["sure"] for run in wrote) else "no-words"
 
 
 def built_before(tree, known, site, playbook, paths):
@@ -3613,8 +4160,9 @@ def _parser():
 def _answer(given):
     """(the exit code, the object to print) of a call."""
     if given.verb == "components":
-        known, unread, _ = Tree(given.repo).components()
-        return 0, {"components": [known[root] for root in sorted(known)], "unread": unread}
+        tree = Tree(given.repo)
+        _, unread, _ = tree.components()
+        return 0, {"components": tree.listed(), "unread": unread, "unused": [_join(root, "antora.yml") for root in sorted(tree.unused)]}
     if given.verb == "form":
         tree = Tree(given.repo)
         return 0, {"paths": [tree.form(path, given.playbook) for path in given.path]}
@@ -3829,7 +4377,7 @@ BARE = ("kind", "component", "module", "published", "why", "suggest", "target", 
 def case_markdown_repository():
     files = {"mkdocs.yml": "site_name: x\nnav:\n  - index.md\n", "docs/index.md": "# X\n", "docs/a/b.markdown": "# B\n", "docs/c.mdx": "# C\n"}
     with shop(files, base={}) as top:
-        same(called("components", "--repo", top), (0, {"components": [], "unread": []}, ""))
+        same(called("components", "--repo", top), (0, {"components": [], "unread": [], "unused": []}, ""))
         said = called("form", "--repo", top, *("--path=" + rel for rel in files if rel != "mkdocs.yml"), "--path=docs/new.md")[1]
         for found in said["paths"]:
             same(found["format"], "markdown")
@@ -3947,13 +4495,140 @@ def case_versions_side_by_side():
 
 
 @case
+def case_beside_a_component_at_the_top():
+    base = {rel[len("docs/"):]: text for rel, text in SHOP.items() if rel.startswith("docs/")}
+    base.update({"antora.yml": SHOP["docs/antora.yml"].replace("]", ", nav.adoc]"), "nav.adoc": "* xref:index.adoc[]\n", "site/a.md": "# A\n", "README.adoc": "= Shop\n\nSee xref:site/a.adoc[x].\n"})
+    with shop(base=base) as top:
+        for path in ("site/new.md", "site/a.md", "mkdocs.yml", "CHANGELOG.md", "pages/new.md"):
+            same(form(top, path), dict(dict.fromkeys(FORM), path=path, format="markdown" if path.endswith(".md") else None))
+        same(picked(form(top, "README.adoc"), "component", "kind", "why"), {"component": None, "kind": "other", "why": "no-component"})
+        same(picked(form(top, "guide/new.adoc"), "component", "published", "why", "suggest"),
+             {"component": None, "published": False, "why": "outside-pages", "suggest": "modules/ROOT/pages/guide/new.adoc"})
+        for path, kind in (("nav.adoc", "nav"), ("modules/ROOT/pages/new.adoc", "page"), ("modules/ROOT/pages/new.md", "page"), ("antora.yml", "other")):
+            same((form(top, path)["component"]["root"], form(top, path)["kind"]), (".", kind), path)
+        same(ids(checked(top, base["README.adoc"], path="README.adoc", keep_it=False)), ([], []))  # its links are no page's
+        same(ids(checked(top, "= T\n\ninclude::../../../README.adoc[]\n", path="modules/ROOT/pages/new.adoc")), ([], [("target-unseen", 3)]))
+    with shop(base={"antora.yml": "name: help\nversion: ~\n", "pages/index.adoc": "= Help\n", "site/a.md": "# A\n"}) as top:
+        same([form(top, path)["component"] is not None for path in ("pages/b.adoc", "images/b.png", "site/b.md", "modules/ROOT/pages/b.adoc")], [True, True, False, True])
+    with shop(base={"antora.yml": "\tname: x\n", "site/a.md": "# A\n", "modules/ROOT/pages/a.adoc": "= A\n"}) as top:  # one that cannot be read
+        same([form(top, path)["why"] for path in ("site/b.md", "modules/ROOT/pages/b.adoc")], [None, "unread"])
+
+
+@case
+def case_the_page_path_test():
+    """The last condition of backlog-run.md's page-path test, on the call it gives: no Markdown page goes into a component."""
+    text = _of_the_plugin("references", "docs-iteration", "backlog-run.md")
+    call = re.search(r"`python3 '<plugin root>/scripts/(adoc-page\.py' form --repo '<top>' --path='<the path>')` prints a `component` and a `why` that are both `null`", text)
+    true(call, "the test makes the call")
+    with shop({"site/a.md": "# A\n", "torn/antora.yml": "\tname: x\n", "torn/modules/ROOT/pages/a.adoc": "= A\n", "site.yml": "content:\n  sources:\n  - url: .\n    start_paths: docs, torn\n"}) as top:
+        for path, fit in (("site/new.md", True), ("guide/new.md", True), ("docs/modules/ROOT/pages/new.md", False), ("docs/new.md", False),
+                          ("help/pages/new.md", False), ("help/new.md", True), ("torn/modules/ROOT/pages/new.md", False)):  # help/ is taken by no playbook, torn/ not read
+            line = "'%s' -I -B '%s/%s" % (sys.executable, HERE, call.group(1).replace("<top>", top).replace("<the path>", path))
+            done = subprocess.run(["bash", "-c", line], capture_output=True, timeout=60)
+            found = json.loads(done.stdout)["paths"][0]
+            same((done.returncode, found["component"] is None and found["why"] is None), (0, fit), path)
+
+
+@case
+def case_components_by_the_playbooks():
+    more, source = {"tests/a/antora.yml": "name: test\nversion: ~\n", "tests/a/modules/ROOT/pages/a.adoc": "= A\n"}, "content:\n  sources:\n"
+    every, ours = ["docs", "help", "tests/a"], ["docs", "help"]
+
+    def roots(files, git=()):
+        with shop(dict(more, **files)) as top:
+            for line in git:
+                planted_git(top, *line)
+            code, said, err = called("components", "--repo", top)
+            same(code, 0, err)
+            found = [one["root"] for one in said["components"]]
+            same(sorted(found + [posixpath.dirname(path) for path in said["unused"]]), every)
+            same(form(top, "tests/a/modules/ROOT/pages/b.adoc")["why"], None if "tests/a" in found else "unused")
+            return found
+    same(roots({}), every)
+    for starts, wanted in (("start_paths: docs, help", ours), ("start_paths: [docs, help]", ours), ("start_path: docs", ["docs"]), ("start_paths: '{docs,help}'", ours), ("start_paths: '*'", ours),
+                           ("start_paths: ['*', '!help']", ["docs"]), ("start_paths: '**'", ours), ("start_paths: tests/*, docs/", ["docs", "tests/a"]), ("start_paths: '@(docs|help)'", every),
+                           ("start_path: [", every), ("branches: v1.0\n    start_path: docs", ["docs"]), ("start_path: elsewhere", every)):
+        same(roots({"antora-playbook.yml": source + "  - url: .\n    " + starts + "\n"}), wanted, starts)
+    # where the source is: by the playbook's folder, from where it runs, and by an address, this repository's own or another's
+    for url, wanted in (("./..", ["docs"]), ("..", ["docs"]), ("~/elsewhere", every), ("./docs", every), ("https://git.example.com/org/shop.git", ["docs"]),
+                        ("git@git.example.com:org/shop", ["docs"]), ("https://git.example.com/org/other.git", every)):
+        said = roots({"build/site.yml": source + "  - url: %s\n    start_path: docs\n" % url}, [("remote", "add", "origin", "https://user:word@GIT.example.com/org/shop")])
+        same(said, wanted, url)
+    # a test with a playbook of its own, copied out before it is built, says what is a test's; beside a playbook of the site it says nothing more
+    same(roots({"tests/site.yml": source + "  - url: .\n    start_path: a\n"}), ours)
+    same(roots({"tests/site.yml": source + "  - url: .\n    start_path: a\n", "site.yml": source + "  - url: .\n    start_path: docs\n"}), ["docs"])
+    # two playbooks go together; what is none, or is no playbook of a component, says nothing
+    one = source + "  - url: .\n    start_path: %s\n"
+    same(roots({"a.yml": one % "docs", "b.yaml": one % "help"}), ours)
+    same(roots({"a.yml": "sources: x\n", "b.yml": "content:\n  sources: 3\n", "node_modules/x/site.yml": one % "docs"}), every)
+    same(roots({"a.yml": one % "docs", "b.yml": "content:\n  sources: &all\n  - url: .\n"}), every)
+    same(roots({"a.yml": one % "docs", ".gitignore": "a.yml\n"}), every)
+    # the site's own playbook, by an address that is this repository's, as far as anybody can tell from a fork or behind another name of the host
+    preview, site = {"preview.yml": one % "docs"}, source + "  - url: https://git.example.com/up/shop.git\n    start_paths: %s\n"
+    for remote in ([], [("remote", "add", "origin", "git@git.example.com:me/shop.git")], [("remote", "add", "origin", "https://git.example.com/up/shop.git")]):
+        same(roots(dict(preview, **{"site.yml": site % "docs, help"}), remote), ours, str(remote))
+        same(roots({"site.yml": site % "help", "tests/site.yml": source + "  - url: .\n    start_path: a\n"}, remote[:1]), ours if not remote or "me" in remote[0][3] else ["help"])
+    same(roots(dict(preview, **{"site.yml": site % "'@(help)'"})), every, "a form not known here, on a server that may be this one")
+    same(roots(dict(preview, **{"site.yml": site % "elsewhere"})), ["docs"])
+    # a playbook in JSON or TOML, and other files that hold its two words
+    book = {"content": {"sources": [{"url": ".", "start_paths": ["docs", "help"]}]}}
+    for name, text, wanted in (("site.json", json.dumps(book), ours), ("site.json", json.dumps({"content": {"sources": {}}}), ["docs"]),
+                               ("site.json", "// the site\n{content: {sources: [{url: '.'}]}}\n", every), ("site.json", '{"content": {"sources": [3]}}', every),
+                               ("de.json", '{"content": "Inhalt", "sources": "Quellen"}', ["docs"]), ("de.json", '{"content": {"sources": "Quellen"}}', ["docs"]),
+                               ("de.json", '{"content": {"sources": "Quellen",}}', ["docs"]), ("x.map.json", '{"version": 3, "sources": ["a.js"], "content": "%s"}' % ("x" * 300000), ["docs"]),
+                               ("x.json", json.dumps(dict(book, more="x" * 300000)), ["docs"]), ("deep.json", '{"content": %s, "sources": 1}' % ("[" * 100000), ["docs"]),
+                               ("site.toml", '[[content.sources]]\nurl = "."\n', every), ("site.toml", '[content]\nbranches = "main"\nsources = [ { url = "." } ]\n', every),
+                               ("site.toml", 'content.sources = [{url = "."}]\n', every), ("de.toml", '[content]\nother = "Inhalt"\nsources = "Quellen"\n', ["docs"]),
+                               ("de.toml", '[content]\nother = "Inhalt"\n[sources]\nother = ["Quellen"]\n', ["docs"])):
+        same(roots(dict(preview, **{name: text})), wanted, name + ": " + text[:60])
+    with shop(dict(more, **{".x/h/antora.yml": "name: h\nversion: ~\n", "site.yml": source + "  - url: .\n    start_paths: [docs, '*/*']\n"})) as top:
+        same(called("components", "--repo", top)[1]["unused"], [".x/h/antora.yml", "help/antora.yml"], "a `*` takes no folder that opens with a dot")
+
+
+@case
+def case_a_component_built_elsewhere():
+    """One that no playbook here takes: a place in it is told as such, a Markdown one too, and what its folder holds is still read as a component's.
+    One that the docs profile records is a component, and named under unused all the same."""
+    base = {"site.yml": "content:\n  sources:\n  - url: .\n    start_path: docs\n", "help/partials/a.adoc": "Words.\n"}
+    with shop(base) as top:
+        same([one["root"] for one in called("components", "--repo", top)[1]["components"]], ["docs"])
+        for path, wanted in (("help/pages/new.adoc", {"component": "help", "kind": "page", "published": None, "why": "unused", "suggest": None, "address": None}),
+                             ("help/pages/new.md", {"component": "help", "kind": "page", "published": None, "why": "unused", "suggest": "help/pages/new.adoc", "address": None}),
+                             ("help/pages/_new.adoc", {"component": "help", "kind": "page", "published": False, "why": "private-name", "suggest": None, "address": None}),
+                             ("help/partials/new.adoc", {"component": "help", "kind": "partial", "published": False, "why": None, "suggest": None, "address": None}),
+                             ("help/guide/new.md", dict.fromkeys(("component", "kind", "published", "why", "suggest", "address")))):
+            found = form(top, path)
+            same(dict(picked(found, *wanted), component=found["component"] and found["component"]["root"]), wanted, path)
+        same(ids(checked(top, "= T\n\ninclude::partial$a.adoc[]\n\nSee xref:index.adoc[x], xref:gone.adoc[x] and xref:help::index.adoc[x].\n", path="help/pages/new.adoc")), ([], [("target-unseen", 5)]))
+        same(ids(checked(top, "= T\n\nSee xref:help::index.adoc[x] and xref:help:index.adoc[x].\n")), ([("component-target", 3)], []), "one that another names")
+        same(form(top, "docs/modules/ROOT/examples/x/a.adoc")["kind"], "example")
+    # an example's own antora.yml below a component's examples/ takes nothing from that component
+    with shop(dict(base, **{"docs/modules/ROOT/examples/x/antora.yml": "name: x\nversion: ~\n", "docs/modules/ROOT/examples/x/modules/ROOT/pages/a.adoc": "= A\n"})) as top:
+        same(picked(form(top, "docs/modules/ROOT/examples/x/modules/ROOT/pages/a.adoc"), "kind", "why"), {"kind": "example", "why": None})
+    profile = "schema_version: 1\nspaces:\n- key: help\n  content_root: %s\n  build: npx antora site.yml\n"
+    for recorded in ("help", "help/", "./help/pages", "help/modules"):
+        with shop(dict(base, **{".dev-workflows/docs-profile.yml": profile % recorded})) as top:
+            said = called("components", "--repo", top)[1]
+            same(([one["root"] for one in said["components"]], said["unused"]), (["docs", "help"], ["help/antora.yml"]), recorded)
+            same(picked(form(top, "help/pages/new.adoc"), "published", "why"), {"published": True, "why": None}, recorded)
+    for text, wanted in ((profile % "elsewhere", ["docs"]), ("spaces: &all\n- x\n", ["docs", "help"]), ("schema_version: 1\n", ["docs"])):
+        with shop(dict(base, **{".dev-workflows/docs-profile.yml": text})) as top:
+            same([one["root"] for one in called("components", "--repo", top)[1]["components"]], wanted, text)
+    with shop(dict(base, **{"help/antora.yml": "\tname: x\n"})) as top:  # one that no playbook takes and nobody can read
+        same((called("components", "--repo", top)[1]["unread"], form(top, "help/pages/new.md")["why"], form(top, "help/guide/new.md")["why"]), ([], "unread", None))
+    with shop({"antora.yml": "name: top\nversion: ~\n", "modules/ROOT/pages/a.adoc": "= A\n", "site.yml": base["site.yml"]}) as top:
+        same([form(top, path)["why"] for path in ("modules/ROOT/pages/new.md", "modules/ROOT/pages/new.adoc", "guide/new.md", "guide/new.adoc", "help/pages/new.md")],
+             ["unused", "unused", None, "no-component", "unused"], "at the top")
+
+
+@case
 def case_root_is_top():
     base = {rel[len("docs/"):]: text for rel, text in SHOP.items() if rel.startswith("docs/")}
     with shop(base=base) as top:
         found = form(top, "./modules/ROOT/pages/new.adoc")
         same((found["path"], found["component"]["root"], found["component"]["nav"], found["images"]),
              ("modules/ROOT/pages/new.adoc", ".", ["modules/ROOT/menu.adoc"], "modules/ROOT/images"))
-        same(form(top, "place.md")["suggest"], "modules/ROOT/pages/place.adoc")
+        same(form(top, "place.adoc")["suggest"], "modules/ROOT/pages/place.adoc")
 
 
 @case
@@ -4453,8 +5128,13 @@ TRAPS = {  # each failing row's page, the text scripts/antora/traps/<id>.adoc ho
     "component-target": ("= A trap\n\nSee xref:help:index.adoc[the help].\n", 3),
     "sample-pass": ("= A trap\n\n----\npass:c[{name}]\n----\n", 4),
     "raw-passthrough": ("= A trap\n\nWords +++<b>raw</b>+++.\n", 3),
+    "frontmatter": ("---\ntitle: A trap\n---\n\nWords.\n", 1),
+    "html-tag": ("= A trap\n\nWords and<br>more.\n", 3),
+    "include-ring": ("= A trap\n\nWords.\n\ninclude::partial$loop.adoc[]\n", 5),
     "page-link": ("= A trap\n\nSee link:orders/cancel.adoc[how to cancel].\n", 3),
 }
+LOOP = "Again.\n\ninclude::partial$loop.adoc[]\n"  # what the trap of include-ring takes in
+LOOPED = {"docs/modules/ROOT/partials/loop.adoc": LOOP}
 TRAP_FILES = os.path.join(HERE, "..", "..", "..", "scripts", "antora", "traps")
 PAGE = "docs/modules/ROOT/pages/try.adoc"
 
@@ -4485,7 +5165,7 @@ def ids(page):
 
 @case
 def case_each_row_fails():
-    with shop() as top:
+    with shop(LOOPED) as top:
         for name, (text, line) in TRAPS.items():
             page = checked(top, text)
             same(ids(page), ([(name, line)], []), name)
@@ -4969,10 +5649,126 @@ def case_what_real_sites_use():
         same(ids(checked(top, MORE_REAL)), ([], []))
         same(ids(checked(top, "Words, on a page with no title.\n\n== Heading\n")), ([], []))
         same(ids(checked(top, ":page-layout: home\n\n= Title\n:description: x\n\nWords.\n")), ([], []))
+        same(ids(checked(top, "= T\n\n---\n\nThe <details> element, a `<br>`, and Map<b>: take xref:orders/cancel.adoc[<name>].\n\n---\n")), ([], []))
         same(ids(checked(top, "= The shop\nDan Allen <dan@example.com>; Sarah White\nv1.0, 2024-01-01\n:toc:\n\nWords.\n")), ([], []))
 
 
 OLD = "= Old\n\n<!-- x -->\n\nSee [a](b.md).\n\n----\ncode\n"
+
+
+RINGS = {  # name of a page: (its text, whether a text of it takes itself in); in parts/ what they take in
+    "itself": ("= T\n\nWords.\n\ninclude::itself.adoc[lines=3..5]\n", True),
+    "twice": ("= T\n\ninclude::partial$plain.adoc[]\n\ninclude::partial$plain.adoc[]\n", False),
+    "leads": ("= T\n\ninclude::partial$ring.adoc[]\n", True),
+    "sample": ("= T\n\n----\ninclude::example$ring.txt[]\n----\n", True),
+    "other": ("= T\n\n----\ninclude::example$ring.yml[]\n----\n", False),
+    "tag": ("= T\n\ninclude::partial$tags.adoc[tag=whole]\n", True),
+    "tag-free": ("= T\n\ninclude::partial$tags.adoc[tags=free;last]\n", False),
+    "tag-not": ("= T\n\ninclude::partial$lines.adoc[lines=\"1..2,4\"]\n", False),
+    "lines": ("= T\n\ninclude::partial$lines.adoc[lines=2..-1]\n", True),
+    "folder": ("= T\n\ninclude::{partialsdir}/named.adoc[]\n", True),
+    "header": ("= T\n:me: partial$header.adoc\n\ninclude::{me}[]\n", True),
+    "hidden": ("= T\n\ninclude::partial$hidden.adoc[]\n\n\\include::hidden.adoc[]\n", False),
+    "one-way": ("= T\n\ninclude::partial$guard.adoc[]\n", False),
+    # a name that a text on the way sets anew, or that is not set there after all
+    "renamed": ("= T\n:me: partial$renamed.adoc\n\ninclude::{me}[]\n", False),
+    "renamed-in-line": ("= T\n:me: partial$inline.adoc\n\ninclude::{me}[]\n", True),  # that is done long after the texts are taken in
+    "set-below": ("= T\n\ninclude::partial$header.adoc[]\n\n:me: partial$header.adoc\n", False),
+    "set-by-nobody": ("= T\n\nifdef::nobody[]\n:me: partial$header.adoc\nendif::[]\n\ninclude::partial$header.adoc[]\n", False),
+    "set-by-nobody-on-top": ("= T\nifdef::nobody[]\n:me: partial$header.adoc\nendif::[]\n\ninclude::partial$header.adoc[]\n", False),
+    "set-in-a-sample": ("= T\n\n----\n:me: partial$header.adoc\n----\n\ninclude::partial$header.adoc[]\n", False),
+    "unset": ("= T\n:me: partial$unset.adoc\n\ninclude::{me}[]\n", False),
+    # comments
+    "wide-comment": ("= T\n\ninclude::partial$wide.adoc[]\n", False),
+    "comment-block": ("= T\n\ninclude::partial$aside.adoc[]\n", False),
+    "comment-named": ("= T\n\ninclude::partial$named-aside.adoc[]\n", False),
+    "after-a-comment": ("= T\n\ninclude::partial$after.adoc[]\n", True),
+}
+PARTS = {
+    "partials/plain.adoc": "Words.\n", "partials/ring.adoc": "x\n\ninclude::partial$back.adoc[]\n", "partials/back.adoc": "y\n\ninclude::ring.adoc[]\n",
+    "examples/ring.txt": "x\ninclude::example$ring.txt[]\n", "examples/ring.yml": "x: 1\ninclude::example$ring.yml[]\n",
+    "partials/tags.adoc": "// tag::whole[]\nx\n\n// tag::part[]\ninclude::partial$tags.adoc[tag=part]\n// end::part[]\n// end::whole[]\n\n"
+                          "// tag::free[]\ny\n\ninclude::partial$tags.adoc[tag=last]\n// end::free[]\n\n// tag::last[]\nz\n// end::last[]\n",
+    "partials/lines.adoc": "x\n\ninclude::partial$lines.adoc[lines=2..3]\nz\n", "partials/named.adoc": "x\n\ninclude::{partialsdir}/named.adoc[]\n",
+    "partials/header.adoc": "x\n\ninclude::{me}[]\n", "partials/hidden.adoc": "x\n\n////\ninclude::partial$hidden.adoc[]\n////\n",
+    "partials/renamed.adoc": "x\n\n:me: partial$plain.adoc\n\ninclude::{me}[]\n", "partials/inline.adoc": "x {set:me:partial$plain.adoc}\n\ninclude::{me}[]\n",
+    "partials/unset.adoc": "x\n\n:me!:\n\ninclude::{me}[]\n", "partials/wide.adoc": "x\n\n//////\n////\ninclude::partial$wide.adoc[]\n//////\n",
+    "partials/aside.adoc": "x\n\n[comment]\n--\ninclude::partial$aside.adoc[]\n--\n", "partials/named-aside.adoc": "x\n\n[comment]\n[#x]\n.A title\n--\n\ninclude::partial$named-aside.adoc[]\n--\n",
+    "partials/after.adoc": "x\n\n[comment]\n--\ny\n--\n\n[comment]\nz\n\ninclude::partial$after.adoc[]\n",
+    "partials/guard.adoc": "ifndef::once[]\n:once:\ninclude::partial$guard.adoc[]\nendif::[]\n",
+}
+
+
+@case
+def case_frontmatter():
+    front, sure = "---\ntitle: T\ndescription: x\n---\n", ([("frontmatter", 1)], [])
+    with shop() as top:
+        for text, rows in ((front + "\n= T\n:description: y\n\nWords.\n", sure), (front + "= T\n\nWords.\n", sure), ("---\n\nNote: x\n\n---\n\nWords.\n", ([], [])),
+                           ("---\nNOTE: x\n\n<!-- y -->\n---\n", ([("html-comment", 4)], [])), ("\n\n" + front + "\n= T\n\nWords.\n", ([("frontmatter", 3)], [])), ("\n= T\n\nWords.\n", ([], [])),
+                           ("---\nWords\n---\n", ([], [])), ("= T\n\n[source,yaml]\n----\n%s----\n" % front, ([], [])), ("---\nx: y\n", ([], []))):
+            same(ids(checked(top, text)), rows, text)
+        same(ids(checked(top, front + "= T\n\nWords.\nMore.\n", old=front + "= T\n\nWords.\n")), ([], [("frontmatter", 1)]), "an old one")
+        same(ids(checked(top, front + "= T\n\nWords.\n", old="= T\n\nWords.\n")), sure)
+    for where, more in (("docs/antora.yml", SHOP["docs/antora.yml"] + "asciidoc:\n  attributes:\n    skip-front-matter: ''\n"),
+                        ("site.yml", "content:\n  sources:\n  - url: .\n    start_paths: docs, help\nasciidoc:\n  attributes:\n    skip-front-matter: ''\n")):
+        with shop({where: more}) as top:
+            same(ids(checked(top, front + "= T\n\nWords.\n")), ([], []), "%s has the site leave it out" % where)
+            same(ids(checked(top, "\n" + front + "\nWords.\n")), ([("frontmatter", 2)], []), "but not below a blank line")
+
+
+@case
+def case_html_tags():
+    """scripts/antora/check-sample.py's html-tags has Antora build the same texts."""
+    with shop() as top:
+        for text, fault in HTML_TAGS.items():
+            failed, reported = ids(checked(top, "= T\n\n%s\n" % text))
+            same(({name for name, _ in failed}, reported), ({"html-tag"} if fault else set(), []), text)
+        same(ids(checked(top, "= T\n\n[cols=\"1m,3\"]\n|===\n| <!-- x --> | [a](b.md)\n| [a](b.md) | <!-- x -->\n|===\n")), ([("markdown-link", 5), ("html-comment", 6)], []), "the forms of Markdown in a column of code")
+        begun = time.monotonic()
+        checked(top, "= T\n\n" + "<b " * 100000 + "\n\n" + "<b>" * 100000 + "\n\n" + "</b>" * 100000 + "\n")
+        true(time.monotonic() - begun < 20, "%.1f s" % (time.monotonic() - begun))
+
+
+HTML_TAGS = {  # a text: whether it holds a tag that shows as it is typed, and was meant to work
+    "Press <kbd>Ctrl</kbd> and <kbd>C</kbd>.": True, "a<br>b": True, "a<BR />b": True, "* a<br/>b": True, "NOTE: a<br>b": True, "== A<br>b": True,
+    "|===\n| x\n|===\n\nWords.": False, "<details>\n<summary>More</summary>": True, "</details>": True, "<div align=\"center\">": True, "H<sub>2</sub>O": True,
+    "The <b>x</b>.": True, "Words.\n\n<hr>\n\nWords.": True, "Select <button type=\"button\">Send</button>.": True, "<del>x</del> and <ins>y</ins>": True, "<blockquote>x</blockquote>": True,
+    "<iframe src=\"x.html\"></iframe>": True, "<video src=\"x.mp4\" controls></video>": True, "[cols=\"1m,3\"]\n|===\n| x | a<br>b\n|===": True,
+    "[cols=\"1m,3\"]\n|===\n| <br> | A line break\n| <b>x</b> | Strong\n|===": False, "|===\nm| <br> | A line break\n|===": False, "[subs=none]\n.A title\na<br>b": False, "The <button> and the <hr-x>, a <video> too.": False, "<img src=\"x.png\" width=\"3\">": True, "<a href=\"x.html\">y</a>": True, "xref:index.adoc[<b>x</b>]": True,
+    "Use `<br>`, `<b>x</b>` and ``<kbd>a</kbd>``.": False, "Use +<br>+ and pass:c[<br>].": False, "[source,html]\n----\na<br>b\n----": False, "....\na<br>b\n....": False,
+    " a<br>b": False, "The <details> element, and <b>.": False, "Map<b> and List<a>.": False, "Write <name> and <code>, or <p>.": False, "If a <b and c> d.": False,
+    "<name>x</name> and <br-x> and <kbdx>y</kbdx>": False, "&lt;br&gt;": False, "// a<br>b\n\nWords.": False, "<<orders/cancel.adoc#,b>> a": False, "\"`<b>`\"": False,
+}
+
+
+@case
+def case_include_rings():
+    """scripts/antora/check-sample.py's rings-agree has Antora build the same pages."""
+    where = "docs/modules/ROOT/"
+    with shop({where + rel: text for rel, text in PARTS.items()}) as top:
+        for name, (text, ring) in RINGS.items():
+            page = checked(top, text, path=where + "pages/%s.adoc" % name)
+            same(([row["row"] for row in page["failed"]], [row["row"] for row in page["reported"] if row["row"] != "target-placeholder"]),
+                 (["include-ring"] if ring else [], []), name)
+        fix = checked(top, RINGS["leads"][0], path=where + "pages/leads.adoc")["failed"][0]["fix"]
+        true(fix.endswith("The ring: `%sring.adoc` -> `%sback.adoc` -> `%sring.adoc`." % ((where + "partials/",) * 3)), fix)
+        same(ids(checked(top, PARTS["partials/back.adoc"], old="y\n", path=where + "partials/back.adoc")), ([("include-ring", 3)], []), "by a partial")
+        same(ids(checked(top, RINGS["leads"][0] + "\nMore.\n", old=RINGS["leads"][0], path=where + "pages/leads.adoc")), ([], [("include-ring", 3)]), "an old one")
+        lay(top, {"site.yml": "content:\n  sources:\n  - url: .\n    start_path: docs\nasciidoc:\n  attributes:\n    me: partial$plain.adoc\n"})
+        same(ids(checked(top, RINGS["header"][0], path=where + "pages/header.adoc"))[0], [], "a playbook's own name wins over the page's")
+        lay(top, {"site.yml": None})
+        for twice in ("= T\n:me: partial$plain.adoc\n:me: partial$header.adoc\n\ninclude::{me}[]\n", "= T\n\ninclude::{nobody}[]\n"):
+            true("include-ring" not in [row["row"] for row in checked(top, twice, path=where + "pages/x.adoc")["failed"]], "cannot tell")
+
+
+@case
+def case_crafted_rings():
+    """Texts that take in many others, each many times: looked through once each, and at most so many lines."""
+    many = {"docs/modules/ROOT/partials/p%d.adoc" % n: "".join("include::p%d.adoc[leveloffset=%d]\n" % (n + 1, m) for m in range(40)) for n in range(60)}
+    with shop(many) as top:
+        begun = time.monotonic()
+        same(ids(checked(top, "= T\n\ninclude::partial$p0.adoc[]\n"))[0], [])
+        true(time.monotonic() - begun < 20, "%.1f s" % (time.monotonic() - begun))
 
 
 @case
@@ -5027,7 +5823,7 @@ def case_not_in_state():
 @case
 def case_targets():
     more = {"docs/modules/ROOT/attachments/a.pdf": "x", "docs/modules/ROOT/examples/x.rb": "x\n", "docs/modules/ROOT/pages/named.adoc": "= Named\n:page-aliases: old.adoc, \\\n  reference:older.adoc\n\nWords.\n",
-            "docs/modules/ROOT/partials/loop.adoc": "include::partial$loop.adoc[]\n", "docs/modules/ROOT/partials/away.adoc": ("/etc/hostname",),
+            "docs/modules/ROOT/partials/away.adoc": ("/etc/hostname",),
             "docs/modules/ROOT/pages/_private.adoc": "= P\n", "docs/modules/ROOT/pages/Größe 1.adoc": "= G\n",
             "docs/modules/reference/partials/deep.adoc": "Words.\n",
             "v2/antora.yml": "name: shop\nversion: '3.0'\n", "v2/modules/ROOT/pages/newer.adoc": "= N\n",
@@ -5036,7 +5832,7 @@ def case_targets():
              "xref:2.1@index.adoc[x]", "xref:3.0@newer.adoc[x]", "xref:./orders/cancel.adoc[x]", "xref:orders/../index.adoc[x]", "xref:old.adoc[x]", "xref:reference:older.adoc[x]",
              "xref:attachment$a.pdf[x]", "xref:extra:spread.adoc[x]", "xref:Größe%201.adoc[x]", "<<orders/cancel.adoc#,x>>", "xref:help::index.adoc[]", "xref:try.adoc[x]",
              "image::form.png[]", "image::ROOT:form.png[]", "image::https://example.com/x.png[]", "image:form.png[]", "include::partial$help.adoc[]", "include::example$x.rb[tag=a]",
-             "include::partial$loop.adoc[]", "include::reference:partial$deep.adoc[]", "include::orders/cancel.adoc[]", "include::../partials/help.adoc[]",
+             "include::reference:partial$deep.adoc[]", "include::orders/cancel.adoc[]", "include::../partials/help.adoc[]",
              "include::partial$gone.adoc[opts=optional]", "image::data:image/png;base64,AAAA[]", "link:x.html[x]"]
     unseen = ["xref:nowhere.adoc[x]", "xref:limits.adoc[x]", "xref:nomodule:limits.adoc[x]", "xref:other::index.adoc[x]", "xref:help::nowhere.adoc[x]", "xref:9@index.adoc[x]",
               "xref:_private.adoc[x]", "xref:form.png[x]", "image::nowhere.png[]", "image:nowhere.png[]", "include::partial$gone.adoc[]", "include::partial$away.adoc[]",
@@ -5112,7 +5908,7 @@ def case_placeholders():
 @case
 def case_partial():
     path = "docs/modules/ROOT/partials/new.adoc"
-    with shop() as top:
+    with shop(LOOPED) as top:
         for name, (text, line) in TRAPS.items():
             wanted = [] if name in ("header-text", "header-setting", "description-pass") else [(name, line)]
             same(ids(checked(top, text, path=path))[0], wanted, name)
@@ -5143,7 +5939,7 @@ def case_list_restart():
 def case_outside_a_component():
     with shop() as top:
         for name, (text, line) in TRAPS.items():
-            wanted = [] if name in ("section-text", "section-id", "component-target", "page-link") else [(name, line)]
+            wanted = [] if name in ("section-text", "section-id", "component-target", "page-link", "include-ring", "frontmatter") else [(name, line)]
             same(ids(checked(top, text, path="README.adoc")), (wanted, []), name)
         same(ids(checked(top, "= T\n\nxref:nowhere.adoc[x] image:nowhere.png[] include::x[] <<x>>\n", path="new.adoc")), ([], []))
     with shop({"docs/antora.yml": ("real.yml",)}) as top:
@@ -5385,6 +6181,8 @@ def case_proved_by_added_words():
         "It's the shop's order -- don't send it twice... ever.": "It&#8217;s the shop&#8217;s order&#8201;&#8212;&#8201;don&#8217;t send it twice&#8230;&#8203; ever.",
         "Öffnen Sie die Seite mit allen Bestellungen (alle).": "Öffnen Sie die\nSeite mit  allen Bestellungen (alle).",
         ". Open *Orders*, then wait for the list of orders to load.": "Open <strong>Orders</strong>, then wait for the list of orders to load.",
+        "Order it. A box is sent by i) post or 2. by hand.": "Order it. A box is sent by i) post or 2. by hand.",
+        "1. Open *Orders* and wait for the list.\n   a. Take one order.": "Open <strong>Orders</strong> and wait for the list.</p><ol><li><p>Take one order.",
         "| 1 | An order that has not been sent yet": "1</p></td><td><p>An order that has not been sent yet"}
     for source, shown in sentences.items():
         with built_shop() as (top, call):
@@ -5405,6 +6203,202 @@ def case_proved_by_added_words():
             same(call("--before")["pages"][0]["words"], 3)
             lay(top, {OWN: html_of(shown)})
             same(proof(call("--after")), (wanted is None, [wanted], None), shown)
+
+
+@case
+def case_proved_without_blanks():
+    """Chinese and Japanese, whose words no blank parts, and a sentence with a word of another script in it."""
+    for source, shown in (("您可以在订单页面上*取消*尚未发货的订单。", "您可以在订单页面上<strong>取消</strong>尚未发货的订单。"),
+                          ("注文ページで、まだ発送されていない注文をキャンセルできます。", "注文ページで、まだ発送されていない注文をキャンセルできます。"),
+                          ("打开Orders页面，选择要取消的订单，然后点击发送。", "打开Orders页面，选择要取消的订单，然后点击发送。")):
+        for site, wanted in ((shown, None), (shown[:4] + shown[-4:], "not-built")):
+            with built_shop() as (top, call):
+                lay(top, {PAGE: "= T\n\n%s\n" % source, OWN: html_of("旧的页面")})
+                same(call("--before")["pages"][0]["words"], 1, source)
+                lay(top, {OWN: html_of(site)})
+                same(proof(call("--after")), (wanted is None, [wanted], None), source)
+
+
+@case
+def case_proved_by_a_few_words():
+    """An edit of less than five words in a row is found by the words beside it, where the playbook takes the page; where it is
+    not, or the playbook is not known, nothing is said."""
+    long = "As long as the shop has not sent it, an order can be cancelled within %s hours."
+    steps = "= T\n\n. Open *Orders*.\n. Select *Cancel*.\n%s. Close it.\n. Go home.\n"
+    show = "<ol><li><p>Open <strong>Orders</strong>.</p></li><li><p>Select <strong>Cancel</strong>.</p></li>%s<li><p>Close it.</p></li><li><p>Go home.</p></li></ol>"
+    chinese = "= T\n\n您可以在%s小时内取消尚未发货的订单。\n"
+    for old, new, before, after, wanted in (
+            ("= T\n\n%s\n" % long % 24, "= T\n\n%s\n" % long % 48, long % 24, long % 48, None),
+            ("= T\n\n%s\n" % long % 24, "= T\n\n%s\n" % long % 48, long % 24, long % 24, "not-built"),
+            (steps % "", steps % ". Wait.\n", show % "", show % "<li><p>Wait.</p></li>", None),
+            (steps % "", steps % ". Wait.\n", show % "", show % "", "no-words"), (steps % ". Wait.\n", steps % "", show % "<li><p>Wait.</p></li>", show % "", None),
+            (steps % "", steps % ". Wait.\n", show % "", show % "<li><p>Wait. <i>1</i></p></li>", None),
+            (chinese % "二十四", chinese % "四十八", chinese % "二十四", chinese % "四十八", None),
+            ("= T\n\nWords.\n", "= T\n\nMore words.\n", "Words.", "More words.", "no-words")):
+        with built_shop() as (top, call):
+            place = top + "-few"
+            lay(top, {PAGE: old, OWN: html_of(before)})
+            same(called("keep", "--repo", top, "--state", place, "--path", PAGE)[0], 0)
+            lay(top, {PAGE: new})
+            ask = lambda when, *more: called("built", "--repo", top, "--state", place, "--site", SITE, "--path", PAGE, when, *(more or ("--playbook", "site.yml")))[1]
+            ask("--before")
+            lay(top, {OWN: html_of(after)})
+            if old.startswith("= T\n\n."):
+                same(proof(ask("--after", "--playbook", "nowhere.yml")), (False, ["no-words"], None), "no playbook to go by: " + new)
+            same(proof(ask("--after")), (wanted is None, [wanted], None), new + after)
+            if wanted is None:
+                ask("--before")
+                lay(top, {OWN: html_of(after + " ")})
+                same(proof(ask("--after")), (True, [None], True), "built once more")
+
+
+OLD_SHOWS = {  # what a run changed, and why a build that read the old page shows it too; in a third place other files of the module, before and after
+    "a comment gone": (". Open Orders now.\n// ask legal\n. Select *Cancel*.\n. Close it.", ". Open Orders now.\n. Select *Cancel*.\n. Save it."),
+    "a role gone": ("Open Orders now.\n\n[.lead]\nSelect Cancel then.\n\nClose it.", "Open Orders now.\n\nSelect Cancel then.\n\nSave it."),
+    "an index term gone": ("Open Orders now.\n(((orders)))\nSelect Cancel then.\n\nClose it.", "Open Orders now.\nSelect Cancel then.\n\nSave it."),
+    "a step that the other branch never had": (". Open Orders.\n. Wait.\n. Select *Cancel*.\n. Go home.", ". Open Orders.\n. Select *Cancel*.\n. Go home."),
+    "a condition gone": ("Open Orders now.\n\nifdef::nobody[]\nWords.\nendif::[]\n\nSelect Cancel then.", "Open Orders now.\n\nSelect Cancel then."),
+    "a link's target gone": ("You see it on xref:orders/cancel.adoc[the page of all orders] of the shop.", "You see it on the page of all orders of the shop."),
+    "a role in a line gone": ("Take a look at [.new]#the page of all orders# of the shop.", "Take a look at the page of all orders of the shop."),
+    "a name written out": ("You see all of them in the {product} of the shop now.", "You see all of them in the Order Desk of the shop now."),
+    "a page's title written out": ("To take an order back again, see xref:orders/cancel.adoc[] for the way.", "To take an order back again, see Cancel an order for the way."),
+    "a partial written out": ("Words.\n\ninclude::partial$help.adoc[]", "Words.\n\nAsk the person who runs your order desk."),
+    "a partial of an unknown name written out": ("Words.\n\ninclude::{desk}[]", "Words.\n\nAsk the person who runs your order desk."),
+    "two lines made one": ("You place an order on\n// the page\nthe page of all orders.", "You place an order on the page of all orders."),
+    "a sentence brought in from a partial": ("Words.\n\ninclude::partial$year.adoc[]", "Words.\n\nAn order that was sent stays there for a year.\n\ninclude::partial$year.adoc[]",
+                                             {"partials/year.adoc": ("An order that was sent stays there for a year.\n\nMore of it.\n", "More of it.\n")}),
+    "a sentence that a partial has too": ("Words.\n\ninclude::partial$help.adoc[]", "Words.\n\ninclude::partial$help.adoc[]\n\nAsk the person who runs your order desk."),
+    "a heading in the words of the menu": ("Words.", "Words.\n\n== How to take an order back again\n\nMore."),
+    "a heading in a title that the menu has of its own": ("Words.", "Words.\n\n== All that you can do with a box\n\nMore."),
+    "a heading in a title that the menu shows": ("Words.", "Words.\n\n== Everything about the orders of a year\n\nMore."),
+    "a title that a link of the page shows": ("See xref:year.adoc[].", "See xref:year.adoc[].\n\n== Everything about the orders of a year\n\nMore."),
+    "a link with a long address written out": ("You see it on https://example.com/x?%s[the page of all orders] of the shop." % "&".join("a%d=%d" % (at, at) for at in range(20)),
+                                               "You see it on the page of all orders of the shop."),
+}
+OLD_BESIDE = {  # what stands beside them in their module, and is not changed
+    "pages/year.adoc": "= Everything about the orders of a year\n\nWords.\n",
+    "pages/box.adoc": "= Boxes\n:navtitle: All that you can do with a box\n\nWords.\n",
+    "menu.adoc": "* xref:index.adoc[]\n* xref:orders/cancel.adoc[How to take an order back again]\n* xref:year.adoc[]\n* xref:box.adoc[]\n",
+}
+
+
+@case
+def case_an_old_page_proves_no_edit():
+    """What a build shows that read the page as it was, on another branch say, is no proof, whether a site stood there before or not.
+    scripts/antora/check-sample.py's old-page-proves-nothing has Antora build the same texts."""
+    where = "docs/modules/ROOT/"
+    for name, (old, new, *more) in OLD_SHOWS.items():
+        for before in (None, "Another page stood here."):
+            with built_shop({where + rel: text for rel, text in OLD_BESIDE.items()}) as (top, call):
+                place, files = top + "-old", {where + rel: both for rel, both in dict(*more).items()}
+                lay(top, dict({rel: both[0] for rel, both in files.items()}, **{PAGE: "= T\n\n%s\n" % old, OWN: before and html_of(before)}))
+                same(called("keep", "--repo", top, "--state", place, "--path", PAGE, *(word for rel in files for word in ("--path", rel)))[0], 0)
+                lay(top, dict({rel: both[1] for rel, both in files.items()}, **{PAGE: "= T\n\n%s\n" % new}))
+                ask = lambda when: called("built", "--repo", top, "--state", place, "--site", SITE, "--path", PAGE, when)[1]
+                ask("--before")
+                lay(top, {OWN: html_of(new.replace("Save", "Close").replace("*", "").replace("\n. ", " "))})
+                same(proof(ask("--after")), (False, ["no-words"], None), "%s, %s" % (name, before))
+    for old, new in (("You see it on xref:orders/cancel.adoc[the page of all orders].", "You see it on xref:orders/cancel.adoc[the page of all orders].\n\nAn order that was sent stays there for a year."),
+                     ("You see all of them in the {product} of the shop.", "You see all of them in the {product} of the shop.\n\nTake them off the page of all orders one by one."),
+                     ("The orders of the shop are on the page of all orders.", "The orders of a month are all on the page of the shop.")):
+        with built_shop() as (top, call):  # and what the old page cannot show does prove one, no playbook given
+            place = top + "-new"
+            lay(top, {PAGE: "= T\n\n%s\n" % old})
+            same(called("keep", "--repo", top, "--state", place, "--path", PAGE)[0], 0)
+            lay(top, {PAGE: "= T\n\n%s\n" % new})
+            ask = lambda when: called("built", "--repo", top, "--state", place, "--site", SITE, "--path", PAGE, when)[1]
+            ask("--before")
+            lay(top, {OWN: html_of(new)})
+            same(proof(ask("--after")), (True, [None], None), new)
+
+
+@case
+def case_an_old_page_proves_no_partial():
+    """A sentence that the run took from the page that takes a partial in, and put into the partial: the old page shows it."""
+    part, told = "docs/modules/ROOT/partials/help.adoc", "An order that was sent stays there for a year."
+    old = {PAGE: "= T\n\n%s\n\ninclude::partial$help.adoc[]\n" % told, part: "Words.\n"}
+    for new, wanted in (({PAGE: "= T\n\ninclude::partial$help.adoc[]\n", part: "Words.\n\n%s\n" % told}, "no-words"),
+                        ({PAGE: old[PAGE], part: "Words.\n\nThe desk is open from nine to five.\n"}, None)):
+        with built_shop() as (top, call):
+            place = top + "-part"
+            lay(top, old)
+            same(called("keep", "--repo", top, "--state", place, "--path", PAGE, "--path", part)[0], 0)
+            lay(top, new)
+            ask = lambda when: called("built", "--repo", top, "--state", place, "--site", SITE, "--path", part, when)[1]
+            ask("--before")
+            lay(top, {OWN: html_of("Words. %s The desk is open from nine to five." % told)})
+            same(proof(ask("--after")), (wanted is None, [wanted], None))
+
+
+@case
+def case_a_mark_around_a_word():
+    """What the run took out as a run of words and the page still shows, with a mark between them or by a text it takes in, was not taken
+    out: such a page is not one that was not built."""
+    told = "You place an order on the page of all orders."
+    for new, more in (("You place an order on the xref:orders/cancel.adoc[page] of all orders.", {}), ("You place an order on the [.new]#page# of all orders.", {}),
+                      ("include::partial$help.adoc[]", {"docs/modules/ROOT/partials/help.adoc": told + "\n"})):
+        for playbook in (("--playbook", "site.yml"), ()):
+            with built_shop(more) as (top, call):
+                place = top + "-mark"
+                lay(top, {PAGE: "= T\n\n%s\n" % told, OWN: html_of(told)})
+                same(called("keep", "--repo", top, "--state", place, "--path", PAGE)[0], 0)
+                lay(top, {PAGE: "= T\n\n%s\n" % new})
+                ask = lambda when: called("built", "--repo", top, "--state", place, "--site", SITE, "--path", PAGE, when, *playbook)[1]
+                ask("--before")
+                lay(top, {OWN: html_of(told + " ")})
+                same(proof(ask("--after")), (False, ["no-words"], None), new)
+
+
+def out_of_reach(top, rel):
+    """Makes a file here one that cannot be read, in each way this machine has: too large, and, but for root, of nobody."""
+    full = os.path.join(top, rel)
+    with open(full, "rb") as fh:
+        data = fh.read()
+    with open(full, "ab") as out:
+        out.write(b"\nWords." * (PAGE_CAP // 7 + 1))
+    yield "too large"
+    if os.geteuid():
+        lay(top, {rel: data})
+        os.chmod(full, 0)
+        yield "locked"
+        os.chmod(full, 0o600)
+
+
+@case
+def case_a_text_that_cannot_be_read():
+    """A text of another file that a page shows, and that cannot be read, ends no call. What it says is not known: the old page can have
+    shown any words by it."""
+    where, told = "docs/modules/ROOT/", "An order that was sent stays there for a year."
+    for rel, beside in (("partials/help.adoc", {"partials/help.adoc": told + "\n"}), ("menu.adoc", {"menu.adoc": "* xref:index.adoc[%s]\n" % told}),
+                        ("pages/year.adoc", {"pages/year.adoc": "= %s\n\nWords.\n" % told, "menu.adoc": "* xref:year.adoc[]\n"})):
+        with shop(dict({where + name: text for name, text in beside.items()}, **{"site.yml": PLAYBOOK.replace("start_path: site\n", "start_path: docs\n")})) as top:
+            for way in out_of_reach(top, where + rel):
+                text = "= T\n\nWords that stay on the page.%s\n\ninclude::partial$help.adoc[]\n"
+                for old, new, playbook, wanted in ((" This sentence is taken out by the run today.", "\n\nThe desk is open from nine to five.", "site.yml", None),
+                                                   ("", "\n\n" + told, "site.yml", None), ("", "\n\n" + told, None, "no-words")):
+                    place = tempfile.mkdtemp(prefix="adoc-page-state-")
+                    try:
+                        lay(top, {PAGE: text % old, OWN: None})
+                        same(called("keep", "--repo", top, "--state", place, "--path", PAGE)[0], 0)
+                        lay(top, {PAGE: text % new})
+                        ask = lambda when: called("built", "--repo", top, "--state", place, "--site", SITE, "--path", PAGE, when, *(("--playbook", playbook) if playbook else ()))
+                        same(ask("--before")[0], 0, "%s, %s: %r" % (rel, way, old))
+                        lay(top, {OWN: html_of("Words that stay on the page. The desk is open from nine to five. " + told)})
+                        code, said, err = ask("--after")
+                        same((code, err), (0, ""), rel)
+                        same(proof(said), (wanted is None, [wanted], None), "%s, %s: %r" % (rel, way, new))
+                    finally:
+                        shutil.rmtree(place)
+
+
+@case
+def case_the_branch_behind_a_pattern():
+    for starts, wanted in (("docs/", "other-branch"), ("'d*'", "other-branch"), ("'{docs,help}'", "other-branch"), ("['*', '!docs']", "not-built"), ("'@(docs)'", None)):
+        with built_shop({"main.yml": PLAYBOOK.replace("branches: HEAD\n    start_path: site\n", "branches: main\n    start_paths: %s\n" % starts)}) as (top, call):
+            planted_git(top, "symbolic-ref", "HEAD", "refs/heads/work")
+            call("--before", "--playbook", "main.yml")
+            lay(top, {OWN: html_of("You place an order on the page of all your orders.")})
+            same(proof(call("--after", "--playbook", "main.yml"))[1], [wanted], starts)
 
 
 @case
@@ -5455,6 +6449,13 @@ def case_only_the_page_itself_proves():
         both("--before")
         lay(top, {SITE + "/help/try.html": html_of(ours)})
         same(proof(both("--after"))[1], ["not-built", "no-words"], "a page proved before is not proved by a build that left it as it was")
+    with shop({"site.yml": PLAYBOOK.replace("start_path: site\n", "start_path: docs\n")}) as top:  # the one playbook takes the component no more since the look
+        ask = lambda verb, *args: called(verb, "--repo", top, "--state", top + "-state", *args, "--path", PAGE)
+        same(ask("keep")[0], 0)
+        lay(top, {PAGE: NEW_PAGE})
+        same(ask("built", "--site", SITE, "--before")[1]["pages"][0]["words"], 1)
+        lay(top, {OWN: html_of(ours), "site.yml": PLAYBOOK.replace("start_path: site\n", "start_path: help\n")})
+        same(proof(ask("built", "--site", SITE, "--after")[1]), (False, ["not-built"], None))
     stays = "Words that stay on the page as they are."
     for rest in ({OWN: None, other: html_of("x")}, {OWN: None}):  # the page is gone from the site, or the site is empty
         with shop({PAGE: "= T\n\n%s\n\nThis sentence is taken out by the run today.\n" % stays, OWN: html_of(stays + "This sentence is taken out by the run today.")}) as top:
@@ -5510,8 +6511,9 @@ def case_own_file():
         call("--before")
         lay(top, {SITE + "/shop/1/try.html": shown, SITE + "/shop/2/try.html": shown})
         same(proof(call("--after")), (False, ["not-built"], None))
-    two = {"v3/antora.yml": "name: shop\nversion: '3'\n", "v3/modules/ROOT/pages/try.adoc": "= Try\n"}
-    for more, wanted in (({}, True), (two, False), (dict(two, **{"v3/modules/ROOT/pages/try.adoc": None, "v3/modules/reference/pages/try.adoc": "= Try\n"}), True)):
+    two = {"v3/antora.yml": "name: shop\nversion: '3'\n", "v3/modules/ROOT/pages/try.adoc": "= Try\n", "v3.yml": "content:\n  sources:\n  - url: .\n    start_path: v3\n"}
+    for more, wanted in (({}, True), (two, False), (dict(two, **{"v3.yml": None}), True),  # the last: no playbook takes it
+                          (dict(two, **{"v3/modules/ROOT/pages/try.adoc": None, "v3/modules/reference/pages/try.adoc": "= Try\n"}), True)):
         with built_shop(dict(urls, **more)) as (top, call):  # latest is another version's, where one here holds that page too
             call("--before")
             lay(top, {SITE + "/shop/latest/try.html": shown})

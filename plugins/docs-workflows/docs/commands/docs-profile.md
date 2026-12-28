@@ -69,7 +69,7 @@ What it could not settle it asks you, and what it built itself from a site's con
 
 ### An Antora site
 
-- **Each component is one content root**, the folder that holds its `antora.yml`. The run prints its name, its version and where its images go, and records none of that, since every run reads it again. You are not asked for a folder for its screenshots.
+- **Each component is one content root**, the folder that holds its `antora.yml`. Where a playbook in the repository takes folders of it as content sources, by a path or by the repository's own address, only those get an entry. Any other `antora.yml` is named: the run cannot tell a test's or an example's from a component that a playbook in another repository builds. For one of those, add an entry to `spaces` in the profile yourself, with an `id` of its own and its folder as the `content_root`: it counts as a component from then on, and [`/document`](document.md#on-an-antora-site) writes pages there. Where the profile holds such an entry already, the run asks whether to take it out or to keep it. Which branches the playbook reads makes no difference. Where no playbook here takes a folder of this repository, as in one that only holds content, or where one is written in TOML, which the run does not read, each `antora.yml` counts, but for a test's that has a playbook of its own. A component at the repository's top holds its `modules/`, or `pages/`, and its navigation files, and nothing else there. The run prints its name, its version and where its images go, and records none of that, since every run reads it again. You are not asked for a folder for its screenshots.
 - **The build it proposes** is `npx antora --log-failure-level=error --asciidoc-sourcemap antora-playbook.yml`. A broken link then fails the build and is named with its line. One that stands on your site today fails it too. It holds back no pull request of `/document`, where the run can prove that it stood there before ([On an Antora site](document.md#on-an-antora-site)). Where a script of yours runs Antora, you see both and choose. A script that passes `--fetch` is proposed without it.
 - **What the build runs** is what the playbook names. Where that includes JavaScript of its extensions, or sources on a server, the question says so.
 - **No build is recorded, and the report says why**, where no playbook is found in the repository, where its path holds anything but ASCII letters, digits, `.`, `_`, `-` and `/`, or opens with a `.`, and for Antora 2. Where there are several playbooks, you are asked which.
@@ -127,7 +127,7 @@ There is no reviewer agent, and nothing reviews the profile once it is written: 
 - whether to go on when the repository shows no sign of being documentation;
 - each field the scan could not settle, and the folder for screenshots;
 - a field-level diff before an existing profile changes, or the profile and the lines for `CLAUDE.md` on a first run;
-- on an Antora site, which command builds it, and which playbook, where there are several;
+- on an Antora site, which command builds it, which playbook, where there are several, and whether to take out or keep an entry whose component no playbook in the repository takes;
 - a prefix for the branch, where none is found in `$GIT_USER_INITIALS`, in git's `user.initials` or among your branches: `docs/`, or your initials;
 - what to do with uncommitted changes, before anything is written;
 - after the commit, whether to push.

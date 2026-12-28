@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.1 — 2026-12-28
+
+### Fixed
+
+- The prose check reads the description of an AsciiDoc page, the text behind `:description:`, which readers see.
+
 ## 0.11.0 — 2026-12-27
 
 ### Changed

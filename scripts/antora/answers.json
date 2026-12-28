@@ -405,8 +405,16 @@
       "----\npass:c[{name}]\n----": "<div class=\"listingblock\"><div class=\"content\"><pre>pass:c[{name}]</pre></div></div>",
       "----\necho done <1>\n----": "<div class=\"listingblock\"><div class=\"content\"><pre>echo done <i class=\"conum\" data-value=\"1\"></i><b>(1)</b></pre></div></div>",
       "----\necho done \\<1>\n----": "<div class=\"listingblock\"><div class=\"content\"><pre>echo done &lt;1&gt;</pre></div></div>",
+      "Words:: more of them.": "<div class=\"dlist\"><dl><dt class=\"hdlist1\">Words</dt><dd><p>more of them.</p></dd></dl></div>",
+      "Words;; more of them.": "<div class=\"dlist\"><dl><dt class=\"hdlist1\">Words</dt><dd><p>more of them.</p></dd></dl></div>",
+      "pass:c[Words:: more of them.]": "<div class=\"dlist\"><dl><dt class=\"hdlist1\">pass:c[Words</dt><dd><p>more of them.]</p></dd></dl></div>",
+      "pass:c[Words;; more of them.]": "<div class=\"dlist\"><dl><dt class=\"hdlist1\">pass:c[Words</dt><dd><p>more of them.]</p></dd></dl></div>",
+      "pass:c[Words:]pass:c[: more of them.]": "<div class=\"paragraph\"><p>Words:: more of them.</p></div>",
+      "pass:c[Words;]pass:c[; more of them.]": "<div class=\"paragraph\"><p>Words;; more of them.</p></div>",
+      "image::form.png[Don't wait -- a--b... (C) a -> b => c]": "<div class=\"imageblock\"><div class=\"content\"><img src=\"_images/form.png\" alt=\"Don&#8217;t wait&#8201;&#8212;&#8201;a&#8212;&#8203;b&#8230;&#8203; &#169; a &#8594; b &#8658; c\"></div></div>",
+      "image::form.png[\"Don\\'t wait \\-- a\\--b\\... \\(C) a \\-> b \\=> c\"]": "<div class=\"imageblock\"><div class=\"content\"><img src=\"_images/form.png\" alt=\"Don't wait -- a--b... (C) a -&gt; b =&gt; c\"></div></div>",
       "xref:help:index.adoc[]": "<div class=\"paragraph\"><p><a href=\"#help:index.adoc\" class=\"xref unresolved\">help:index.adoc</a></p></div>",
-      "include::partial$most.adoc[]": "<div class=\"paragraph\"><p>Unresolved include directive in modules/ROOT/pages/try20.adoc - include::partial$most.adoc[]</p></div>",
+      "include::partial$most.adoc[]": "<div class=\"paragraph\"><p>Unresolved include directive in modules/ROOT/pages/try28.adoc - include::partial$most.adoc[]</p></div>",
       "include::reference:partial$most.adoc[]": "<div class=\"paragraph\"><p>An order holds 200 items at most.</p></div>",
       "|===\n| Order\n| 1\n|===": "<table class=\"tableblock frame-all grid-all stretch\"><colgroup><col style=\"width: 100%;\"></colgroup><tbody><tr><td class=\"tableblock halign-left valign-top\"><p class=\"tableblock\">Order</p></td></tr><tr><td class=\"tableblock halign-left valign-top\"><p class=\"tableblock\">1</p></td></tr></tbody></table>",
       "|===\n| Order\n\n| 1\n|===": "<table class=\"tableblock frame-all grid-all stretch\"><colgroup><col style=\"width: 100%;\"></colgroup><thead><tr><th class=\"tableblock halign-left valign-top\">Order</th></tr></thead><tbody><tr><td class=\"tableblock halign-left valign-top\"><p class=\"tableblock\">1</p></td></tr></tbody></table>",
@@ -420,6 +428,13 @@
       "* xref:orders/cancel.adoc[Cancel an order] (new)": "<ul><li><span>Cancel an order (new)</span></li></ul>",
       "* xref:limits.adoc[Order limits]": "<ul><li><a href=\"#limits.adoc\">Order limits</a></li></ul>",
       "* xref:reference:limits.adoc[Order limits]": "<ul><li><a href=\"/shop/2.1/reference/limits.html\">Order limits</a></li></ul>"
+    }
+  },
+  "f-description-raw": {
+    "holds": true,
+    "shows": {
+      "Press \"Send\", and wait.": "Press ",
+      "Press *Send*, and don't wait; it's done (now) -- at last.": "Press *Send*, and don't wait; it's done (now) -- at last."
     }
   },
   "f-uncommitted": {
@@ -692,6 +707,12 @@
       "a sentence taken out": [
         "proved"
       ],
+      "one word of a sentence": [
+        "proved"
+      ],
+      "a page in Japanese": [
+        "proved"
+      ],
       "the page left out by another playbook": [
         "not-built"
       ],
@@ -702,6 +723,306 @@
         "proved"
       ]
     }
+  },
+  "old-page-proves-nothing": {
+    "holds": true,
+    "shows": {
+      "branches: main, no playbook given": {
+        "a comment gone": "no-words",
+        "a role gone": "no-words",
+        "an index term gone": "no-words",
+        "a step that the other branch never had": "no-words",
+        "a condition gone": "no-words",
+        "a link's target gone": "no-words",
+        "a role in a line gone": "no-words",
+        "a name written out": "no-words",
+        "a page's title written out": "no-words",
+        "a partial written out": "no-words",
+        "a partial of an unknown name written out": "no-words",
+        "two lines made one": "no-words",
+        "a sentence brought in from a partial": "no-words",
+        "a sentence that a partial has too": "no-words",
+        "a heading in the words of the menu": "no-words",
+        "a heading in a title that the menu has of its own": "no-words",
+        "a heading in a title that the menu shows": "no-words",
+        "a title that a link of the page shows": "no-words",
+        "a link with a long address written out": "no-words"
+      },
+      "branches: main, its playbook given": {
+        "a comment gone": "other-branch",
+        "a role gone": "other-branch",
+        "an index term gone": "other-branch",
+        "a step that the other branch never had": "other-branch",
+        "a condition gone": "other-branch",
+        "a link's target gone": "other-branch",
+        "a role in a line gone": "other-branch",
+        "a name written out": "other-branch",
+        "a page's title written out": "other-branch",
+        "a partial written out": "other-branch",
+        "a partial of an unknown name written out": "other-branch",
+        "two lines made one": "other-branch",
+        "a sentence brought in from a partial": "other-branch",
+        "a sentence that a partial has too": "other-branch",
+        "a heading in the words of the menu": "other-branch",
+        "a heading in a title that the menu has of its own": "other-branch",
+        "a heading in a title that the menu shows": "other-branch",
+        "a title that a link of the page shows": "other-branch",
+        "a link with a long address written out": "other-branch"
+      },
+      "branches: HEAD, no playbook given": {
+        "a comment gone": "no-words",
+        "a role gone": "no-words",
+        "an index term gone": "no-words",
+        "a step that the other branch never had": "no-words",
+        "a condition gone": "no-words",
+        "a link's target gone": "no-words",
+        "a role in a line gone": "no-words",
+        "a name written out": "no-words",
+        "a page's title written out": "no-words",
+        "a partial written out": "no-words",
+        "a partial of an unknown name written out": "no-words",
+        "two lines made one": "no-words",
+        "a sentence brought in from a partial": "no-words",
+        "a sentence that a partial has too": "no-words",
+        "a heading in the words of the menu": "no-words",
+        "a heading in a title that the menu has of its own": "no-words",
+        "a heading in a title that the menu shows": "no-words",
+        "a title that a link of the page shows": "no-words",
+        "a link with a long address written out": "no-words"
+      },
+      "branches: HEAD, its playbook given": {
+        "a comment gone": "proved",
+        "a role gone": "proved",
+        "an index term gone": "proved",
+        "a step that the other branch never had": "proved",
+        "a condition gone": "no-words",
+        "a link's target gone": "proved",
+        "a role in a line gone": "proved",
+        "a name written out": "proved",
+        "a page's title written out": "proved",
+        "a partial written out": "proved",
+        "a partial of an unknown name written out": "proved",
+        "two lines made one": "proved",
+        "a sentence brought in from a partial": "proved",
+        "a sentence that a partial has too": "proved",
+        "a heading in the words of the menu": "proved",
+        "a heading in a title that the menu has of its own": "proved",
+        "a heading in a title that the menu shows": "proved",
+        "a title that a link of the page shows": "proved",
+        "a link with a long address written out": "proved"
+      }
+    }
+  },
+  "components-agree": {
+    "holds": true,
+    "shows": {
+      "start_path: site": [
+        [
+          "shop"
+        ],
+        [
+          "shop"
+        ]
+      ],
+      "start_paths: site*": [
+        [
+          "help",
+          "shop"
+        ],
+        [
+          "help",
+          "shop"
+        ]
+      ],
+      "start_paths: '{site,site-flat}'": [
+        [
+          "help",
+          "shop"
+        ],
+        [
+          "help",
+          "shop"
+        ]
+      ],
+      "start_paths: s{ite,ite-flat}, tests/*": [
+        [
+          "help",
+          "one",
+          "shop"
+        ],
+        [
+          "help",
+          "one",
+          "shop"
+        ]
+      ],
+      "start_paths: ['site*', '!site-flat']": [
+        [
+          "shop"
+        ],
+        [
+          "shop"
+        ]
+      ],
+      "start_paths: tests/*, site-flat/": [
+        [
+          "help",
+          "one"
+        ],
+        [
+          "help",
+          "one"
+        ]
+      ],
+      "start_paths: '*/{one,two}'": [
+        [
+          "one"
+        ],
+        [
+          "one"
+        ]
+      ],
+      "at the top": [
+        [
+          "top/index.html"
+        ],
+        [
+          "antora.yml",
+          "modules/ROOT/pages/index.adoc",
+          "nav.adoc"
+        ]
+      ]
+    }
+  },
+  "rings-agree": {
+    "holds": true,
+    "shows": {
+      "itself": [
+        true,
+        true,
+        true
+      ],
+      "twice": [
+        true,
+        false,
+        false
+      ],
+      "leads": [
+        true,
+        true,
+        true
+      ],
+      "sample": [
+        true,
+        true,
+        true
+      ],
+      "other": [
+        true,
+        false,
+        false
+      ],
+      "tag": [
+        true,
+        true,
+        true
+      ],
+      "tag-free": [
+        true,
+        false,
+        false
+      ],
+      "tag-not": [
+        true,
+        false,
+        false
+      ],
+      "lines": [
+        true,
+        true,
+        true
+      ],
+      "folder": [
+        true,
+        true,
+        true
+      ],
+      "header": [
+        true,
+        true,
+        true
+      ],
+      "hidden": [
+        true,
+        false,
+        false
+      ],
+      "one-way": [
+        true,
+        false,
+        false
+      ],
+      "renamed": [
+        true,
+        false,
+        false
+      ],
+      "renamed-in-line": [
+        true,
+        true,
+        true
+      ],
+      "set-below": [
+        true,
+        false,
+        false
+      ],
+      "set-by-nobody": [
+        true,
+        false,
+        false
+      ],
+      "set-by-nobody-on-top": [
+        true,
+        false,
+        false
+      ],
+      "set-in-a-sample": [
+        true,
+        false,
+        false
+      ],
+      "unset": [
+        true,
+        false,
+        false
+      ],
+      "wide-comment": [
+        true,
+        false,
+        false
+      ],
+      "comment-block": [
+        true,
+        false,
+        false
+      ],
+      "comment-named": [
+        true,
+        false,
+        false
+      ],
+      "after-a-comment": [
+        true,
+        true,
+        true
+      ]
+    }
+  },
+  "html-tags": {
+    "holds": true,
+    "shows": [],
+    "log": []
   },
   "old-faults": {
     "holds": true,

@@ -47,9 +47,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/adoc-page.py" built --repo '<top>' --stat
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/adoc-page.py" built --repo '<top>' --state '<state>' --site='<site>' --playbook='<playbook>' --path='<page>' … --after
 ```
 
+- **While the page check reports an `include-ring`**, among `failed` or `reported`, start none of the three: such a build can run without end. It counts as one that did not run, as §3's *Not run* has it, `<file>, line <n>, takes in a text that takes itself in again` its `<reason>`.
 - **`<state>`** is the folder that `keep` filled before the first edit. The build's exit is the one the second call prints, and its log what stands below that line. Where `keep` made no such folder, leave out the `>|` and what follows it: no error of that build is then proved old (§4).
 - **`--path`** stands once for each page and each partial this run wrote or edited, and never for a navigation file: an entry is too short to look for, and the build's log names one that leads nowhere.
-- **`<playbook>`** is the file that the command, or the `package.json` script it runs, hands to `antora`. Where it lies outside the repository, or `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/adoc-page.py" playbook --file '<top>/<playbook>'` exits other than 0, both calls go without `--playbook`.
+- **`<playbook>`** is the file that the command, or the `package.json` script it runs, hands to `antora`. Where it lies outside the repository, or `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/adoc-page.py" playbook --file '<top>/<playbook>'` exits other than 0, both calls go without `--playbook`, and an edit of a few words, or of markup alone, then proves nothing: a build of another branch can show the same.
 - **`<site>`** is the build's `builds[].out`. Else it is the folder that the command's `--to-dir` names, or else the playbook's `output_dir`: from the playbook's folder where it opens with `./`, otherwise from the folder the command runs from. Else it is `build/site` in the playbook's folder. It is written from `<top>`, with no `..` left in it.
 - **`npm_config_offline`** stands there only where the command, or the script it runs, calls `npx` or `npm exec` and installs nothing, so that a copy gone since §1 is no download. **`npm_config_update_notifier=false`** stands there always: without it `npx`, and an `npm run` too, asks the registry for npm's own newest version, offline or not.
 - **`ANTORA_LOG_FAILURE_LEVEL`** stands there only where neither the command nor the playbook's `failure_level` names a level. Where that key, or the playbook, could not be read, the report says that a stricter level there was lowered for this build, if it had one.
@@ -77,7 +78,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/adoc-page.py" built --repo '<top>' --stat
 
 | `why` | In words |
 |---|---|
-| `no-words` | nothing this run wrote or took out there tells this build from an earlier one |
+| `no-words` | nothing this run wrote or took out there tells this build from one that read the page as it was |
 | `not-built` | no page of the site is known to be that one as it now stands |
 | `in-part` | some of what this run changed shows there and some does not |
 | `remote-source` | the playbook names no folder here that holds this page, and a source on a server that may |

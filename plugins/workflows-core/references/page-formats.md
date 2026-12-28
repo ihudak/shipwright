@@ -18,7 +18,7 @@ Markdown: `# Place an order`, or `title:` in the frontmatter. It is the first li
 
 ### Description
 
-Markdown: `description:` in the frontmatter. It is one line, directly under the title, and a blank line follows it: text directly under the title or the description is taken for the author's name and is lost. Any other setting of the page, `:<name>: <value>`, stands before that blank line too. The text shows as it is typed, `*` and backquotes too; a `{name}` in it is written `\{name}`, and `pass:c[…]` works only around the whole of it, where a `]` stays as it is.
+Markdown: `description:` in the frontmatter. It is one line, directly under the title, and a blank line follows it: text directly under the title or the description is taken for the author's name and is lost. Any other setting of the page, `:<name>: <value>`, stands before that blank line too. The text shows as it is typed, `*` and backquotes too; a `{name}` in it is written `\{name}`, and `pass:c[…]` works only around the whole of it, where a `]` stays as it is. No `"` stands in it: a site whose template writes it out raw cuts it there.
 
 ```adoc
 = Place an order
@@ -166,7 +166,7 @@ NOTE: An order you have sent cannot be changed.
 
 ### Text to show as it stands
 
-Markdown: a backslash before each sign. A text that holds a sign AsciiDoc may act on, such as `*`, `_`, `{name}`, `<<` or `->`, stands in `pass:c[…]`, also inside the backquotes of a code word. Each `]` in it is written `\]`, and a backslash that ends it stands after the brackets, as `{backslash}`. A code sample shows its text as it stands and takes none of this, but for a `<1>` that ends a line: it shows as `(1)`, and is written `\<1>`.
+Markdown: a backslash before each sign. A text that holds a sign AsciiDoc may act on, such as `*`, `_`, `{name}`, `<<` or `->`, stands in `pass:c[…]`, also inside the backquotes of a code word. Each `]` in it is written `\]`, and a backslash that ends it stands after the brackets, as `{backslash}`. A `::` or `;;` with a blank behind it makes a term of the words before it, in one `pass:c[…]` too: write `pass:c[a:]pass:c[: b]`. A code sample shows its text as it stands and takes none of this, but for a `<1>` that ends a line: it shows as `(1)`, and is written `\<1>`.
 
 ```adoc
 The panel says pass:c[{name} & *Add* a\]b <b>]. The folder is pass:c[C:\temp]{backslash}. The address is `pass:c[/orders/{id}]`.
@@ -179,7 +179,7 @@ Markdown: as it is. A link's text and an image's description stand in square bra
 - **A link's text**, to a page, a section or the web and in a navigation entry alike, stands as it is, a comma or a `"` in it too, and each `]` in it is written `\]`.
   - Where it holds an `=`, ends in `^`, or holds a sign that has to show as it stands, it stands in `pass:c[…]`. So does a text that holds a comma or a `"` before a setting, as in `[pass:c[Orders, open],window=_blank]`; the setting stays outside.
   - In double quotes, `["a=b"]`, a text that holds an `=` and no `"` is whole too. Without an `=` in the brackets the quote marks show.
-- **An image's description** stands in double quotes where it holds a comma or an `=`, or opens with `"` or `'`. A `"` inside them is written `\"`, and a `]` stays as it is. It takes no `pass:c[…]`, which shows there.
+- **An image's description** stands in double quotes where it holds a comma or an `=`, or opens with `"` or `'`. A `"` inside them is written `\"`, and a `]` stays as it is. It takes no `pass:c[…]`, which shows there. The `'` in a word, `--` between blanks or words, `...`, `(C)`, `->` and `=>` turn into typographic signs there; a `\` before each keeps it as typed.
 - **`{name}`** is written `\{name}` in both, but as it is inside `pass:c[…]`.
 
 ```adoc

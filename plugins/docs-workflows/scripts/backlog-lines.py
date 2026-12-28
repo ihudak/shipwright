@@ -488,11 +488,11 @@ reads it, is in the image-path class, ^[A-Za-z0-9_][A-Za-z0-9._/-]*\.(png|jpg|jp
 2,048 characters, holding no whitespace, no lone surrogate and no character backlog-run.md section 3's class test's X
 names; and none otherwise, an empty value among them -- and the object gains "images_outside_class": <n> after
 slots_outside_class, the captures whose image is none, one whose slot is outside its class among them. Where no capture
-holds image, neither key is printed. Then the object holds six keys a walkthrough's shape gives, never a record's
+holds image, neither key is printed. Then the object holds seven keys a walkthrough's shape gives, never a record's
 (--record, below), from the one test of a step's retarget and removal, which walk-record, walk-retarget and walk-remove
 read too and never derive again: "renamed": [<n>...], "renamed_no_name": [<n>...], "renamed_untargetable": [<n>...],
 "gone": [<n>...], "retargetable": [<n>...], "gone_kept": [{"n": <n>, "why": "first"|"before"|"capture"|"expect", "by":
-<n>|null}...]: retargetable each step whose target names a control or a route -- a mapping holding label once, a
+<n>|null}...], "failed_last_click": [<n>...]: retargetable each step whose target names a control or a route -- a mapping holding label once, a
 one-level flow mapping of scalars on target's line or a block mapping of scalars under it, or a navigate step's scalar
 -- that name's text as YAML reads a string, not blank (as differs_no_observed reads blank) and not in the digest class;
 renamed each of those whose result, differs, holds a renamed that passes walk-retarget's name test -- its text as YAML
@@ -512,7 +512,10 @@ Booking saved or /books, and in any other script any occurrence names it -- and 
 text visible and label's the name, whole -- a plain null, Null, NULL or ~, the whole expect or a value, holding no name
 and making no bare reach expectation, since it names no text, as walk-retarget, below, reads it too; or that expect
 cannot be read as a scalar or a mapping of scalars), and by that other step's number for expect, the first in file
-order, and null otherwise. Last, a walkthrough's alone too, four keys of its attestation entries (walk-attest, below):
+order, and null otherwise; failed_last_click each step answered differs which renamed does not list and whose expect, a
+mapping of scalars, holds a kind whose text is unstated -- its key quoted or not, a comma after its last entry or not --
+or is that word alone: the page says nothing of what follows that step, so with no new name it would keep the words of
+an act that did something else. Last, a walkthrough's alone too, four keys of its attestation entries (walk-attest, below):
 "attestations": [<n>...], "attestation_outcomes": {"attested": [<n>...], "differs": [<n>...], "blocked": [<n>...],
 "none": [<n>...]}, "attested_no_basis": [<n>...], "attestation_differs_no_observed": [<n>...]: attestations each entry's
 n, in file order; attestation_outcomes each entry by its result's outcome, none an entry with no result:;
@@ -724,7 +727,7 @@ order). The normalisation is this script's alone: the action as it stands; a str
 target but its value key, made NFKC, case-folded, NFKC again, and each run of whitespace one space with none at either
 end; the bytes hashed the UTF-8 of the compact JSON list [action, target], keys sorted and nothing escaped to ASCII.
 walk-check --record prints walk-check's object for the record's shape, less renamed, renamed_no_name,
-renamed_untargetable, gone, retargetable and gone_kept and the attestations' four, and where it is in shape adds "form":
+renamed_untargetable, gone, retargetable, gone_kept and failed_last_click and the attestations' four, and where it is in shape adds "form":
 {"state": "written"|"out", "line": <n>|null, "reason": "<word>"|null}, and, where the form is out, "mendable"
 (walk-check, above) after it, as beside its shape out; where the form is written, --roles <file>, a JSON list of 1 to 64
 strings each at most 500 characters on one line, adds "role_in_roles": <bool>, whether the record's role is one of them,
@@ -4877,7 +4880,7 @@ def _walk_report(w):
     capture holds image, its slot's entry gains image_kind -- and image, printed, where that is path -- and the
     object images_outside_class, the captures whose image is none, one whose slot is outside its class among them;
     where none holds image, neither key is printed, so the object is what it was before the key. walk-check adds
-    _step_moves' four keys after it, then _attest_report's four, for a walkthrough and never a record."""
+    _step_moves' seven keys after it, then _attest_report's four, for a walkthrough and never a record."""
     outcomes = {o: [] for o in OUTCOMES + ("none",)}
     no_observed, no_note = [], []
     for s in w.steps:
@@ -4997,6 +5000,20 @@ def _expect_texts(item):
     reach = (texts["label"] if len(items) == 2 and set(texts) == {"kind", "label"} and texts["kind"] == "visible"
              else None)
     return "\n".join(_norm(t) for k, t in texts.items() if k != "kind"), reach
+
+
+def _unstated(s):
+    """Whether step `s`'s expect says that the page tells nothing of what follows (evidence-contract.md section 4): a
+    mapping of scalars whose kind's text is unstated, in _map_items' forms or, written by a hand, in _flow_loose's; or
+    that word alone, a scalar."""
+    item = s.keys.get("expect")
+    if item is None:
+        return False
+    v, items = item.value, _map_items(item)
+    if _scalar_value(v) and v.kind != "empty":
+        return _yaml_text(v.kind, v.text) == "unstated"
+    pairs = [i[:2] for i in items] if items is not None else _flow_loose(v.text) if v.kind == "flow" else None
+    return any(k == "kind" and pv.kind != "empty" and _yaml_text(pv.kind, pv.text) == "unstated" for k, pv in pairs or ())
 
 
 def _after_step(value):
@@ -5145,7 +5162,8 @@ def _step_moves(w):
     expectation: its texts, kind aside, as _expect_texts reads them, a plain null word giving none (R-g), hold the
     name normalised as a word where words are set apart (_ExpectIndex), and it is not kind and label alone with kind
     visible and label the name, whole; or it cannot be read) -- and by that other step's number for expect, the first
-    in file order, None otherwise."""
+    in file order, None otherwise. failed_last_click is each step answered differs whose expect is unstated (_unstated)
+    and which renamed does not list: the page holds no words that what it showed could be rewritten to."""
     names = {s.n: _target_name(s) for s in w.steps}
     ret = [s.n for s in w.steps if names[s.n] is not None]
     held = [s for s in w.steps if names[s.n] is not None and s.result is not None and s.result.renamed is not None]
@@ -5180,8 +5198,11 @@ def _step_moves(w):
                 why, by = "expect", w.steps[j].n
         if why is not None:
             kept.append({"n": s.n, "why": why, "by": by})
+    named_anew = set(renamed)
+    failed = [s.n for s in w.steps
+              if s.result is not None and s.result.outcome == "differs" and s.n not in named_anew and _unstated(s)]
     return {"renamed": renamed, "renamed_no_name": no_name, "renamed_untargetable": untargetable, "gone": gone,
-            "retargetable": ret, "gone_kept": kept}
+            "retargetable": ret, "gone_kept": kept, "failed_last_click": failed}
 
 
 # ---- the walkthroughs: the escape ----

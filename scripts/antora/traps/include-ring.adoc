@@ -1,0 +1,5 @@
+= A trap
+
+Words.
+
+include::partial$loop.adoc[]
