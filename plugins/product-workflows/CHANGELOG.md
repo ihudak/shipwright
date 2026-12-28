@@ -5,6 +5,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.135.0] — 2026-12-28
+
+**A new command, `/brd-build`: one BRD out of the files a customer sent.** PDFs, Word files, spreadsheets, text and pictures, with your word on what each is for. Update `workflows-core` 1.199.0 and `product-workflows` 3.135.0 together, then restart Claude Code. For PDFs, install `poppler-utils`. The agents were tried on made-up files whose right BRD was written down first, and the command's calls were run in their order, stopped and resumed; no session was run.
+
+### Added
+
+- **`/brd-build <BRD-KEY> @<files> "<what they are>"`** shows a plan of what counts and what wins, and asks only what the files leave open. Agents choose passages by number and a program copies them, so every requirement in the BRD is the customer's own sentence, with its file and place. What was left out is listed with the reason, and where two documents differ the BRD says which one counts.
+- **Its result is checked against the files**: each quote stands at the place it names. A text read from a scanned page or a picture is shown to you beside the picture, and keeps a mark.
+- **What a file hides or strikes out is told apart.** Struck-out text is in no requirement and is named, and so is what nobody reads: a chart, a file set into another one, a formula without a value.
+- **A passage that belongs to two scope groups is split between them**, so that each part stands under the budget it belongs to.
+- Five agents, the script `brd-sources.py`, and the format reference `built-brd-format.md`.
+
+### Changed
+
+- **`/brd-intake` reads such a BRD as what it is.** It takes nothing from *Where your documents differ*, *Out of scope* and *Not taken over*, and asks nothing about them. Each requirement keeps its scope group and the customer's number, and a later version finds a reworded one again by that number. Every other BRD is read as before.
+- **`/brd-split` can cut by the customer's scope groups**: `"one slice for each scope group"`.
+- **`/brd-package` tells the customer** that such a BRD was put together from their files, and asks them to look at the differences that touch the package. Every other package is unchanged.
+- The stops of `/brd-intake` on a file it cannot read name `/brd-build`.
+
 ## [3.134.1] — 2026-12-28
 
 **A self-test no longer fails by chance.** Nothing changes for a run, and nothing breaks beside an older plugin of the family. The self-test was run, no session was.

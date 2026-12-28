@@ -2,7 +2,7 @@
 
 This is the `product-workflows` pipeline top to bottom — every command shown here, in the order the roles typically hand work to each other. `/idea → /create-prd` opens a Product Requirements Document; [`/specify`](commands/specify.md) is where this plugin's spine ends, handing `specification.md` to the companion `dev-workflows` plugin's `/dev-workflows:design`, which carries the pipeline the rest of the way to shipped code and, through the companion `docs-workflows` plugin, product documentation and release notes. A second route into a PRD exists alongside it: `/brd-intake → /brd-split → /prd-ground → /brd-split → /brd-interview → /brd-package → /brd-reconcile` — the second [`/brd-split`](commands/brd-split.md) running on each slice the first carved — turns a customer-supplied BRD into a grounded, allocated and decided requirement inventory — customer-reviewed wherever a decision is the customer's to make — instead of a PM-authored idea, then hands over to [`/create-prd`](commands/create-prd.md), [`/create-ard`](commands/create-ard.md) or `/specify` on the BRD route — see [BRD workflow](brd-workflow.md) for its own diagram and parameter table. [`/prd-ground`](commands/prd-ground.md) is one command serving both routes, drawn separately for each so an idea-route PRD cannot appear to enter `/brd-split`. Grounding a BRD slice is required before its allocation walk; grounding an idea-route PRD is optional, checking its own `[AC#n]`/`[FR#n]` rows to seed architecture and specification. BRD authoring also reads its slice's findings after the decision handoff; those additional input edges are not drawn.
 
-**Where to start.** The two ▶ nodes, outlined in red, are the ways work enters this plugin: [`/idea <PRD-KEY>`](commands/idea.md) for an idea of your own, which `/create-prd` turns into a PRD, and [`/brd-intake <BRD-KEY> @<brd-file>`](commands/brd-intake.md) for a customer's business requirements document, which the BRD route carries to the same PRD ladder.
+**Where to start.** The two ▶ nodes, outlined in red, are the ways work enters this plugin: [`/idea <PRD-KEY>`](commands/idea.md) for an idea of your own, which `/create-prd` turns into a PRD, and [`/brd-intake <BRD-KEY> @<brd-file>`](commands/brd-intake.md) for a customer's business requirements document, which the BRD route carries to the same PRD ladder. Where the customer sent several files, or PDFs, Word files and spreadsheets, start one step earlier, at [`/brd-build`](commands/brd-build.md).
 
 ```mermaid
 flowchart TD
@@ -14,6 +14,7 @@ flowchart TD
         groundprd["/prd-ground (idea PRD)"]:::prod
     end
     subgraph BRD["PM — BRD-to-PRD route (alt. entry)"]
+        brdbuild["/brd-build (optional: from several files)"]:::prod -.->|one checked BRD| brdintake
         brdintake["▶ start — /brd-intake"]:::prod -->|inventory + ledger| brdsplitroot["/brd-split (root)"]:::prod
         brdsplitslice["/brd-split (slice)"]:::prod -->|allocated ledger| brdinterview["/brd-interview"]:::prod
         brdinterview -->|"decisions.md + held [C] questions"| brdpackage["/brd-package"]:::prod
@@ -179,7 +180,7 @@ Eleven nodes in the diagram are not this plugin's commands and are drawn for con
 
 The diagram above shows where each command sits in the pipeline; [Roles and phases](roles-and-phases.md) says what each role is accountable for and what it hands over at each seam.
 
-**None of this plugin's own nineteen commands is known to collide with a Claude Code built-in today**, so every one of them works either way, bare or `product-workflows:`-qualified. Of the cross-plugin commands this diagram draws for continuity, `/docs-workflows:release-notes` collides, and `/dev-workflows:design` does on the accounts Claude Code's own `/design` is switched on for; both are qualified, as is every cross-plugin node, and they ship in the companion `docs-workflows` and `dev-workflows` plugins.
+**None of this plugin's own 20 commands is known to collide with a Claude Code built-in today**, so every one of them works either way, bare or `product-workflows:`-qualified. Of the cross-plugin commands this diagram draws for continuity, `/docs-workflows:release-notes` collides, and `/dev-workflows:design` does on the accounts Claude Code's own `/design` is switched on for; both are qualified, as is every cross-plugin node, and they ship in the companion `docs-workflows` and `dev-workflows` plugins.
 
 ## Architecture knowledge base
 
@@ -254,7 +255,7 @@ The three edges leaving `/brd-reconcile` into the PRD pipeline, as each command'
 
 | Role | Runs | Produces → lands at |
 |---|---|---|
-| **PM** | `/idea`, `/create-prd`, `/update-prd` (and an early `/docs-workflows:release-notes`); also `/brd-intake`, `/brd-split`, `/prd-ground` (either route), `/brd-interview`, `/brd-package`, `/brd-reconcile` | `idea.md`, then the PRD, in `$SPECS_PATH/specifications/PRD-<KEY>-<slug>/`; on the BRD route, the inventory, ledger, grounding findings, decision register, customer package and reconciliation record |
+| **PM** | `/idea`, `/create-prd`, `/update-prd` (and an early `/docs-workflows:release-notes`); `/brd-build` and the BRD route's six commands, `/brd-intake` to `/brd-reconcile`; `/prd-ground` on either route | `idea.md`, then the PRD, in `$SPECS_PATH/specifications/PRD-<KEY>-<slug>/`; on the BRD route, everything from the BRD's inventory to the reconciliation record |
 | **PM** *(effort proposals — optional, gates nothing on the build ladder)* | [`/prd-proposal`](commands/prd-proposal.md), [`/brd-proposal`](commands/brd-proposal.md) | `proposal.md` and its rationale brief: in the `PRD-` slice folder for one slice, and in the `BRD-` container above a set of priced slices for the programme umbrella |
 | **PA** *(optional)* | `/create-ard`, then `/harvest-decisions` once ARDs have merged; `/prd-ground` where the PM cannot clone the code repositories | the ARD, beside the PRD; the team's decision records under `$SPECS_PATH/architecture/` |
 | **PA** *(optional)*, in the architecture repository | `/init-architecture`, where there is none, and again to add standards from new documents; then `/promote-decisions`, and `/apply-decisions` once decisions are accepted | the repository itself; proposed organisation ADRs, and the chapters accepted decisions change, each on a pull request there |

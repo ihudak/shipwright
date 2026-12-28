@@ -42,7 +42,8 @@ there and prints the value to write by hand. Every command of the route runs as 
   tracker.
 - **`@<path>` in place of the key** — an `@` token naming an existing directory under `$SPECS_PATH/specifications/` is the address: it resolves that folder and nothing else, the run taking the key the folder asserts, and it is how you get past an `ambiguous` stop naming two folders that assert one key. A bare key beside it — never a flag or a flag's value — naming the same folder is dropped as the same address typed twice; any other such bare token stops with `BRD_INTAKE_TWO_ADDRESSES`. Any other `@` token is the source file, which is always a markdown file and never a directory.
 - **`@<brd-file>`** (mandatory) — the customer's source document. Must already be markdown — a PDF,
-  a Word document, or a slide deck is rejected rather than converted. A path that holds a space goes
+  a Word document, or a slide deck is rejected rather than converted; [`/brd-build`](brd-build.md) makes
+  one checked BRD from such files, several at once. A path that holds a space goes
   in quotes: `@"Acme BRD.md"`.
 - **`[--budget <N>]`** (optional) — the most questions one sitting of the defect walk asks, a whole number from 5 to 50; 25 without it. Anything else stops the run with `BRD_INTAKE_BAD_BUDGET` before anything is written. On a run that resumes, the value given now applies, and without one the value the run started with.
 - **`[--sort-existing <dir>]`** (optional) — additionally migrate an already-hand-written package
@@ -127,7 +128,7 @@ ON when `$DOCS_PATH` resolves, advisory, never a gate), `workflows-core:question
   immutable the moment it is intaken, and every `[BR#n]` this run writes anchors into it, so an
   unchecked machine conversion must never silently become the record of what the customer asked
   for. Converting is the operator's own step, done where the result can be checked against the
-  original; for a Word document the stop prints the `pandoc` command that keeps its pictures. A source that is a symbolic link stops the run with
+  original; for a Word document the stop prints the `pandoc` command that keeps its pictures, and for several files, or a PDF or an Excel file, it names [`/brd-build`](brd-build.md). A BRD that command put together is read as such: its *Where your documents differ*, *Out of scope* and *Not taken over* hold no requirement and are not asked about, each row keeps its scope group and the customer's own number, and a later version finds a reworded requirement again by that number. A source that is a symbolic link stops the run with
   `BRD_INTAKE_SOURCE_NOT_A_FILE`: the document is captured only as the file it is, never through a
   link. **Its pictures must be image files the markdown links**, since those are the ones the run
   transcribes: a conversion that writes no picture files, or that writes the pictures into the text

@@ -311,7 +311,10 @@ reasons, and each is fatal on its own:
   where nobody looks for one.
 - **They are the customer's own writing, handed back to them.** §3's one-new-file rule exists so that
   "nobody can otherwise tell what was sent from what was changed"; returning their documents
-  reformatted is that failure committed by the delivery team first.
+  reformatted is that failure committed by the delivery team first. **A document the team put together
+  from the customer's files** (`references/brd-format.md` §2.4) goes in byte for byte as well: its
+  requirements are the customer's words, quoted, and every anchor points into it. What it is, the
+  prompt says (`commands/brd-package.md`, *A source the team put together*).
 
 **The customer's words quoted in the inventory's and the ledger's `text` cells, and in a `[CD#n]`'s
 quoted `argumentation` and `chosen` (§6.3), are left as written too — and so is an `[SR#n]`'s
@@ -859,8 +862,9 @@ naming an `[SR#n]` id is the filter working as intended, and relation 1 must not
 in the bundle holding the customer's own words, copied or transcribed rather than written by this
 package:
 
-- `brd/source/<basename>` and every other captured markdown file, whole — copied byte for byte and
-  immutable by rule (§2.1, `references/brd-format.md` §1, §1.1), and so never refused for its
+- `brd/source/<basename>` and every other captured markdown file, whole, one the team put together
+  among them, whose few words of its own `/product-workflows:brd-build` has held against §1.2's classes
+  before it wrote them — copied byte for byte and immutable by rule (§2.1, `references/brd-format.md` §1, §1.1), and so never refused for its
   encoding: read as UTF-16 where it opens with that encoding's mark, else as UTF-8, a byte that does
   not decode read as a replacement character;
 - in `brd/brd-figures.md`, each section's *Text*, the *Says* column of its *Annotations* and its

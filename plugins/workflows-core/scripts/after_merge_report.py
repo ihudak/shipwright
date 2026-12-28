@@ -38,7 +38,7 @@ LANES = {"PM": ("idea", "create-prd", "update-prd"), "PA": ("create-ard",), "PE"
 # command: (the next-phase-offer part that holds its routing graph, the role who runs it)
 ROLES = {"/product-workflows:" + name: (role.lower(), role) for role, names in LANES.items() for name in names}
 ROLES.update({"/product-workflows:" + name: ("brd", "PM") for name in (
-    "brd-intake", "brd-split", "prd-ground", "brd-interview", "brd-package", "brd-reconcile")})
+    "brd-build", "brd-intake", "brd-split", "prd-ground", "brd-interview", "brd-package", "brd-reconcile")})
 ROLES.update({"/product-workflows:" + name: ("proposals", "PM") for name in ("prd-proposal", "brd-proposal")})
 ROLES.update({name: ("dev", "Dev") for name in (
     *BUILT_BY, "/dev-workflows:design", "/dev-workflows:ready", "/docs-workflows:document", CONFORM, SCAN, NOTES)})

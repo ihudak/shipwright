@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.199.0] — 2026-12-28
+
+**The family knows `/product-workflows:brd-build`.** Update `workflows-core` 1.199.0 and `product-workflows` 3.135.0 together, then restart Claude Code. The scripts' self-tests were run; no session was run.
+
+### Added
+
+- The command in every list a run reads: the commands that create a folder, the cost table, the routing after a merge, the handoff's list of files, and the family map.
+
 ## [1.198.1] — 2026-12-28
 
 **A self-test no longer fails by chance.** Nothing changes for a run, and nothing breaks beside an older plugin of the family. The self-test was run, no session was.

@@ -13,7 +13,7 @@ defined once rather than reinvented per caller. Design authority:
 
 **Consumed by every command that addresses a folder in the specs tree.** Each calls `resolve-address`
 (§3) and, where it reads its address before touching the filesystem, `read-key` (§1) — or, where it
-mints a key, `key-valid`; the three that create the folder their address names print `key-summary`
+mints a key, `key-valid`; the four that create the folder their address names print `key-summary`
 (§1) on a missing key. Those commands
 are what `grep -l resolve-address plugins/*/commands/*.md` returns — re-run it rather than keeping a
 list or a count here, since both went stale in this paragraph — and they, with the one shared
@@ -114,17 +114,17 @@ operator supplies or a command proposes for a new child folder (`/product-workfl
 `/product-workflows:epics`) is held to `key-valid` alone, and only the key, never a whole name, is
 validated for shape only. **A command that creates the folder its address names where resolution
 returns `absent`** — `/product-workflows:idea` and `/product-workflows:create-prd` a `PRD-` folder,
-`/product-workflows:brd-intake` a `BRD-` one — creates it only where `prefix` is `none` or that kind and the token was not a whole name, and its look on the refs finds none (§3.6, *A run that creates what it does not find looks first*), and otherwise stops before creating anything — a key behind a prefix of another kind with:
+`/product-workflows:brd-build` and `/product-workflows:brd-intake` a `BRD-` one — creates it only where `prefix` is `none` or that kind and the token was not a whole name, and its look on the refs finds none (§3.6, *A run that creates what it does not find looks first*), and otherwise stops before creating anything — a key behind a prefix of another kind with:
 `'<TOKEN>' names a <prefix>- folder, and this command creates a <its kind>- folder — re-run it with the bare key <key>.`
-and a whole name of any kind with `ADDRESS_FOLDER_GONE`, since its folder was there before the preflight. `address.py` words both: it knows these three commands by its `--command`, and takes the prefix along in `again`.
+and a whole name of any kind with `ADDRESS_FOLDER_GONE`, since its folder was there before the preflight. `address.py` words both: it knows these four commands by its `--command`, and takes the prefix along in `again`.
 
 ### Entry point: `key-summary`
 
 **What a missing-key stop prints beneath itself, so the person typing a key sees the keys already
-taken.** Called by the stops of the three commands that create the folder their address names where
+taken.** Called by the stops of the four commands that create the folder their address names where
 resolution returns `absent` (above) — `/product-workflows:idea` (`IDEA_NEEDS_KEY`),
-`/product-workflows:create-prd` (`CREATE_PRD_NEEDS_KEY`) and `/product-workflows:brd-intake`
-(`BRD_INTAKE_NEEDS_KEY`) — where the key is absent or invalid. **It proposes no key and validates
+`/product-workflows:create-prd` (`CREATE_PRD_NEEDS_KEY`), `/product-workflows:brd-build`
+(`BRD_BUILD_NEEDS_KEY`) and `/product-workflows:brd-intake` (`BRD_INTAKE_NEEDS_KEY`) — where the key is absent or invalid. **It proposes no key and validates
 none**: the operator still types the key, and `read-key` reads it as any other. A key read off this
 checkout need not be the next one free on a branch it cannot see, and the prefix a new document takes
 is the team's to choose.

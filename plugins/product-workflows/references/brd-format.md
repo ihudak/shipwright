@@ -16,6 +16,11 @@ A BRD is a **customer-supplied statement of what they are paying for** — the d
 hands the delivery team, typically long, typically internally contradictory, and not implementable
 as written. It is not authored by the delivery team and it is not a PRD.
 
+**One the delivery team put together from the customer's files is a BRD all the same.**
+`/product-workflows:brd-build` makes such a document: every requirement in it is quoted from one of
+the customer's files by a program, with its place. §2.4 says how it is known and how it is read; for
+everything else it is the customer's document, `brd/source/` and all.
+
 Once intaken, the source is **immutable** (D11): nothing under `brd/source/` is ever edited,
 reworded, or reformatted, no matter how badly worded a requirement inside it is. **It is written by
 `/brd-intake` Phase 2 alone, and only ever as a byte-for-byte copy of the customer's file** — of its
@@ -39,7 +44,8 @@ The source is **markdown only**. A BRD arriving as a PDF, a Word document, or a 
 converted to markdown before intake, and that conversion is never a bare mechanical pass taken on
 faith: an unchecked machine conversion must not become the record a `[BR#n]` anchors into, because
 a conversion artifact (a dropped clause, a misplaced heading, a table read out of row order) then
-becomes an invisible edit to an otherwise-immutable document.
+becomes an invisible edit to an otherwise-immutable document. `/product-workflows:brd-build` takes
+such files, several at once, and checks each quote against the file it is from.
 
 ### 1.1 What `brd/source/` holds, and what it could not hold
 
@@ -485,6 +491,23 @@ names the picture as one not checked on the delivery side, beside each picture `
 names that no file here holds (`commands/brd-package.md`, *Part 11*). A copy of the picture that can be read, and a `/brd-intake` run over it, give what it
 holds its rows.
 
+**`scope:` and `numbers:` stand only where the document is one the team put together** (§2.4):
+`scope:` holds, by `[BR#n]`, the scope group the row's requirement belongs to, and `numbers:` the
+number the customer gave it, each key and value a double-quoted YAML string:
+
+```yaml
+scope:
+  "[BR#1]": "Must have"
+numbers:
+  "[BR#1]": "BK-04"
+```
+
+`/brd-intake` Phase 3 writes both with the rows, in the same act as `captured:`: the group and the
+number of every row this read returned that has one, and, for a row it did not return, the entry on
+file, kept as it stands. A row a quote of the operator's added has neither. `/brd-split` proposes
+slices by the groups, and a later version of the document finds a reworded row again by its number.
+A slice's inventory carries neither map: whoever needs one reads its parent's, one hop.
+
 **`quoted:` records which rows came from a span the operator quoted**, so a later run can tell a row
 the coverage step created from one the reader extracted and later stopped returning. **It records a
 provenance, never a history**: the list says where a row came from, and says nothing about which
@@ -624,6 +647,10 @@ granularity below, so the nine-odd, not the fifty — and neither is kept or is 
 `/brd-intake` shows each beside its item and recommends accounting over a re-read where the read
 gave a reason for every item a re-read could change (`commands/brd-intake.md` Phase 3), and the
 operator's answer is still what `accounts:` records.
+
+**In a BRD the team put together, relation 2 leaves out the sections its marker names** (§2.4): they
+hold no requirement by construction, so none of them is asked about, given a reason or written into
+`accounts:`.
 
 **The binding words.** `/brd-intake` Phase 3 does not let a reason stand unexamined where a
 section's own text carries a word that typically binds: `must`, `shall`, `should`, `required`, `requires`,
@@ -965,6 +992,33 @@ as it does on every run, or the inventory's, the defect log's or the ledger's ro
 walk writing a disposition, or `/brd-reconcile` writing a defect's resolution or a row's disposition
 (`commands/brd-reconcile.md` Phases 8–9) — edits it as the file's own layout gives it, so a
 pre-layout file edited that way stays in its layout until a whole-file writer writes it.
+
+### 2.4 A BRD the team put together
+
+**A document whose frontmatter holds `put_together_from:` is one `/product-workflows:brd-build`
+wrote**; one without that line is not, whatever it looks like, and nothing in this section applies to
+it. `built-brd-format.md` §2 and §3 fix the marker and the shape of a requirement. For every reader:
+
+- **What stands under a heading that `no_requirements_under` names, and every line that opens with
+  the words of `context_line`, is no requirement**: which text counts where two documents differ,
+  what is out of scope, what was not taken over, and why a limit exists. It yields no row, no entry
+  of `sections_without_rows` and no account. **It is read all the same, and first**: a requirement
+  whose doubt it answers is not unclear.
+- **A requirement is one list item**: its number in bold, where the customer gave one, a bracket in a
+  code span, then the customer's words. **The row's `text` begins after the bracket**; the number and
+  the bracket stay out of it, and markdown's escaping backslashes are kept as the file holds them. The
+  first part of the bracket is the scope group where it is one that the frontmatter's `scope_groups`
+  names, or several of them with commas between, and it goes to `scope:`; without `scope_groups` there
+  is none, and every part is a place; the number in bold goes to `numbers:`. Where one item is split into several rows,
+  each takes the item's group and number.
+- **Its `source_anchor`** is the heading path it stands under, as for any document. The place in the
+  bracket, a page of the customer's own file, is no anchor.
+- **A difference the document leaves to the customer**, one that says so under the first of those
+  headings, is a `conflict` with `confidence: high` between its rows, or an `ambiguity` where it names
+  one row. A difference the document settles is no candidate: the text that lost is in no row.
+- **`our wording` or `in none of your documents` in the bracket** means that the team wrote the line.
+  It is a row like any other, and the reader names each in its `notes`, since the customer has never
+  said it.
 
 ## 3. Defect classes
 

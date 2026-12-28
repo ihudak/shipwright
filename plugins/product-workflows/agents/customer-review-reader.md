@@ -77,7 +77,7 @@ which would put a question to the customer that never went through the tag test
 cannot match the third, so every answer to a deliberately escalated finding comes back
 `unmatched` — and an answer the customer gave, reported as matching nothing, is indistinguishable
 from an answer they never gave. `inventory` is how a row that names a requirement by its words
-finds its `[BR#n]`, and `source`, the customer's document in markdown as they wrote it, how one that
+finds its `[BR#n]`, and `source`, the customer's document in markdown as they wrote it, or as the team put it together from their files (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2.4), how one that
 gives only that document's own number does: it is read for the numbers it sets beside its
 requirements, and for nothing else. `standing` names the positions and the requirements on which a `confirmed` is an answer (*Process* step 4), and
 `no_id` holds the only words by which a row can name a requirement the package gives no id.

@@ -11,9 +11,9 @@ set -euo pipefail
 if command -v apt-get > /dev/null; then
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
-  apt-get install -y -qq git python3 python3-yaml jq zsh curl locales > /dev/null
+  apt-get install -y -qq git python3 python3-yaml jq zsh curl locales poppler-utils > /dev/null
 elif command -v zypper > /dev/null; then
-  zypper -nq install git python3 python3-PyYAML jq zsh curl gawk findutils diffutils util-linux which glibc-locale > /dev/null
+  zypper -nq install git python3 python3-PyYAML jq zsh curl gawk findutils diffutils util-linux which glibc-locale poppler-tools > /dev/null
 else
   echo "in-distro: neither apt-get nor zypper is here" >&2
   exit 2

@@ -255,7 +255,7 @@ each `'` in the path written `'\''`. **No variable outlives a Bash call**: every
 and a dispatch is handed the value itself. *Cancel* ends the run there, the stop standing as it would with no list, save
 where a citer below says otherwise.
 
-`/brd-intake` (Phase 0 step 5), `/prd-ground` (Phase 0 step 3 for `SPECS_PATH` and Phase 0 step 7
+`/brd-build` (Phase 0 step 2), `/brd-intake` (Phase 0 step 5), `/prd-ground` (Phase 0 step 3 for `SPECS_PATH` and Phase 0 step 7
 for `REPOS_PATH`), `/brd-split` (Phase 0 step 2, and for `REPOS_PATH` Phase 7's *Ground now*
 step 2, borrowing `/prd-ground`'s step 7, where *Cancel* drops the continuation rather than
 ending the run), `/brd-interview` (Phase 0 step 3), `/brd-package`

@@ -328,6 +328,21 @@ jobs:
         # answer standing on a decision that was reopened. Fixtures are built at run time.
         run: python3 plugins/product-workflows/scripts/question-registry.py --selftest
 
+      # What brd-sources.py reads a PDF with.
+      - name: Install poppler-utils
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+
+      - name: Self-test the program that puts a BRD together
+        # brd-sources.py cuts a customer's PDF, Word, Excel and text files into numbered passages, writes a BRD
+        # from the numbers agents chose, and holds the result against the files. Its failure modes are silent: a
+        # lost sentence, a hyphen dropped from a customer's number, a table's header read into a requirement.
+        # The files are made at run time. Its PDF cases need poppler-utils: without it they are skipped, and counted
+        # in the last line, which fails the step on CI.
+        run: |
+          said="$(python3 plugins/product-workflows/scripts/brd-sources.py --selftest)" || { printf '%s\n' "$said"; exit 1; }
+          printf '%s\n' "$said"
+          if [ -n "${CI:-}" ] && printf '%s' "$said" | grep -q ' skipped: '; then exit 1; fi
+
       - name: Self-test the bundle scanner
         # /product-workflows:brd-package runs its plugin-free scan (tokens), its citation check
         # (citations) and its set-resolution check (sets) with it. Their failure modes are silent: a

@@ -3121,13 +3121,15 @@ needs a human*. The bundle copy is never rewritten either way.
    `bundle-<YYYYMMDD>/` or under `customer-sent-<YYYYMMDD>/`, an earlier
    `reconciliation-<YYYYMMDD>.md`. **Never rewritten**, so the row is `refused-with-reason`: the file
    records what was sent, asked or found on its date. The next phase says what happens instead and why.
-3. **`brd/source/` and `brd/source-external/`** — the customer's own document and every file
+3. **`brd/source/` and `brd/source-external/`** — the customer's own document, or the one the team put
+   together from their files (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2.4), and every file
    captured with it, images included. **Never touched at all** (D11,
    `${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §1.1). A correction to the source is a `[CD#n]`
    beside it, and a resolution of each defect it answers. Editing
    the customer's document destroys the ability to say precisely what they gave us and what we
    changed, and a review row asking for it is asking for something this workflow does not do —
-   refuse it with that reason, and say that the amendment is carried by the `[CD#n]` the requirement's
+   refuse it with that reason, for a document the team put together that its requirements are the
+   customer's words and every later file points at them, and say that the amendment is carried by the `[CD#n]` the requirement's
    own row is frozen as, and by the defects it closes `customer-amended`; one the operator did not
    confirm is named under *what still needs a human*.
 

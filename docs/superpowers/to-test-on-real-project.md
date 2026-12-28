@@ -1507,6 +1507,17 @@ Install the two together. The script was run, and the two agents were tried on a
 - **LEFT-GONE — a finding on a picture that is gone.** On a slice with design findings, take a picture out as the page of `/workflows-core:frames` says, and run `/product-workflows:prd-ground <SLICE> --no-code`: expect the findings that cite that picture alone marked `SUPERSEDED`, their note `its pictures are in no frame set any more`, and them named in the report. Once with a second set that has no index: expect them left as they are.
 - **What a miss looks like**: a question closed by its group and not by the answer; a doubt that is shown nowhere; a candidate dropped that mattered; a question handed over that comes back to you in the same run; a customer asked twice; or a package the rounds gate refuses after a merge. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## One BRD out of a customer's files — `workflows-core` 1.199.0, `product-workflows` 3.135.0
+
+Install both together, and `poppler-utils`. The scripts were run and the agents were tried one by one on made-up files and on real ones; no session has run the command.
+
+- **A first build.** `/brd-build <KEY> @<a folder with a scope workbook, a PDF and an older Word file> "<what they are>"`. Expect one line for each file; the plan as a table with a yes; each contradiction the files' order settles not asked about; at most 25 questions, each with both texts and their places; a draft in the run folder and nothing in the specs repository before the last look; then `brd/build/brd.md`, a pull request on a `brd/` branch, and the `/brd-intake` line.
+- **A file that says what it may not be used for** stands above the plan's table, with its own sentence.
+- **Stop and resume**, at the plan, after the second question and at the last look. Expect every agent's result reused and no question twice, and, with one file changed in between, that file named, and only its own agents, the comparison and the review run again.
+- **`/brd-intake` on the result.** Expect no question about *Where your documents differ*, *Out of scope* or *Not taken over*; `scope:` and `numbers:` in the inventory; a difference left open proposed as a `conflict`. Then `/brd-split <KEY> "one slice for each scope group"`, each slice shown with its groups.
+- **A second build** after the customer changed two requirements and moved a chapter, with one line of `brd.md` edited by hand. Expect new, gone, changed and moved named, the edited line kept as *our wording*, and `/brd-intake` finding both reworded rows by their numbers.
+- **`/brd-package` on a slice of it.** Expect the two fixed passages in parts 3 and 6 of the prompt, and only the differences that touch the slice.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.

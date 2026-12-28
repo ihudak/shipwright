@@ -1540,6 +1540,24 @@ cannot be obtained after all — *review the documents and record in your sectio
 was independently verified; do not skip the review*; and, once, the rule that governs the whole
 session: **read the bundle, write exactly one new file, and modify nothing in the package** (D13).
 
+**A source the team put together.** Where the frontmatter of the source document, `brd/source/<basename>`,
+the parent's on a slice, holds `put_together_from:` (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md`
+§2.4), the reviewer is told so, in two places, and in no package without that line:
+
+- **Part 3**, beneath the document's own line: *This document is ours: we put it together from the files you
+  sent us. Every requirement in it is quoted from one of them, and the bracket in front of it names the file
+  and the place. Your own files are not in this bundle.*
+- **Part 6**, as its last paragraph: *Where section 4 has you compare our reading with your own source text,
+  compare it with this document, and, wherever a sentence looks cut, misplaced or not like you, with your own
+  file at the place the bracket names. A line whose bracket says* our wording *or* in none of your documents
+  *was written by us: confirm it or correct it like any other. Look, too, at what follows: where your documents
+  differ on a requirement of this package, we took one of them.* Beneath it, each line of the document's first
+  section named in its `no_requirements_under` that quotes a requirement in scope here, copied as it stands,
+  or, where none does, *None of the differences we found touches this package.* A line that asks the reviewer
+  which text counts is not listed where part 7 puts that question.
+
+Both are fixed: nothing is added to them and nothing left out.
+
 **Part 6 — Review scope.** State what this BRD is answerable for and what it is not, from the
 `disposition` column of `coverage-ledger.md`'s landed copy: the rows reading `covered-here`, `deferred-to`,
 `rejected` or `superseded-by` are this package's scope, less the rows the customer has settled

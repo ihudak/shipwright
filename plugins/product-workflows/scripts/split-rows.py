@@ -29,7 +29,8 @@ cells naming those that differ, in that order.
 rows: prints {"inventory": true|false, "rows": [...]}, one entry per row of <dir>'s ledger, in file
 order, whose disposition is one of the --disposition values (every row where none is given) and whose
 id is one of the --id values (every id where none is given): {"id", "disposition", "text",
-"first_line", "source_anchor", "defects", "evidence", "in_inventory"}. text, source_anchor and defects
+"first_line", "source_anchor", "defects", "evidence", "in_inventory", "group"}. group is what the
+inventory's scope: map gives the row, the scope group of a BRD the team put together, else null. text, source_anchor and defects
 are the inventory row's cells, decoded, and evidence the ledger row's; where the inventory holds no
 row for the id, or under --ledger-only, which reads no inventory, text and defects are the ledger
 row's and source_anchor is null. first_line is text's first line with its leading and trailing
@@ -306,6 +307,19 @@ def _field(lines, name):
                 return v[1:-1].replace("''", "'")
             return v
     return None
+
+
+def _map(lines, name):
+    """A top-level map of the frontmatter whose keys and values are strings on one line each, {} where it has none."""
+    out, inside = {}, False
+    for content, _ in lines[1:max(_frontmatter_end(lines) - 1, 1)]:
+        if not content.startswith((" ", "\t")):
+            inside = re.match(re.escape(name) + r":[ \t]*$", content) is not None
+            continue
+        m = re.match(r'[ \t]+"((?:[^"\\]|\\.)*)":[ \t]*"((?:[^"\\]|\\.)*)"[ \t]*$', content) if inside else None
+        if m:
+            out[re.sub(r'\\(["\\])', r"\1", m.group(1))] = re.sub(r'\\(["\\])', r"\1", m.group(2))
+    return out
 
 
 class Table:
@@ -605,6 +619,7 @@ def rows(d, dispositions=(), ids=(), ledger_only=False, inventory=None):
     elif not ledger_only:
         if os.path.exists(os.path.join(d, "brd", "brd-inventory.md")):
             inv, have = _inventory(d, "the inventory"), True
+    groups = _map(inv.lines, "scope") if inv is not None else {}
     out = []
     for rid in ledger.order:
         disp = ledger.value(rid, "disposition")
@@ -618,7 +633,7 @@ def rows(d, dispositions=(), ids=(), ledger_only=False, inventory=None):
         defects = _decode(src.cell(rid, "defects"))
         out.append({"id": rid, "disposition": disp, "text": text, "first_line": first_line(text),
                     "source_anchor": _decode(inv.cell(rid, "source_anchor")) if held else None,
-                    "defects": defects, "evidence": _decode(ledger.cell(rid, "evidence")), "in_inventory": held})
+                    "defects": defects, "evidence": _decode(ledger.cell(rid, "evidence")), "in_inventory": held, "group": groups.get(rid)})
     return {"inventory": have, "rows": out}
 
 
@@ -1326,6 +1341,18 @@ def _child(tmp, parent, claims, key="K-1-01"):
     os.makedirs(d)
     seed(parent, d, key, "K-1", claims)
     return d
+
+
+def case_rows_carry_their_scope_group(tmp):
+    p = _parent(tmp, ROWS)
+    path = os.path.join(p, "brd", "brd-inventory.md")
+    assert [r["group"] for r in rows(p)["rows"]] == [None] * 5, "a group out of nothing"
+    plain = _get(path)
+    _put(path, plain.replace("---\n\n#", 'scope:\n  "[BR#1]": "Must have"\n  "[BR#3]": "Good to \\"have\\""\nnumbers:\n  "[BR#2]": "BK-04"\n---\n\n#', 1))
+    assert [r["group"] for r in rows(p)["rows"]] == ["Must have", None, 'Good to "have"', None, None], rows(p)
+    assert [r["group"] for r in rows(p, ledger_only=True)["rows"]] == [None] * 5, "a group without an inventory"
+    c = _child(tmp, p, ["[BR#1]", "[BR#3]"])
+    assert "scope:" not in _get(os.path.join(c, "brd", "brd-inventory.md")) and [r["group"] for r in rows(c)["rows"]] == [None, None], "a slice took the map over"
 
 
 def case_rows_reads_decoded_cells_by_disposition_and_cuts_the_first_line(tmp):

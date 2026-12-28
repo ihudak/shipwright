@@ -1,16 +1,16 @@
 # Session cost
 
-Cost attribution is one of the subsystems the companion `workflows-core` plugin holds: its `cost-emission` reference and the price table beside it are what every plugin in the family reads, and its `session-cost.py` script does the arithmetic. This page documents the subsystem from the side that invokes it — what a command here declares, and what each of the fifteen cost-emitting commands *in this plugin* charges to.
+Cost attribution is one of the subsystems the companion `workflows-core` plugin holds: its `cost-emission` reference and the price table beside it are what every plugin in the family reads, and its `session-cost.py` script does the arithmetic. This page documents the subsystem from the side that invokes it — what a command here declares, and what each of the sixteen cost-emitting commands *in this plugin* charges to.
 
 ## What a command declares
 
-Every cost-emitting command passes a `phase` and a `role` label at the point it calls the shared entry point, and the companion `workflows-core` plugin's attribution table carries one row per command. Fifteen commands emit a cost entry here, unless `--skip-costs` ([below](#skipping-cost---skip-costs)) — every command in this plugin but `/harvest-decisions`, `/promote-decisions`, `/apply-decisions` and `/init-architecture`, which work on the team and organisation architecture knowledge rather than advance a PRD- or BRD-scoped artifact — and all with a fixed pair rather than an inferred one:
+Every cost-emitting command passes a `phase` and a `role` label at the point it calls the shared entry point, and the companion `workflows-core` plugin's attribution table carries one row per command. Sixteen commands emit a cost entry here, unless `--skip-costs` ([below](#skipping-cost---skip-costs)) — every command in this plugin but `/harvest-decisions`, `/promote-decisions`, `/apply-decisions` and `/init-architecture`, which work on the team and organisation architecture knowledge rather than advance a PRD- or BRD-scoped artifact — and all with a fixed pair rather than an inferred one:
 
 | Command(s) | Phase | Role |
 |---|---|---|
 | `/idea`, `/create-prd` | `prd-creation` | `pm` |
 | `/update-prd` | `prd-update` | `pm` |
-| `/brd-intake`, `/brd-split`, `/brd-interview`, `/brd-package`, `/brd-reconcile` | `brd-to-prd` | `pm` |
+| `/brd-build`, `/brd-intake`, `/brd-split`, `/brd-interview`, `/brd-package`, `/brd-reconcile` | `brd-to-prd` | `pm` |
 | `/prd-ground` | `brd-to-prd` | `pm` |
 | `/create-ard` | `architecture` | `pa` |
 | `/epics` | `epic-refinement` | `pe` |
@@ -33,7 +33,7 @@ None of this touches git directly — the entry is committed later, once, by the
 
 **A run that ends early still writes its entry.** A command's named stop, a *Cancel*, or any other answer that ends the run takes a short tail: the cost entry, unless `--skip-costs`, then the terminal commit of the specs repository. It writes no resume pointer and runs no session maintenance. Each command's own page names its exceptions, and one holds for every command: a stop at the run's start where `python3` cannot run the specs-repository script writes nothing, neither the entry nor the commit.
 
-**A resumed run writes its entry once.** A run of [`/prd-ground`](../commands/prd-ground.md#stopping-and-resuming), [`/brd-intake`](../commands/brd-intake.md#stopping-and-resuming) or [`/brd-interview`](../commands/brd-interview.md#how-it-runs) that is stopped and resumed, and then finishes, skips the maintenance step, the feedback, the cost entry and the resume pointer an earlier session finished, so none of those is made twice. A stop's own cost entry is not recorded as made — nor, after a `/prd-ground` stop in Phase 3, 5 or 7, which runs them too, its maintenance and feedback — so the session that finishes the run measures its own spend and runs its own maintenance and feedback.
+**A resumed run writes its entry once.** A run of [`/brd-build`](../commands/brd-build.md#stopping-resuming-and-building-again), [`/prd-ground`](../commands/prd-ground.md#stopping-and-resuming), [`/brd-intake`](../commands/brd-intake.md#stopping-and-resuming) or [`/brd-interview`](../commands/brd-interview.md#how-it-runs) that is stopped and resumed, and then finishes, skips the maintenance step, the feedback, the cost entry and the resume pointer an earlier session finished, so none of those is made twice. A stop's own cost entry is not recorded as made — nor, after a `/prd-ground` stop in Phase 3, 5 or 7, which runs them too, its maintenance and feedback — so the session that finishes the run measures its own spend and runs its own maintenance and feedback.
 
 ## How cost is computed and what a figure covers
 

@@ -66,7 +66,7 @@ it had opened anyway — which this rule used to allow — could return either f
 order puts `brd-link.md` first, which is the reading the family's container refusals already give as
 their reason for testing a directory prefix rather than an asserted kind: a slice asserts `brd`.
 
-**Why step 2 exists.** `/brd-intake` creates a root BRD folder whose only artifact naming a folder
+**Why step 2 exists.** `/brd-intake`, or `/brd-build` before it, creates a root BRD folder whose only artifact naming a folder
 kind is the inventory it writes inside `brd/` (`product-workflows:brd-format` §2.1), and no command
 writes one at a root's top level, so that inventory is a root's only carrier. The
 `coverage-ledger.md` `/brd-intake` writes at the top level carries `key:` beside a `kind:` naming its

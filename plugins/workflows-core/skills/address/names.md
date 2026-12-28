@@ -69,8 +69,8 @@ since nobody sees what has to go. It takes each title as an argument of its own,
 `'` it holds written `'\''`, in the order they are to be tried, and prints the slug of the first that
 leaves anything; where none does, it prints nothing and exits 1.
 
-`/product-workflows:brd-intake`, `/product-workflows:brd-split`, `/product-workflows:idea` and
-`/product-workflows:create-prd` create a folder; `product-workflows:epic-writer`, which creates an
+`/product-workflows:brd-build`, `/product-workflows:brd-intake`, `/product-workflows:brd-split`,
+`/product-workflows:idea` and `/product-workflows:create-prd` create a folder; `product-workflows:epic-writer`, which creates an
 Epic's for `/product-workflows:epics` and runs no program, follows the words above. **It names a new
 folder and nothing else**: a folder already there keeps its name, whatever signs that holds, and is
 found by its key (§3), its slug never made again or compared.

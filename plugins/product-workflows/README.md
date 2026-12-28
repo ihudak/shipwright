@@ -1,6 +1,6 @@
 # product-workflows
 
-A role-based pipeline of 19 slash commands for the product-definition side of the workflow plugin family. Its spine runs idea refinement → Product Requirements Document (PRD) → architecture → Epic breakdown → specification, with an Opus-backed review gate behind every artifact from the PRD onward — `/idea` is gated by its own bounded grill instead; alongside it sits a six-command route from a customer's business requirements document (BRD) to a PRD — the BRD-to-PRD route — that grounds the document, settles it with the customer, and seeds the PRD, the Architecture Requirements/Decision Document (ARD) and the specification the ladder above hands off to — its grounding step, `/prd-ground`, also runs optionally on the idea route's own PRD, after `/create-prd`. The table below is the complete list. The shared foundation every command here draws on — the addressing grammar, the git and phase-handoff entry points, model routing, escalation and triage, and the emitters — ships in the companion `workflows-core` plugin; the engineering half of the pipeline this hands off to — `/design`, `/implement`, `/ready` — ships in the companion `dev-workflows` plugin.
+A role-based pipeline of 20 slash commands for the product-definition side of the workflow plugin family. Its spine runs idea refinement → Product Requirements Document (PRD) → architecture → Epic breakdown → specification, with an Opus-backed review gate behind every artifact from the PRD onward — `/idea` is gated by its own bounded grill instead; alongside it sits a six-command route from a customer's business requirements document (BRD) to a PRD — the BRD-to-PRD route — that grounds the document, settles it with the customer, and seeds the PRD, the Architecture Requirements/Decision Document (ARD) and the specification the ladder above hands off to — its grounding step, `/prd-ground`, also runs optionally on the idea route's own PRD, after `/create-prd`. The table below is the complete list. The shared foundation every command here draws on — the addressing grammar, the git and phase-handoff entry points, model routing, escalation and triage, and the emitters — ships in the companion `workflows-core` plugin; the engineering half of the pipeline this hands off to — `/design`, `/implement`, `/ready` — ships in the companion `dev-workflows` plugin.
 
 > Part of the `shipwright` marketplace — see [Getting started](docs/getting-started.md) for marketplace install + prerequisites.
 
@@ -11,6 +11,7 @@ Each command belongs to one of three roles: PM (product management), PA (product
 | Role | Commands | What it does |
 |------|----------|--------------|
 | PM | [`/idea`](docs/commands/idea.md), [`/create-prd`](docs/commands/create-prd.md), [`/update-prd`](docs/commands/update-prd.md) | Refine a raw idea, then author or refresh the Product Requirements Document. |
+| PM *(BRD route — several files)* | [`/brd-build`](docs/commands/brd-build.md) | Optional, before the route: put one BRD together from a customer's PDFs, Word files, spreadsheets and pictures, every requirement quoted with its file and place. |
 | PM *(BRD route — inventory)* | [`/brd-intake`](docs/commands/brd-intake.md), [`/brd-split`](docs/commands/brd-split.md) | Intake a customer BRD verbatim, extract its inventory, then split it: on the root from a mandatory instruction to carve slices, and again on each grounded slice to allocate it. |
 | PM *(grounding, either route — a PA or PE where the PM cannot clone the code)* | [`/prd-ground`](docs/commands/prd-ground.md) | Ground a slice's claims against code and design — mandatory on the BRD route, gating `/brd-split`; optional after `/create-prd` on the idea route. A root is never ground. |
 | PM *(BRD route — customer loop)* | [`/brd-interview`](docs/commands/brd-interview.md), [`/brd-package`](docs/commands/brd-package.md), [`/brd-reconcile`](docs/commands/brd-reconcile.md) | Decide the BRD's open questions, package what only the customer can settle, then reconcile the review that comes back and sweep what it overturned. |
@@ -22,7 +23,7 @@ Each command belongs to one of three roles: PM (product management), PA (product
 
 Where a designer has exported screens, `/workflows-core:frames`, which ships in `workflows-core`, makes them readable for `/prd-ground`: [Design screens](docs/brd-workflow.md#design-screens).
 
-Fifteen agents (see [Agents](docs/reference/agents.md)) carry the BRD grounding and reconciliation, PRD/ARD/spec/proposal review, ARD threat modelling, and Epic writing and review these commands share. Fourteen reference files (see [References](docs/reference/references.md)) define the BRD, code-defect-log, decision-register, coverage-ledger, customer-review, idea, ARD, specification and effort-proposal artifact formats, the rules of `/create-ard`'s threat model, the link walk `/brd-intake` and `/idea` share, and the two looks a run makes on other branches before it writes.
+Twenty agents (see [Agents](docs/reference/agents.md)) carry the BRD grounding and reconciliation, PRD/ARD/spec/proposal review, ARD threat modelling, and Epic writing and review these commands share. Fifteen reference files (see [References](docs/reference/references.md)) define the BRD, the BRD put together from several files, code-defect-log, decision-register, coverage-ledger, customer-review, idea, ARD, specification and effort-proposal artifact formats, the rules of `/create-ard`'s threat model, the link walk `/brd-intake` and `/idea` share, and the two looks a run makes on other branches before it writes.
 
 ## Documentation
 
@@ -30,7 +31,7 @@ Fifteen agents (see [Agents](docs/reference/agents.md)) carry the BRD grounding 
 |------|--------------|
 | [Documentation index](docs/README.md) | The full "I want to…" lookup table, plus the command, agent, and reference inventories. |
 | [Getting started](docs/getting-started.md) | Install, environment variables, where to run it, and your first `/idea` and BRD-route runs. |
-| [Workflow overview](docs/workflow.md) | The nineteen commands as one diagram. |
+| [Workflow overview](docs/workflow.md) | The 20 commands as one diagram. |
 | [Roles and phases](docs/roles-and-phases.md) | What PM, PA, and PE each own and hand off. |
 | [BRD workflow](docs/brd-workflow.md) | The six-command BRD-to-PRD route as its own diagram, with its parameter table. |
 | [Agents](docs/reference/agents.md) | The subagent inventory the commands dispatch internally. |

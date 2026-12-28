@@ -139,7 +139,7 @@ COST_LABELS = {
     "/design": ("planning", "dev"), "/implement": ("implementation", "dev"), "/fix": ("implementation", "dev"), "/ready": ("readiness", "dev"),
     "/document": ("documenting", "dev"), "/release-notes": None, "/idea": ("prd-creation", "pm"),
     "/create-prd": ("prd-creation", "pm"), "/update-prd": ("prd-update", "pm"), "/create-ard": ("architecture", "pa"),
-    "/frames": None, "/conformance": None, "/scan": None, "/brd-intake": ("brd-to-prd", "pm"),
+    "/frames": None, "/conformance": None, "/scan": None, "/brd-build": ("brd-to-prd", "pm"), "/brd-intake": ("brd-to-prd", "pm"),
     "/prd-ground": ("brd-to-prd", "pm"), "/brd-split": ("brd-to-prd", "pm"), "/brd-interview": ("brd-to-prd", "pm"),
     "/brd-package": ("brd-to-prd", "pm"), "/brd-reconcile": ("brd-to-prd", "pm"), "/prd-proposal": ("proposal", "pm"),
     "/brd-proposal": ("proposal", "pm"), "/prompt": None, "/feedback": None, "/prompt-brainstorm": None,

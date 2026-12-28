@@ -5,7 +5,7 @@ This page shows the whole plugin family on one diagram: every slash command of `
 **Where to start.** The nodes outlined in red and marked ▶ are the entry points:
 
 - **An idea of your own** — `/idea <PRD-KEY>`, then `/create-prd`.
-- **A customer's business requirements document** — `/brd-intake <BRD-KEY> @<brd-file>`, the start of the six-command BRD route.
+- **A customer's business requirements document** — `/brd-intake <BRD-KEY> @<brd-file>`, the start of the six-command BRD route. Where the customer sent several files, `/brd-build` makes that one document first.
 - **A documentation portal for a project that has none** — `/docs-init`, once per documentation repository; a documentation repository that already exists is profiled with `/docs-profile` instead.
 - **An architecture repository for a project that has none** — `/init-architecture`, optional, once per architecture repository.
 - **Anytime** — the commands in the Anytime lane start on their own and hand nothing to the pipeline, save [`/frames`](commands/frames.md). One of them, [`/workflows-core:after-merge`](commands/after-merge.md), has its own moment: right after you merge the pull requests any command here opened.
@@ -23,6 +23,7 @@ flowchart TD
     end
 
     subgraph BRDR["PM — BRD route (entry for a customer's requirements document)"]
+        brdbuild["/brd-build (optional: from several files)"]:::prod
         brdintake["▶ start — /brd-intake"]:::prod
         splitroot["/brd-split (root)"]:::prod
         splitslice["/brd-split (slice)"]:::prod
@@ -97,6 +98,7 @@ flowchart TD
         aftermerge["/workflows-core:after-merge"]:::core
     end
 
+    brdbuild -.->|"one checked BRD"| brdintake
     brdintake -->|"inventory + ledger"| splitroot
     splitroot -->|"a PRD- slice folder"| groundbrd
     splitroot -.->|"Ground now (operator-elected, after the split PR merges)"| groundbrd
