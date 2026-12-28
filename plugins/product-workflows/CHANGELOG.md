@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.135.1] — 2026-12-28
+
+**`/brd-build` no longer loses Chinese, Japanese or Korean text of a PDF without a word, and says the right thing in a container.** Nothing breaks beside an older plugin of the family. The scripts were run, no session was.
+
+### Fixed
+
+- **A PDF whose Chinese, Japanese or Korean font is not in the file was read without that text** on a computer that has `poppler-utils` but not `poppler-data`, and nothing said so. Such a file is now not read, and the run says how to get `poppler-data`. If you built a BRD from such a PDF with 3.135.0, install it and build again. Most systems install the two together.
+- **In a container where nobody can install anything, the stop over a missing `poppler-utils` says what to turn on instead**: `poppler-utils=ON` in the project's `sandbox.conf`. Until now it named a `sudo` command that cannot work there. The README says it too.
+
 ## [3.135.0] — 2026-12-28
 
 **A new command, `/brd-build`: one BRD out of the files a customer sent.** PDFs, Word files, spreadsheets, text and pictures, with your word on what each is for. Update `workflows-core` 1.199.0 and `product-workflows` 3.135.0 together, then restart Claude Code. For PDFs, install `poppler-utils`. The agents were tried on made-up files whose right BRD was written down first, and the command's calls were run in their order, stopped and resumed; no session was run.
