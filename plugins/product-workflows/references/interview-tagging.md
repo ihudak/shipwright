@@ -16,7 +16,7 @@ once in `workflows-core:grounding-format` §3 — cited here, not restated; requ
 test to a question already routed, and by `commands/brd-package.md`, which routes the `[C]` questions
 into the customer review prompt and reads §5's round vocabulary at its gate, and by
 `commands/brd-reconcile.md`, which writes §5's terminal disposition *answered by the customer* when
-an operator confirms a returned answer, or an answer the customer already gave in a contract document (`references/decision-register-format.md` §10), or where the question has stopped applying — a record it put again since withdrawn, or every requirement defect it carries withdrawn with its requirement while it asks about no other requirement and has no record of its own — no answer frozen against it and no `Re-puts:` line — or every requirement it asks about dropped by the customer — the only command that closes a held `[C]` while it is a `[C]`; the one other way a round holding a `[C]` closes is `commands/brd-interview.md` re-tagging that `[C]` `[V]` under §3, before any package has carried it, where a delivery-team answer shows it was the delivery team's to decide all along.
+an operator confirms a returned answer, or an answer the customer already gave in a contract document (`references/decision-register-format.md` §10), or where the question has stopped applying — a record it put again since withdrawn, or every requirement defect it carries withdrawn with its requirement while it asks about no other requirement and has no record of its own — no answer frozen against it and no `Re-puts:` line — or every requirement it asks about dropped by the customer — the only command that records an answer to a held `[C]` while it is a `[C]`; the other ways a round holding a `[C]` closes are `commands/brd-interview.md`'s, before any package has carried it: re-tagging that `[C]` `[V]` under §3, where a delivery-team answer shows it was the delivery team's to decide all along, merging it into another held question that asks the same, and dropping one no answer to which would change anything (`workflows-core:question-budget` §2, §5).
 `commands/create-prd.md` applies §2's test outside any round, to triage a gap its grill could not
 close by who could settle it, and `agents/customer-review-reader.md` cites §2 for why an escalated
 `[SR#n]` reaches the customer under its own id rather than as a `[C]`.
@@ -158,7 +158,14 @@ moving between `[V]` and `[C]` is a correction of a mis-tagging, and it is handl
 §2's test or by the split in §4. It carries the same obligation to record why the tag changed, and
 the same prohibition on the change being silent.
 
-**The one such correction an interview makes after tagging is a held `[C]` that a delivery-team
+**An interview makes two such corrections after tagging.** The first is the operator's: a `[V]` put to them
+that they hand to the customer (`commands/brd-interview.md`, *A question handed to the customer*), because
+it asks what the customer wants or meant. §2's test is theirs to apply there, since they know what was
+agreed; their reason is recorded, as `- **State:** re-tagged — [C], cause: <reason>`, and the question is held
+like any `[C]`. It is not made on a question that puts a decision of the team's again or answers the
+customer, nor on one this section's second correction made a `[V]` in an earlier run.
+
+**The second is a held `[C]` that a delivery-team
 answer, or a delivery-team decision already on file, shows was the delivery team's to decide all along** (`workflows-core:question-budget` §8):
 `commands/brd-interview.md` re-tags it `[V]`, its cause recorded on a line of its own,
 `- **Re-tagged:** [C] → [V] — <reason>`, which is no disposition — the question's state is the one
@@ -234,7 +241,8 @@ package, or until `commands/brd-reconcile.md`'s contract mode records an answer 
 requirement defect it carries withdrawn with its requirement while it asks about no other requirement and has no record of its own —
 no answer frozen against it and no `Re-puts:` line — or every requirement it asks about dropped by the customer, or nothing left to accept of the rejection or the deferral it asks about (`references/decision-register-format.md` §9) — or until, before any package has carried it, a
 delivery-team answer shows it was the delivery team's to decide all along and it is re-tagged `[V]`
-under §3, after which it closes as a `[V]`; and the customer's turnaround is not a reason to declare
+under §3, after which it closes as a `[V]`, or it is merged into another held question that asks the same, or
+dropped because no answer to it would change anything; and the customer's turnaround is not a reason to declare
 the round finished around them.
 
 **Resumability is a property of the record, not of the session.** Because a round is a set of

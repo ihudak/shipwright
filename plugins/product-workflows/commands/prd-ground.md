@@ -2770,7 +2770,8 @@ supersedes and whose re-derived successor, where it has one, takes this phase's 
 run (*A set this run re-ground supersedes its own prior findings* — a prior finding of a set this
 run's design pass reconciled, whether or not it returned a finding there, and a class-4 one only on
 the terms that rule gives), whose re-derived successor
-in that set, where that set has one on its claim, takes this phase's horizon directly, nor on an
+in that set, where that set has one on its claim, takes this phase's horizon directly, nor on one
+that rule retires because every picture it cites is gone, nor on an
 earlier baseline finding Phase 8 supersedes this run (*Supersede the earlier baselines*), whose
 replacement is the fresh baseline Phase 3 minted, which takes this phase's horizon directly — a copy
 appended here would stand beside that successor as a second live finding for one claim, and would
@@ -3740,7 +3741,18 @@ that any set's index names, there being at least one such path** — the placeme
 frame-set field and a design finding's `evidence` may cite code paths beside its frames — and one
 that placement does not settle belongs to none here. **Every set the placement reads is one *The
 frame sets on disk* (Phase 5) lists in the class**, as `/brd-interview`'s placement reads only such
-sets: a refused set's index is read by no step, so it places no finding. **Never re-mark a block already reading
+sets: a refused set's index is read by no step, so it places no finding.
+**A prior finding whose every picture is gone is retired as well**, class 4 included, since nobody can
+open what it rests on. That is so where no index names any path of its `evidence`, one of those paths
+carries a frame extension (`workflows-core:grounding-format` §6.2 step 1), and no folder of `design/`
+holds a file of any such path's name. The finding names a picture by its file name alone, so which set
+it stood in is not asked. **The rule runs only where this run can tell**: without `--no-design`, with
+`design/` not `status: unreadable`, and with every set of the census above recorded `ground`, or no set on
+disk at all, `design/` itself gone included, with no link in its place — a set
+skipped or refused, or one behind a link, may be the one that holds the picture. Mark it as above, its note
+`superseded: its pictures are in no frame set any more`, and name it in the Final report. No later run
+owes it a successor: `/product-workflows:brd-interview`'s placement settles none for it, so a decision
+resting on it is put again. **Never re-mark a block already reading
 `SUPERSEDED`**: its verdict is already retired, and a second write would record `SUPERSEDED` as its
 `prior_verdict`, which `workflows-core:grounding-format` §2 forbids. Without this rule a
 second `--no-code` run over a changed frame set appends a whole new finding set beside the stale one,
@@ -4463,7 +4475,7 @@ interchangeable evidence; the prerequisite-readiness block from Phase 4, verbati
 in the two-column form Phase 4 step 3 fixes (on `route: idea` this is always `prerequisites: none
 declared`, per step 2's refusal); every on-file finding Phase 6 superseded for a moved horizon,
 with its successor's id and both horizons — or, for a design finding no frame set places, with no
-successor and the horizon it would have written — and every `--no-code` horizon it did not move; every reworded claim (Phase 3), with each finding Phase 8
+successor and the horizon it would have written — and every `--no-code` horizon it did not move; every design finding Phase 8 retired because each picture it cites is gone, by its id and those pictures' names; every reworded claim (Phase 3), with each finding Phase 8
 superseded for it and the one that answers it now, or, where this run made none, the repository that
 owes one, that a decision resting on it waits, and the run that brings it, `/product-workflows:prd-ground
 <KEY> --repos <that repository>` — and, where any claim was reworded, each live `[DG#n]` on it that no rule of Phase 8 retired, as on a `--no-design` run, by its id and its frame set: it answers the old wording until `/product-workflows:prd-ground <KEY>`, without that flag, grounds the set again; and that `/product-workflows:brd-interview <KEY>`

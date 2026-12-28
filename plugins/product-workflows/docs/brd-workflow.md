@@ -251,7 +251,7 @@ under a single rule: every question is tagged `[G]` / `[V]` / `[C]` before it is
 decides who may answer it — a `[G]` from the grounding findings and never a human, a `[V]` from the
 delivery team with recorded argumentation, a `[C]` held for the customer. It asks at most a budget
 of questions a sitting, and where more are open than one sitting holds, it asks a few strategic
-questions first, each answer closing every question it covers, and asks what is left one by one;
+questions first, each answer closing the questions it settles, and asks what is left one by one;
 where more questions held for the customer than one sitting holds are not grouped yet, it writes
 strategic questions for them too, which the package puts to the customer first. `/brd-package` takes the
 register and the held `[C]` questions, attacks the package before the customer does, refuses to

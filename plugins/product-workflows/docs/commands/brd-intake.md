@@ -77,7 +77,7 @@ Five subagents are dispatched: `figure-reader` (Phase 2.5, frontmatter-pinned to
 transcribes every linked image the run takes, in parallel batches, without reading the document that
 links it), `brd-reader` (Phase 3, frontmatter-pinned to Opus except under `--enforce-model`/`WORKFLOWS_ENFORCE_MODEL` — its defect candidates are judgement
 over a long, contradictory document, and a conflict it never proposes reaches no one), `workflows-core:docs-grounder` (Phase 3.5, read-only grounding on the shipped product docs — default
-ON when `$DOCS_PATH` resolves, advisory, never a gate), `workflows-core:question-planner` (Phase 4, on Opus, passed by the run — it groups the defect candidates that share a cause into one question and ranks the rest, and asks nobody anything) and `workflows-core:impl-maintenance` (Phase 9, session lessons-learned — replaced by `defect-reporter` under `--skip-feedback`/`WORKFLOWS_SKIP_FEEDBACK`).
+ON when `$DOCS_PATH` resolves, advisory, never a gate), `workflows-core:question-planner` (Phase 4, on Opus, passed by the run — it drops the defect candidates whose answer would change nothing, groups those that share a cause into one question and ranks the rest, and asks nobody anything) and `workflows-core:impl-maintenance` (Phase 9, session lessons-learned — replaced by `defect-reporter` under `--skip-feedback`/`WORKFLOWS_SKIP_FEEDBACK`).
 
 ## What it needs
 
@@ -342,6 +342,13 @@ branch and names the next command.
     as a restatement and not logged, so the pair stays visible and no customer question follows.
     Both are shown once, as one list, with one question: all fine as listed, or name the ones to
     look at, which are then asked about singly.
+  - **What would change nothing is not asked.** `question-planner` drops a candidate where neither
+    answer would change what gets built or what the customer is asked: both readings come to the same
+    behaviour, another requirement answers it, or it says only that the product works differently
+    today, which is what the customer wants changed. It never drops two requirements that contradict
+    each other; a sentence of the document that only tells how things work today is none. Each drop is listed with its reason at the end of the first sitting, one the planner has a
+    doubt about first of all, and you can bring any of them back, to be asked on its own. A dropped
+    candidate is not logged, and goes to nobody.
   - **The rest is grouped and ranked.** `question-planner` puts candidates with a common cause —
     one term used in two senses across a dozen rows — as one question, and ranks the queue so the
     least certain, and those touching the most rows, come first. Where more remain than the budget
@@ -362,9 +369,11 @@ branch and names the next command.
     only where you chose against the recommendation without saying. On an `unsourced` candidate you
     named from the list, the first two options read *Log it — grounding settles it* and *Log it,
     about a narrower point*, since no customer question follows.
-  - **At the end of each sitting** — at the budget, or once nothing is left to ask — what it closed
-    without asking you singly is shown once for you to accept or reopen: each group with the
-    candidates it covers, each candidate folded into another, each restatement the list noted and each row of the table. The `unsourced`
+  - **At the end of each sitting** — at the budget, or once nothing is left to ask — a short list
+    shows what it closed without asking you singly, for you to accept or reopen: first what the
+    planner has a doubt about, with the doubt, at most 25 on a screen; then the candidates dropped,
+    with their reasons; then how many were put into a group or confirmed in a table. A file, whose path the
+    list gives, has each of them on a line of its own, and you can name any of them. The `unsourced`
     candidates the list logged are not shown again. **At the budget** you then choose to go on with
     the next sitting now (recommended), stop and continue later, or send the rest on as open
     defects, unreviewed — one for each candidate still open, a group counting each it covers — each

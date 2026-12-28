@@ -5,6 +5,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.134.0] — 2026-12-28
+
+**Fewer wrong closures in `/brd-interview`, a list you can check, and questions that find their way to the customer.** Update `workflows-core` 1.198.0 and `product-workflows` 3.134.0 together, then restart Claude Code. A `/brd-interview` or `/brd-intake` run that was stopped before the update makes its next agent call anew when you resume it, since the agents have changed. The script was run and the agents were tried on a made-up project; no session was run.
+
+### Added
+
+- **`/brd-interview`: *Ask the customer instead*** on each question put to your team. You say why the question is theirs, the run words it for them, and the next package asks them.
+- **`/brd-intake` leaves out a question whose answer would change nothing**: both readings come to the same behaviour, another requirement answers it, or it says only that the product works differently today. The list at the end of the first sitting shows each with its reason, and you can bring any of them back.
+
+### Changed
+
+- **A strategic answer closes only the questions it settles.** The others stay open and are asked one by one, so a sitting more can follow.
+- **The list at the end of a sitting shows the doubtful closures first**, each with the doubt, at most 25 on a screen, and then how many questions each decision closed. A file has every closure on a line of its own. Where a screen holds a doubt, no answer is recommended.
+
+### Fixed
+
+- **Two questions held for the customer that ask the same are merged also where an earlier run wrote both**, so that the customer is asked once. A question a package has already carried stays as it is.
+- **`/prd-ground` retires a design finding whose pictures were all removed**, where every frame set could be ground. Until now it stayed, and the interview went on reading it.
+
 ## [3.133.3] — 2026-12-28
 
 **The pages say what to do with a designer's exported screens.** Only pages changed, and nothing breaks beside an older plugin of the family.

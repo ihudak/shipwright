@@ -140,7 +140,9 @@ and there it is **optional and ungated**: nothing in [`/create-ard`](create-ard.
   `PRD_GROUND_NOTHING_TO_GROUND`), with `--rebaseline` (which rewrites code findings by id,
   `PRD_GROUND_NO_CODE_REBASELINE`), with an explicit `--derivation-matrix`
   (`PRD_GROUND_NO_CODE_MATRIX`), or against a folder with no verified code grounding to build on
-  (`PRD_GROUND_NO_CODE_UNGROUNDED`).
+  (`PRD_GROUND_NO_CODE_UNGROUNDED`). A frame set ground again retires the design findings it had, on
+  any run that grounds it; so does one that rests on pictures you have since removed, once no set on disk holds
+  them and every set could be ground.
 - **`--no-design`** (optional) — skip the `design-grounder` pass even when an exported frame set
   is present. Frame sets live in the resolved folder's reserved **design/** subdirectory, one
   subdirectory per set — images plus an index file naming what each frame depicts, which

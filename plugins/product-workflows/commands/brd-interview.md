@@ -869,11 +869,11 @@ a table. **Those nine are terminal**, and this command calls them **terminal dis
 | *answered from findings* | a verified finding settled a `[G]` |
 | *decided* | a `[V]` produced a `[VD#n]` with its argumentation |
 | *answered by the customer* | a `[C]`'s answer came back and an operator confirmed it (D14) — or an answer the customer already gave in a contract document, recorded by `/brd-reconcile --contract` on an operator's confirmation (`decision-register-format.md` §10) — or, written by `/brd-reconcile` with nothing frozen, the question stopped applying: the record it put again was withdrawn, or every requirement defect it carries was withdrawn with its requirement while it asked about no other requirement and had no record of its own — no answer frozen against it and no `Re-puts:` line — or the customer dropped every requirement it asks about |
-| *re-tagged* | a `[G]` grounding could not settle changed tag, naming its cause; the re-tagged question then carries its own disposition |
+| *re-tagged* | a `[G]` grounding could not settle changed tag, naming its cause, or a `[V]` was handed to the customer, naming why it is theirs; the re-tagged question then carries its own disposition |
 | *split* | the question became parts, named; the parts carry their own dispositions |
 | *applied* | a `[V]` an earlier answer or a decision on file determines was recorded as a `[VD#n]` taken `applied`, naming the decision it follows, without being asked (`workflows-core:question-budget` §8) |
 | *merged* | the question asks what another question asks, and takes that question's answer (`workflows-core:question-budget` §5); it names the question it was merged into |
-| *dropped* | the question fails the value test's first part — no answer to it would change what gets built, what the customer is asked or a recorded decision (`workflows-core:question-budget` §2) — or a question a package has carried asks it already (§5 there), or it is a strategic question the operator asked to split (§7 there); its reason is recorded |
+| *dropped* | the question fails the value test's first part — no answer to it would change what gets built, what the customer is asked or a recorded decision (`workflows-core:question-budget` §2) — or a question a package has carried asks it already (§5 there), or it is a strategic question the operator asked to split (§7 there) or handed to the customer (*Put each `[V]` to the operator*, *A question handed to the customer*); its reason is recorded |
 | *confirmed in a table* | a `[V]` was confirmed as a row of a table, its recommended answer recorded as a `[VD#n]` taken `table` (`workflows-core:question-budget` §9) |
 
 **Everything else this command records against a question is a holding state, never a disposition**,
@@ -915,7 +915,8 @@ question stops applying — the record it put again withdrawn, or every requirem
 withdrawn with its requirement while it asks about no other requirement and has no record of its own —
 no answer frozen against it and no `Re-puts:` line — or every requirement it asks about dropped by the customer, or nothing left to accept of the rejection or the deferral it asks about (`references/decision-register-format.md` §9) — or until, before any package has carried it, a
 delivery-team answer shows it was the delivery team's to decide all along and it is re-tagged `[V]`
-under §3, after which it closes as a `[V]`; and the customer's turnaround is not a reason to declare
+under §3, after which it closes as a `[V]`, or it is merged into another held question that asks the same, or
+dropped because no answer to it would change anything; and the customer's turnaround is not a reason to declare
 the round finished around them."*
 
 A round is **open** while any question in it lacks a **terminal** disposition, and **closed** once
@@ -1553,7 +1554,8 @@ below. The sources:
   entry whose `- **Requirement defect:**` line carries it, the line the *Hold every `[C]`* phase or
   *One question per row* gives it, and no other mention in the entry — save on a question about a
   rejection or a deferral that has ended (§9 there; its last state ends `is asked about no more`), which
-  asks none of its open defects any longer — **an entry, and a line,
+  asks none of its open defects any longer, and save on an entry whose last state is *merged into* another
+  question, or *dropped* as already asked by one, whose entry carries these lines in its place — **an entry, and a line,
   that is not a torn write** (`decision-register-format.md` §8): one no round record of its slice
   names was put to nobody, and counting it would leave the defect asked by no one. That is a
   structured fact read across the slices, never a search of round records for the id — the round
@@ -2103,7 +2105,7 @@ tag, and the disposition it arrived with stands.
 
 **The invariant this phase exists to establish**, and which every later phase depends on: when this
 phase ends, every question in the round carries exactly one tag, and the three sets — `[G]`, `[V]`,
-`[C]` — are fixed for this round, save the one correction below and the strategic questions *Plan
+`[C]` — are fixed for this round, save the two corrections below and the strategic questions *Plan
 the sittings* adds over them, each taking the tag of the questions it covers
 (`workflows-core:question-budget` §7). A question that could not be resolved into one of the three is
 left in the round in the *untagged* holding state, with what is wrong with it recorded, and the
@@ -2112,10 +2114,12 @@ round stays open. It is never asked in that state, of anybody.
 A question re-tagged later (the *Answer every `[G]` from the findings* phase) re-enters **here**, is
 re-tested against §2, and joins whichever set it now belongs to. It never enters an asking phase by
 any other route — a strategic question planned over the questions this phase tagged is no re-tag,
-and enters no set they are not in. **The one correction made after this phase ends moves a question this phase
-tagged, never one it did not**: a held `[C]` an answer shows was the delivery team's to decide all
-along is re-tagged `[V]` by §2's own test, its cause recorded (`interview-tagging.md` §3), and is
-then decided or applied as a `[V]` (*Hold every `[C]`*, *A held `[C]` an answer reaches*).
+and enters no set they are not in. **The two corrections made after this phase ends each move a question this phase
+tagged, never one it did not** (`interview-tagging.md` §3): a held `[C]` an answer shows was the delivery team's to decide all
+along is re-tagged `[V]` by §2's own test, its cause recorded, and is
+then decided or applied as a `[V]` (*Hold every `[C]`*, *A held `[C]` an answer reaches*); and a `[V]` the
+operator says is the customer's is re-tagged `[C]`, their reason recorded, and held (*Put each `[V]` to the
+operator*, *A question handed to the customer*).
 
 ### The question registry
 
@@ -2308,16 +2312,17 @@ defect of the run. A result read is recorded `done <folder> p4-planner`. Then re
 on a command line being the planner's own text, written between single quotes, each `'` in it written
 `'\''`, so the shell expands nothing in it:
 
-- **each merge** — `merge --into '<its into>' --from '<its from, comma-separated>' --reason '<its reason>' --sitting 1`;
-- **each drop** — `drop --qid '<its qid>' --reason '<its reason>' --sitting 1`;
+- **each merge** — `merge --into '<its into>' --from '<its from, comma-separated>' --reason '<its reason>' --sitting 1`,
+  with `--doubt '<its doubt>'` where its `doubt` holds words (§10);
+- **each drop** — `drop --qid '<its qid>' --reason '<its reason>' --sitting 1`, its doubt given the same way;
 - **each applied entry** — a `[V]` a decision on file determines (§2, §8): `record --sitting 1`,
-  its event `{"qid": …, "event": "applied", "decision": <the next [VD#n], Decision ids above>, "applied_from": <its applied_from>, "answer": <its answer>, "reason": <its reason>}`
-  — its `applied_from` the decision's id as `decisions` gives it: a bare id for this register's,
+  its event `{"qid": …, "event": "applied", "decision": <the next [VD#n], Decision ids above>, "applied_from": <its applied_from>, "answer": <its answer>, "reason": <its reason>, "doubt": <its doubt>}`,
+  `doubt` left out where the entry has none, as one an earlier release's planner wrote does — its `applied_from` the decision's id as `decisions` gives it: a bare id for this register's,
   the cross-BRD form for a sibling slice's or a `depends-on:` BRD's
   (`decision-register-format.md` §1), which the package's citation check reads as qualified
   (`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §6.2). One naming a decision the input
-  does not hold is not recorded, nor one naming a strategic question, whose own answer closes what
-  it covers (`workflows-core:question-budget` §8);
+  does not hold is not recorded, nor one naming a strategic question, for whose own answer the
+  questions it covers wait (`workflows-core:question-budget` §8);
 - **each proposal** — a held `[C]`, carried or not, for which a decision on file determines what
   the delivery team would propose (§8): recorded as *Hold every `[C]`* records one (*A held `[C]` an
   answer reaches*), with `--sitting 1`. One naming a decision the input does not hold is not
@@ -2332,10 +2337,18 @@ on a command line being the planner's own text, written between single quotes, e
 **No merge, drop or applied entry is recorded that names a question putting a record again**
 (above) — or a `[V]` whose `[V]`
 tag is on file with no `- **Re-puts:**` line, which *Put each `[V]` to the operator*'s tie picker
-may yet tie to one — **or a held `[C]` whose entry is already on file in
-`interview/customer-questions.md`**, on either side of a merge: that entry would still reach the
-customer in the next package, merged or dropped or not. **Nor is a drop recorded that names a `[C]`
-whose entry is to carry a `- **Requirement defect:**`, `- **Rejected row:**` or `- **Deferred row:**` line** (*Hold every
+may yet tie to one. **A held `[C]` whose entry is already on file in
+`interview/customer-questions.md`, and that no package has carried, is merged and dropped like any
+other**, on either side of a merge: *Write the register and the round record* writes its state beneath
+that entry too, and no package renders it then. **Save where it is the one merged away or dropped and
+something on file leans on its being held**: a deferral that is its question's last state on file, of any
+round, the one this run works among them, names it on its
+`- **Blocked-on:**` line, which `/product-workflows:brd-package`'s rounds gate would then refuse, or a
+strategic `[C]` covers it, whose `- **Covers:**` line names it as one its answer decides. Such a merge is
+made the other way round where nothing leans on the other question, and otherwise is not recorded. No merge
+is recorded between a strategic question and one it covers.
+**Nor is a drop recorded that names a `[C]`
+whose entry carries or is to carry a `- **Requirement defect:**`, `- **Rejected row:**` or `- **Deferred row:**` line** (*Hold every
 `[C]`*), since only the customer can say what they meant or whether they accept a rejection or a deferral — save
 one whose reason is `already asked as <qid> in a sent package`, `<qid>` a
 carried question of the registry that puts no record again. **Nor is that drop, or a merge, recorded between a question
@@ -2532,9 +2545,9 @@ made again. Otherwise, in order:
    left in the plan's order. Then set fact `p6-strategic-done-<n>` to `done`.
 
 **What a strategic question is in this run.** A strategic `[V]` is put to the operator in a
-strategic sitting (*Put each `[V]` to the operator*, *Strategic sittings*), and its answer closes
-each open question it covers before `answer-applier` reads the rest (*Then the answer is applied
-forward*, step 1). A strategic `[C]` is held for the customer like any held `[C]` — never answered,
+strategic sitting (*Put each `[V]` to the operator*, *Strategic sittings*), and `answer-applier` then
+reads each open question it covers against the answer, ahead of the rest (*Then the answer is applied
+forward*). A strategic `[C]` is held for the customer like any held `[C]` — never answered,
 re-tagged or narrowed by the delivery team — and carried to the customer by
 `/product-workflows:brd-package`, which puts it before every other question, with why it is asked,
 what it covers and its proposed answer (*Hold every `[C]`*). Both are questions of the round
@@ -2667,11 +2680,12 @@ in order:
   in place of `--sitting 1`, so that this sitting's end-of-sitting list shows it; none naming a
   question that puts a record again, or a `[V]` whose `[V]` tag is on file with no
   `- **Re-puts:**` line and no tie picker's answer, is recorded (*Then merge*), nor one naming a
-  strategic question, whose own answer closes what it covers (`workflows-core:question-budget` §8),
+  strategic question, for whose own answer the questions it covers wait (`workflows-core:question-budget` §8),
   nor one naming a question of the **put-singly set** (*The end-of-sitting list*, below), which the
   operator asked to answer; one naming a question the registry already records closed is skipped;
 - **each `proposals` and `retags` entry** — recorded as *Then merge* records one, with `--sitting <the
-  sitting>`, none on a question that puts a record again, and no re-tag of a question of the put-singly set;
+  sitting>`, none on a question that puts a record again or that the operator handed to the customer, and no
+  re-tag of a question of the put-singly set;
 - **the ranks** — `rank`, its stdin the result's `ranks` less every qid no longer open or now carried (*Tag every question*, *A resumed run's carried check*), numbered again so that a question that answers the customer on a finding stands before each that carries the finding or one that replaced it, so that
   `next` prints the questions left in the plan's order;
 - **the table's rows** — the result's `plan.table` rows that *The tail table*'s test (below)
@@ -2701,7 +2715,7 @@ no other way (*Tag every question*, *The question registry*) — nor for one of 
 (*The end-of-sitting list*, below), which the operator asked to answer on its own — nor for one *Resolve the round*
 found unblocked, which is put singly with the customer's answer as its recommendation (*A deferred
 `[V]` whose wait is over*) — nor for a strategic question, which is put singly with its own
-options, since its answer closes what it covers (*Strategic sittings*, below). **Nor is a row kept whose reason fails `decision-register-format.md`
+options, since the questions it covers wait for its answer (*Strategic sittings*, below). **Nor is a row kept whose reason fails `decision-register-format.md`
 §2's sufficiency test** (*Then take the argumentation*, below) — a restatement of its answer, "to
 be filled in later", a name — since accepting the row records that reason as the decision's
 argumentation; **nor one whose reason states a fact about a `[BR#n]`, a finding or the code that
@@ -2780,7 +2794,8 @@ phase carries more than one. The prompt carries, in this order:
    finding or the code is checked against its source before the question is written** (§4).
 3. **The options**, listed in prose above the array (below), each with what it does in one short
    line, which is also its description in the array: an option — "Recorded as a delivery-team
-   decision, a [VD#n], with its reason as the argumentation."; *Defer this question* — "Nothing is
+   decision, a [VD#n], with its reason as the argumentation."; *Ask the customer instead* — "Nothing is decided here: the question is held for the
+   customer with your reason, and the next package asks them."; *Defer this question* — "Nothing is
    decided: the question stays open in this round with your reason, and a later run puts it again.
    The package waits until it is answered, unless it waits only on questions held for the
    customer."
@@ -2806,10 +2821,10 @@ and the plain-text question for a code defect opens only on the code-defect ques
 call that carries two of them asks the second before the answer it turns on exists.
 
 The options presented are that question's own `options_considered`
-(`decision-register-format.md` §1), generated per question rather than drawn from a fixed list, save on a question that answers the customer, whose source gives its array, at most two of them as entries, and the defer entry:
+(`decision-register-format.md` §1), generated per question rather than drawn from a fixed list, save on a question that answers the customer, whose source gives its array, at most two of them as entries, the entry that hands the question over, left out where *A question handed to the customer* (below) says so, and the defer entry:
 
 ```
-choices: ["<the strongest option considered><its marker>", "<the next strongest, where a second was weighed><its marker>", "Defer this question (you'll be prompted for why it is not answerable yet)"]
+choices: ["<the strongest option considered><its marker>", "<the next strongest, where a second was weighed><its marker>", "Ask the customer instead (you'll be prompted for why it is theirs)", "Defer this question (you'll be prompted for why it is not answerable yet)"]
 ```
 
 **`<its marker>` is resolved per showing**, as `workflows-core:escalation-rules`' *The
@@ -2818,7 +2833,7 @@ strongest option where it is recommended, and ` (you'll be prompted for why)` on
 is not — chosen bare, such an option opens the "why" (*Then take the argumentation*), while the
 recommended one carries its reason.
 
-**The array is bounded at four and authors no escape of its own, like every other array in the plugin** (`workflows-core:escalation-rules` §0): `AskUserQuestion` renders `maxItems: 4`, so an uncapped `one entry per option considered` prompt cannot be presented at all once three options were weighed — and this phase is required to present its array verbatim. **The entries are two options at most, plus the defer entry: three, never four.** (A strategic `[V]`'s picker carries up to three of its plan's options beside the defer entry, never more than four entries in all: *Strategic sittings*, below.) The two option slots are **one entry each**, substituted from the options weighed — not two entries per option, which is the reading that would put a four-option question past the cap on its own — and where only one was weighed the second slot is dropped, leaving two entries. **List every option considered as prose above the prompt**, in the order they were weighed and with the argumentation each carries, and let the harness's own free-text option carry the rest — §0 forbids an array from authoring that escape, and an authored `Another option from the list above` both duplicated it and spent a slot. **Where more options were weighed than the array carries, the question's own text names each one it leaves out**, after `Not shown as an option:`, so they are named in the dialog whether or not the prose was printed — the line `workflows-core:next-phase-offer`'s *overflow rule* puts there. Where one option was weighed, its entry is the only one beside defer.
+**The array is bounded at four and authors no escape of its own, like every other array in the plugin** (`workflows-core:escalation-rules` §0): `AskUserQuestion` renders `maxItems: 4`, so an uncapped `one entry per option considered` prompt cannot be presented at all once three options were weighed — and this phase is required to present its array verbatim. **The entries are two options at most, the entry that hands the question over, and the defer entry: four, never five.** (A strategic `[V]`'s picker carries up to three of its plan's options beside the defer entry, never more than four entries in all: *Strategic sittings*, below.) The two option slots are **one entry each**, substituted from the options weighed — not two entries per option, which is the reading that would put a four-option question past the cap on its own — and where only one was weighed the second slot is dropped, leaving three entries. **List every option considered as prose above the prompt**, in the order they were weighed and with the argumentation each carries, and let the harness's own free-text option carry the rest — §0 forbids an array from authoring that escape, and an authored `Another option from the list above` both duplicated it and spent a slot. **Where more options were weighed than the array carries, the question's own text names each one it leaves out**, after `Not shown as an option:`, so they are named in the dialog whether or not the prose was printed — the line `workflows-core:next-phase-offer`'s *overflow rule* puts there. Where one option was weighed, its entry is the only one beside those two.
 
 **There is no listed `Cancel` and no listed free-text entry.** The harness always supplies a free-text option, so both an abort and an option the operator names themselves are reachable without spending a slot on either; say what an aborted round costs where the round is introduced, not in an option.
 
@@ -2833,7 +2848,7 @@ shows what was actually on the table.
 other words kept as the reason: words choosing an entry of the array, or an option the prose above
 lists, are that option; words naming an option nobody weighed are that option, which joins
 `options_considered` as above; words saying it cannot be answered yet are *Defer this question*,
-their reason the deferral's, so the deferral's plain-text question then asks only its held-`[C]`
+their reason the deferral's; words saying the customer has to answer it are *Ask the customer instead*, their reason that one's; and a deferral's plain-text question then asks only its held-`[C]`
 half (*Deferring is a recorded holding state*, below), and nothing where those words already name the held `[C]`s, or say it
 waits on none; words to stop are an abort (below). One clarifying question, in plain
 text, is asked only where the text can be read as none of these, and **the same dialog is never
@@ -3107,6 +3122,37 @@ this run opened, which no record yet holds, regenerates that round's questions a
 again where they are still there to ask. Say which when the abort is taken: the answers given are
 kept for a resume, or lost with the run.
 
+**A question handed to the customer** (`${CLAUDE_PLUGIN_ROOT}/references/interview-tagging.md` §3) — *Ask
+the customer instead*, chosen or typed. Ask in plain text, gate `p6-v-<round>-<position>.hand` (*Recorded
+questions*, below), where the words given do not say it, why the
+answer is theirs: what the question asks about what they want or meant, that the team cannot choose for
+them. A reason that says only that the team does not know, or that the code is silent, is asked about
+once more, saying so (§2 there); given again, it stands. Then, in this order:
+1. write the question for them — what they have to decide, in the words of their document, the options that
+   were weighed listed in it, naming nothing of the code but what it does today — and record it:
+   `record --sitting <the sitting>`, event `narrowed`, its `text` that;
+2. keep the reason, `put <folder> 'scratch/p6/handed/<round>-<position>.txt' --from -`, the address in lower
+   case, or held by the run where the run folder is unavailable;
+3. `record --sitting <the sitting>`, its stdin `{"qid": …, "event": "retagged", "tag": "C", "reason": <the reason>}`.
+
+It is then a held `[C]` of the round, no `[VD#n]` is taken, and nothing is applied from it; it counts as the
+question it was in what the sitting has spent. It is of the put-singly set (*The end-of-sitting list*,
+below), so nothing later in this run re-tags it, closes it or proposes for it. *Hold every `[C]`* builds its
+entry, and the round record shows the move (*Write the register and the round record*). A resumed run that finds the file and
+the registry still recording the question `[V]` makes step 3 again and asks nothing; one that finds no file
+takes the recorded answer and its reason, and goes through the steps from the first.
+
+**The entry is left out**, and the same words typed are answered by saying why, on a question that puts a
+record of the team's again, one that answers the customer, and one whose record on file carries a
+`- **Re-tagged:** [C] → [V]` line: the first two are the team's by what they are, and the entry of the third
+stands on file as one no package shows. **A strategic `[V]`**, wherever it is put, has no slot for it: its question's own text says
+`If the customer has to answer this, type that: the questions it covers are then held for them.` Typed, it
+hands over each question it covers that is open and not of the three kinds above, one after another by the
+steps above, each worded for them and with the one reason given. **Only then** is the strategic question
+dropped as a split drops one (*Strategic sittings*, below), its reason
+`handed to the customer at the operator's request`, then the words given: until that call it is open, so a
+resumed run finds its recorded answer and goes on with the questions not handed over yet.
+
 **Recorded questions, where the run folder is open**
 (`Skill(skill: "workflows-core:reference", args: "run-folder run-gate")`). The `[V]` picker is an
 interview in `run-gate`'s sense (*Interviews*): its options are weighed for each question as it is
@@ -3115,7 +3161,7 @@ put, so a resumed run never builds it again. Each is recorded under gate
 as put — the prose above it and the array — with `--keep-shown`; and each prompt that follows its
 answer under the same address with `--keep-shown` too, as the second question of a two-part answer
 (*An answer in two parts*): `.why`, the "why", where it is asked; `.cdf`, the code-defect question; `.cdf-entry`,
-the plain-text question its *Yes* opens; `.defer`, the reason a deferral asks for, with the held
+the plain-text question its *Yes* opens; `.hand`, why a question is the customer's; `.defer`, the reason a deferral asks for, with the held
 `[C]`s it names. Before it puts a
 question, the run reads `answers <folder> --match 'p6-v-<round>-<position>.'`: each prompt listed
 was answered by an earlier session of this run, so it is not put again, and its recorded answer is
@@ -3132,8 +3178,9 @@ singly**, which has no `.q`, is recorded the same way, under the same two gates 
 the same read before it is put finds its recorded answer, whatever its shown text, so a resumed
 run never asks it again. Each tie picker is recorded under gate
 `p6-tie-<round>-<position>`, each re-disposition put under gate `p6-cdf-<n>` (`<n>` the `[CDF#n]`'s
-number), the end-of-sitting list's question under gate `p6-end-<sitting>`, with the plain-text
-question its second option opens under `p6-end-<sitting>.which`, the question before it on what was held for the
+number), the end-of-sitting list's question under gate `p6-end-<sitting>`, a further screen's under
+`p6-end-<sitting>-<n>`, with the plain-text
+question its second option opens under the same gate and `.which`, the question before it on what was held for the
 customer under `p6-held-<sitting>` and `p6-held-<sitting>.which`, the tail table's question under
 gate `p6-table-<sitting>`, with the plain-text question its second option opens under
 `p6-table-<sitting>.which`, and the at-budget question under gate `p6-budget-<n>`, `<n>` the
@@ -3177,28 +3224,19 @@ decision whose position may yet be held**:
 one every finding of whose `evidence` carries `horizon: will-change`, which *The will-change rule*
 holds `open` or `conditional_on` its prerequisite unless re-based, and one written `conditional_on`
 a prerequisite's decision — **and save one that decides again a `[VD#n]` whose rejection waits for the
-customer's answer** (*Tag every question*, *Then merge*), which the next package puts back to them, **and save our `still not built`**, which it puts to them. Nothing is applied from any of the four, by its coverage or by the applier: an
+customer's answer** (*Tag every question*, *Then merge*), which the next package puts back to them, **and save our `still not built`**, which it puts to them. Nothing is applied from any of the four, to a question it covers or to any other: an
 answer applied from one of the first two would stand `decided` while its source waits on a prerequisite, and carry no
 `conditional_on` of its own for `/product-workflows:brd-reconcile`'s propagation sweep to find, and one applied from the third or the fourth would rest on a position the customer has not accepted. The
 questions it might have closed stay open, to be asked. Where such an answer is a re-decision, the
 proposals that followed the answer it replaces are withdrawn all the same, as step 2's *Where the
 answer is a re-decision* says, no result of this answer proposing again.
 
-1. **Coverage first** (§8 step 1). Where the answer chose one of the options its question was put
-   with, each question its `covers` names that the registry records open and not carried — of any
-   round (§8, *Reach*) — is recorded applied from it, save one the applier's input below leaves
-   out — in the skip set, putting a record again, a `[V]` a later tie picker may tie, or one of the
-   put-singly set (*The end-of-sitting list*, below) — each of which stays open, to be
-   asked: `record --sitting <the sitting>`, event `applied`, `decision` the next
-   `[VD#n]`, `applied_from` the answer's `[VD#n]`, `answer` the covered question's text as the
-   registry holds it, then ` — `, then the option chosen, so that the decision reads on its own,
-   without the strategic question it came from, and `reason` `covered by <round>/<position>`, the
-   answered question's address — so the end-of-sitting list shows them grouped under the answer's
-   decision (§10). A free-text answer that chose no option sends those questions to the applier
-   with the rest. A strategic `[V]` deferred closes nothing it covers, and one split
-   closes nothing either (*Strategic sittings*, below): what it covers stays open, to be asked in
-   detail.
-2. **The applier reads the rest**, where the registry holds an open `[V]`, or a held `[C]` of any
+1. **Coverage closes nothing by itself** (§8 step 1). Each question the answered one `covers` goes to
+   the applier with the others, whether the answer chose an option or was typed: the group was made
+   before there was an answer, and one the answer leaves open is asked in detail. A strategic `[V]`
+   deferred closes nothing it covers, and one split closes nothing either (*Strategic sittings*,
+   below).
+2. **The applier reads every open question**, where the registry holds an open `[V]`, or a held `[C]` of any
    round, carried or not — its `carried` field telling the applier the one rule a carried question
    takes (§8) — outside the skip set,
    other than a question putting a record again — its `- **Re-puts:**` line, or this run's tie
@@ -3207,7 +3245,7 @@ answer is a re-decision* says, no result of this answer proposing again.
    question registry*), and other than a question of the put-singly set (*The end-of-sitting list*,
    below), which the operator asked to answer and no later answer's application closes. Write its
    input as indented JSON,
-   `{"answer": {"qid": <the answered question's>, "decision": <its [VD#n]>, "statement": …, "chosen": …, "argumentation": …}, "candidates": [each such question, as the registry file holds it, in the file's order], "decisions": [...]}`,
+   `{"answer": {"qid": <the answered question's>, "decision": <its [VD#n]>, "statement": …, "chosen": …, "argumentation": …}, "covered": [the qid of each candidate the answered question's `covers` names], "candidates": [each such question, as the registry file holds it, the covered ones first, then the rest, each in the file's order], "decisions": [...]}`,
    `decisions` being the planner's (*Tag every question*, *Then merge*) followed by each `[VD#n]`
    this run has taken so far and not freed, as `{"id", "statement", "chosen", "argumentation"}` — an asked one
    from its file above, an applied one or one confirmed in a table from the registry, its `answer` standing as both `statement`
@@ -3228,14 +3266,15 @@ answer is a re-decision* says, no result of this answer proposing again.
    `--model` the `planning_model`; and `--attach scratch/p6/applier/<round>-<position>.json`. It
    replies `RESULT <result_path> determined=<n> …` and writes one JSON object there
    (`answer-applier`'s *Output*): read that file. A `REFUSED` reply, or a file missing or not that
-   object, is the dispatch failing: it is made once more, and where that fails too, the answer is
-   applied no further than its coverage — the questions it might have closed stay open, to be
+   object, is the dispatch failing: it is made once more, and where that fails too, nothing is applied
+   from the answer — the questions it might have closed, those it covers among them, stay open, to be
    asked — and the final report names the failure as a defect of the run. A result read is
    recorded `done <folder> p6-apply-<round>-<position>`. Then record its results, in order:
    - **`determined`** — `record --sitting <the sitting>`, event `applied`, `decision` the next
-     `[VD#n]`, `applied_from` the answer's `[VD#n]`, `answer` and `reason` the result's — save on a
-     strategic question, on which nothing is recorded, as on `untouched`: its own answer closes what
-     it covers (`workflows-core:question-budget` §8);
+     `[VD#n]`, `applied_from` the answer's `[VD#n]`, `answer`, `reason` and `doubt` the result's,
+     `doubt` left out where it holds no words — save on a
+     strategic question, on which nothing is recorded, as on `untouched`: what it covers waits for its
+     own answer (`workflows-core:question-budget` §8);
    - **`narrowed`** — `record --sitting <the sitting>`, event `narrowed`, `text` the result's: the
      question stays open and is put as that text — a held `[C]` only where this run builds its
      entry. It is not recorded on a carried question, nor on a strategic one of either tag, whose
@@ -3274,7 +3313,7 @@ answer is a re-decision* says, no result of this answer proposing again.
    the run folder is unavailable; *Write the register and the round record* writes its withdrawal
    line (*A held `[C]` an answer reaches*), and the final report names each.
 
-   Once every result is recorded, or once the answer is applied no further than its coverage, the
+   Once every result is recorded, or once nothing is applied from the answer, the
    dispatch having failed twice — and, either way, every withdrawal above recorded — set fact
    `p6-applied-<round>-<position>` to `done`. **A resumed run first finishes every answer an earlier
    session recorded and left unapplied**: before it puts a question, and once any interrupted reopen
@@ -3353,8 +3392,8 @@ call of its own, gate `p6-held-<sitting>`: only a person can say that a question
 customer's. It confirms a summary, so it is put whatever the operator said earlier in the run
 (`workflows-core:escalation-rules`, *When a choice list fires*): their words could not know which
 questions these are. The question's own text names each one — its address, its question, the answer, the
-decision it follows and why the question was the team's, its `retagged/` reason (*A held `[C]` an
-answer reaches*) — says that each was held for the customer and that the customer will not be asked,
+decision it follows, why the question was the team's, its `retagged/` reason (*A held `[C]` an
+answer reaches*), and the doubt, where the line holds one — says that each was held for the customer and that the customer will not be asked,
 and closes, word for word, on `Your answer is recorded as the team's decision.`, which leaves it to
 the person where answers are taken automatically. Neither option carries a mark:
 
@@ -3365,14 +3404,32 @@ choices: ["All of these are ours — the customer is not asked them", "Let me na
 The first changes nothing. The second asks in plain text which, gate `p6-held-<sitting>.which`; each is
 reopened with what the list's own question names, as *Let me name the ones to reopen* does.
 
-**Then show the rest** — each qid written as its address and the
-first line of its question's text — and ask once, gate `p6-end-<sitting>`, saying that every
-answer it lists was recorded without being asked singly, each applied one grouped under the
-decision it follows; where nothing else is listed, this question is left out:
+**First write the full list to a file**, `sitting-list --sitting <the sitting> --full`, each qid in it
+written as its address, with `put <folder> 'scratch/p6/closed-<sitting>.md' --from -`, or into a file
+`command mktemp -t brd-interview-closed-XXXXXX` creates where the run folder is unavailable.
+
+**Then show the rest of the list, a screen at a time** — each qid written as its address — and ask,
+gate `p6-end-<sitting>`, saying that every answer it speaks of was recorded without being asked
+singly, and closing on `Every one of them, on a line of its own: <the file's absolute path>`. Where
+nothing is listed but what was asked about above, this question is left out. A line under `### The rest` that
+names a decision and not what it decided — one taken in an earlier round, or another BRD's — takes that
+decision's `statement` behind its id, from the register it stands in. **Where the screen holds
+a `### To check`**, the text says that the agent has a doubt on each of those, and no option is
+marked, since somebody has to read them:
+
+```
+choices: ["All correct", "Let me name the ones to reopen (you'll be prompted)"]
+```
+
+so a person answers it also where recommended answers are taken automatically. Where it holds none:
 
 ```
 choices: ["All correct (Recommended)", "Let me name the ones to reopen (you'll be prompted)"]
 ```
+
+**Where its heading reads `(1 of <pages>)`**, each further screen, `--page <n>`, is shown and asked
+about the same way, gate `p6-end-<sitting>-<n>`, before anything is reopened: what is named on any of
+them is one list. A name can be any address of the full list, or a decision, for its whole group.
 
 - ***All correct*** — nothing changes, and the run goes on: to the code-defect questions of what
   the sitting closed without putting it singly (*The code-defect question*, above), then to the
@@ -3396,7 +3453,8 @@ choices: ["All correct (Recommended)", "Let me name the ones to reopen (you'll b
   what each answer undone wrote on other questions**, read from the input and the result of the
   `p6-apply-` dispatch that applied it, under the name it had then: each question the result narrowed
   takes again the text the input holds — the input of the lowest `[VD#n]` undone, where two of them
-  narrowed it — by `record`, event `narrowed`; and each it re-tagged that is not of the put-singly set
+  narrowed it — by `record`, event `narrowed`, save one handed to the customer since (*A question handed to the
+  customer*, above), which keeps the words written for them and is named to the operator; and each it re-tagged that is not of the put-singly set
   (below) is a held `[C]` again — reopened first, as an entry of the list is, where it was applied from
   another answer or deferred since — by `record`, event `retagged`, its `tag` `C` and its `reason`
   `the answer that re-tagged it was undone`; both only on a question the registry then records open and not
@@ -3425,14 +3483,15 @@ choices: ["All correct (Recommended)", "Let me name the ones to reopen (you'll b
   `scratch/p6/reopen-<sitting>.json` of this run names — each question named here, every one of a
   named group, the question of each named merge or drop, and each reopened with them for its
   narrowing — and every qid a
-  `scratch/p6/exceptions-<sitting>.json` names (*The tail table*, above), read from those files, or
+  `scratch/p6/exceptions-<sitting>.json` names (*The tail table*, above), and every question a
+  `scratch/p6/handed/` file is named for (*A question handed to the customer*, above), read from those files, or
   held by the run where the run folder is unavailable. A question reopened only because its basis
   was, by `reopen --follows`, is not in it. A question of the set is put singly in its turn — one
   of another round by a run that works that round — and for the rest of this run no sitting's plan
   records it applied (*Each sitting opens with its plan*), no table keeps it as a row (*The tail
-  table*), no strategic answer closes it through its coverage (*Then the answer is applied
-  forward*, step 1), and `answer-applier` is never given it after a later answer (*Then the answer
-  is applied forward*, step 2), so no application of that answer closes it. Otherwise the next plan, re-deriving it
+  table*), and `answer-applier` is never given it after a later answer, one of a strategic question
+  that covers it among them (*Then the answer is applied forward*, step 2), so no application of that
+  answer closes it. Otherwise the next plan, re-deriving it
   from the decision it was applied from, would close it again, or a later answer's applier would,
   and the operator's reopen would never reach a question.
 - **A typed answer is read as the option it expresses** (`workflows-core:question-budget` §4); one
@@ -3466,13 +3525,13 @@ list — and differs only where the paragraphs below say:
 - **Each is put on its own**, in `workflows-core:question-budget` §4's shape, its shown text built
   from its entry, the registry and the files alone: what is being decided, the entry's `text`,
   which no answer narrows (*Then the answer is applied forward*); what I saw, the entry's `why`,
-  then its coverage in plain words and as a count — `Its answer decides <m> questions:`, `<m>` the
+  then its coverage in plain words and as a count — `Its answer may settle up to <m> questions; each it leaves open is asked one by one:`, `<m>` the
   covered questions still open, and each of them by its address and the first line of its text;
   and the options, the
   entry's `options`, which are its `options_considered` (`decision-register-format.md` §1), listed in
   prose above the array, each with what it does — an option: "Recorded as a delivery-team
-  decision, a [VD#n], with its reason as the argumentation; each question it covers is recorded as
-  decided by it."; *Defer this question*: as on the detailed picker above. The array:
+  decision, a [VD#n], with its reason as the argumentation; each question below that it settles is
+  recorded as decided by it, and the rest stay open."; *Defer this question*: as on the detailed picker above. The array:
 
   ```
   choices: ["<the recommended option><its marker>", "<the next option><its marker>", "<the option after it, where the entry has a third><its marker>", "Defer this question (you'll be prompted for why it is not answerable yet)"]
@@ -3481,7 +3540,7 @@ list — and differs only where the paragraphs below say:
   The recommended option comes first and the rest follow in the entry's order, the third slot
   dropped where the entry holds two options; where `recommended`
   is `""`, the entry's order alone, no option carries the marker, and the question's own text says
-  no option is safe to recommend. The question's own text closes on the detailed picker's sentence, `Your answer is recorded as the team's decision.` `<its marker>` resolves per showing as the detailed picker's
+  no option is safe to recommend. The question's own text says how to hand it to the customer (*A question handed to the customer*, above), and closes on the detailed picker's sentence, `Your answer is recorded as the team's decision.` `<its marker>` resolves per showing as the detailed picker's
   does, `<why>` being the entry's `reason`. **Where the entry holds four options**, the overflow
   rule applies (`Skill(skill: "workflows-core:reference", args: "next-phase-offer overflow")`, the
   *overflow rule*): the array carries the first three, so the defer entry keeps its slot and the
@@ -3501,7 +3560,7 @@ list — and differs only where the paragraphs below say:
   and never as a table row: one a plan of this run made, with its entry's options as above; any
   other with its options weighed as any `[V]`'s are, its `- **Why we ask:**` and `- **Covers:**`
   lines shown from its round record. Words asking to split it are the split, as above, and
-  coverage first applies to its answer either way (*Then the answer is applied forward*).
+  its answer is applied forward as any other (*Then the answer is applied forward*).
 - **A question a strategic answer closed and an end-of-sitting list reopens** is asked in detail in
   its turn, never grouped again: the strategic question's `covers` keeps naming it whatever that
   question's state, and no later plan covers a question one names (*Plan the sittings*, the keep
@@ -3536,7 +3595,7 @@ plan as it opens, the detailed walk's first sitting its plan, which ranks what i
    ```
 
    **Each option carries this description**, `<budget>` the budget in force:
-   - *Another strategic sitting* — "Plans strategic questions over what is still open and asks up to <budget> of them, each answer closing the questions it covers; then this choice again. Where nothing more groups, the detailed questions follow."
+   - *Another strategic sitting* — "Plans strategic questions over what is still open and asks up to <budget> of them, each answer closing the questions it settles; then this choice again. Where nothing more groups, the detailed questions follow."
    - *Go to the detailed questions* — "Asks the questions still open one at a time, up to <budget> a sitting, in the order they are ranked; no further strategic question is asked."
 
    - ***Another strategic sitting*** — set `p6-sitting` to `<n>` + 1 where it reads less, then
@@ -3579,7 +3638,8 @@ section gives, and the lines it writes are held for that same phase.
 For each `[C]` in the round **that carries no entry yet** — every `[C]` of a round this run opened,
 and in a round it resumes or re-opens, each question that became a `[C]` in this run, by a re-tag, a
 split or the round-1 test; every strategic `[C]` a strategic plan of this run added (*Plan the
-sittings*); a `[C]` an earlier run held keeps the entry it has — **and that the
+sittings*); and each question of another round this run handed to the customer (*Put each `[V]` to the
+operator*), its heading that round's; a `[C]` an earlier run held keeps the entry it has — **and that the
 question registry does not record merged or dropped, or tagged `[V]` by a re-tag and no longer
 open** (*Tag every question*, *The question registry*; *A held `[C]` an answer reaches*), build an
 entry carrying, of each `[C]` merged into it, the rows and findings as its own
@@ -3652,12 +3712,12 @@ beside the round record that names it.
 
 **A `[C]` dropped as `already asked as <qid> in a sent package` leaves what it asked about on
 `<qid>`'s entry**: hold each `- **Requirement defect:**` line, with its `- **Defect image:**` line,
-and each `- **Rejected row:**` and `- **Deferred row:**` line the dropped question's entry was to carry, to append beneath that
+and each `- **Rejected row:**` and `- **Deferred row:**` line the dropped question's entry carries or was to carry, to append beneath that
 entry's last line, as *One question per row* appends one (*Resolve the round*) — the customer's answer
 to `<qid>` then settles the defects, and no later round asks them again. **Where `<qid>`'s last state
 on file is no longer *held for the customer*** — answered between two sessions of this run — that
-answer settles none of them: `reopen --qid` the dropped question, where it was to carry such a line,
-instead, and build its entry.
+answer settles none of them: `reopen --qid` the dropped question, where it carries or was to carry such a line,
+instead, and build its entry where it has none.
 
 Each `[C]` is recorded in the round with the **holding state** *held for the customer* — save one
 the registry records merged or dropped, which carries that terminal disposition instead (*Write the
@@ -3684,9 +3744,10 @@ throughout (`interview-tagging.md` §5), until a package goes out, an answer com
 question has stopped applying — or until, where a contract document the customer issued or signed already answers it,
 `/brd-reconcile --contract` records that answer with no package (`decision-register-format.md`
 §10) — that command writes the terminal disposition *answered by the customer*, and it is the
-only command that closes a held `[C]` while it is a `[C]`, save that this one ends a question about a
-rejection or a deferral once nothing is left to accept (*Resolve the round*). The one other way out is this command's
-re-tag, and only before any package has carried the question: where an answer, or a decision on file, shows it was the
+only command that records an answer to a held `[C]` while it is a `[C]`. This one ends a question about a
+rejection or a deferral once nothing is left to accept (*Resolve the round*), and, only before any package has
+carried the question, merges it into another held one that asks the same, drops it where no answer would
+change anything (*Tag every question*, *Then merge*), or re-tags it: where an answer, or a decision on file, shows it was the
 delivery team's to decide all along, it becomes a `[V]` and closes as one (*A held `[C]` an answer
 reaches*, below), which corrects a mis-tag and never closes a genuine customer question. Report
 how a held `[C]` reaches its answer as the plain sequence it is: this run holds, `/brd-package`
@@ -3736,7 +3797,8 @@ forward*). None reaches a question that puts a record again, whose tag never mov
   `record --sitting <the sitting>`, its stdin `{"qid": …, "event": "retagged", "tag": "V", "reason": <the verdict's reason>}`;
   then, where the verdict carries `answer`, at once `record --sitting <the sitting>`, event
   `applied`, `decision` the next `[VD#n]` (*Tag every question*, *Decision ids*), `applied_from`
-  the answer's `[VD#n]` — for the planner, the entry's `applied_from` — `answer` and `reason` the verdict's. Without `answer` the question is an
+  the answer's `[VD#n]` — for the planner, the entry's `applied_from` — `answer`, `reason` and `doubt` the
+  verdict's, `doubt` left out where it holds no words. Without `answer` the question is an
   open `[V]` of the round this run works, and the queue puts it in its turn (*Put each `[V]` to the
   operator*). A `retag` on any other `[C]` is not recorded as a re-tag: where it carries `answer`,
   that answer is recorded as a proposal following that same decision, as a proposal is (above),
@@ -3887,7 +3949,7 @@ horizons of findings in an `evidence` list and an assumption's list holds none.
 **This phase is the one writer of a round's deliverables in this command, and it writes them in one
 order**: `code-defect-log.md` where this round raises an entry, then `decisions.md`, then
 `interview/customer-questions.md` where this round holds a `[C]` or adds a defect, proposal or
-re-tag line, then
+re-tag line or the state of a merged or dropped entry, then
 `interview/round-<N>.md` — and, after it, the record of each other round this write adds a line to
 (*Every question the registry closed*, *Every held `[C]` an answer reached*, below) — **last** — the log before the
 register, so a decision this round writes never cites a `[CDF#n]` on no file
@@ -4110,7 +4172,13 @@ record, whichever round that is:
 - applied — `- **State:** applied — [VD#n], from <decision-id>`, the `[VD#n]` it became and the
   decision it follows;
 - merged — `- **State:** merged into <round>/<position>`, the question it was merged into;
-- dropped — `- **State:** dropped — <reason>`, the reason recorded with it;
+- dropped — `- **State:** dropped — <reason>`, the reason recorded with it — either one beneath the last line
+  of its entry in `interview/customer-questions.md` too, where that entry is on file, so that no reader of
+  the question set takes it for a held one; and each `- **Requirement defect:**` line, with its
+  `- **Defect image:**` line, and each `- **Rejected row:**` and `- **Deferred row:**` line that a merged
+  question's entry carries, or was to carry where it has none yet, and that the entry it was merged into
+  lacks goes beneath that one's last line, where it is on file, as
+  *One question per row* appends one (*Resolve the round*);
 - confirmed in a table — `- **State:** confirmed in a table — [VD#n]`;
 - answered — `- **State:** decided — [VD#n]`, and deferred — `- **State:** deferred — <reason>`, as
   ever; and under a deferral that named the held `[C]`s it waits on, or carried an earlier line
@@ -4145,6 +4213,12 @@ says; the `- **Re-puts:**` and state lines are the record's alone.
 beneath its entry's last line in `interview/customer-questions.md`, a carried entry's too; and a round
 it leaves with no open question takes the `Status: closed` line held for it.
 
+**A question handed to the customer** (*Put each `[V]` to the operator*) gets
+`- **State:** re-tagged — [C], cause: <the reason kept for it>`, then *held for the customer* as any `[C]`
+gets it, both in one write, at its own address. Its heading keeps the tag the question was written with
+(`decision-register-format.md` §9), `[V]`, or `[G]` for one re-tagged from the findings, and never reads
+`[C]`; its `- **Re-puts:** none` line stands as on any `[V]`.
+
 **Every strategic question a strategic plan of this run added** (*Plan the sittings*) is a question
 of the worked round, written after its other questions, in position order — appended to a record on
 file as the round-1 test's questions are: under its `### <position>. [<tag>] — <rows>` heading, `<rows>`
@@ -4155,7 +4229,7 @@ a `[C]`, `- **Proposed answer:** <its recommended> — <its reason>`, as its ent
 none`; then its state, where it reached one — as *Every question the registry closed* gives it on a
 `[V]`, and *held for the customer* on a `[C]`, beneath which any proposal recorded on it goes, as
 *Every held `[C]` an answer reached* gives it. Each question a
-strategic `[V]`'s answer closed through its coverage takes its applied state at its own address, in
+strategic `[V]`'s answer closed takes its applied state at its own address, in
 its own round's record, like any applied answer.
 
 **A question of another round** — one this run applied, re-tagged, recorded a proposal on or
@@ -4165,7 +4239,7 @@ record is written — after any baseline line that record lacks (above): its lin
 then that record's
 `code defects: none` line and a `Status:` line, each as below, and no account line or
 `requirement defects:` line, which are the worked round's — save that a round whose entry takes a
-dropped question's defects (*Hold every `[C]`*) has its record written so too, with a line
+dropped or a merged question's defects (*Hold every `[C]`*; *Every question the registry closed*, above) has its record written so too, with a line
 `requirement defects: [DEF#n], … asked`, since that record alone names what its entries carry
 (`decision-register-format.md` §8). Written after this round's record, a
 stop between the two leaves an applied `[VD#n]` of that round a torn write
@@ -4320,7 +4394,9 @@ appended after the entries on file, every defect or rejected-row line *One quest
 appended to the held entry it joins, and every `- **Proposed answer:**`,
 `- **Proposal withdrawn:**` and `- **Re-tagged:**` line *Hold every `[C]`* and *Then the answer is
 applied forward* hold for an entry already on file, appended beneath that entry's last line —
-never to a carried entry (*A held `[C]` an answer reaches*); and the state line of each question
+never to a carried entry (*A held `[C]` an answer reaches*); the *merged* or *dropped* state of each entry on
+file this run merged or dropped, with the lines the entry it was merged into takes over (*Every question the
+registry closed*); and the state line of each question
 *Resolve the round* ended. Written third, after the register and the log and before the
 round record, so a question reaches the file only in the write that precedes the record naming it.
 Where no `[C]` was held and no line added, the file is not written, save to remove a torn write.
@@ -4518,7 +4594,7 @@ grounded BRD* phase, `branch_fact: p10-handoff-branch` where the run folder is o
 anything is pushed), `deliverable_paths` = every file this run wrote or updated under `<BRD-dir>`
 (`decisions.md`, `interview/round-<N>.md` and each other round's record this run added a line to,
 `interview/customer-questions.md` when this round held a
-`[C]`, appended a defect, proposal, withdrawal or re-tag line to a held entry already on file or removed a torn write from it, and
+`[C]`, appended a defect, proposal, withdrawal, re-tag or state line to an entry already on file or removed a torn write from it, and
 `code-defect-log.md` when this round raised a `[CDF#n]`, **re-dispositioned one already on file**,
 removed a torn write from it or completed an earlier run's re-disposition in it — a run that only
 re-dispositioned still wrote the file, and leaving it out of the set would hand off a round record
@@ -5033,9 +5109,9 @@ the `[CD#n]`s that unblocked it; **the question registry** (*Tag every question*
 what it spent and how it ended — its queue empty, or at its budget with the operator going on or
 deferring the rest, those deferred together named with their one reason; where *Plan the sittings*
 planned any, the triggers that fired, each strategic sitting with its strategic questions — each
-answered, deferred or split — the questions each answer closed through its coverage and the
+answered, deferred, split or handed to the customer — of the questions it covers, how many its answer closed and which it left open, and the
 stop-rule choice after it, each strategic `[C]` written for the customer with what it covers, and
-each strategic entry left out with the test it failed; each table, with each
+each strategic entry left out with the test it failed; each question handed to the customer, with the reason and the words it now has; each table, with each
 row confirmed and its `[VD#n]`, and each named as an exception; each question
 merged, with what it was merged into and why; each dropped, with its reason; each applied, with its
 `[VD#n]` and the decision it follows, grouped as its end-of-sitting list grouped it; each reopened at

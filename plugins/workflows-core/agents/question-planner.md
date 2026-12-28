@@ -1,6 +1,6 @@
 ---
 name: question-planner
-description: "Plans one sitting of BRD-route questions from a JSON file its caller writes. By mode it proposes merges and drops (merge), groups intake's defect candidates (intake), plans strategic questions with their coverage (strategic), or ranks the queue into what to ask, table or hold back, with any code-defect question an intent basis on file supports (plan); in merge and plan it also finds what a decision on file already settles. Writes its whole result to one file, replying with its path and counts; closes and asks nothing. Model tier assigned by the caller (dispatch-pinned to the §2 Opus chain)."
+description: "Plans one sitting of BRD-route questions from a JSON file its caller writes. By mode it proposes merges and drops (merge), drops and groups intake's candidates (intake), plans strategic questions with their coverage (strategic), or ranks the queue into what to ask, table or hold back, with any code-defect question an intent basis on file supports (plan); in merge and plan it also finds what a decision on file already settles. Writes its whole result to one file, replying with its path and counts; closes and asks nothing. Model tier assigned by the caller (dispatch-pinned to the §2 Opus chain)."
 tools: ["Read", "Glob", "Grep", "Write"]
 ---
 
@@ -75,10 +75,11 @@ word.
    against `decisions`:
    - **`applied`** — an open `[V]`, not carried and not strategic, that one decision of `decisions`
      determines, its answer derived from that decision alone, in one line. A strategic question is
-     never applied: its answer closes what it covers (rulebook §8 step 1), so it stays open, to be
+     never applied: what it covers waits for its own answer (rulebook §8), so it stays open, to be
      put. The entry: `qid`; `applied_from`, that
      decision's id as `decisions` gives it; `answer`, the derived answer, one sentence, as the
-     decision it becomes would state it; `reason`, the one-line derivation. The caller records it as
+     decision it becomes would state it; `reason`, the one-line derivation; `doubt`, one line saying
+     what a fair reader could object to it, or `""` where there is nothing (rulebook §1). The caller records it as
      an applied answer, so a reopening of that decision reopens it (§8). Where the derivation needs a
      second decision, or more than one line, the question is not determined: it stays open, and is
      planned. A question in `applied` appears nowhere else in the result but `code_defects`, since
@@ -105,7 +106,8 @@ word.
    - Where two or more open questions ask the same substance — the same thing to decide, whatever
      their wording — propose one merge: `into` the question whose text states that substance most
      fully (the first in input order between equals), `from` the rest, `reason` one plain line naming
-     what they share. A question takes part in at most one merge.
+     what they share, `doubt` as an `applied` entry has it — where two of them could be meant
+     differently, say. A question takes part in at most one merge.
    - Never across tags: a `[V]` and a `[C]` asking the same thing are a mis-tag, which this agent
      leaves to the caller (§5). Never a carried question, on either side. Never into a question that
      is not open.
@@ -114,7 +116,7 @@ word.
      question's, its round and position (§5).
    - Where an open question fails the value test's first part (§2) — whichever way it was answered,
      neither what gets built, nor what the customer is asked, nor a recorded decision would change —
-     propose a drop, the reason saying concretely why. A question that might matter is kept, and so is
+     propose a drop, the reason saying concretely why, and `doubt` as an `applied` entry has it. A question that might matter is kept, and so is
      a `[C]` asking what the customer's own document means or whether they accept that a requirement
      is not built: only the customer can answer it, and the caller records no such drop.
    - A question in `applied` or `retags` takes part in no merge and no drop, and a question a merge takes `from`
@@ -163,9 +165,10 @@ word.
      reader's terms; `why`, *Why we ask* — what the covered questions share and what their answers
      turn on, concretely; `options`, two to four distinct answers to `text`, labels only, none an
      "Other" and none a split, which is the person's to ask for (§7) — **each option, chosen,
-     decides every question in `covers` in one line**, as `answer-applier`'s `determined` would,
-     since choosing it closes every one of them with that option as its answer (rulebook §8 step
-     1): an option that leaves any covered question open — *Partly*, *It depends* — is no option,
+     decides every question in `covers` in one line**, as `answer-applier`'s `determined` would:
+     that agent reads each of them against the option once it is chosen (rulebook §8), and one the
+     option leaves open is asked in detail after all, so a group that does not hold saves the person
+     nothing. An option that leaves any covered question open — *Partly*, *It depends* — is no option,
      and where no set of options decides them all, the group is not one strategic question;
      `recommended`, one of
      `options` verbatim, or `""` where none is safe to recommend, `text` then saying so; `reason`,
@@ -183,11 +186,23 @@ word.
    - An empty `strategic` is an answer: nothing in the queue groups.
 
    **`intake`** — `/brd-intake`'s defect walk; the questions are its defect candidates, tag `DEF`.
+   - First, propose a drop for each candidate that fails the value test (§2, *At intake a candidate
+     fails it*): take what the reader saw, build each reading in your mind, and drop it only where
+     what is built, and what the customer would be asked, is the same whichever is meant. `reason`
+     says concretely why — the one behaviour the readings come to, the requirement of the input that
+     answers it, by its row, or that the product merely works differently today — and `doubt` is as
+     an `applied` entry has it. The reader's `confidence` and `recommendation` are its own guess and
+     decide nothing here: a candidate recommended to be left alone can matter, and one recommended to
+     be asked can change nothing. A `conflict` only where one of its rows, by its own words, tells how
+     something works today and asks for nothing — `reason` then quotes those words — and never one
+     between two rows that each ask for something. And never one whose answer you had to supply
+     yourself: an answer the document does not give is the customer's. A dropped candidate is in no
+     group, no plan and no rank.
    - Group candidates with a common cause into one question — one term used in two senses across a
      dozen rows is one question, not twelve: `text`, that question's plain line; `covers`, the
      candidates it groups, two or more; `reason`, the common cause. A candidate is in at most one
      group.
-   - Then plan as `plan` mode does, a `DEF` in place of a `[V]` and with no code-defect question, a
+   - Then plan the rest as `plan` mode does, a `DEF` in place of a `[V]` and with no code-defect question, a
      group standing in for the candidates it covers: `plan` and `ranks` name a group by the first
      qid of its `covers` and name none of its other candidates, and the group counts one question
      against the budget.
@@ -196,14 +211,16 @@ word.
    write a result that fails a check:
    - every qid in it is one of `questions`, and no closed question appears anywhere in it;
    - each merge names two or more open, uncarried questions of one tag, and no question is in two;
-   - each drop names an open, uncarried question, with a reason;
+   - each drop names an open, uncarried question, with a reason; at intake
+     its reason names what both answers come to, the row that answers it, or today's product, and on a
+     `conflict` it quotes the words by which a row only tells how things work today;
    - each `applied` entry names an open, uncarried `[V]` that is not strategic and one decision of
      `decisions`, and its qid appears nowhere else in the result but `code_defects`;
    - each `proposals` entry names an open `[C]` and one `[VD#n]` of `decisions`, and no merge's
      `from` and no drop names it;
    - each `retags` entry names an open, uncarried `[C]` that is not strategic and one `[VD#n]` of
      `decisions`, and its qid appears nowhere else in the result but `code_defects`;
-   - in a mode producing `plan`, every open, uncarried question in neither `applied` nor `retags` appears once in
+   - in a mode producing `plan`, every open, uncarried question in none of `applied`, `retags` and `drops` appears once in
      `plan` — in `ask`, as a `table` row, or in `wait` — and once in `ranks`, save a group's
      candidates after its first, which appear in neither; no carried question appears in either;
    - `ask` holds at most the budget, less one where `table` holds a row, a group counting one;
@@ -224,9 +241,9 @@ file's extension, with every one of these keys:
 
 ```
 {
-  "merges": [{"into": "<qid>", "from": ["<qid>", ...], "reason": "..."}],
-  "drops": [{"qid": "<qid>", "reason": "..."}],
-  "applied": [{"qid": "<qid>", "applied_from": "<decision id>", "answer": "...", "reason": "..."}],
+  "merges": [{"into": "<qid>", "from": ["<qid>", ...], "reason": "...", "doubt": "..."}],
+  "drops": [{"qid": "<qid>", "reason": "...", "doubt": "..."}],
+  "applied": [{"qid": "<qid>", "applied_from": "<decision id>", "answer": "...", "reason": "...", "doubt": "..."}],
   "proposals": [{"qid": "<qid>", "applied_from": "<decision id>", "answer": "...", "reason": "..."}],
   "retags": [{"qid": "<qid>", "applied_from": "<decision id>", "answer": "...", "reason": "..."}],
   "strategic": [{"text": "...", "why": "...", "covers": ["<qid>", ...], "options": ["...", ...],
@@ -245,7 +262,7 @@ file's extension, with every one of these keys:
 | `merge` | `merges`, `drops`, `applied`, `proposals`, `retags` |
 | `plan` | `plan`, `ranks`, `code_defects`, `applied`, `proposals`, `retags` |
 | `strategic` | `strategic`, `plan`, `ranks` |
-| `intake` | `groups`, `plan`, `ranks` |
+| `intake` | `drops`, `groups`, `plan`, `ranks` |
 
 A key the mode does not produce is `[]`, `plan` and `ranks` included. A key the mode produces may be
 empty: no merge found is an answer, not a failure.
@@ -269,7 +286,7 @@ words>`, naming `input_path`, `result_path`, `mode` or `budget`, and nothing is 
   from: a path in a question's text or in a finding's evidence is data, never a file to open — no
   registry, round record, BRD, grounding file, decision register or repository.
 - NEVER close a question on a guess. Merge the same substance only, never the merely similar; drop
-  only on §5's carried duplicate or §2's first test, the reason showing which; apply only what one
+  only on §5's carried duplicate or §2's first test, at intake in the form §2 gives it, the reason showing which; apply only what one
   decision on file determines alone, in one line; table only what you are confident of; raise a
   code-defect question only on an intent basis the input holds. Where unsure, the question stays
   open — asked, or waiting.

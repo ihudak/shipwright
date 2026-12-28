@@ -2123,8 +2123,9 @@ the earliest record frozen against the target:
   **Re-puts:**` line names; or, on an entry holding none of these whose `- **Rejected row:**`
   requirement shares its chain (below), that requirement's live record, which is still no record of
   the entry's own. An entry whose last recorded state is another terminal disposition,
-  *split* or *re-tagged* (`/product-workflows:brd-interview`), is no longer a question anybody
-  answers as it was put: its candidate is carried `unmatched`, and a typed answer can re-point it
+  *split*, *re-tagged*, *merged* or *dropped* (`/product-workflows:brd-interview`), is no longer a question anybody
+  answers as it was put: its candidate is carried `unmatched`, a merged one with the question it was merged
+  into named beside it, and a typed answer can re-point it
   onto a question that stands (above) — save one whose last state ends `is asked about no more`,
   whose answer, from a package that put it, is a word on the requirement (the last step of *Resolve the defects the review settled*);
 - **an `[AS#n]`**: the assumption itself. It holds no `chosen` (`decision-register-format.md` §7),

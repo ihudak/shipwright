@@ -577,7 +577,9 @@ cannot review, and they will not tell you that — they will review it anyway, b
    precondition for this command is that the interview's open rounds are closed, and read literally
    that is a deadlock: a round holding a `[C]` stays open **until the answer comes back through the
    package**, or its question stops applying (`${CLAUDE_PLUGIN_ROOT}/references/interview-tagging.md` §5), and the package is what
-   this command builds. Two other ways out open none around it. `/brd-interview`'s re-tag of a held `[C]` an answer
+   this command builds. Three other ways out open none around it. `/brd-interview` merges it into another held
+   question that asks the same, which this package then carries, or drops one no answer to which would change
+   anything. Its re-tag of a held `[C]` an answer
    shows was the delivery team's to decide all along corrects a mis-tag before any package carries
    it, and never closes a genuine customer question; and `/product-workflows:brd-reconcile --contract` closes only a question the customer has already answered in a contract document (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §10), so a question no such document answers still waits on the package. So the only reading under which the route can run at all is the one taken
    here — everything the delivery team can settle is settled, and what remains is exactly the set
@@ -1776,7 +1778,10 @@ candidate* phase), so once answered it is no longer held and no later package ca
 an entry carrying a `- **Re-tagged:** [C] → [V]` line held**: an answer showed its question was the
 delivery team's to decide all along, and `/product-workflows:brd-interview` decides or applies it as
 a `[V]` (its *Hold every `[C]`*), so no part of the prompt renders it, as no part renders a `[V]`
-(`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §9).
+(`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §9). **Nor is one whose last state is
+*merged into* another question or *dropped***, in its round record and beneath the entry alike: the
+customer is asked the question it was merged into, whose entry carries its requirement defects and its
+rejected and deferred rows, and asking both would ask them twice.
 
 **Part 7 — the decisions the customer must make.** It opens, directly under its heading, with
 the customer block Phase 0 step 10 read — the lines between the two markers

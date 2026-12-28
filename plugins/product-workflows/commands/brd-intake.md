@@ -1596,8 +1596,8 @@ here and dispatches nothing, never meets another digest than its walk was built 
 entry the agent returned is a hypothesis, never a decision (`agents/brd-reader.md`), and which of
 them become a `[DEF#n]` — a defect in the *wording* of the customer's document, which the customer
 is asked about later — is settled here, with the operator. **The walk asks at most a budget of
-plain-language questions a sitting, records without a question what needs none, and puts candidates
-with a common cause as one question**, by `workflows-core:question-budget` — load it whole before
+plain-language questions a sitting, asks nothing whose answer would change nothing, records without a
+question what needs none, and puts candidates with a common cause as one question**, by `workflows-core:question-budget` — load it whole before
 the first step below that cites it, `Skill(skill: "workflows-core:reference", args: "question-budget")`;
 it has no entry point. Its §3 budget, §4 question shape, §6 ranking, §9 table, §10 end-of-sitting
 list, §11 account and §12 registry are cited here by number and not restated: this phase writes
@@ -1857,6 +1857,18 @@ file could not be read, as a defect of the run. Nothing in the list below is rec
 then set fact `walk-plan-done` to `unplanned` before the first question — held by the run where the
 run folder is unavailable — so a resumed run walks the same way and dispatches no planner. A result read is recorded `done <folder> p4-planner`.
 Then:
+- **each drop** in `drops` — a candidate whose answer would change neither what is built nor what the
+  customer is asked (§2): `drop --qid '<its qid>' --reason '<its reason>' --sitting 1`, with
+  `--doubt '<its doubt>'` where its `doubt` holds words, each text the planner's own and written as a
+  group's reason is, below. It is asked of nobody and logged nowhere, sitting 1's end-of-sitting list
+  shows it, and one reopened there is asked singly. **None is recorded that names** a `conflict`, save one whose
+  reason quotes the words by which one of its rows only tells how something works today, those words standing
+  in that row; a
+  candidate named from the list above, which the operator asked to look at; or one whose question
+  would carry an *On file* or *Settled* line (below), since what is on file already bears on it. A
+  drop not recorded leaves its candidate to be asked, and it takes the rank after the last the result
+  gives. One the registry already records closed is skipped — a resumed run's. A result an earlier
+  release's planner wrote has none;
 - **each group** in `groups` becomes one question. First take out of its `covers` each candidate
   whose question would carry an *On file* or *Settled* line (below), to be asked singly, since one
   answer for the group could log a defect on file twice; a group left with one candidate is no
@@ -1871,8 +1883,8 @@ Then:
 - **the ranks**: `rank`, its stdin the result's `ranks` — the rank the result gives a group given
   as well to each candidate taken out of it and to the qid that now names it, where that changed —
   less every qid no longer open; then set fact `walk-plan-done` to `yes`. **A resumed run that
-  finds it set records no merge and no rank**: both were recorded, and a candidate open now that a
-  group covered was reopened since, at an end-of-sitting list, which must stand — merging it again
+  finds it set records no drop, no merge and no rank**: each was recorded, and a candidate open now that
+  was dropped or that a group covered was reopened since, at an end-of-sitting list, which must stand — merging it again
   would undo that answer. Where it is unset, no end-of-sitting list can have come between;
 - **the table**: the result's `plan.table` rows are sitting 1's tail table, **keeping only a row
   whose candidate — every candidate it covers, for a group — carries `confidence` `high`, and whose
@@ -2055,13 +2067,21 @@ sitting's end-of-sitting list, and go to *The write*.
 
 **The end-of-sitting list** (§10), at the end of every sitting and before the after-budget question
 or *The write*: `sitting-list --sitting <the sitting>`. Where it prints nothing, nothing is shown.
-Otherwise show it, each qid in it written as its candidate's class and row (`ambiguity on [BR#4]`),
-and ask once, gate id `walk-end-<the sitting>` — `-2`, `-3` … after it each further time it is
-shown in one sitting:
+Otherwise write the full list, the same call with `--full`, to a file — `put <folder> 'scratch/p4/closed-<the sitting>.md' --from -`,
+or one `command mktemp -t brd-intake-closed-XXXXXX` creates where the run folder is unavailable — and show
+the short one a screen at a time, each qid in either written as its candidate's class and row
+(`ambiguity on [BR#4]`). Say of a dropped one that it was not asked because its answer would change
+nothing, close on `Every one of them, on a line of its own: <the file's absolute path>`, and ask, gate id
+`walk-end-<the sitting>` — `-2`, `-3` … after it each further time it is
+shown in one sitting, and `.p<n>` after that for a further screen (`--page <n>`), which is shown where the
+heading reads `(1 of <pages>)`, before anything is reopened:
 
 ```
 choices: ["All correct as listed (Recommended)", "Let me name the ones to reopen (you'll be prompted)"]
 ```
+
+**On a screen that holds a `### To check`** the text says that the agent has a doubt on each of those,
+and the first option reads `All correct as listed`, with no mark, since somebody has to read them (§10).
 
 ***Let me name the ones to reopen*** asks in plain text which, by row: each candidate named — or a
 whole group, named by the candidate it was merged into, each candidate merged into it — is
@@ -2486,16 +2506,17 @@ also how many candidates matched an entry or a `restates` note already on file, 
 *not re-raised by this extraction*, with the rows citing it, each one *recorded as a split by this
 read*, and each `conflict` or `duplicate` entry re-raised on only some of its pairs, with the pairs
 no candidate joined (Phase 4); **the walk** — the budget in force, how many sittings it took and how
-many of each one's budget it spent, the candidates recorded without a question, the restatements
+many of each one's budget it spent, each candidate dropped because its answer would change nothing, with
+the reason and any doubt, each drop not recorded, with why, the candidates recorded without a question, the restatements
 noted, each group with the candidates it covered and its common cause, each tail-table row, each
 candidate sent on unreviewed, each `split from` and `restates` note this run wrote, and **each
 `restates` note on file this run dropped**, with the pair it joined and why — no `duplicate`
 candidate of this read joins it (Phase 4); **the intake account** (`workflows-core:question-budget`
 §11), from `account` run before Phase 9 closes the run folder: its `DEF` counts on one line,
-`candidates: <generated> = <merged> merged + <auto> recorded without a question + <table> in a list or table + <answered> asked + <deferred> sent on unreviewed + <open> still open`,
+`candidates: <generated> = <merged> merged + <dropped> not asked, since nothing would change + <auto> recorded without a question + <table> in a list or table + <answered> asked + <deferred> sent on unreviewed + <open> still open`,
 each term then listing its candidates by class and row, a merged one with what it was merged into
-and why — `account`'s other terms, `dropped`, `applied` and the two `retagged`, are 0 at intake,
-which never drops, applies or retags a candidate, and are added to the line only where not 0 —
+and why, a dropped one with why — `account`'s other terms, `applied` and the two `retagged`, are 0 at intake,
+which never applies or retags a candidate, and are added to the line only where not 0 —
 every term 0 where the walk made no registry — and where `account` exits 4, the sum does not close, reported as a defect of this run
 with the counts it printed (§11); where the registry exited 2, that the walk ended for it, and
 which candidates it left unasked (§12); a registry refusal sent twice, as a defect of this run,

@@ -1,6 +1,6 @@
 ---
 name: answer-applier
-description: "Run after each answer in a BRD-route sitting. From a JSON file its caller writes — the answer, the open questions its coverage left, the decisions on file — returns per question whether that answer determines it (the derived answer and a one-line derivation), narrows it, or leaves it untouched, and, for a held customer question, whether it becomes a proposal for the customer or was the delivery team's to decide. Never closes on a guess. Writes its whole result to one file and replies with that path and counts. Model tier assigned by the caller (dispatch-pinned to the §2 Opus chain)."
+description: "Run after each answer in a BRD-route sitting. From a JSON file its caller writes — the answer, the open questions, the decisions on file — returns per question whether that answer determines it (the derived answer, its derivation and any doubt), narrows it, or leaves it untouched, and, for a held customer question, whether it becomes a proposal for the customer or was the delivery team's to decide. Never closes on a guess. Writes its whole result to one file and replies with that path and counts. Model tier assigned by the caller (dispatch-pinned to the §2 Opus chain)."
 tools: ["Read", "Glob", "Grep", "Write"]
 ---
 
@@ -11,11 +11,9 @@ narrowed question keeps. Follow them as written. This file adds only what this a
 it returns and the checks it makes before it writes; it does not restate the rulebook.
 
 Read one answer against the open questions. The caller — `/brd-interview`, after each answer,
-strategic or detailed, asked or confirmed in a table — has already closed each question the answered
-one `covers` where the answer chose one of its options, save one the person asked to answer
-themselves (§8 step 1). It hands this agent the answer, the decisions on file and the open
-questions that coverage did not close — never one the person asked to answer themselves (§10) — and
-records what this agent returns in the run's registry: a determined question as an applied answer, a narrowed one as
+strategic or detailed, asked or confirmed in a table — hands this agent the answer, the decisions on
+file and the open questions, the ones the answered question `covers` among them (§8 step 1) — never
+one the person asked to answer themselves (§10) — and records what this agent returns in the run's registry: a determined question as an applied answer, a narrowed one as
 its new text, a proposal as a proposed answer, a re-tag as a re-tag (rulebook §12). **This agent
 closes nothing itself.** It never runs the registry script, never reads the registry, and asks no one
 anything.
@@ -36,6 +34,7 @@ The file at `input_path` holds one JSON object:
 ```
 {
   "answer": {"qid", "decision", "statement", "chosen", "argumentation"},
+  "covered": ["<qid>", ...],
   "candidates": [Q, ...],
   "decisions": [{"id", "statement", "chosen", "argumentation"}, ...]
 }
@@ -44,10 +43,14 @@ The file at `input_path` holds one JSON object:
 - `answer` — the answer just given: the `qid` of the question it answers, the `decision` id recorded
   for it, its `statement`, what was `chosen` — an option, or the person's own words — and its
   `argumentation`.
+- `covered` — the qids of the candidates the answered question was planned to cover, empty or absent
+  where it covers none. It says where the answer is likely to reach, and is no evidence that it
+  settles one: the group was made before there was an answer, and in every group some question asks
+  for more than the option says.
 - `candidates` — the open questions to read against it, as the registry's question objects, `Q`:
   `qid`, `tag` (`V`, `C` or `DEF`), `text`, `rows`, `findings`, `strategic`, `covers`, `carried`,
   `rank`, `recommendation`, `confidence`, and the `state` fields of a question read back from the
-  registry. They are the open questions on file in the slice that the coverage did not close (§8,
+  registry. They are the open questions on file in the slice (§8,
   *Reach*), carried `[C]`s among them, never one the person asked to answer themselves (§10), which
   the caller keeps out.
 - `decisions` — the decisions on file (§8, *What is on file*), one outside the slice by its cross-BRD
@@ -72,10 +75,9 @@ read is a candidate given no verdict.
    | strategic `[V]` — `strategic` true | `untouched` |
    | strategic held `[C]`, carried or not | `proposal`, `untouched` |
 
-   **A strategic candidate is never determined, narrowed or re-tagged.** Its own answer closes the
-   questions it `covers` (§8 step 1), so a strategic `[V]` this answer settles is still `untouched`,
-   its reason saying what this answer settled — it stays open, to be put, and its answer then
-   closes what it covers; and a strategic `[C]`, held for the customer with its options, coverage
+   **A strategic candidate is never determined, narrowed or re-tagged.** The questions it `covers`
+   wait for its own answer (§8), so a strategic `[V]` this answer settles is still `untouched`,
+   its reason saying what this answer settled — it stays open, to be put; and a strategic `[C]`, held for the customer with its options, coverage
    and proposed answer planned for its text, takes a `proposal` at most. Its row above governs over
    the row of its tag.
 
@@ -83,7 +85,12 @@ read is a candidate given no verdict.
      `answer` is the derived answer, one sentence, as the decision it becomes would state it; `reason`
      is the one-line derivation from the answer alone. It follows `answer.decision`, which the caller
      records as its `applied_from`: that one decision is its whole basis, so a reopening of it reopens
-     this answer too (§8). Where the derivation needs another decision as a premise, the verdict is
+     this answer too (§8). **Hold a covered question to the same test as any other.** Read what it
+     asks for word by word against what was chosen and why: where it asks for a number, a role, an
+     exception, a moment or what becomes of what is there already, and the answer names none, that
+     part is open, and the verdict is `narrowed` or `untouched`. `doubt` is one line saying what a
+     fair reader could object to a derivation that holds on the answer's own words, or `""` where
+     there is nothing to object; it is never the place for a part the answer leaves open. Where the derivation needs another decision as a premise, the verdict is
      `narrowed`, its `reason` naming that decision. A question a decision on file settles without
      this answer is not determined by it either: it is `untouched`, its reason naming that decision.
    - **`narrowed`** — the answer settles part of the question. `text` is the question rewritten to
@@ -101,7 +108,7 @@ read is a candidate given no verdict.
      to decide all along: `reason` gives the cause, in one line, which the caller records with the
      re-tag (`product-workflows:interview-tagging` §3). Once re-tagged, the question is an open `[V]`.
      Where this answer alone decides it, as `determined` would, add `answer`, the derived answer, and
-     let the one-line `reason` give the derivation after the cause: where its own rules let it
+     `doubt` as `determined` has it, and let the one-line `reason` give the derivation after the cause: where its own rules let it
      re-tag the question, the caller then records the re-tag and applies the answer as a `[V]`, from
      `answer.decision`, in the same step. Without `answer`, the re-tagged `[V]` is decided or applied
      like any other. A caller may decline a re-tag its own rules forbid, and record the verdict's
@@ -118,6 +125,10 @@ read is a candidate given no verdict.
    - each `determined` and `proposal` carries `answer`, a `retag` carries one only where this answer
      alone decides the re-tagged question, each `narrowed` carries `text`, and no other result
      carries either;
+   - each result that closes a question — a `determined`, and a `retag` with an `answer` — carries
+     `doubt`, a line or `""`, and no other result does;
+   - each `determined` on a `covered` question holds where the coverage is not known: the reason
+     quotes or restates what was chosen, and never says that the question was covered;
    - each `determined` derives from the answer alone, with no other decision as a premise;
    - each `reason` is one line, and names no decision id the input does not hold.
 
@@ -131,12 +142,12 @@ file's extension:
 ```
 {
   "results": [
-    {"qid": "<qid>", "verdict": "determined", "answer": "...", "reason": "..."},
+    {"qid": "<qid>", "verdict": "determined", "answer": "...", "reason": "...", "doubt": "..."},
     {"qid": "<qid>", "verdict": "narrowed", "text": "...", "reason": "..."},
     {"qid": "<qid>", "verdict": "untouched", "reason": "..."},
     {"qid": "<qid>", "verdict": "proposal", "answer": "...", "reason": "..."},
     {"qid": "<qid>", "verdict": "retag", "reason": "..."},
-    {"qid": "<qid>", "verdict": "retag", "answer": "...", "reason": "..."}
+    {"qid": "<qid>", "verdict": "retag", "answer": "...", "reason": "...", "doubt": "..."}
   ]
 }
 ```

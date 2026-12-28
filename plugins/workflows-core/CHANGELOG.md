@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.198.0] — 2026-12-28
+
+**An answer closes only the questions it settles, and what closed without you is short enough to check.** Update `workflows-core` 1.198.0 and `product-workflows` 3.134.0 together, then restart Claude Code. The agents were tried on a made-up project whose right answers were written down first; no session was run.
+
+### Changed
+
+- **`answer-applier` reads the questions a strategic question covers too**, and says of each whether the answer settles it. Until now every one of them was closed as soon as an option was chosen.
+- **`answer-applier` and `question-planner` write down the doubt beside a closure, a merge or a drop**: what somebody could fairly object to it.
+- **`question-planner` drops a question at `/brd-intake` whose answer would change nothing**, with its reason.
+- `question-budget`: the list at the end of a sitting opens with the closures in doubt, 25 to a screen, and gives the rest in numbers and in a file; a question can be handed to the customer; a question held for the customer is merged also where an earlier run wrote it.
+
+### Fixed
+
+- The page of `/frames` no longer names a design finding that nothing retires.
+
 ## [1.197.4] — 2026-12-28
 
 **The page of `/frames` says how to take pictures out of a set.** Nothing breaks beside an older plugin of the family. The steps were run by hand with the plugin's scripts on a scratch repository, no session was.

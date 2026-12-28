@@ -637,7 +637,7 @@ means:
 | a `[VD#n]` whose `argumentation` carries no `Reopened` paragraph | its `round: N` | a question in the record carries the state *decided*, *applied* or *confirmed in a table* naming that id |
 | an `[AS#n]` | its `round: N` | the record exists: an assumption is recorded only by the run that generates its round (`commands/brd-interview.md`, *Generate the round's question set*), and that run's write of the record is its first |
 | a `[CDF#n]` (`references/code-defect-log-format.md`) | its `round: N` | one of the record's `code defects:` lines names it raised, or its `code defects on file:` baseline line lists it; or a record that is not itself a torn write cites it in `defects`. A record carrying neither line was written before both existed, and names every `[CDF#n]` of its round — no run that writes to such a record leaves it so (the baseline, below) |
-| an entry in `interview/customer-questions.md` | its heading, `## Round <N>, question <position>` | the question at `<position>` carries the tag `[C]` in its last recorded state — *held for the customer*, or *answered by the customer* — or the record carries, at that address, the `- **Re-tagged:** [C] → [V]` line the entry carries too (§9) |
+| an entry in `interview/customer-questions.md` | its heading, `## Round <N>, question <position>` | the question at `<position>` carries the tag `[C]` in its last recorded state — *held for the customer*, *answered by the customer*, or the *merged* or *dropped* the entry's own last line gives too — or the record carries, at that address, the `- **Re-tagged:** [C] → [V]` line the entry carries too (§9) |
 | a `- **Proposed answer:**`, `- **Proposal withdrawn:**`, `- **Re-tagged:**`, `- **Why we ask:**` or `- **Covers:**` line beneath an entry that is not itself a torn write | its entry's heading | the record carries the same line at the question's address (§9) |
 | a `- **Requirement defect:** [DEF#n]` line on an entry that is not itself a torn write and carries no `- **Re-puts:**` line | its entry's heading | one of the record's `requirement defects:` lines lists that `[DEF#n]` asked, or its `requirement defects on file:` baseline line lists it. A record carrying neither line was written before both existed, and names every such line — no run that writes to such a record leaves it so (the baseline, below) |
 
@@ -910,7 +910,8 @@ Requirement 4.3 (`source/acme-export-brd.md › § 4.3`) says the monthly export
   `- **State:** split — <position>a, <position>b, …`, and each part sits under a heading of its own,
   `### <position>a. [<tag>] — <rows>`, beneath it. The heading's tag is the one the question was
   written with; a re-tag out of `[G]` is a state, `- **State:** re-tagged — [V], cause [CG#n] NOT-PROVABLE`, or
-  `… cause [CG#n] <verdict>, outcome unprovable`, naming each finding that caused it, and every state after it is the re-tagged
+  `… cause [CG#n] <verdict>, outcome unprovable`, naming each finding that caused it; a `[V]` the operator handed to the customer takes the same state,
+  `- **State:** re-tagged — [C], cause: <reason>` (`references/interview-tagging.md` §3); and every state after it is the re-tagged
   question's, so the question's tag is the one its last `re-tagged` state names, where it has one —
   which is how §8 reads *the tag `[C]` in its last recorded state*. A held `[C]` re-tagged `[V]`
   after a delivery-team answer (`references/interview-tagging.md` §3) carries a line instead, which
@@ -925,7 +926,8 @@ Requirement 4.3 (`source/acme-export-brd.md › § 4.3`) says the monthly export
   `[VD#n]` named *decided*, *applied* or *confirmed in a table*. Those three, *merged* and *dropped*
   are written `- **State:** decided — [VD#n]`, `- **State:** applied — [VD#n], from <decision-id>`,
   `- **State:** confirmed in a table — [VD#n]`, `- **State:** merged into <round>/<position>` and
-  `- **State:** dropped — <reason>`. **A holding state after a terminal disposition** is written in two
+  `- **State:** dropped — <reason>`. A `[C]` merged or dropped once its entry was on file carries that line
+  beneath the entry too: it is held no longer, and the customer meets the question it was merged into. **A holding state after a terminal disposition** is written in two
   cases. `commands/brd-interview.md` holds a question about a rejection or a deferral again whose row is out of scope again (its *Resolve
   the round*). And `commands/brd-reconcile.md` appends `- **State:** held for the customer — held again: its
   requirement defects <[DEF#n], …> were put back` beneath a `[C]` whose last state opens
@@ -1053,7 +1055,7 @@ Requirement 4.3 (`source/acme-export-brd.md › § 4.3`) says the monthly export
   Its entry in the question set carries the same three lines, after its `- **Findings:**` and
   `- **Altitude:**` lines, and its options as a plain list, as any entry's are; it is written with no
   `- **Rejected row:**`, `- **Deferred row:**`, `- **Requirement defect:**`, `- **Defect image:**` or `- **Re-puts:**`
-  line. Each question a strategic `[V]`'s answer closes through its coverage carries
+  line. Each question a strategic `[V]`'s answer closes carries
   `- **State:** applied — [VD#n], from [VD#m]`, `[VD#m]` the strategic answer, in its own round's
   record.
 - **The scope paragraph, a question's text and a state's explanation are prose** for whoever reads
