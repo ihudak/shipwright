@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.197.3] — 2026-12-28
+
+**Each command a message gives you stands on a line of its own, so that you can copy the whole line.** Before, a comma or the rest of the sentence could follow it. The texts were read, no session was run.
+
+### Fixed
+
+- The question about uncommitted changes, where one of them is a submodule: the three commands stand beneath it.
+
 ## [1.197.2] — 2026-12-28
 
 Update `docs-workflows` 1.75.0, `workflows-core` 1.197.2 and `prose-style` 0.11.1 together, then restart Claude Code. The scripts were run, no session was.

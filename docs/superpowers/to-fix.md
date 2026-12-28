@@ -17,11 +17,7 @@ None is known.
 
 ## Rare faults
 
-- **COMMAND-IN-SENTENCE — in some messages, words or a full stop follow a printed command on its line**, so that a person who copies the whole line takes them along, as in `Run git pull origin refs/heads/main, and run this again.` Owner: each plugin for its own texts. It is the rest of a known fault: the messages of `docs-workflows` are cured (1.75.0), and so is each line that `specs-git.py` prints (`workflows-core` 1.176.0). `/upgrade`, `/vuln`, `/fix`, `/brd-split`, `/init-architecture` and `/prd-ground` carry the paragraph *A command in a message*, by which the run lays the command out, so there it takes a run that prints the text as it stands. Priority: Minor. The places, their lines at `a87fa78eb`:
-  - **`dev-workflows`**: `commands/upgrade.md:201` and `commands/vuln.md:250`, `switch back to it with git -C '<repo>' switch --no-overwrite-ignore '<branch>' and run the command again.`; `references/code-handoff.md:360`, `mark it ready with gh pr ready <num>.`
-  - **`product-workflows`**: `commands/brd-split.md:493` and `:513`, `, with git -C "<SPECS_PATH>" restore --source=HEAD --worktree -- '<path>'>, then run this command again.`; `commands/prd-ground.md:1242`, `git -C '<repo>' update-index --skip-worktree -- '<path>' has git, and this run, pass it over.`; and `commands/init-architecture.md`: line 42, `git commit --allow-empty -m "Initial commit".`; line 47, `Run git pull origin refs/heads/<default>, and run this again.`; line 48, `Run git commit --allow-empty -m "Initial commit", push it if you have a remote, and run this again.`; line 49, `Run git remote rename '<name>' origin, and run this again.` and `Run git remote add origin '<its URL>', and run this again.`; line 50, `Run git switch --no-overwrite-ignore <default> && git fetch origin … && git merge --ff-only …, and run this again.`; line 57, `Run git push -u origin refs/heads/<default> first: the first branch …`
-  - **The message on a submodule**, the same in three plugins, with three commands inside its sentence: `dev-workflows/commands/fix.md:60`, `security-workflows/commands/scan.md:245` and `workflows-core/references/escalation-rules.md:397` (its part under `reference-parts/` is generated). `/scan` has no paragraph *A command in a message*.
-  - **What would fix it:** the sentences first, *by the command beneath*, then each command on a line of its own in the text, as `docs-workflows/references/docs-iteration/backlog-run.md` §2 has it.
+None is known.
 
 ## Held by another session — ask before you take one
 

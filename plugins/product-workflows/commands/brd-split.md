@@ -490,7 +490,7 @@ What the run goes on without, the look's `not_read`, is named in this run's fina
    `[BR#n]` rows. Where the file is not in the folder, first make the look the ledger gets below,
    `--path` naming this file, and print every line of its `print`; where its `where` is not `none`, or
    its `unread` is not empty, stop:
-   `BRD_SPLIT_INVENTORY_LOST: <BRD-KEY>'s brd/brd-inventory.md is not in its folder, and the line above says where it is, or what could not be read to tell. Nothing was written. Do what that line says<where `where` is head: , with git -C "<SPECS_PATH>" restore --source=HEAD --worktree -- '<path>'>, then run this command again.<on a root: Do not run /product-workflows:brd-intake for this: it would number the requirements afresh, and the slices cite the old numbers.>`
+   `BRD_SPLIT_INVENTORY_LOST: <BRD-KEY>'s brd/brd-inventory.md is not in its folder, and the line above says where it is, or what could not be read to tell. Nothing was written. Do what that line says<where `where` is head: , with the command beneath>, then run this command again.<on a root: Do not run /product-workflows:brd-intake for this: it would number the requirements afresh, and the slices cite the old numbers.>` — and, where `where` is head, beneath it, on a line of its own, `git -C "<SPECS_PATH>" restore --source=HEAD --worktree -- '<path>'`
    Where it found none, a missing file counts as zero; zero → stop, in one of two forms, chosen by
    whether the folder is a container as `workflows-core:addressing` §4.1 places one: a `BRD-`
    prefix, or no prefix and a `coverage-ledger.md` or `brd/brd-inventory.md` beside no
@@ -510,7 +510,7 @@ What the run goes on without, the look's `not_read`, is named in this run's fina
    `--path='<path>'`, `<path>` the ledger's path relative to `$SPECS_PATH`, and `--started`, as that skill's *The call*
    gives them — and print every line of its `print`. Where its `where` is not `none`, or its `unread` is
    not empty, stop:
-   `BRD_SPLIT_LEDGER_LOST: <BRD-KEY>'s coverage-ledger.md is not in its folder, and the line above says where it is, or what could not be read to tell. Nothing was written. Do what that line says<where `where` is head: , with git -C "<SPECS_PATH>" restore --source=HEAD --worktree -- '<path>'>, then run this command again. Do not run /product-workflows:brd-intake for this: it would set every requirement back to unallocated.`
+   `BRD_SPLIT_LEDGER_LOST: <BRD-KEY>'s coverage-ledger.md is not in its folder, and the line above says where it is, or what could not be read to tell. Nothing was written. Do what that line says<where `where` is head: , with the command beneath>, then run this command again. Do not run /product-workflows:brd-intake for this: it would set every requirement back to unallocated.` — and, where `where` is head, beneath it, on a line of its own, `git -C "<SPECS_PATH>" restore --source=HEAD --worktree -- '<path>'`
    Where it found none, or `unledgered` names a row, the intake that read the inventory has not
    finished: it writes the ledger once its defect walk ends. Nor has it where `unrenewed` names a row
    and `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" changes -- './<the inventory's path>' 2>/dev/null`

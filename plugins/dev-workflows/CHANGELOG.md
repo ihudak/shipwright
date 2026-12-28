@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.97.2] — 2026-12-28
+
+**Each command a message gives you stands on a line of its own, so that you can copy the whole line.** Before, a comma or the rest of the sentence could follow it. The texts were read, no session was run.
+
+### Fixed
+
+- `/fix`, where a submodule has changes; `/upgrade` and `/vuln`, where a resumed run is not on its branch; and the line about a pull request that is still a draft.
+
 ## [4.97.1] — 2026-12-27
 
 **The line on threats that wait for the architect counts very old records too.** Update `workflows-core` 1.197.1, `dev-workflows` 4.97.1 and `product-workflows` 3.133.1 together, then restart Claude Code. The texts were read, no session was run.

@@ -357,7 +357,7 @@ Exactly one per **full** call, prefixed `Code repo:`. A caller that finishes sev
 | Pushed, PR opened | `Code repo: <what> — pushed, PR #<num> open (<url>).` |
 | Pushed, draft PR | `Code repo: <what> — pushed, DRAFT PR #<num> open (<url>) — <blocking facts>.` |
 | Pushed, PR already existed | `Code repo: <what> — pushed to existing PR #<num> (<url>), its description left as it was.` |
-| Still a draft (§2.6) | append `; it is still a DRAFT, perhaps from an earlier blocked run — once the blocking facts its DO-NOT-MERGE banner names are resolved, mark it ready with gh pr ready <num>.` |
+| Still a draft (§2.6) | append `; it is still a DRAFT, perhaps from an earlier blocked run — once the blocking facts its DO-NOT-MERGE banner names are resolved, mark it ready with the command beneath.`, and beneath the whole line, on a line of its own, `gh pr ready <num>` |
 | Pushed, PR already existed, run blocked (§2.6) | `Code repo: <what> — pushed to existing PR #<num> (<url>), its description left as it was — <blocking facts>.` |
 | A draft (§2.6) | append `; a DRAFT.` |
 | Not turned back into a draft (§2.6) | append `; NOT turned back into a draft (<reason>) — mark it as one by hand.` |
