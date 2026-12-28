@@ -2145,7 +2145,9 @@ def selftest():
 
             _rc, o, _e = disp(home, f, did, inp, area="blind", afile=af)
             expect(re.match(r"^[0-9a-f]{12}\.md\Z", os.path.basename(o["result"])), o["result"])
-            expect(o["prompt"] is None and not any(w in o["result"] for w in ("p7", "second", "derive", "cg-api")), o)
+            # The part below the run folder alone: the temporary folder above it has a random name, which can hold a "p7".
+            below = os.path.relpath(o["result"], f)
+            expect(o["prompt"] is None and not any(w in below for w in ("p7", "second", "derive", "cg-api")), o)
             _rc, m, _e = disp(home, f, did + ".b", inp, afile=af)
             expect(os.path.basename(m["result"]).startswith(did + ".b."), "a result in main keeps its id: " + m["result"])
             # grounding-verifier ends the text it writes there with these 12 characters, in either area
