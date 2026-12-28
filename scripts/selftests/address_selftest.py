@@ -251,7 +251,7 @@ def case_again(m, tmp):
     first = t.ask("PRD-ACME-1-shop")
     t.git("switch", "-q", "--detach", "main")
     check("on a detached HEAD, and HEAD, detached now, where" in shell(first["again"])["stop"], "again: a detached HEAD on either side", shell(first["again"])["stop"])
-    for command, token, stop in (("/idea", "EPIC-ACME-7", "PRD"), ("/create-prd", "BRD-ACME-7", "PRD"), ("/brd-intake", "PRD-ACME-7", "BRD"), ("/idea", "PRD-ACME-7", None), ("/brd-intake", "BRD-ACME-7", None),
+    for command, token, stop in (("/idea", "EPIC-ACME-7", "PRD"), ("/create-prd", "BRD-ACME-7", "PRD"), ("/brd-intake", "PRD-ACME-7", "BRD"), ("/idea", "PRD-ACME-7", None), ("/brd-intake", "BRD-ACME-7", None), ("/brd-build", "PRD-ACME-7", "BRD"), ("/brd-build", "BRD-ACME-7", None),
                                  ("/design", "BRD-ACME-7", None)):
         again = t.ask(token, command=command, mode="read-key")["again"]
         same(again is None, stop is None, "again: %s keeps the prefix of %s where it matters" % (command, token))

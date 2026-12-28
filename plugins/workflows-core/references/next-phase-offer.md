@@ -220,6 +220,9 @@ array carries every option.
 <!-- part: brd -->
 **PM — the BRD-to-PRD route**
 
+- `/product-workflows:brd-build <BRD-KEY> @<file or folder> …` — optional, in front of the route: one
+  BRD out of a customer's files → `/product-workflows:brd-intake <BRD-KEY> @<the BRD it wrote>` (PM),
+  which reads it in the working copy.
 - `/product-workflows:brd-intake <BRD-KEY> @<brd-file>` — the route's entry point → hand to PM →
   `/product-workflows:brd-split <BRD-KEY> "<how to cut it>"` (PM; the instruction is mandatory on a
   root, since a root is never ground and carries no finding to cluster by).

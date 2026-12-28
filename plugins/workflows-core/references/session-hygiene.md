@@ -426,9 +426,9 @@ commands take a mandatory key as their first argument and refuse without one
 either writes anything. The exclusion stands because the PM ideation phase is short enough
 that no label is worth auto-suggesting; the PM names the session manually if they want one.
 
-**`/update-prd` and all six commands of the BRD-to-PRD route carry no `/rename` line either** —
+**`/update-prd`, `/brd-build` and all six commands of the BRD-to-PRD route carry no `/rename` line either** —
 `/brd-intake`, `/brd-split`, `/prd-ground`, `/brd-interview`, `/brd-package`, `/brd-reconcile`.
-Each of the seven writes a resume pointer, so §1's omit-condition has to dispose of them, and it
+Each of the eight writes a resume pointer, so §1's omit-condition has to dispose of them, and it
 does so off their own blocks rather than off this list. None of them states a reason of its own and
 none is invented here; `/prd-ground` is the one that also runs off the route, on an idea-route PRD
 folder, and carries no line there either.

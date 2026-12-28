@@ -64,7 +64,7 @@ KINDS = {"brd": "BRD", "prd": "PRD", "epic": "EPIC"}  # section 2: a carrier's k
 # section 2's register of reserved subdirectory names, whole; the selftests hold it against that list
 RESERVED = re.compile(r"\A(?:brd|grounding|interview|dev-workflows|design|attachments|revisions"
                       r"|bundle-[0-9]{8}|customer-sent-[0-9]{8}|Doc screenshots)\Z")
-CREATES = {"/idea": "PRD", "/create-prd": "PRD", "/brd-intake": "BRD"}  # section 1: the commands that create the folder they do not find
+CREATES = {"/idea": "PRD", "/create-prd": "PRD", "/brd-intake": "BRD", "/brd-build": "BRD"}  # section 1: the commands that create the folder they do not find
 FIELD = re.compile(r"(key|kind|parent)\s*:\s*(.*?)(\s#.*)?")  # section 4: a field, its value, a comment behind it
 TREE = "specifications"
 

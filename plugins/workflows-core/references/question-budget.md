@@ -2,7 +2,8 @@
 
 The single source of truth for how the BRD route puts questions to people: the delivery team in
 `/brd-intake`'s defect walk and in `/brd-interview`, and the customer, through the block §13
-carries into the package prompt. It owns which questions earn a place (§2), how many one sitting
+carries into the package prompt. `/brd-build` asks its few questions by §2 to §4 and §9 and keeps no
+registry. It owns which questions earn a place (§2), how many one sitting
 asks (§3), the shape of every question (§4), merging (§5), ranking (§6), strategic sittings (§7),
 applying each answer to the whole registry (§8), the tail table (§9), the end-of-sitting list
 (§10), the account (§11) and the registry (§12). A caller reads it whole — it has no entry point —

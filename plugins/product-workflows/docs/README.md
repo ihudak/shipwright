@@ -8,6 +8,7 @@
 | understand the whole pipeline first | [Workflow overview](workflow.md) |
 | know what my role is responsible for | [Roles and phases](roles-and-phases.md) |
 | see all six commands of the BRD-to-PRD route as one diagram, plus the edges it hands over on, with a parameter table | [BRD workflow](brd-workflow.md) |
+| make one BRD out of the PDFs, Word files and spreadsheets a customer sent | [`/brd-build`](commands/brd-build.md) |
 | turn a customer BRD into a grounded inventory with every requirement allocated | [`/brd-intake`](commands/brd-intake.md), [`/prd-ground`](commands/prd-ground.md), [`/brd-split`](commands/brd-split.md) |
 | have a designer's exported screens checked against the requirements, on either route | [Design screens](brd-workflow.md#design-screens) — `/workflows-core:frames`, then `/prd-ground` |
 | ground an idea-route PRD's own requirements against code and design before architecting it | [`/prd-ground`](commands/prd-ground.md) |
@@ -34,6 +35,7 @@ Four pages orient you before you touch a command: [Getting started](getting-star
 ## Commands
 
 - [`/prd-ground`](commands/prd-ground.md) — pin every repository you name, ground a slice's `[BR#n]` requirements on the BRD route or a PRD's own `[AC#n]`/`[FR#n]` rows on the idea route (optional and ungated there), and independently re-derive every live finding on Opus.
+- [`/brd-build`](commands/brd-build.md) — optional, before `/brd-intake`: put one BRD together from a customer's files, every requirement quoted with its file and place, and what was left out listed with the reason.
 - [`/brd-intake`](commands/brd-intake.md) — intake a customer BRD verbatim, with the files it links, extract its requirement inventory, and write a coverage ledger with every row unallocated.
 - [`/brd-interview`](commands/brd-interview.md) — tag every open question `[G]`/`[V]`/`[C]` before it is asked, answer the `[G]`s from the findings, and record the delivery team's decisions.
 - [`/brd-package`](commands/brd-package.md) — attack the decided package, then render a plugin-free customer prompt and a de-Obsidianised bundle for a reviewer with nothing installed.

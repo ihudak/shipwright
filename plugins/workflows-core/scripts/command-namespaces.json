@@ -28,6 +28,7 @@
   "product-workflows": [
     "prd-ground",
     "prd-proposal",
+    "brd-build",
     "brd-intake",
     "brd-interview",
     "brd-package",

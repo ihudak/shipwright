@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.97.4] — 2026-12-28
+
+**The pages name `/product-workflows:brd-build`.** Only pages changed, and nothing breaks beside an older plugin of the family.
+
 ## [4.97.3] — 2026-12-28
 
 **A self-test no longer fails by chance.** Nothing changes for a run, and nothing breaks beside an older plugin of the family. The self-test was run, no session was.

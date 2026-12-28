@@ -67,6 +67,11 @@ inside a source file is never followed — the caller walked the links already
    figures-file section marked *Not captured by the current run* is outside this read: it yields no
    row and gets no `figures` entry.
 
+   **Where the document's frontmatter holds `put_together_from:`, the team put it together from the
+   customer's files, and `brd-format.md` §2.4 says how to read it.** Read the sections its marker names
+   before you extract anything, and take no row from them, nor from a line that opens with its
+   `context_line`. Each row's `text` begins after the bracket, and the row carries `scope` and `number`.
+
 2. **Walk the document, then each appendix, structurally** — headings, numbered items, bulleted items
    and standalone paragraphs — to find each discrete customer obligation. A heading or a list label is
    not itself a requirement; the obligation is the sentence or clause that binds the delivery team to
@@ -215,7 +220,8 @@ inside a source file is never followed — the caller walked the links already
    with no answer pre-selected. **A section you could not judge gets no entry** — one holding a
    sentence you could not tell binds or not — and `notes` says which: `/brd-intake` treats a section
    left without a reason as one the read may have missed, which is right where the read itself was
-   unsure.
+   unsure. In a document the team put together, the sections its marker names get no entry either
+   (`brd-format.md` §2.4), and nobody asks for one.
 
 ## Output
 
@@ -230,6 +236,8 @@ inventory:
   - id: BR#<n>
     text: <verbatim requirement, or its first sentence; for a split row, "<lead-in> … <item>"; for an image-derived row, the obligation in words quoting the element>
     source_anchor: <one of brd-format.md §2's three forms>
+    scope: <the scope group in its bracket>    # a document the team put together only (brd-format.md §2.4); omitted where there is none
+    number: <the customer's number, in bold before the bracket>   # as scope
     defect_candidates:                # UNCONFIRMED — proposals only
       - class: ambiguity | conflict | untestable | unsourced | duplicate | scope-leak
         reason: <one line, applying the brd-format.md §3 test for this class>

@@ -4,7 +4,7 @@
 product feedback or an existing PRD — that the PM
 already owns and can shape freely before anything is written down. The BRD-to-PRD route starts
 somewhere the PM has far less control: a business requirements document the customer supplied,
-handed over as-is — typically long, internally inconsistent in places, and not something a team
+handed over as-is, or put together by [`/brd-build`](commands/brd-build.md) from the several files they sent — typically long, internally inconsistent in places, and not something a team
 could build against without first finding out which of its claims are actually still true. This
 route exists to turn that document into a requirement inventory every row of which has been
 checked against real code and design, given a recorded fate, decided, and put back in front of the
@@ -18,6 +18,7 @@ entry is `pm` either way.
 ```mermaid
 flowchart TD
     subgraph PM["PM — owns the route"]
+        build["/brd-build &lt;BRD&gt; (optional: from several files)"]:::prod
         intake["/brd-intake &lt;BRD&gt;"]:::prod
         splitroot["/brd-split &lt;BRD&gt; &lt;instruction&gt; (full)"]:::prod
         splitslice["/brd-split &lt;SLICE&gt; (allocate-only)"]:::prod
@@ -43,6 +44,7 @@ flowchart TD
         specify["/specify"]:::prod
     end
 
+    build -.->|"brd/build/brd.md — one BRD, every requirement quoted"| intake
     intake -->|inventory + ledger| splitroot
     splitroot -->|each confirmed slice, a PRD- folder| ground
     splitroot -.->|"Ground now (operator-elected, after the split PR merges)"| ground
@@ -403,13 +405,14 @@ A slice with no screens needs none of this. A set with no index is skipped, thou
 ## Parameters
 
 One row per command, derived from its own argument parsing — the flags below are exactly what each
-command accepts beside the three run flags. The first six rows are the
-route; the last three are the handover the diagram draws, shown in their BRD-route form only —
+command accepts beside the three run flags. The first row is the optional
+step in front of the route; the next six are the route; the last three are the handover the diagram draws, shown in their BRD-route form only —
 each of those three also has a keyed form that this route never uses.
 
 | Command | Required | Optional | Notes |
 |---|---|---|---|
-| `/brd-intake` | `<BRD-KEY> @<brd-file>` | `--budget <N>`, `--sort-existing <dir>`, `--no-docs`, `--docs <path>` | Source must already be markdown — a PDF or similar is rejected, never converted. `<BRD-KEY>` names a folder, never a tracker ticket |
+| `/brd-build` | `<BRD-KEY> @<file or folder> …` | `"<what these files are>"` | Reads PDF, Word, Excel, CSV, markdown, text and pictures; a PDF needs `poppler-utils`. Writes the one markdown BRD `/brd-intake` takes |
+| `/brd-intake` | `<BRD-KEY> @<brd-file>` | `--budget <N>`, `--sort-existing <dir>`, `--no-docs`, `--docs <path>` | Source must already be markdown — a PDF or similar is rejected, never converted; `/brd-build` makes one BRD from such files. `<BRD-KEY>` names a folder, never a tracker ticket |
 | `/prd-ground` | `<BRD-KEY>` | `--repos <name>,…`, `--repos-path <dir>[:…]`, `--from-split <BRD-KEY>`, `--depends-on <BRD-KEY>…`, `--rebaseline`, `--[no-]derivation-matrix`, `--no-code`, `--no-design`, `--no-docs`, `--docs <path>` | A root BRD is never ground (`PRD_GROUND_ROOT_LEVEL`). No `--repos`: it lists clones, asks; *Ground now* passes `--from-split`, `--repos-path` if you typed one. Needs `$REPOS_PATH`; read-only on repos |
 | `/brd-split` | `<BRD-KEY> [<instruction>]` | — | No flags. Mandatory on a root still holding an unallocated row (`BRD_SPLIT_NEEDS_INSTRUCTION`), optional on a slice (allocate-only there), and on a fully allocated root it means the re-cut |
 | `/brd-interview` | `<BRD-KEY>` | `--round N`, `--budget <N>` | Only a slice is interviewed — a root stops with `BRD_INTERVIEW_ROOT_LEVEL`. No flag: lowest open round with something to move, else lowest open; `--round N` resumes or re-opens one, cause recorded |
@@ -470,6 +473,7 @@ inside it (one level, and only one, per the addressing rule the whole route shar
 ```
 specifications/BRD-<BRD-KEY>-<slug>/
 ├── brd/
+│   ├── build/                   # brd.md, put together from the customer's files, sources.md and their pictures, /brd-build
 │   ├── source/<basename>        # the customer's file, copied verbatim — never edited; a revised re-intake replaces it
 │   ├── source/<paths it links>  # every file the run took from the document's own directory, byte-for-byte
 │   ├── source-external/<name>   # files the document links from outside its folder, when captured

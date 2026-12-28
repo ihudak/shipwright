@@ -51,6 +51,7 @@ Usage: `/brd-intake <BRD-KEY> @<brd-file> [--budget <N>] [--sort-existing <dir>]
 3. **Reject a PDF — do not convert it.** If the resolved source does not end in `.md`/`.markdown`
    (a PDF, a Word document, a slide deck, any non-markdown source), **stop**:
    `BRD_INTAKE_NEEDS_MARKDOWN: the source must be markdown — convert it first, and check the conversion. It becomes the immutable record every [BR#n] anchors into.`
+   Print beneath it `Several files, or a PDF, a Word or an Excel file: '/product-workflows:brd-build <BRD-KEY> @<file or folder> …' puts one markdown BRD together from them, every requirement quoted from its file, and names the command to run next.`, `<BRD-KEY>` substituted.
    For a Word document (`.docx`) print beneath the message `For a Word document, the command below, run in its folder, converts it and keeps its pictures:` and, on a line of its own, `pandoc './<name>.docx' -t gfm --extract-media=. -o './<name>.md'`, `<name>` the document's own name without its extension, each `'` in it written `'\''`.
    The reason this is a hard stop rather than a best-effort conversion: once intaken, `brd/source/`
    is never edited again (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §1), and every `[BR#n]`
@@ -276,7 +277,8 @@ Usage: `/brd-intake <BRD-KEY> @<brd-file> [--budget <N>] [--sort-existing <dir>]
    `/product-workflows:epics` offer that repair first and this re-run second.
 
 `/brd-intake` is the **first command of the BRD-to-PRD route** — unlike every downstream `/brd-*`
-command, it consumes no prior phase's deliverable, so it runs no `require-on-main` gate here. It is
+command, it needs no prior phase's deliverable, so it runs no `require-on-main` gate here. A document
+`/product-workflows:brd-build` put together is read from the path given, as any other is. It is
 cwd-agnostic and needs no repos mounted (no `$REPOS_PATH`); grounding against code and design is
 `/prd-ground`'s job, not this one's.
 
@@ -308,7 +310,7 @@ Show, and confirm before writing anything:
 grounding ahead of its Phase 2.5 and 2.6 gates — its Phase 0 gate on `prd.md` runs before that resolution —
 because a later stop would sit after the run's only consent-bearing step (`commands/epics.md`
 Phase 2). `/brd-intake` runs no `require-on-main` gate at
-all — it is the route's first command and consumes no prior phase's deliverable (Phase 0) — so
+all — it is the route's first command and needs no prior phase's deliverable (Phase 0) — so
 resolving here, in the ordinary confirmation step, already puts the one consent-bearing step ahead
 of every write and every dispatch.
 
@@ -420,6 +422,8 @@ choices: ["Stop and convert or write them out first — this run ends here, havi
 `<what is unread>` is each of these two that applies, in this order, a space after it:
 - `<k> linked file(s) are neither markdown nor an image and would be copied but never read: <paths>. Convert each (markdown for a document, PNG for a picture), check the conversion against the original, and replace the link to the original, in the file that links it, with a link to the converted file.` — `<k>` how many *other* files the taken set holds, `<paths>` each of them;
 - `<p> picture(s) the text refers to are in no file this run can read: <targets>. Write each out as an image file and link it from its place in the text, or, where two files bear its name, link the one meant by its path. For a Word document, the command beneath this message, run in the folder of the markdown file this run was given, does both. It writes over that file: keep any correction you made in it.` — `<p>` how many such pictures, `<targets>` each as the question named it. Print beneath the message, on a line of its own, `pandoc '<document>.docx' -t gfm --extract-media=. -o '<the markdown file this run was given>'`, `<document>` left as it stands and that file by its name, each `'` in it written `'\''`.
+
+**Where a file it names is a PDF, a Word, an Excel or a text file, or a picture, print last**, on a line of its own, `Or have one BRD put together from all of them: '/product-workflows:brd-build <BRD-KEY> @<file or folder> …'.`
 
 It is an operator halt, not a plugin gap, so `emit-block` does not fire — Phase 9 makes the same call
 for every Phase 0 stop. **Converting is the operator's checked step for the same reason Phase 0 step 3
@@ -985,9 +989,12 @@ Act on the result's `status`:
   `brd-format.md` §2 makes on every write of the map. **Write the `quoted:` list with them**
   (`brd-format.md` §2): every `[BR#n]` already on that list, kept, plus the id of each row the
   coverage step minted from a quoted span this run — nothing is ever dropped from it, and a row it
-  names that this read did return is left on it all the same. They are what the next run judges the
+  names that this read did return is left on it all the same. **Where the document is one the team put
+  together** (`brd-format.md` §2.4), write the `scope:` and `numbers:` maps too, as §2 there fixes them,
+  from the `scope` and `number` the read returned with each row, by the id the row ends up with, and, for
+  a row this read did not return, from the entry on file. They are what the next run judges the
   document, each file and each account against, and what tells it which rows no read ever
-  returned, so all four are written wherever this branch
+  returned, so all of them are written wherever this branch
   writes the rows, and nowhere else — save Phase 2's one write of `document:` alone into an
   inventory written before 3.7.0, which this write replaces.
 
@@ -1040,6 +1047,13 @@ Act on the result's `status`:
   So: read the existing `brd/brd-inventory.md` first, every cell decoded
   (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2.3). Match each returned row to an existing
   row in two passes, each existing row matched at most once:
+
+  In a document the team put together (`brd-format.md` §2.4), **one pass goes before the two: by number.**
+  A returned row whose `number` stands in the inventory's `numbers:` map for exactly one existing row,
+  and on exactly one returned row, matches that row, wherever either stands: the customer's own number is
+  what says that a reworded requirement is the same one. The pair takes the returned `source_anchor`, is
+  never put to the same-or-new question below, and its `text` follows the text rule. The rows of one
+  split share a number, and are left to the two passes.
 
   1. **By anchor.** Two anchors match where they name the same section or element by
      `${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2.2's rules — a section as the branch that
@@ -1245,7 +1259,8 @@ Act on the result's `status`:
      is — where one heading titles a file, the sections at the shallowest level beneath the title —
      and what holds one: an anchor naming it or a section beneath it, or a link in it to an image or
      a captured markdown file that yields a row; it counts a linked file with no heading as one
-     section. Name each section that holds none, by its heading path in §2.2's form, with what the
+     section. **In a document the team put together, the sections its marker names are left out**
+     (`brd-format.md` §2.4): none is named, asked about or accounted for. Name each section that holds none, by its heading path in §2.2's form, with what the
      source has under it.
   3. **Every image Phase 2 copied yields a row, illustrates one, or is accounted for**
      (`brd-format.md` §2.2). Name each image that does neither — with its *Depicts* sentence from

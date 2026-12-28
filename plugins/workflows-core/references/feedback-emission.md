@@ -5,7 +5,7 @@ skillfile feedback path=skills/run-end/feedback.md holds=1.1,4
 partial feedback 6 "project the plugin-facing slice" "render one `origin: auto` entry per defect"
 -->
 
-Single source of truth for the plugin family's session-feedback emitter. Every capture surface — the automatic maintenance phase of all thirty-six workflow commands, or, under `--skip-feedback`, its bugs-only replacement, and the `/feedback` and `/prompt*` commands — cites this file and executes its steps inline. The orchestrator owns every prompt; this reference owns the entry format, the persistence ladder, dedup/attribution, the plugin-facing predicate, and the caller contract — and, for every text of the family that leaves the machine, the rule that it tells a failure in the run's own words, never a tool's (§1.2).
+Single source of truth for the plugin family's session-feedback emitter. Every capture surface — the automatic maintenance phase of all thirty-seven workflow commands, or, under `--skip-feedback`, its bugs-only replacement, and the `/feedback` and `/prompt*` commands — cites this file and executes its steps inline. The orchestrator owns every prompt; this reference owns the entry format, the persistence ladder, dedup/attribution, the plugin-facing predicate, and the caller contract — and, for every text of the family that leaves the machine, the rule that it tells a failure in the run's own words, never a tool's (§1.2).
 
 **Purpose.** Capture friction and improvement signals about the **plugin
 family itself**, and defects in the ai-containers environment the family runs in (§4), and persist them per-PRD into the **specs repo** so the plugin
@@ -263,7 +263,7 @@ run's terminal `commit-artifacts` step
 
 **In a script.** A request `args: "feedback-emission emit-auto"`, `args: "feedback-emission emit-bugs"` or `args: "feedback-emission emit-block"` runs the `run-end` skill: the run composes the entries by §1.1 and §4, and `scripts/specs-git.py tail finish` finds the file (§2), leaves out what is logged already (§3), writes, and keeps the run folder's effect and fact (*Guarded*). What stands here is the rule it follows, and what a run does by hand where the script cannot start. Its lines: `session feedback: <n> logged[, <m> logged before] — <file>`, with §1.1's clause behind it; `session feedback not written (<reason>) — <n> kept in this report only` where §2 ends report-only, the entries then in the run's own output; and, for any step of a run's end, `a step of this run's end failed, <step>: <reason>`. `emit-manual` and `emit-prompt` are made by hand.
 
-### `emit-auto` — automatic callers (the thirty-six commands' maintenance phases, §1)
+### `emit-auto` — automatic callers (the thirty-seven commands' maintenance phases, §1)
 
 Inputs: the `impl-maintenance` **Lessons Learned report**, `command` (the exact
 slash-command name), `key` (or `null`), `source` (`specs | directory | none`).
