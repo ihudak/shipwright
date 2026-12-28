@@ -5309,7 +5309,7 @@ def case_a_move_leaves_a_submodule(tmp):
 
 
 # Every command in a text of the five plugins that moves a checkout which is no specs repository's, and has no look ahead of it: why not.
-# (the file, how the command begins behind `git`, the reason). A person's: printed for somebody to run. Back: to where the same run stood a
+# (the file, how the command begins behind `git`, a line break at the end where the line ends there, the reason). A person's: printed for somebody to run. Back: to where the same run stood a
 # moment before. Same: the tree it goes to is the one that stands. Named: another text makes it, with its look. Elsewhere: in a temporary
 # folder of the run's own, which holds nobody's work.
 MOVES_WITHOUT_A_LOOK = (
@@ -5324,12 +5324,12 @@ MOVES_WITHOUT_A_LOOK = (
     ("dev-workflows/commands/implement.md", "switch <default>", "named: what a scan's own settings would do"),
     ("dev-workflows/commands/implement.md", "pull --ff-only", "named: what a scan's own settings would do"),
     ("dev-workflows/commands/implement.md", "switch --no-overwrite-ignore <base>` in their own hands", "a person's"),
-    ("dev-workflows/commands/upgrade.md", "switch --no-overwrite-ignore '<branch>' and run", "a person's"),
+    ("dev-workflows/commands/upgrade.md", "switch --no-overwrite-ignore '<branch>'`, naming", "a person's"),
     ("dev-workflows/commands/vuln.md", "switch --no-overwrite-ignore <that branch>", "back: a resumed run's is effect cve-start's, with its look"),
     ("dev-workflows/commands/vuln.md", "switch --detach --no-overwrite-ignore <that commit>", "back: a resumed run's is effect cve-start's, with its look"),
     ("dev-workflows/commands/vuln.md", "switch --no-overwrite-ignore <current>", "back: a resumed run's is effect cve-start's, with its look"),
     ("dev-workflows/commands/vuln.md", "switch --no-overwrite-ignore '<branch>'`, which changes no file", "same: HEAD is at that branch's commit"),
-    ("dev-workflows/commands/vuln.md", "switch --no-overwrite-ignore '<branch>' and run", "a person's"),
+    ("dev-workflows/commands/vuln.md", "switch --no-overwrite-ignore '<branch>'`\n", "a person's"),
     ("dev-workflows/agents/vuln-fixer.md", "switch --no-overwrite-ignore '<branch>'", "same: only where that branch points at HEAD itself"),
     ("dev-workflows/references/bug-diagnosis.md", "checkout HEAD -- .", "elsewhere: the scratch checkout's own folder and index"),
     ("dev-workflows/references/bug-diagnosis.md", "checkout --quiet --detach '<bad>'", "elsewhere: the bisection's own clone"),
@@ -5366,7 +5366,7 @@ MOVES_WITHOUT_A_LOOK = (
     ("docs-workflows/references/docs-iteration/backlog-run.md", "switch --no-overwrite-ignore '<new>'", "a person's"),
     ("docs-workflows/references/docs-iteration/backlog-run.md", "pull --no-rebase", "a person's: the line it stands in has its look, in-the-way"),
     ("product-workflows/commands/init-architecture.md", "switch --no-overwrite-ignore <default>", "a person's"),
-    ("product-workflows/commands/init-architecture.md", "pull origin refs/heads/<default>, and", "a person's"),
+    ("product-workflows/commands/init-architecture.md", "pull origin refs/heads/<default>`", "a person's"),
     ("product-workflows/commands/init-architecture.md", "merge --ff-only --no-overwrite-ignore refs/remotes/origin/<default>", "a person's"),
     ("security-workflows/commands/scan.md", "submodule update --recursive --checkout -- '<path>'", "a person's"),
     ("security-workflows/commands/scan.md", "pull --rebase --no-autostash", "the specs repository's"),
@@ -5424,7 +5424,7 @@ def case_every_move_has_its_look(tmp):
                     with open(os.path.join(at, name), encoding="utf-8") as fh:
                         text = fh.read()
                     for line, options, rest, kind_ in moves_in(text):
-                        why = [w for w in MOVES_WITHOUT_A_LOOK if w[0] == path and rest.startswith(w[1])]
+                        why = [w for w in MOVES_WITHOUT_A_LOOK if w[0] == path and (rest + "\n").startswith(w[1])]
                         used.update(why)
                         if not kind_ and not why and "SPECS_PATH" not in options:
                             bare.append("%s:%d: git %s" % (path, line, rest[:90]))
@@ -5636,7 +5636,8 @@ def case_what_no_stash_reaches(tmp):
             continue
         with open(os.path.join(beside, *site), encoding="utf-8") as fh:
             text = fh.read()
-        way = re.search(r"Commit its changes there, and put them and every commit made there on a branch \((.*?)\), then run (.*?) and (git .*? -- '<path>')", text)
+        way = re.search(r"Commit its changes there, and put them and every commit made there on a branch with the first command beneath[^`]*; then run the other "
+                        r"two[^`]*` and beneath it, each on a line of its own, `(git [^`]*)`, `(git [^`]*)` and `(git [^`]* -- '<path>')`", text)
         _true(way, site[-1] + " says how to keep what a submodule holds")
         for name, do in states.items():
             top = os.path.join(tmp, "%s %s" % (site[-1], name))

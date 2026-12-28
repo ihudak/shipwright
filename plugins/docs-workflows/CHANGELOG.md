@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.75.1] — 2026-12-28
+
+**A page check on an Antora site no longer slows down on a line that holds a very large number of HTML tags.** Update `docs-workflows` 1.75.1 alone, then restart Claude Code.
+
+### Fixed
+
+- The page check's time grows with the length of such a line, no longer with its square. A page with 100,000 tags in one line is checked in under a second instead of two or three. What the check finds is the same.
+- The plugin's own tests know the messages that `dev-workflows` 4.97.2, `product-workflows` 3.133.2, `security-workflows` 0.16.8 and `workflows-core` 1.197.3 have reworded.
+
 ## [1.75.0] — 2026-12-28
 
 **`/docs-verify` builds your site before you walk a page, `/docs-write` can leave single screenshots out, and pages on an Antora site are checked for more.** Update `docs-workflows` 1.75.0, `workflows-core` 1.197.2 and `prose-style` 0.11.1 together, then restart Claude Code. On an Antora site, run `/docs-profile` once after that. The scripts were run and a sample site was built; no session was run.

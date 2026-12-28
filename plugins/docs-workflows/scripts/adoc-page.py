@@ -2376,17 +2376,19 @@ TAG = re.compile(r"""<(/?)(br|img|kbd|b|i|u|s|em|strong|sub|sup|small|mark|code|
 def _tags(text):
     """The place of the first tag of HTML of each line that a writer meant to work: a line break, a rule, a picture, one that a later
     one closes, and one of a block alone on its line. Any other, such as a lone <b>, can be the name of something."""
-    found, ends, places, last = list(TAG.finditer(text)), {}, [], -1
+    found, ends, places, line, over, last = list(TAG.finditer(text)), {}, [], 0, -1, -1
     for tag in found:
         if tag.group(1):
             ends[tag.group(2).lower()] = tag.start()
     for tag in found:
         name, place = tag.group(2).lower(), tag.start()
-        line = text.rfind("\n", 0, place) + 1
+        alone = False
+        if place > over:  # the first tag of its line, the one that can stand alone: a line is looked at once, however many it holds
+            line, over = text.rfind("\n", 0, place) + 1, text.find("\n", place)
+            over, end = len(text) if over < 0 else over, text.find("\n", tag.end())
+            alone = not text[line:place].strip() and not text[tag.end():None if end < 0 else end].strip()
         if line <= last:
             continue
-        end = text.find("\n", tag.end())
-        alone = not text[line:place].strip() and not text[tag.end():None if end < 0 else end].strip()
         if (name in ("br", "hr") or (name == "img" and re.search(r"\bsrc\s*=", tag.group(3))) or (not tag.group(1) and ends.get(name, -1) > place)
                 or (alone and (tag.group(1) or name in ("details", "div", "center")))):
             places.append(place)
