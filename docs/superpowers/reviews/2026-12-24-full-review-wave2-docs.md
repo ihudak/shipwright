@@ -4,7 +4,7 @@
 
 **How to read a line.** The id, the severity, what was wrong, and what became of it. The severity is the one an independent check left; where that check moved it, the first one stands in brackets. A second reader checked all 70 findings that were first a BLOCKER or a MAJOR, and 17 of the rest. None was refuted. 13 were narrowed, 7 changed their severity, and many a proposed fix was replaced. How the fixes were checked, and what was not, is in `docs/superpowers/verification/2026-12-24-full-review-wave2-docs.md`.
 
-**Where the 217 stand:** 215 fixed, 2 fixed in part, each with its rest in `docs/superpowers/to-fix.md`. None waits for an answer. By severity: 1 BLOCKER, 66 MAJOR, 136 MINOR, 14 NIT.
+**Where the 217 stand:** all are fixed. What is still to be measured of E3-7 is LB23 in `docs/superpowers/to-test-on-real-project.md`. None waits for an answer. By severity: 1 BLOCKER, 66 MAJOR, 136 MINOR, 14 NIT.
 
 When a rest is fixed, change its line here in the same commit.
 
@@ -115,7 +115,7 @@ Put to the maintainer on 2026-12-24, who answered yes to all 16 on the same day.
 - **E4-1** MAJOR — An engineering page with one claim the code does not show can never leave the queue: no record, advice nobody can follow, and `--next` takes it again every time. *Fixed: `docs-workflows` 1.62.0; question D10.*
 - **E4-2** MAJOR — Going on with an interrupted walk: the branch step recommends the answer that hides your answers and stops the run. *Fixed: `docs-workflows` 1.62.0.*
 - **E4-3** MAJOR — After a run is cut off while it applies, checks or reviews, the stop tells you to commit the half-made page, and that throws the walk away. *Fixed: `docs-workflows` 1.62.0.*
-- **E4-4** MAJOR — A site that already fails its build is found out after the whole walk, and the run then edits a page that is not its own and leaves it so. *Fixed in part: `docs-workflows` 1.62.0: the run no longer touches a page that is not its own. A build before the walk is BUILD-BEFORE-WALK in `to-fix.md`.*
+- **E4-4** MAJOR — A site that already fails its build is found out after the whole walk, and the run then edits a page that is not its own and leaves it so. *Fixed: `docs-workflows` 1.62.0: the run no longer touches a page that is not its own; 1.75.0: the site is built before the walk.*
 - **E4-5** MAJOR — One reading you know to be wrong costs the whole run, and an answer that says so is handled by nothing. *Fixed: `docs-workflows` 1.62.0.*
 - **E4-6** MINOR (first MAJOR) — `--next` says "no unit is actionable" and gives no reason, in the state every drafted page passes through. *Fixed: `docs-workflows` 1.62.0.*
 - **E4-7** MAJOR — A style check that found only small things goes to a fixer that refuses it, and then a question lists every one. *Fixed: `docs-workflows` 1.62.0; question D1.*

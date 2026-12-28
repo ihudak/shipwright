@@ -5,6 +5,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.75.0] — 2026-12-28
+
+**`/docs-verify` builds your site before you walk a page, `/docs-write` can leave single screenshots out, and pages on an Antora site are checked for more.** Update `docs-workflows` 1.75.0, `workflows-core` 1.197.2 and `prose-style` 0.11.1 together, then restart Claude Code. On an Antora site, run `/docs-profile` once after that. The scripts were run and a sample site was built; no session was run.
+
+### Added
+
+- **`/docs-verify` builds your site before you walk a page**, and says how long that can take. If another page breaks the build, it asks: stop and mend that page first, or walk now and have the answers kept for the next run. The site is built again once your answers are applied. The report names what the builds left in your repository.
+- **`/docs-write` can leave single screenshots of a captured page out.** The page keeps an empty place for each, and `/docs-verify` asks for its image. The file stays in the repository, and the question says how to take back a picture that must not be published.
+- **On an Antora site the page check names a text that takes itself in again**, over which Antora fails or never ends, and the run starts no build while one is on a page it wrote.
+- **It also names frontmatter and HTML tags** such as `<br>` and `<kbd>` on an AsciiDoc page, where they show as typed. A tag that your text means as it stands needs backquotes.
+- **`/document` asks before it writes a page in a component that no playbook in your repository takes**, since it can be a test's, or one that another repository's playbook builds. `/docs-profile` names such components, and asks whether to keep an entry it finds for one.
+
+### Fixed
+
+- Where a playbook in the repository names its content sources, the `antora.yml` of a test or an example is no longer taken for a component of the site.
+- A component at the top of the repository holds its `modules/`, or `pages/`, and its navigation files, no longer the whole repository, so Markdown pages beside it can be written.
+- `/docs-write` and `/docs-verify` refuse a page inside an Antora component, typed or recorded, since Antora publishes no Markdown page and does not say so.
+- A build is shown to have read a page in Chinese, Japanese or another script without blanks between words, and an edit of a few words where your playbook is a YAML file in the repository.
+- A build of the page as it was, on another branch say, no longer counts as proof where the run changed only markup, wrote out what a name or a link stood for, or put on the page what a text it takes in, or the site's menu, showed already.
+- A page is no longer said not to be built where the run only put a mark around a word, or where a step's number is written out.
+- A last click that failed is found by the script, not by the run's own reading.
+- A command that a message of a documentation command gives you to run stands on a line of its own, so that nothing is copied with it.
+
 ## [1.74.7] — 2026-12-27
 
 **A run's switch or pull no longer takes a file you have changed in a clone made with `git clone --filter=tree:0`, which fetches the folders of a commit only when it needs them.** Update the five plugins together, `workflows-core` 1.196.3, `dev-workflows` 4.95.2, `docs-workflows` 1.74.7, `product-workflows` 3.132.6 and `security-workflows` 0.16.7, then restart Claude Code. The scripts were run, no session was.

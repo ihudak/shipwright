@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.197.2] — 2026-12-28
+
+Update `docs-workflows` 1.75.0, `workflows-core` 1.197.2 and `prose-style` 0.11.1 together, then restart Claude Code. The scripts were run, no session was.
+
+### Fixed
+
+- The table of AsciiDoc forms, by which `/document` writes on an Antora site, names a term made by `::`, the typographic signs in an image's description, and the double quote that some sites cut a page's description at.
+
 ## [1.197.1] — 2026-12-27
 
 **An open decision in a very old conformance record is seen again.** Update `workflows-core` 1.197.1, `dev-workflows` 4.97.1 and `product-workflows` 3.133.1 together, then restart Claude Code. The texts were read, no session was run.

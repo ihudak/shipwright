@@ -13,6 +13,7 @@ Keyed mode, Phase 5.5. `components` has answered.
 - **Where `components` lists one, the finder's brief gains two lines**: `formats: [markdown, asciidoc]`, and `components:` with that list as it was printed.
 - **A component the docs profile does not record** gets no page, since the finder keeps to the profile's content roots. It is one whose `modules/` folder, or `pages/` where its `layout` is `pages`, is no `spaces[].content_root` of the profile and lies neither below nor above one, each path written with every empty and `.` segment dropped. Print `The Antora component <name> in <root>/ is not in the docs profile, so no page is proposed there. Run /docs-workflows:docs-profile again to record it.`
 - **An entry of `unread` with no `key`** is a file or a folder that could not be read: print `<path> could not be read (<why>), so an Antora component there is not known to this run.`
+- **A path under `unused`** is an `antora.yml` that no playbook in this repository takes: a test's, an example's, or one that another repository's playbook builds, which nothing here tells apart. `<root>` is its folder, `.` for the top. Where the profile records that folder, `components` lists it too, and pages are written there: print `No playbook in this repository takes <root>/ as a source, so no build here shows its pages.` Of the others say nothing here. Where the finder then returns `EMPTY` or `LOW_CONFIDENCE`, print one line, ahead of the question that follows: `No playbook in this repository takes <root>/[, <root>/ …] as a source, and the docs profile records none of them, so no page is proposed there. Where another repository's playbook builds one, add it to spaces in .dev-workflows/docs-profile.yml, with an id of its own and its folder as the content_root, or, for one at the top level, its modules or pages folder.`
 
 ## 2. Where a page may stand
 
@@ -29,7 +30,14 @@ Keyed mode, Phase 5.5. `components` has answered.
 choices: ["Write it at <suggest> (Recommended)", "Another place (you'll be prompted)", "Leave this page out"]
 ```
 
-Where `suggest` is null, no choice is marked:
+Where the `why` is `unused`, no choice is marked, since nobody but the person knows which it is:
+
+```
+"<path>: no playbook in this repository takes <root>/ as a source. Readers see the page only where a playbook elsewhere does.[ It would stand at <suggest>, since Antora publishes only .adoc pages under pages/.]"
+choices: ["Write it there — another repository's playbook builds it", "Another place (you'll be prompted)", "Leave this page out"]
+```
+
+The bracket stands where there is a `suggest`. Where `suggest` is null otherwise, no choice is marked either:
 
 ```
 choices: ["Another place (you'll be prompted)", "Leave this page out"]
@@ -44,13 +52,13 @@ choices: ["Another place (you'll be prompted)", "Leave this page out"]
 | `outside` | that path leaves the repository |
 | `unread` | the whole question reads `<path>: <the antora.yml above it> could not be read, so whether a page there is published is not known.`, or, where that file is read, `<path> cannot be read, or lies behind a symbolic link, which is followed nowhere, so whether a page there is published is not known.` |
 
-- **Write it at `<suggest>`**: that path takes the place of the first, and is an AsciiDoc page.
-- **Another place** asks in plain text for a path, put through `form` again. One that is fit is taken. An unfit one is not asked about: the page is left out. A path given in the harness's free-text option is taken the same way; any other text there is asked about again.
-- **Leave this page out**: in keyed mode Phase 9's `### Skipped items` names it, `<path>: not written — <reason>`, and where no target is left the phase asks its `EMPTY` question. In direct mode the plan's *Out of scope* and the report's `### Deferred items` name it so, and a plan left with no file is shown with `choices: ["Revise plan (you'll be prompted)", "Cancel"]`.
+- **Write it at `<suggest>`**: that path takes the place of the first, and is an AsciiDoc page. **Write it there** is the same where there is a `suggest`, as for a name that ends `.md`; without one, the page goes to `<path>`.
+- **Another place** asks in plain text for a path, put through `form` again. One that is fit is taken, and so is one whose `why` is `unused`, as by *Write it there*: whoever types it knows the place. An unfit one is not asked about: the page is left out. A path given in the harness's free-text option is taken the same way; any other text there is asked about again.
+- **Leave this page out**: in keyed mode Phase 9's `### Skipped items` names it, `<path>: not written — <reason>`, for `unused` `no playbook in this repository takes <root>/ as a source`, and where no target is left the phase asks its `EMPTY` question. In direct mode the plan's *Out of scope* and the report's `### Deferred items` name it so, and a plan left with no file is shown with `choices: ["Revise plan (you'll be prompted)", "Cancel"]`.
 
 A file that exists is written where it stands, whatever its `why`, save one `keep` refuses (§5).
 
-**Then say which component is written to**, once for each: `Component: <name>, <version> (<antora.yml>).`, `<name>` its `root` where the name is null, `<antora.yml>` that file's path. `<version>` is `version <value>`, or, where `value` is null, by `from`: `antora.yml`, `no version`; `playbook`, `its version set by the playbook`; `branch`, `its version the branch's name`; `unknown`, `its version not known`. In direct mode the plan carries the line, and adds that it is the version of the files checked out.
+**Then say which component is written to**, once for each: `Component: <name>, <version> (<antora.yml>).`, `<name>` its `root` where the name is null, `<antora.yml>` that file's path. `<version>` is `version <value>`, or, where `value` is null, by `from`: `antora.yml`, `no version`; `playbook`, `its version set by the playbook`; `branch`, `its version the branch's name`; `unknown`, `its version not known`. In direct mode the plan carries the line, and adds that it is the version of the files checked out. Where the `why` of a file there is `unused`, an existing one's too, the line ends ` No playbook in this repository takes <root>/ as a source, so no build here shows its pages.`
 
 **In direct mode, the plan's *Validation*** names, for an `.adoc` file, the page check (§6), which Phase 3.5 makes, in place of its lines on Markdown links and frontmatter. A file that exists, a partial and a navigation file among them, is edited where it stands.
 

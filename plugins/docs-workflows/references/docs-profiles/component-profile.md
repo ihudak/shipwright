@@ -4,7 +4,7 @@ For a repository in which `/docs-workflows:docs-profile` Phase 2 found an Antora
 
 ## 1. What was found, and the playbook
 
-**Print for each component that `components` listed** `<component <name> | a component whose name was not read>, <version <value> | no version | its version set by the playbook | its version the branch's name | its version not known>, in <root>; images in <each module's image folder, or none yet>.`, and for each entry of `unread` that has no `key`, `<path> was not read (<why>): no space is recorded for it.` None of it is recorded, since each run reads it anew.
+**Print for each component that `components` listed** `<component <name> | a component whose name was not read>, <version <value> | no version | its version set by the playbook | its version the branch's name | its version not known>, in <root>; images in <each module's image folder, or none yet>.`, and for each entry of `unread` that has no `key`, `<path> was not read (<why>): no space is recorded for it.`, and for each path under `unused`, `<path>: no playbook here takes its folder as a source, so no space is proposed for it. Where another repository's playbook builds it, add it to spaces in .dev-workflows/docs-profile.yml, with an id of its own and <its folder | at the top level, its modules or pages folder> as the content_root.`, or, where `components` lists it too, since the profile records it, `<path>: no playbook here takes its folder as a source, and the docs profile records it.` None of it is recorded, since each run reads it anew.
 
 **The playbook.** A program finds each Antora playbook: a `.yml` or `.yaml` file that git tracks, outside `node_modules/`, whose top level holds `content` with a list of `sources`. It runs nothing of the repository's and writes nothing. `<repo-root>` stands in single quotes, each `'` in it written `'\''`:
 
@@ -97,7 +97,14 @@ It is settled here, on a refresh only where the existing profile records no buil
 
 ## 4. On a refresh
 
-An existing `spaces[]` entry whose `content_root` is `<root>/modules`, as earlier releases recorded a component, is that component's: propose `<root>/modules → <root>` for its `content_root` and keep its `id` and every other key, never a second entry. The build an existing profile records for it stands.
+An existing `spaces[]` entry whose `content_root` is `<root>/modules`, as earlier releases recorded a component, is that component's: propose `<root>/modules → <root>` for its `content_root` and keep its `id` and every other key, never a second entry. The build an existing profile records for it stands. **An entry whose `content_root` is the folder of an `antora.yml` under `unused`, or `modules` or `pages` in it**, is one that an earlier release made for a test's or an example's component, or that somebody wants for one that another repository's playbook builds. The run cannot tell, so ask about each, before the diff:
+
+```
+"<path>: no playbook in this repository takes its folder as a source, and the docs profile records it."
+choices: ["Take it out — a test's or an example's", "Keep it — another repository's playbook builds it"]
+```
+
+*Take it out* puts into the diff that the entry goes, with its build and its server; *Keep it* leaves the three as they are.
 
 ## 5. The report
 

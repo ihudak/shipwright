@@ -522,6 +522,14 @@ ASTRAY = {  # what a page holds, as page-formats.md has it lost, cut, shown as t
     "----\npass:c[{name}]\n----": lambda shown: "pass:c[{name}]" in shown,
     "----\necho done <1>\n----": lambda shown: "<b>(1)</b></pre>" in shown and "&lt;" not in shown,
     "----\necho done \\<1>\n----": lambda shown: "<pre>echo done &lt;1&gt;</pre>" in shown,
+    "Words:: more of them.": lambda shown: "<dt" in shown,
+    "Words;; more of them.": lambda shown: "<dt" in shown,
+    "pass:c[Words:: more of them.]": lambda shown: "<dt" in shown,
+    "pass:c[Words;; more of them.]": lambda shown: "<dt" in shown,
+    "pass:c[Words:]pass:c[: more of them.]": lambda shown: "<p>Words:: more of them.</p>" in shown,
+    "pass:c[Words;]pass:c[; more of them.]": lambda shown: "<p>Words;; more of them.</p>" in shown,
+    "image::form.png[Don't wait -- a--b... (C) a -> b => c]": lambda shown: not any(sign in shown for sign in ("n't", "--", "...", "(C)", "-&gt;", "=&gt;")),
+    "image::form.png[\"Don\\'t wait \\-- a\\--b\\... \\(C) a \\-> b \\=> c\"]": lambda shown: "\"Don't wait -- a--b... (C) a -&gt; b =&gt; c\"" in shown,
     # a file of another component, or of another module
     "xref:help:index.adoc[]": lambda shown: "unresolved" in shown,
     "include::partial$most.adoc[]": lambda shown: "Unresolved include directive" in shown,
@@ -556,6 +564,20 @@ def p5_astray():
         shows[text] = tight("<ul>%s</ul>" % items[ENTRIES.index(text)] if text in ENTRIES
                             else page.partition("</h1>")[2].partition("</article>")[0] if text.startswith("= ") else article(page))
     return {"holds": all(so(shows[text]) for text, so in ASTRAY.items()), "shows": shows}
+
+
+@case("f-description-raw", "a template that writes the description out raw cuts it at a double quote, and no other sign of a sentence")
+def f_description_raw():
+    layout = os.path.join("ui", "layouts", "default.hbs")
+    with open(os.path.join(HERE, layout), encoding="utf-8") as fh:
+        text = fh.read()
+    shows = {}
+    for said in ("Press \"Send\", and wait.", "Press *Send*, and don't wait; it's done (now) -- at last."):
+        site = pages({ROOT + "pages/try.adoc": "= Try\n:description: %s\n\nWords.\n" % said,
+                      layout: text.replace("<article", '<meta name="raw" content="{{{page.description}}}">\n<article', 1)})
+        shows[said] = html.unescape(re.search(r'<meta name="raw" content="([^"]*)"', page_of(site, URL + "try.html")).group(1))
+    first, second = shows.items()
+    return {"holds": first[1] == "Press " and second[0] == second[1], "shows": shows}
 
 
 NEW = {ROOT + "pages/new.adoc": "= A new page\n\nThe words of the new page.\n"}
@@ -891,7 +913,7 @@ def traps_show():
     for name in sorted(os.listdir(TRAPS)):
         with open(os.path.join(TRAPS, name), encoding="utf-8") as fh:
             held[name[:-len(".adoc")]] = fh.read()
-    _, site, log = build({ROOT + "pages/trap-%s.adoc" % name: text for name, text in held.items()})
+    _, site, log = build(dict({ROOT + "pages/trap-%s.adoc" % name: text for name, text in held.items()}, **{ROOT + "partials/loop.adoc": reader().LOOP}))
     faults = ["%s: %s" % (name, "a page and no entry in forms.json" if name in held else "an entry and no page")
               for name in sorted(set(held) ^ set(known))]
     faults += ["%s: a row that fails, and no page here" % name for name in reader().FAILING if name not in held]
@@ -901,7 +923,8 @@ def traps_show():
         said = [row["row"] for row in page["failed"] + page["reported"]]
         if said != [name]:
             faults.append("%s: the page check says %s" % (name, ", ".join(said) or "nothing"))
-        shown = page_of(site, URL + "trap-%s.html" % name).partition("</h1>")[2].partition("</article>")[0]
+        shown = page_of(site, URL + "trap-%s.html" % name)
+        shown = (shown.partition("</h1>")[2] or shown.partition("<article")[2]).partition("</article>")[0]
         faults += unlike(name, tight(shown), known.get(name, {"has": []}))
     # Antora says nothing of a section that is not there: the page check alone does
     faults += ["section-id: Antora says %s" % entry["msg"] for entry in entries(log) if "trap-section-id" in entry.get("file", {}).get("path", "")]
@@ -947,6 +970,8 @@ def built_agrees():
                                                                           menu: texts[menu] + "* xref:new.adoc[What this new page is all about]\n"}))
     shows["the same page built once more"] = proof(new)
     shows["a sentence taken out"] = proof({index: texts[index].replace("You place, change and cancel orders on the *Orders* page.", "")})
+    shows["one word of a sentence"] = proof({page: new[page].replace("The words of", "The text of")})
+    shows["a page in Japanese"] = proof({page: "= 注文\n\n注文ページで、まだ*発送*されていない注文をキャンセルできます。\n"})
     shows["the page left out by another playbook"] = proof({page: "= A new page\n\nAnother sentence of the new page.\n"}, more={
         "antora-playbook.yml": PLAYBOOK.replace("  - url: .\n    branches: HEAD\n    start_path: site\n", "")})
     for name, playbook in (("a build of main into a new folder", PLAYBOOK.replace("branches: HEAD", "branches: main")),
@@ -955,8 +980,31 @@ def built_agrees():
         git(repository(), "switch", "-q", "-c", "work")
         shutil.rmtree(os.path.join(repository(), "build"))
         shows[name] = proof(new)
-    wanted = [["proved"] * 3, ["earlier"], ["proved"], ["not-built"], ["other-branch"], ["proved"]]
+    wanted = [["proved"] * 3, ["earlier"], ["proved"], ["proved"], ["proved"], ["not-built"], ["other-branch"], ["proved"]]
     return {"holds": list(shows.values()) == wanted, "shows": shows}
+
+
+@case("old-page-proves-nothing", "adoc-page.py's built takes no edit of a page for built where Antora read the page of main, which shows the same words, "
+                                 "though the run stands on another branch, and takes it for built where Antora read the page itself")
+def old_page_proves_nothing():
+    script, shows = reader(), {}
+    more = "asciidoc:\n  attributes:\n    product: Order Desk\n    desk: partial$help.adoc\n"
+    old, new = ({ROOT + "pages/old-%d.adoc" % at: "= T\n\n%s\n" % texts[which] for at, texts in enumerate(script.OLD_SHOWS.values())} for which in (0, 1))
+    for which, held in enumerate((old, new)):
+        held.update({ROOT + rel: both[which] for texts in script.OLD_SHOWS.values() for rel, both in dict(*texts[2:]).items()})
+    old.update({ROOT + rel: text for rel, text in script.OLD_BESIDE.items()}, **{ROOT + "partials/help.adoc": "Ask the person who runs your order desk.\n"})
+    for branch in ("main", "HEAD"):
+        for given in (None, "antora-playbook.yml"):
+            playbook = PLAYBOOK.replace("    branches: HEAD\n    start_path: site-flat\n", "").replace("branches: HEAD\n    start_path: site\n  - url: .\n", "branches: %s\n    start_paths: site*\n" % branch)
+            build(old, [*old, "antora-playbook.yml"], playbook + more)
+            top = repository()
+            git(top, "switch", "-q", "-c", "work")
+            shutil.rmtree(os.path.join(top, "build"))
+            shows["branches: %s, %s" % (branch, "its playbook given" if given else "no playbook given")] = dict(zip(script.OLD_SHOWS, proof(new, playbook=given)))
+    # nothing that a reader sees is changed where a condition that never held is gone, so no build can be told by it
+    wanted = {"branches: main, its playbook given": "other-branch", "branches: HEAD, its playbook given": "proved"}
+    return {"holds": all(why == ("no-words" if name == "a condition gone" and "HEAD" in key else wanted.get(key, "no-words"))
+                         for key, said in shows.items() for name, why in said.items()), "shows": shows}
 
 
 def after_a_run(before, run, args=(), playbook=PLAYBOOK, versions=None):
@@ -990,6 +1038,46 @@ def after_a_run(before, run, args=(), playbook=PLAYBOOK, versions=None):
     wrong = [one["target"] for one in said["errors"] if one["old"] and one["target"] not in logged]
     return [["proved" if page["proved"] else page["why"] for page in pages],
             "old" if said["old"] else [said["why"]] + [[one["path"], one["line"], one["why"]] for one in said["errors"] if not one["old"]], wrong]
+
+
+@case("components-agree", "adoc-page.py's components names those that the playbook's start paths bring into the site and no other, and of a "
+                          "component at the top of the repository, what stands beside its modules/ is none of the site's")
+def components_agree():
+    source = "  - url: .\n    branches: HEAD\n    start_path: site\n  - url: .\n    branches: HEAD\n    start_path: site-flat\n"
+    test = {"tests/one/antora.yml": "name: one\nversion: ~\n", "tests/one/modules/ROOT/pages/index.adoc": "= One\n", "tests/no.txt": "x\n",
+            ".hidden/two/antora.yml": "name: two\nversion: ~\n", ".hidden/two/modules/ROOT/pages/index.adoc": "= Two\n"}
+    top = {"antora.yml": "name: top\nversion: ~\nnav: [nav.adoc]\n", "nav.adoc": "* xref:index.adoc[]\n", "modules/ROOT/pages/index.adoc": "= Top\n",
+           "README.adoc": "= Read me\n", "guide/a.adoc": "= A\n", "pages/a.adoc": "= A\n"}
+    shows = {}
+    for start in ("start_path: site", "start_paths: site*", "start_paths: '{site,site-flat}'", "start_paths: s{ite,ite-flat}, tests/*", "start_paths: ['site*', '!site-flat']", "start_paths: tests/*, site-flat/", "start_paths: '*/{one,two}'"):
+        site = pages(test, playbook=PLAYBOOK.replace(source, "  - url: .\n    branches: HEAD\n    %s\n" % start))
+        shows[start] = [sorted({url.partition("/")[0] for url in site if "/" in url}), sorted(one["name"] for one in reader().Tree(repository()).listed())]
+    site = pages(top, playbook=PLAYBOOK.replace(source, "  - url: .\n    branches: HEAD\n"))
+    tree = reader().Tree(repository())
+    shows["at the top"] = [sorted(site), [rel for rel in sorted(top) if tree.form(rel)["component"]]]
+    held = [["shop"], ["help", "shop"], ["help", "shop"], ["help", "one", "shop"], ["shop"], ["help", "one"], ["one"]]
+    return {"holds": list(shows.values()) == [[one, one] for one in held] + [[["top/index.html"], ["antora.yml", "modules/ROOT/pages/index.adoc", "nav.adoc"]]], "shows": shows}
+
+
+@case("rings-agree", "adoc-page.py's page check names a text that takes itself in again where Antora stops at its deepest include, and nowhere else")
+def rings_agree():
+    script = reader()
+    files = {ROOT + rel: text for rel, text in script.PARTS.items()}
+    files.update({ROOT + "pages/%s.adoc" % name: text for name, (text, _) in script.RINGS.items()})
+    shows = {}
+    for name in script.RINGS:  # one by one: the log names the text that is at fault, not the page
+        _, site, log = build({rel: text for rel, text in files.items() if "/pages/" not in rel or rel.endswith("/%s.adoc" % name)})
+        named = [row["row"] for row in page_check([ROOT + "pages/%s.adoc" % name])[ROOT + "pages/%s.adoc" % name]["failed"]]
+        shows[name] = [URL + name + ".html" in site, any(entry["msg"].startswith("maximum include depth") for entry in entries(log)), named == ["include-ring"]]
+    return {"holds": all(built and deep == named == script.RINGS[name][1] for name, (built, deep, named) in shows.items()), "shows": shows}
+
+
+@case("html-tags", "a tag of HTML in a page's text shows as it is typed wherever adoc-page.py's page check names one")
+def html_tags():
+    texts = reader().HTML_TAGS
+    _, site, log = build({ROOT + "pages/tag-%d.adoc" % at: "= T\n\n%s\n" % text for at, text in enumerate(texts)})
+    works = [text for at, (text, fault) in enumerate(texts.items()) if fault and "&lt;" not in tight(article(site[URL + "tag-%d.html" % at]))]
+    return {"holds": not works, "shows": works, "log": entries(log)}
 
 
 @case("old-faults", "adoc-page.py's faults calls an error old only where a build of main, which the run left, logged it too, and calls old a dead "

@@ -281,6 +281,21 @@
         "Words <b>raw</b>."
       ]
     },
+    "frontmatter": {
+      "has": [
+        "<hr><div class=\"paragraph\"><p>title: A trap"
+      ]
+    },
+    "html-tag": {
+      "has": [
+        "Words and&lt;br&gt;more."
+      ]
+    },
+    "include-ring": {
+      "has": [
+        "<div class=\"paragraph\"><p>Again.</p></div><div class=\"paragraph\"><p>Again.</p></div>"
+      ]
+    },
     "page-link": {
       "has": [
         "<a href=\"orders/cancel.adoc\">how to cancel</a>"
