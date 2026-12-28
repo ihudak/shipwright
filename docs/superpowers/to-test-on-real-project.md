@@ -1507,6 +1507,17 @@ Install the two together. The script was run, and the two agents were tried on a
 - **LEFT-GONE — a finding on a picture that is gone.** On a slice with design findings, take a picture out as the page of `/workflows-core:frames` says, and run `/product-workflows:prd-ground <SLICE> --no-code`: expect the findings that cite that picture alone marked `SUPERSEDED`, their note `its pictures are in no frame set any more`, and them named in the report. Once with a second set that has no index: expect them left as they are.
 - **What a miss looks like**: a question closed by its group and not by the answer; a doubt that is shown nowhere; a candidate dropped that mattered; a question handed over that comes back to you in the same run; a customer asked twice; or a package the rounds gate refuses after a merge. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## The customer's prompt — `workflows-core` 1.201.0, `product-workflows` 3.137.0
+
+Install both together. Whole reviews of a made-up package were played in Claude Code, with a second model as the customer. No customer has used it, and no other AI was tried.
+
+- **The next real package.** Run `/product-workflows:brd-package <SLICE>` and look at part 7 and part 10 of the prompt: ten rules, and the unfinished name beside the finished one, both with your key.
+- **With the customer, or in their place.** Expect a file named *unfinished* in the package's folder before the first question; one short question at a time without identifiers in brackets; what an answer settles told at once.
+- **Stop in the middle.** Close the conversation after a few answers, open a new one on the same folder, give it the prompt again. Expect it to say how far the review is, and to ask nothing that has an answer.
+- **With another AI**, ChatGPT say, if a customer uses one: does it keep the file, or must the reviewer save it?
+- **`/product-workflows:brd-reconcile` on an unfinished review.** Expect the open rows as unanswered questions, and a line that says the review came back unfinished.
+- **What a miss looks like**: a question whose answer was given; answers lost with the conversation; both files in the folder at the end; an `OPEN` row taken for an answer.
+
 ## One BRD out of a customer's files — `workflows-core` 1.199.0, `product-workflows` 3.135.0
 
 Install both together, and `poppler-utils`. The scripts were run and the agents were tried one by one on made-up files and on real ones; no session has run the command.

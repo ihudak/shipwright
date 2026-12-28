@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.137.0] — 2026-12-29
+
+**A customer who stops in the middle of a review loses nothing, and gets shorter, plainer questions.** It is the prompt in the package that changed, so your customers install nothing. Update `workflows-core` 1.201.0 and `product-workflows` 3.137.0 together, then restart Claude Code. A package sent before stays as it is. Whole reviews of a made-up package were played in Claude Code, with a second model as the customer; no customer has used it, and no other AI was tried.
+
+### Changed
+
+- **`/brd-package`'s prompt has the customer's AI save every answer at once**, in a file named `<BRD-KEY> Customer Review - unfinished.md`. A new conversation, another day or a colleague goes on from it and asks nothing again. The file gets its name with the date only when nothing is open and your customer agrees to send it. Before, the first save came after 25 questions, and a draft could already have the final name.
+- **The review opens with a few sentences and the question who is answering.**
+- **Each question is short**: about 100 words, in your customer's language, without identifiers such as `[CG#4]`, with options to choose from where their tool can show them so.
+- **A point of your own review comes right after the question it concerns**, so that it does not feel like the same question twice.
+- **The prompt says that a strategic answer *may* settle the questions it names.** It said that it does, and an AI that took it at its word would have left some of them out.
+
+### Fixed
+
+- **`/brd-reconcile` reads a row that says `OPEN` as unanswered**, tells you when a review came back unfinished, and recommends no confirmation of a whole group of answers there. Where it finds only an unfinished review in the specs repository, it stops with `BRD_RECONCILE_REVIEW_UNFINISHED` and says so, instead of asking you to merge a pull request you have merged.
+
 ## [3.136.0] — 2026-12-28
 
 **`/epics` on several Epics loses no shared work, and the PRD commands have their last edits read.** Update `workflows-core` 1.200.0 and `product-workflows` 3.136.0 together, then restart Claude Code. The scripts' self-tests were run; no session was run.

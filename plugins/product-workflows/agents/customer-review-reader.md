@@ -195,6 +195,13 @@ finding.
    section 10 and section 12, and in prose the qualification frequently arrives pages after the
    apparent answer.
 
+   **A row whose answer reads `OPEN` was never answered.** The reviewer's agent marks every row so
+   until its answer is written, and the file is named *unfinished* until none is left. Such a row gives
+   no decision: list what it asks under `unanswered_questions`, quote in `notes` whatever else the row
+   says — *our technician has to answer this* — and say under `anomalies` that the review came back
+   unfinished, with the number of open rows. A row whose question offers that very word as an answer
+   is read as answered.
+
 3. **Fill the twelve sections**, in the schema's order, each marked `present`, `stated-none` — an
    empty section, as step 1 defines one — or `absent`: no such section, or a heading with nothing under
    it. `stated-none` and `absent` are different facts and are never merged.

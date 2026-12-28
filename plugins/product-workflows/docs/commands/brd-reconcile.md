@@ -176,6 +176,7 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
 - **`<BRD-KEY>`, and a review — or `--contract` in its place** ([An answer already given in a contract document](#an-answer-already-given-in-a-contract-document) says what that mode needs instead) — a key absent — with no `@<path>` address naming the folder — or malformed stops with `BRD_RECONCILE_NEEDS_KEY`; an
   `@<review-file>` that is not a readable file, or no path and no review committed beside the
   bundle, stops with `BRD_RECONCILE_NEEDS_REVIEW`.
+- **A finished review.** Until your customer agrees to send it, their file is named `<BRD-KEY> Customer Review - unfinished.md`. Where the run finds only that one, it stops with `BRD_RECONCILE_REVIEW_UNFINISHED` and names it. You can still take in what it holds, with `@<path>`: every row that says `OPEN` counts as unanswered, the run says that the review came back unfinished, and no group of answers is recommended for confirming, since your customer may not have seen all that was applied.
 - **The review as a file, never a symbolic link.** A review that comes back as a link, in an archive or committed by a pull
   request, would have the run read and commit whatever file of yours it points to, and your customer can read that repository. So
   the run stops with `BRD_RECONCILE_REVIEW_NOT_A_FILE` before it reads anything: ask the customer for the file itself, or, where

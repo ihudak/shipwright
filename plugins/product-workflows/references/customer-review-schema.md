@@ -33,12 +33,13 @@ this repository's design spec, and the decision rows above:
 - the citation check that resolves every numbered identifier in the rendered prompt against the
   package's own records, which is why section 1 forbids one even as an example —
   `references/bundle-packaging.md` §6.2, relation 1
-- the rules the reviewer's agent puts the package's questions by — sittings within a budget,
+- the rules the reviewer's agent puts the package's questions by — every answer saved at once under the
+  unfinished name *the one-new-file rule* gives, sittings within a budget,
   strategic questions first, each answer to a numbered question applied forward, proposals for the
   questions that are not strategic and requirement confirmations put as tables — which the prompt
   carries beside this body, copied verbatim into the part that
-  asks the questions, and two of which the body states as *the pre-fill rule* and *the
-  applied-answer rule* — `workflows-core:question-budget` §13
+  asks the questions, and three of which the body states: the first in *the one-new-file rule*, the
+  others as *the pre-fill rule* and *the applied-answer rule* — `workflows-core:question-budget` §13
 
 **Consumed by two shipped commands.** One renders the body below into the prompt a customer
 pastes — from the boundary this preamble declares, never in full. The other parses a returned review
@@ -98,11 +99,11 @@ to the reader who matters.
 
 **The prompt carries a second block of rules beside this body**: how the reviewer's agent puts the
 package's questions to the reviewer, copied verbatim, in the part of the prompt that asks them, from
-the reference the preamble names. Two of its rules shape the returned review itself, and the body
-states both in full — *the pre-fill rule* for the review's section 4, and *the applied-answer
+the reference the preamble names. Three of its rules shape the returned review itself, and the body
+states each in full — *the one-new-file rule* for the unfinished file, *the pre-fill rule* for the review's section 4, and *the applied-answer
 rule* for its section 7, which also says which answers an applied row may follow and how a proposal
 confirmed in a table is recorded — so the review's shape never rests on a reader having met that
-block first. The two texts must agree: a change to the block's rules for applying an answer
+block first. The two texts must agree: a change to the block's rules for the unfinished file, for applying an answer
 forward, for putting proposals as a table or for section 4 is made in the block and in the body in
 one change, and the body never contradicts the block. The block is held to this section's prohibitions as the body is, and
 the prompt's plugin-free scan reads both.
@@ -139,7 +140,7 @@ pin-verification procedure, whether it was run and what it returned.
 ## 3. Rule — exactly one new file, and nothing in the package is modified
 
 **The reviewer writes one new file and modifies nothing else.** Not the documents, not the prompt,
-not the images. Nothing is renamed, moved, deleted, reformatted or re-saved. No "corrected copy" is
+not the images. Nothing in the package is renamed, moved, deleted, reformatted or re-saved. No "corrected copy" is
 attached alongside the review.
 
 This rule is stated twice in the rendered text — once at the top and once again where the output is
@@ -162,6 +163,14 @@ The output file is named `<BRD-KEY> Customer Review <YYYYMMDD>.md`, where `<YYYY
 you finish this review** — not any date already printed in the package. If you finish on 22 April
 2026 and the key is `EPIC-008`, the file is `EPIC-008 Customer Review 20260422.md`. State that same
 date in your section 1. It is the only file to send back.
+
+**Until it is finished, the same file is named `<BRD-KEY> Customer Review - unfinished.md`.** You create it
+before the first question, with the `Package reviewed:` line, all twelve sections and a row for everything
+you are asked, each answer marked `OPEN` until it is given; you write each answer into it at once; and you
+rename it, with that day's date in its section 1, when nothing says `OPEN` any more and the reviewer agrees
+to send it. So no unfinished review is sent by mistake, and one that was broken off goes on from there, in a
+new conversation or by a colleague, with nothing asked again. You go on only from a file that names this same
+package. It stays one new file: the unfinished one is not kept beside the finished one.
 
 ## 4. The twelve sections
 
