@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.16.9] — 2026-12-28
+
+**A self-test no longer fails by chance.** Nothing changes for a run, and nothing breaks beside an older plugin of the family. The self-test was run, no session was.
+
+### Fixed
+
+- The self-test of `run-folder.py` looked for `p7` in a whole path, and failed when the random name of the temporary folder held it. It now looks only at the part below the run folder.
+
 ## [0.16.8] — 2026-12-28
 
 **Each command a message gives you stands on a line of its own, so that you can copy the whole line.** Before, a comma or the rest of the sentence could follow it. The texts were read, no session was run.

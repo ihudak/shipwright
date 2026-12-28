@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.198.1] — 2026-12-28
+
+**A self-test no longer fails by chance.** Nothing changes for a run, and nothing breaks beside an older plugin of the family. The self-test was run, no session was.
+
+### Fixed
+
+- The self-test of `run-folder.py` looked for `p7` in a whole path, and failed when the random name of the temporary folder held it. It now looks only at the part below the run folder.
+
 ## [1.198.0] — 2026-12-28
 
 **An answer closes only the questions it settles, and what closed without you is short enough to check.** Update `workflows-core` 1.198.0 and `product-workflows` 3.134.0 together, then restart Claude Code. The agents were tried on a made-up project whose right answers were written down first; no session was run.
