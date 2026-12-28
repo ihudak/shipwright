@@ -62,7 +62,7 @@ Descriptions come from the `frame-describer` agent, which looks at the frames an
 - a picture **git ignores** in your specs repository, with the rule that hides it;
 - a **symbolic link**, since git would keep the link and not the picture.
 
-Nobody else's clone has a picture that was left out: a grounding run there skips its row, or reads the earlier picture where the default branch holds one under that name. A picture you deleted from a set, and that git still holds, is named too: `/frames` removes no picture, so commit its removal yourself.
+Nobody else's clone has a picture that was left out: a grounding run there skips its row, or reads the earlier picture where the default branch holds one under that name. A picture you deleted from a set, and that git still holds, is named too: `/frames` removes no picture, so commit its removal yourself, on the pull request's branch ([Taking frames out of a set](#taking-frames-out-of-a-set)).
 
 After you merge the pull request, run [`/workflows-core:after-merge`](after-merge.md), which the run names once it has pushed: it checks the merge, brings the checkout back to the default branch and deletes the merged branch. No gate consumes a frame-set index, but the design-grounding pass does read one, and refuses to reconcile a frame set that has none. The handoff is offered only where at least one index the run wrote, or one picture it lists, is absent from the default branch or differs from it there: a re-run over an unchanged frame set from the default branch rebuilds each index byte for byte, has nothing to commit, and instead prints `Phase handoff: not offered — every index this run wrote is already on <default> as written`, naming why it asked nothing. Where nothing in the sets changed on your side and the default branch has moved on, it offers nothing either and says that your checkout is behind. An index or a picture committed on a plugin branch that was never pushed is absent from the default branch, so it still gets the offer. Declining leaves the indexes and the pictures on your disk, committed nowhere, and that is an unshared repair rather than a blocked one: your own grounding runs read the frame set from the working tree and see it, and nobody else's do.
 
@@ -87,6 +87,25 @@ No reviewer, and nothing to review — an index states what a directory holds. T
 ## Where the pictures come from
 
 `/frames` opens no design tool. Export the frames as images into `design/<set>/`, by hand or with your design tool's own export, `<set>` being a name in the folder-name class above: no space and no `/`. Leave out a frame the design has replaced: whatever stands in the set is described, and grounded like the rest. You write no index for them; that is this command's part.
+
+## Taking frames out of a set
+
+`/frames` never deletes a picture, so taking one out for everybody needs a commit of yours. In this order, one pull request carries all of it:
+
+1. **Delete the pictures** from `design/<set>/` on your disk, and commit nothing yet. The notice at the start of the next run lists them as uncommitted and prints a command that commits them: do not run it.
+2. **Run `/frames <KEY>`** and choose its first option. It takes the row of each deleted picture out of the index, describes no other picture again, names each deleted one as still in git, and opens the pull request with the shorter index.
+3. **Commit the removal on the pull request's own branch**, which is where the run leaves your specs checkout, and push it. For the set of the example below:
+
+```
+git -C "$SPECS_PATH" commit -m "ACME-77 Take frames out of checkout-flow" -- 'specifications/PRD-ACME-77-<slug>/design/checkout-flow'
+git -C "$SPECS_PATH" push
+```
+
+**Do not commit the removal on the default branch first.** The run cuts its branch from the default branch as `origin` has it, so your commit stays out of the pull request, as a line above the question says. The pictures are then back in the folder with no row, and the next run describes them again.
+
+To take out a whole set, delete its folder and commit that on a branch of your own. No index is left to rewrite, so `/frames` has no part in it.
+
+**Where the set was ground already**, run `/product-workflows:prd-ground <KEY> --no-code` once the pull request is merged. It checks the set as it stands now and retires the set's earlier design findings, save one that rests on removed pictures alone: that one stays in `grounding/design-grounding.md` as it was.
 
 ## What it is not
 

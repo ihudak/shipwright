@@ -9,6 +9,7 @@
 | know what my role is responsible for | [Roles and phases](roles-and-phases.md) |
 | see all six commands of the BRD-to-PRD route as one diagram, plus the edges it hands over on, with a parameter table | [BRD workflow](brd-workflow.md) |
 | turn a customer BRD into a grounded inventory with every requirement allocated | [`/brd-intake`](commands/brd-intake.md), [`/prd-ground`](commands/prd-ground.md), [`/brd-split`](commands/brd-split.md) |
+| have a designer's exported screens checked against the requirements, on either route | [Design screens](brd-workflow.md#design-screens) — `/workflows-core:frames`, then `/prd-ground` |
 | ground an idea-route PRD's own requirements against code and design before architecting it | [`/prd-ground`](commands/prd-ground.md) |
 | decide an allocated BRD's open questions without asking the wrong party | [`/brd-interview`](commands/brd-interview.md) |
 | package a decided BRD for a customer whose reviewer has nothing installed | [`/brd-package`](commands/brd-package.md) |
@@ -51,6 +52,8 @@ Four pages orient you before you touch a command: [Getting started](getting-star
 - [`/specify`](commands/specify.md) — author an org-standard specification for one item through a relentless grill.
 - [`/update-prd`](commands/update-prd.md) — refresh an existing Product Requirements Document.
 - [`/update-spec`](commands/update-spec.md) — revise a merged specification in place: what moved upstream, what is wrong, and its own open questions and notes, its IDs kept.
+
+One step beside these ships in the companion `workflows-core` plugin: `/workflows-core:frames` indexes the design screens you put into a slice's or a PRD's `design/` folder, so that `/prd-ground` can read them ([Design screens](brd-workflow.md#design-screens)).
 
 ## Reference
 

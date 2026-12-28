@@ -1488,6 +1488,13 @@ Install the three together. Not run live: the scripts were run, and the sample s
 - **ANTORA-SHORT-EDIT — a few words changed, on a site that builds another branch.** A playbook with `branches: main`, and a keyed `/docs-workflows:document` run that changes a word or two on an existing page, since the direct mode builds nothing: expect the report to say that no build is known to cover the page, because the playbook reads another branch than the one checked out. The same with the playbook in another repository: expect the same, with the reason that nothing the run wrote tells this build from one that read the page as it was. A build called proof there is a defect.
 - **What a miss looks like**: a component of yours refused without a question, a page refused that lies in no component, a right page failed by the page check. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## Frames taken out of a set — `workflows-core` 1.197.4, `product-workflows` 3.133.3
+
+Each stands alone. No item below has been run by an agent: the scripts and the git commands of the page were run on a scratch repository.
+
+- **FRAMES-REMOVED — a picture taken out for everybody.** On a set whose index and pictures are on the default branch, delete one picture, commit nothing, and run `/workflows-core:frames <SLICE>`: expect no picture described, the deleted one named above the question as still in git, and, after the first option, a line in the report that names the branch to commit the removal on. Run the two commands of the page's *Taking frames out of a set*: expect one pull request with the shorter index and the removal, and, once it is merged, a second `/workflows-core:frames` run that offers nothing.
+- **What a miss looks like**: a pull request whose index has lost the row while the picture stays, with no word in the report on what to do; or the deleted picture back in the folder. A miss is a defect for `docs/superpowers/to-fix.md`.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.
