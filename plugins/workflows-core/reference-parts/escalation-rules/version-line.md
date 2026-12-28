@@ -226,7 +226,7 @@ and listed nowhere else. A reviewer of the pull request then checks exactly thos
 anything it does afterwards can change what that verdict was about — `/vuln` and `/upgrade`, which edit
 through a resumed verify step, among them.
 
-**Once the cap is spent, this is deliberately a reporting rule and not another cycle**, for every command, save that a command that dispatches `overlap-reader` — `/design`, `/specify` and `/update-spec` — first has it read, once, the edits answering the last review and the decisions settled at its questions (*The read after the last review*, which part `review` holds); that read is not a review and raises no cap. Raising the
+**Once the cap is spent, this is deliberately a reporting rule and not another cycle**, for every command, save that a command that dispatches `overlap-reader` — `/design`, `/specify`, `/update-spec`, `/create-prd` and `/update-prd` — first has it read, once, the edits answering the last review and the decisions settled at its questions (*The read after the last review*, which part `review` holds); that read is not a review and raises no cap. Raising the
 cap has no fixed point, since each new review can find something the previous fix introduced; what
 costs the reader is not the unreviewed edit but believing the verdict covers it. Where that read ran, the version line names it and the number of conflicts it returned, zero included, names each edit answering one of those conflicts as read by nothing further, and still says the verdict predates the edits. **Where no edit followed the verdict,
 say that too**, so a clean run reads as checked rather than as unreported. A run whose verdict was

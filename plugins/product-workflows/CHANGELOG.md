@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.136.0] — 2026-12-28
+
+**`/epics` on several Epics loses no shared work, and the PRD commands have their last edits read.** Update `workflows-core` 1.200.0 and `product-workflows` 3.136.0 together, then restart Claude Code. The scripts' self-tests were run; no session was run.
+
+### Added
+
+- **`/epics` on several Epics can move a requirement from one of them to another**, because you say so or because an architecture decision does not let the first one build it. The plan shows each move with its reason.
+- **The plan says what several Epics share**: each requirement that several build a part of, under each with its part, and each task of a program, a format or a screen that several rest on, with the one Epic that builds it. Until now two Epics could each take such a task for the other's.
+- **`/create-prd` and `/update-prd` have the edits that answer a review read by an agent**, `workflows-core:overlap-reader`, on Opus: after a review that blocked, before the second one, and after the last review, before the handoff. Until now nobody read what changed after the last review. A conflict that leaves a choice is a question to you.
+
+### Changed
+
+- `/epics` on several Epics asks one agent, not one for each Epic, what the other Epics want from them.
+- Before the second review of `/epics`, each edit gets a line that names every other place that speaks of the same thing, and a criterion that was split is held against its old text.
+
 ## [3.135.1] — 2026-12-28
 
 **`/brd-build` no longer loses Chinese, Japanese or Korean text of a PDF without a word, and says the right thing in a container.** Nothing breaks beside an older plugin of the family. The scripts were run, no session was.

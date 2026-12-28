@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.200.0] — 2026-12-28
+
+**What Shipwright's own runs of `/epics` and `/create-prd` found.** Update `workflows-core` 1.200.0 and `product-workflows` 3.136.0 together, then restart Claude Code. The scripts' self-tests were run; no session was run.
+
+### Added
+
+- **The comparison with the other Epics reads several Epics at once.** A run of `/product-workflows:epics` on several Epics had one agent for each, and each read the same documents. Now one agent reads for up to four, and reads each document once.
+- **It says where another Epic's document was written before the PRD or the ARD changed.** A request in such a document that rests on a replaced requirement or decision is not asked about any more, and the run names it.
+- **`overlap-reader` looks for a sixth kind of conflict**: a statement about a wider class that no longer fits once a new term takes a part out of it. All commands that use the agent get this.
+- `epic-coverage.py write` takes the ids of settled requirements from a file, with `--settled-file`.
+
+### Changed
+
+- The two reads after a review, by `overlap-reader`, are now also for `/create-prd` and `/update-prd`.
+
 ## [1.199.0] — 2026-12-28
 
 **The family knows `/product-workflows:brd-build`.** Update `workflows-core` 1.199.0 and `product-workflows` 3.135.0 together, then restart Claude Code. The scripts' self-tests were run; no session was run.
