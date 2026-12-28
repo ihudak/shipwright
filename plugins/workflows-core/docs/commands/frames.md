@@ -105,7 +105,7 @@ git -C "$SPECS_PATH" push
 
 To take out a whole set, delete its folder and commit that on a branch of your own. No index is left to rewrite, so `/frames` has no part in it.
 
-**Where the set was ground already**, run `/product-workflows:prd-ground <KEY> --no-code` once the pull request is merged. It checks the set as it stands now and retires the set's earlier design findings, save one that rests on removed pictures alone: that one stays in `grounding/design-grounding.md` as it was.
+**Where the set was ground already**, run `/product-workflows:prd-ground <KEY> --no-code` once the pull request is merged. It checks the set as it stands now and retires the set's earlier design findings. One that rests on removed pictures alone is retired too, as long as every set in the folder could be ground.
 
 ## What it is not
 

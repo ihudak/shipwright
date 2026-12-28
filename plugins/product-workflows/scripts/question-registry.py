@@ -3,14 +3,14 @@
 
   question-registry.py init         --registry <file>   (stdin {"budget": N, "questions": [Q, ...]})
   question-registry.py add          --registry <file>   (stdin {"questions": [Q, ...]})
-  question-registry.py merge        --registry <file> --into <qid> --from <qid>[,<qid>...] --reason <text> [--sitting <n>]
-  question-registry.py drop         --registry <file> --qid <qid> --reason <text> [--sitting <n>]
+  question-registry.py merge        --registry <file> --into <qid> --from <qid>[,<qid>...] --reason <text> [--sitting <n>] [--doubt <text>]
+  question-registry.py drop         --registry <file> --qid <qid> --reason <text> [--sitting <n>] [--doubt <text>]
   question-registry.py record       --registry <file> --sitting <n>   (stdin one event E)
   question-registry.py reopen       --registry <file> (--qid <qid> | --follows <decision-id>)
   question-registry.py carry        --registry <file> --qid <qid>
   question-registry.py rank        --registry <file>   (stdin {"<qid>": <rank>, ...})
   question-registry.py next         --registry <file> [--limit <N>]
-  question-registry.py sitting-list --registry <file> --sitting <n>
+  question-registry.py sitting-list --registry <file> --sitting <n> [--page <n> | --full]
   question-registry.py account      --registry <file>
   question-registry.py --selftest
 
@@ -24,11 +24,12 @@ Q = {"qid": ^[A-Za-z0-9/._-]+$, "tag": "V"|"C"|"DEF", "text", "rows": ["[BR#n]"]
 "confidence": "high"|"medium"|"low"|null, "customer_only": bool}. Only qid, tag and text are required. customer_only
 marks a question only the customer can accept, which is never re-tagged; a merge hands it on, and it is kept only where true. A Q may also carry the state
 fields of a question a round already wrote -- state (open|merged|dropped|auto|applied|table|answered|deferred),
-into, reason, decision, applied_from, answer, proposed, sitting, original_tag -- and they are checked as an
-event would be.
+into, reason, decision, applied_from, answer, proposed, sitting, original_tag, doubt -- and they are checked as an
+event would be. doubt is what a reader could fairly object to a closure nobody was asked about, an applied answer, a
+merge or a drop; it is kept only where it holds words, and a reopening takes it away.
 
 E = {"qid", "event": answered|applied|table|deferred|auto|narrowed|proposed|retagged, "decision"?,
-"applied_from"?, "answer"?, "reason"?, "text"?, "tag"?}. answered, applied, table, deferred and auto close
+"applied_from"?, "answer"?, "reason"?, "text"?, "tag"?, "doubt"?}. answered, applied, table, deferred and auto close
 the question and record --sitting on it; narrowed sets its text, proposed sets its proposed answer, retagged
 changes its tag (the account then counts it retagged out of its first tag and retagged in to the new one);
 those three leave it open. A decision id is [VD#n], [CD#n] or <KEY>/[VD#n] with <KEY> matching
@@ -44,9 +45,13 @@ is. It prints {"qid", "carried": true, "changed": bool}.
 rank sets the rank of each question its stdin object names, a whole number from 0, lower asked first; a
 question it does not name keeps its rank, and an empty object writes nothing; prints {"ranked": n}.
 next prints the open, not carried, qids: open strategic first, then by rank, then by qid; default limit is
-the budget. sitting-list prints markdown: "### Held for the customer until now", each question of tag C that this run
-re-tagged and closed as applied or in a table, with the decision it follows; "### Applied from <decision-id>" groups, "### Merged",
-"### Dropped", "### Confirmed in a table", for the questions of that sitting; an empty group is left out.
+the budget. sitting-list prints markdown for the questions of that sitting, each empty group left out: "### Held for the
+customer until now", each question of tag C that this run re-tagged and closed as applied or in a table, with the decision it
+follows; "### To check", each other closure with a doubt, 25 to a page, "(<page> of <pages>)" behind the heading where there is
+more than one; "### Dropped", the first 25 drops without a doubt; and "### The rest", a line for each decision with the number of
+questions it closed, and the numbers of merges and of rows confirmed in a table. A page after the first holds its part of "To
+check" alone. --full prints every closure of the sitting on a line of its own: "### Applied from <decision-id>" groups,
+"### Merged", "### Dropped" and "### Confirmed in a table" in place of the last three.
 account prints {"V": {...}, "C": {...}, "DEF": {...}, "closes": bool}, each tag's eleven counts: generated,
 retagged_in, merged, dropped, auto, applied, table, answered, deferred, open, retagged_out.
 
@@ -54,7 +59,7 @@ It refuses, and writes nothing, on: an unknown qid; an event on a question that 
 proposed on a carried question; answered, applied or table on tag C; applied without applied_from and
 decision; answered or table without a decision; auto on a tag other than DEF; deferred on tag DEF with a
 decision other than sent-on-unreviewed; retagged without tag and reason, to the same tag, or on a customer_only question; narrowed
-without text; proposed without answer; a merge across tags, into a question that is not open, or of a
+without text; proposed without answer; a doubt on any event but applied; a page the list does not have; a merge across tags, into a question that is not open, or of a
 carried question; a drop of a carried question, or of a customer_only one for any reason but that a sent package asks it; a reopen of a carried question or of one already open; a
 carry of a question that is not open or not tag C; a rank of an unknown, carried or not open question, or a rank that is not a whole number from 0; init over an
 existing registry; a Q or an event that does not match the shape above; any of it that is not UTF-8 text.
@@ -99,8 +104,9 @@ TAGS = ("V", "C", "DEF")
 STATES = ("open", "merged", "dropped", "auto", "applied", "table", "answered", "deferred")
 CLOSING = ("answered", "applied", "table", "deferred", "auto")
 EVENTS = CLOSING + ("narrowed", "proposed", "retagged")
-EVENT_KEYS = {"qid", "event", "decision", "applied_from", "answer", "reason", "text", "tag"}
+EVENT_KEYS = {"qid", "event", "decision", "applied_from", "answer", "reason", "text", "tag", "doubt"}
 CONFIDENCE = ("high", "medium", "low")
+SCREEN = 25  # lines of one group a person is shown at once
 DEF_DECISIONS = ("confirmed", "confirmed-narrowed", "not-logged", "noted-in-inventory", "sent-on-unreviewed")
 COLUMNS = ("generated", "retagged_in", "merged", "dropped", "auto", "applied", "table", "answered", "deferred",
            "open", "retagged_out")
@@ -229,13 +235,20 @@ def _check_decision(value, tag, exc, what):
         raise exc("%s %s is not a [VD#n], [CD#n] or <KEY>/[VD#n] decision id" % (what, json.dumps(value)))
 
 
+def _doubted(q, doubt):
+    """Keeps on a closed question what a reader could object to the closure, where there is something."""
+    q.pop("doubt", None)
+    if _is_text(doubt):
+        q["doubt"] = _one_line(doubt)
+
+
 def _check_question(raw, exc, stored):
     """The question as the registry holds it, every field present. Raises exc where the shape or the state does not hold."""
     if not isinstance(raw, dict):
         raise exc("a question is not a JSON object")
     qid = raw.get("qid")
     label = "question %s" % json.dumps(qid) if isinstance(qid, str) else "a question"
-    unknown = sorted(set(raw) - set(FIELDS) - {"customer_only"})  # a registry of an older release holds no customer_only
+    unknown = sorted(set(raw) - set(FIELDS) - {"customer_only", "doubt"})  # a registry of an older release holds neither
     if unknown:
         raise exc("%s carries %s, which no question has" % (label, ", ".join(unknown)))
     if stored:
@@ -248,6 +261,9 @@ def _check_question(raw, exc, stored):
         raise exc("%s has customer_only that is not true or false" % label)
     if raw.get("customer_only"):
         q["customer_only"] = True
+    if not isinstance(raw.get("doubt", ""), str):
+        raise exc("%s has a doubt that is not text" % label)
+    _doubted(q, raw.get("doubt"))
     if not isinstance(qid, str) or not QID_RE.fullmatch(qid):
         raise exc("%s has no qid of letters, digits and / . _ -" % label)
     if q["tag"] not in TAGS:
@@ -416,7 +432,7 @@ def _open_question(registry, qid, what):
 
 
 @_writes
-def merge(path, into, froms, reason, sitting):
+def merge(path, into, froms, reason, sitting, doubt=""):
     if not _is_text(reason):
         raise InputRefused("a merge takes a reason")
     sitting = _positive(sitting, "--sitting", 0)
@@ -433,6 +449,7 @@ def merge(path, into, froms, reason, sitting):
     for qid in sources:
         q = registry["questions"][qid]
         q.update(state="merged", into=into, reason=reason, sitting=sitting)
+        _doubted(q, doubt)
         if q.get("customer_only"):
             target["customer_only"] = True
     _write(path, registry)
@@ -440,7 +457,7 @@ def merge(path, into, froms, reason, sitting):
 
 
 @_writes
-def drop(path, qid, reason, sitting):
+def drop(path, qid, reason, sitting, doubt=""):
     if not _is_text(reason):
         raise InputRefused("a drop takes a reason")
     sitting = _positive(sitting, "--sitting", 0)
@@ -449,6 +466,7 @@ def drop(path, qid, reason, sitting):
     if q.get("customer_only") and not re.fullmatch(r"already asked as [A-Za-z0-9/._-]+ in a sent package", reason):
         raise InputRefused("%s asks what only the customer can accept, so it is dropped only where a sent package asks it" % qid)
     q.update(state="dropped", reason=reason, sitting=sitting)
+    _doubted(q, doubt)
     _write(path, registry)
     return {"dropped": qid}
 
@@ -481,7 +499,9 @@ def record(path, text, sitting):
     if q["carried"] and kind != "proposed":
         raise InputRefused("%s is carried, and a carried question takes only a proposed answer" % qid)
     decision, applied_from = _text_field(event, "decision"), _text_field(event, "applied_from")
-    answer, reason, new_text = (_text_field(event, n) for n in ("answer", "reason", "text"))
+    answer, reason, new_text, doubt = (_text_field(event, n) for n in ("answer", "reason", "text", "doubt"))
+    if _is_text(doubt) and kind != "applied":
+        raise InputRefused("%s takes no doubt: a person gave or saw that answer" % kind)
     if decision is not None:
         _check_decision(decision, q["tag"], InputRefused, "the decision")
     if applied_from is not None and not DECISION_RE.fullmatch(applied_from):
@@ -499,6 +519,7 @@ def record(path, text, sitting):
     if kind in CLOSING:
         q.update(state=kind, decision=decision, applied_from=applied_from if kind == "applied" else None,
                  answer=answer, reason=reason, sitting=sitting)
+        _doubted(q, doubt)
     elif kind == "narrowed":
         if not _is_text(new_text):
             raise InputRefused("narrowed takes text")
@@ -522,6 +543,7 @@ def record(path, text, sitting):
 
 def _reopen_one(q):
     q.update(state="open", into=None, reason=None, decision=None, applied_from=None, answer=None, sitting=0)
+    q.pop("doubt", None)
 
 
 @_writes
@@ -599,30 +621,58 @@ def next_qids(path, limit):
     return [q["qid"] for q in live[:limit]]
 
 
-def sitting_list(path, sitting):
+def _remarks(q, *more):
+    """What stands in brackets behind a closure: the reason and the doubt, each where there is one."""
+    parts = [m for m in more if m] + [_one_line(q["reason"] or "")] + ["doubt: " + q["doubt"] if "doubt" in q else ""]
+    return "; ".join(p for p in parts if p)
+
+
+def _questions(n):
+    return "%d question%s" % (n, "" if n == 1 else "s")
+
+
+def sitting_list(path, sitting, page=None, full=False):
     sitting = _positive(sitting, "--sitting")
-    mine = [q for q in _load(path)["questions"].values() if q["sitting"] == sitting]
+    page = 1 if page is None else _positive(page, "--page")
+    every = _load(path)["questions"].values()
+    mine = [q for q in every if q["sitting"] == sitting]
     held = [q for q in mine if (q["original_tag"], q["tag"]) == ("C", "V") and q["state"] in ("applied", "table")]
-    mine = [q for q in mine if q not in held]
-    groups = {}
-    for q in mine:
-        if q["state"] == "applied":
-            groups.setdefault(q["applied_from"], []).append(
-                "- %s: %s (%s)" % (q["qid"], _one_line(q["answer"] or ""), _one_line(q["reason"] or "")))
-    out = ["### Held for the customer until now"] * bool(held)
-    out += ["- %s: %s (%s%s)" % (q["qid"], _one_line(q["answer"] or q["text"]),
-                                 "follows %s" % q["applied_from"] if q["applied_from"] else "confirmed in a table",
-                                 "; " + _one_line(q["reason"]) if q["reason"] else "") for q in held] + [""] * bool(held)
-    for source, lines in groups.items():
-        out += ["### Applied from %s" % source] + lines + [""]
-    for state, heading, line in (
-            ("merged", "### Merged", lambda q: "- %s merged into %s: %s" % (q["qid"], q["into"], _one_line(q["reason"] or ""))),
-            ("dropped", "### Dropped", lambda q: "- %s: %s" % (q["qid"], _one_line(q["reason"] or ""))),
-            ("table", "### Confirmed in a table", lambda q: "- %s: %s" % (q["qid"], _one_line(q["answer"] or q["text"])))):
-        lines = [line(q) for q in mine if q["state"] == state]
-        if lines:
-            out += [heading] + lines + [""]
-    return "\n".join(out)
+    mine = [q for q in mine if q not in held and q["state"] in ("applied", "merged", "dropped", "table")]
+    head = [("### Held for the customer until now", [
+        "- %s: %s (%s)" % (q["qid"], _one_line(q["answer"] or q["text"]),
+                           _remarks(q, "follows %s" % q["applied_from"] if q["applied_from"] else "confirmed in a table")) for q in held])]
+    sources = list(dict.fromkeys(q["applied_from"] for q in mine if q["state"] == "applied"))
+
+    def of(state, among=mine):
+        return [q for q in among if q["state"] == state]
+    if full:
+        groups = head + [("### Applied from %s" % x, ["- %s: %s (%s)" % (q["qid"], _one_line(q["answer"] or ""), _remarks(q))
+                                                      for q in of("applied") if q["applied_from"] == x]) for x in sources]
+        groups += [("### Merged", ["- %s merged into %s: %s" % (q["qid"], q["into"], _remarks(q)) for q in of("merged")]),
+                   ("### Dropped", ["- %s: %s" % (q["qid"], _remarks(q)) for q in of("dropped")]),
+                   ("### Confirmed in a table", ["- %s: %s" % (q["qid"], _one_line(q["answer"] or q["text"])) for q in of("table")])]
+    else:
+        check = [q for q in mine if "doubt" in q]
+        pages = max(1, -(-len(check) // SCREEN))
+        if page > pages:
+            raise InputRefused("the list has %d page%s" % (pages, "" if pages == 1 else "s"))
+        became = {"applied": lambda q: _one_line(q["answer"] or ""), "merged": lambda q: "merged into %s" % q["into"],
+                  "dropped": lambda q: "dropped"}
+        to_check = [("### To check" + (" (%d of %d)" % (page, pages) if pages > 1 else ""), [
+            "- %s: %s \u2192 %s (%s)" % (q["qid"], _one_line(q["text"]), became[q["state"]](q),
+                                         _remarks(q, "follows %s" % q["applied_from"] if q["applied_from"] else ""))
+            for q in check[(page - 1) * SCREEN:page * SCREEN]])]
+        rest = [q for q in mine if "doubt" not in q]
+        dropped = ["- %s: %s (%s)" % (q["qid"], _one_line(q["text"]), _remarks(q)) for q in of("dropped", rest)]
+        if len(dropped) > SCREEN:
+            dropped[SCREEN:] = ["- and %d more, in the full list" % (len(dropped) - SCREEN)]
+        chosen = {q["decision"]: _one_line(q["answer"]) for q in every if q["decision"] and q["answer"]}
+        counts = ["- %s%s: %s" % (x, ", " + chosen[x] if x in chosen else "", _questions(n)) for x, n in (
+            (x, sum(q["applied_from"] == x for q in of("applied", rest))) for x in sources) if n]
+        counts += ["- %s: %s" % (word, _questions(n)) for word, n in (
+            ("Merged into another", len(of("merged", rest))), ("Confirmed in a table", len(of("table", rest)))) if n]
+        groups = to_check if page > 1 else head + to_check + [("### Dropped", dropped), ("### The rest", counts)]
+    return "\n".join(line for title, lines in groups if lines for line in [title] + lines + [""])
 
 
 def account(path):
@@ -659,12 +709,15 @@ def main(argv):
     command("init")
     command("add")
     command("merge", ("--into", {"required": True}), ("--from", {"required": True, "dest": "sources"}),
-            ("--reason", {"required": True}), ("--sitting", {"default": "0"}))
-    command("drop", ("--qid", {"required": True}), ("--reason", {"required": True}), ("--sitting", {"default": "0"}))
+            ("--reason", {"required": True}), ("--sitting", {"default": "0"}), ("--doubt", {"default": ""}))
+    command("drop", ("--qid", {"required": True}), ("--reason", {"required": True}), ("--sitting", {"default": "0"}),
+            ("--doubt", {"default": ""}))
     command("record", ("--sitting", {"required": True}))
     command("rank")
     command("next", ("--limit", {"default": None}))
-    command("sitting-list", ("--sitting", {"required": True}))
+    shown = command("sitting-list", ("--sitting", {"required": True})).add_mutually_exclusive_group()
+    shown.add_argument("--page")
+    shown.add_argument("--full", action="store_true")
     command("account")
     reopen_p = command("reopen")
     group = reopen_p.add_mutually_exclusive_group(required=True)
@@ -685,9 +738,9 @@ def main(argv):
         elif c == "add":
             print(json.dumps(add(path, _stdin())))
         elif c == "merge":
-            print(json.dumps(merge(path, args.into, args.sources, args.reason, args.sitting)))
+            print(json.dumps(merge(path, args.into, args.sources, args.reason, args.sitting, args.doubt)))
         elif c == "drop":
-            print(json.dumps(drop(path, args.qid, args.reason, args.sitting)))
+            print(json.dumps(drop(path, args.qid, args.reason, args.sitting, args.doubt)))
         elif c == "record":
             print(json.dumps(record(path, _stdin(), args.sitting)))
         elif c == "reopen":
@@ -699,7 +752,7 @@ def main(argv):
         elif c == "next":
             print("".join(q + "\n" for q in next_qids(path, args.limit)), end="")
         elif c == "sitting-list":
-            print(sitting_list(path, args.sitting), end="")
+            print(sitting_list(path, args.sitting, args.page, args.full), end="")
         else:
             acct, short = account(path)
             print(json.dumps(acct))
@@ -1179,7 +1232,7 @@ def case_sitting_list_groups_by_source(tmp):
     # 1/5 belongs to sitting 1 too; move it to sitting 2 by reopening and recording again.
     assert _run(tmp, "reopen", ["--qid", "1/5"])[0] == 0
     assert _event(tmp, sitting=2, qid="1/5", event="applied", applied_from="[VD#1]", decision="[VD#7]", answer="Later")[0] == 0
-    code, out, err = _run(tmp, "sitting-list", ["--sitting", "1"])
+    code, out, err = _run(tmp, "sitting-list", ["--sitting", "1", "--full"])
     assert code == 0, (code, err)
     assert out.count("### Applied from [VD#1]") == 1 and out.count("### Applied from PRD-7-02/[VD#4]") == 1, out
     lines = out.split("\n")
@@ -1197,11 +1250,11 @@ def case_sitting_list_groups_by_source(tmp):
     assert "1/6" in dropped and "not needed" in dropped, dropped
     assert "1/4" in table, table
     assert "1/5" not in out.split("### Merged")[0] and "1/8" not in out, out
-    code, out2, err = _run(tmp, "sitting-list", ["--sitting", "2"])
+    code, out2, err = _run(tmp, "sitting-list", ["--sitting", "2", "--full"])
     assert code == 0 and "1/5" in out2 and "1/8" in out2 and "1/4" not in out2, out2
-    code, out3, err = _run(tmp, "sitting-list", ["--sitting", "9"])
+    code, out3, err = _run(tmp, "sitting-list", ["--sitting", "9", "--full"])
     assert code == 0 and out3.strip() == "", out3
-    code, out3, err = _run(tmp, "sitting-list", ["--sitting", "0"])
+    code, out3, err = _run(tmp, "sitting-list", ["--sitting", "0", "--full"])
     assert code == 3
 
 
@@ -1247,10 +1300,71 @@ def case_what_was_held_for_the_customer_is_listed_apart(tmp):
     assert _event(tmp, qid="1/2", event="applied", applied_from="[VD#3]", decision="[VD#5]", answer="No")[0] == 0
     assert _event(tmp, qid="1/3", event="table", decision="[VD#6]", answer="Weekly")[0] == 0
     assert _event(tmp, qid="1/4", event="answered", decision="[VD#7]", answer="Put singly")[0] == 0
-    code, out, err = _run(tmp, "sitting-list", ["--sitting", "1"])
-    assert code == 0 and out.rstrip("\n").split("\n") == [
-        "### Held for the customer until now", "- 1/1: Yes (follows [VD#3]; ours all along)", "- 1/3: Weekly (confirmed in a table)", "",
-        "### Applied from [VD#3]", "- 1/2: No ()"], (code, out, err)
+    held = ["### Held for the customer until now", "- 1/1: Yes (follows [VD#3]; ours all along)", "- 1/3: Weekly (confirmed in a table)", ""]
+    assert _list(tmp) == held + ["### The rest", "- [VD#3]: 1 question"], _list(tmp)
+    assert _list(tmp, "--full") == held + ["### Applied from [VD#3]", "- 1/2: No ()"], _list(tmp, "--full")
+
+
+def _list(tmp, *flags, sitting=1):
+    code, out, err = _run(tmp, "sitting-list", ["--sitting", str(sitting)] + list(flags))
+    assert code == 0, (code, out, err)
+    return out.rstrip("\n").split("\n") if out else []
+
+
+def case_the_list_opens_with_what_is_in_doubt(tmp):
+    _init(tmp, [_q("1/%d" % n) for n in range(1, 10)])
+    assert _event(tmp, qid="1/1", event="answered", decision="[VD#3]", answer="Bookings close\nat noon")[0] == 0
+    for n, doubt in ((2, None), (3, "the answer names weekdays alone"), (4, "")):
+        event = dict(qid="1/%d" % n, event="applied", applied_from="[VD#3]", decision="[VD#%d]" % (n + 2), answer="At noon", reason="one rule")
+        if doubt is not None:
+            event["doubt"] = doubt
+        assert _event(tmp, **event)[0] == 0
+    assert _run(tmp, "merge", ["--into", "1/9", "--from", "1/5", "--reason", "both ask the limit"])[0] == 0
+    assert _run(tmp, "merge", ["--into", "1/9", "--from", "1/6", "--reason", "both ask who", "--sitting", "1", "--doubt", "one asks it of guests"])[0] == 0
+    assert _run(tmp, "drop", ["--qid", "1/7", "--reason", "nothing would change", "--sitting", "1"])[0] == 0
+    assert _event(tmp, qid="1/8", event="table", decision="[VD#8]", answer="Weekly")[0] == 0
+    assert _list(tmp) == [
+        "### To check",
+        "- 1/3: Question 1/3? \u2192 At noon (follows [VD#3]; one rule; doubt: the answer names weekdays alone)",
+        "- 1/6: Question 1/6? \u2192 merged into 1/9 (both ask who; doubt: one asks it of guests)", "",
+        "### Dropped", "- 1/7: Question 1/7? (nothing would change)", "",
+        "### The rest", "- [VD#3], Bookings close at noon: 2 questions", "- Confirmed in a table: 1 question"], _list(tmp)
+    stored = _state(tmp)
+    assert [k for k, v in stored.items() if "doubt" in v] == ["1/3", "1/6"], stored
+    full = _list(tmp, "--full")
+    assert full[0] == "### Applied from [VD#3]" and "- 1/2: At noon (one rule)" in full and "- 1/8: Weekly" in full, full
+    assert "- 1/3: At noon (one rule; doubt: the answer names weekdays alone)" in full, full
+
+
+def case_the_list_is_cut_into_screens(tmp):
+    _init(tmp, [_q("1/%d" % n) for n in range(1, 63)])
+    for n in range(1, 32):
+        assert _event(tmp, qid="1/%d" % n, event="applied", applied_from="[VD#1]", decision="[VD#%d]" % (n + 1), answer="Yes", doubt="d")[0] == 0
+    for n in range(32, 62):
+        assert _run(tmp, "drop", ["--qid", "1/%d" % n, "--reason", "nothing would change", "--sitting", "1"])[0] == 0
+    first, second = _list(tmp), _list(tmp, "--page", "2")
+    assert first[0] == "### To check (1 of 2)" and sum("doubt: d" in line for line in first) == 25, first
+    assert second[0] == "### To check (2 of 2)" and len(second) == 7 and "The rest" not in " ".join(second), second
+    shown = [line.split(":")[0] for line in first + second if "doubt: d" in line]
+    assert len(set(shown)) == 31, "a closure in doubt is on no screen, or on two"
+    assert first.count("- and 5 more, in the full list") == 1 and sum("nothing would change" in line for line in first) == 25, first
+    assert sum("nothing would change" in line for line in _list(tmp, "--full")) == 30
+    before = _get(tmp)
+    for page in ("0", "3", "x"):
+        _unchanged(tmp, before, _run(tmp, "sitting-list", ["--sitting", "1", "--page", page])[0])
+
+
+def case_a_doubt_goes_with_its_closure(tmp):
+    _init(tmp, [_q("1/1"), _q("1/2"), _q("1/3")])
+    before = _get(tmp)
+    for bad in (dict(event="answered", decision="[VD#2]", doubt="d"), dict(event="narrowed", text="t", doubt="d"),
+                dict(event="applied", applied_from="[VD#1]", decision="[VD#2]", doubt=3)):
+        _unchanged(tmp, before, _event(tmp, qid="1/1", **bad)[0])
+    assert _event(tmp, qid="1/1", event="applied", applied_from="[VD#1]", decision="[VD#2]", answer="Yes", doubt="d")[0] == 0
+    assert _run(tmp, "reopen", ["--qid", "1/1"])[0] == 0
+    assert "doubt" not in _state(tmp)["1/1"], "a reopened question keeps the doubt of the closure undone"
+    assert _event(tmp, qid="1/1", event="applied", applied_from="[VD#1]", decision="[VD#3]", answer="Yes")[0] == 0
+    assert _list(tmp) == ["### The rest", "- [VD#1]: 1 question"], _list(tmp)
 
 
 def case_account_detects_gap(tmp):

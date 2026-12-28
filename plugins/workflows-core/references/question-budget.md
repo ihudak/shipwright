@@ -26,12 +26,17 @@ lists, this file aside.
   answers: a `[V]` for the delivery team in an interview, a `[C]` for the customer, a
   requirement-defect candidate for the operator at intake. A `[G]` is never asked of anyone
   (`product-workflows:interview-tagging` §1).
-- **Strategic question** — one whose answer determines a group of detailed questions, which it
-  lists as its coverage, the registry field `covers` (§7).
+- **Strategic question** — one planned so that its answer settles a group of detailed questions,
+  which it lists as its coverage, the registry field `covers` (§7). Whether it does is read once the
+  answer is there (§8).
 - **Applied answer** — a question closed without being asked, because an earlier answer determines
   it; it names that answer's decision in the field `applied_from` (§8). Neither field is ever called
   `settles`, which names the `[DEF#n]` a `[CD#n]` answers (`product-workflows:decision-register-format`
   §1).
+- **Doubt** — what a reader could fairly object to a closure nobody was asked about: an applied
+  answer, a merge or a drop. Whoever proposes the closure writes it, in one line, or says that there
+  is none; the registry keeps it (`doubt`, §12), and the end-of-sitting list opens with those that
+  have one (§10).
 - **Held `[C]`** — a `[C]` written for the customer that no answer has closed. **Carried** — a held
   `[C]` a package has already put to the customer: its round and position appear in a bundle on
   file, or whether a package carried it cannot be established from the bundles on file.
@@ -53,7 +58,13 @@ A question is put to a person only where all three hold:
 3. no other open question in the registry asks the same substance — otherwise it is merged (§5).
 
 A question that fails the first is **dropped**, with its reason, which the end-of-sitting list
-(§10) and the run's final report both show, and which can be undone there; never silently. A held
+(§10) and the run's final report both show, and which can be undone there; never silently. **At
+intake a candidate fails it** where its readings come to one behaviour, where another requirement of
+the document plainly answers it, or where all it says is that the product or its documentation works
+differently today: that is what the customer wants changed, no fault of the wording. **A `conflict`
+fails it in one case alone**: one of its rows only tells how something works today, and asks for
+nothing. Two rows that each ask for something and cannot both hold build two things, whatever a third
+one seems to settle. A held
 `[C]` a requirement defect or a rejected row raised never fails it: only the customer can answer it.
 A fact the run can read is read, never asked (`workflows-core:grilling-technique`,
 *Fact-vs-decision split*).
@@ -129,6 +140,8 @@ of the question it was merged into.
 
 - **Never across a tag.** A `[V]` and a `[C]` asking the same thing are a mis-tag, corrected under
   `product-workflows:interview-tagging` §3 with its reason recorded, never merged.
+- **A held `[C]` on file is merged like a new one**, until a package carries it: its state is written
+  where its entry stands, and no package shows it.
 - **Never a carried question**, on either side of a merge, and never into a question that is not
   open (§8, *Reach*). A question whose substance a carried question already asks is dropped
   instead, its reason `already asked as <round>/<position> in a sent package`, so it never reaches
@@ -154,7 +167,7 @@ no strategic question, and every sitting it opens is a sitting of its detailed w
 
 **The registry is kept whole.** Every detailed question is generated, tagged and merged first;
 strategic questions are planned over the registry and never replace it. Each answer closes the
-registry questions it determines (§8); whatever no answer closes is still there in its detailed
+registry questions it determines, covered or not (§8); whatever no answer closes is still there in its detailed
 wording, and is asked in detail afterwards.
 
 **Trigger**, in a caller that runs them. After generation, tagging and merging, where the questions
@@ -203,22 +216,23 @@ detailed, asked or confirmed in a table, and before the next question, the regis
 every question that answer determines, worded the same or not, across every open question on file
 (*Reach*). **The next question shown is never one an answer has already closed.**
 
-1. **Coverage first.** Each question the answered one `covers` is closed as applied from it, its
-   reason the coverage, where the answer chose one of the options — save one the person asked to
-   answer themselves (§10), which stays open. A free-text answer that chose none sends its coverage
-   to the applier with the rest.
-2. **The applier reads the rest** — given the answer, the decisions on file and the open questions
-   the coverage did not close, less every one the person asked to answer themselves (§10), which it
-   is never given — and returns per question **determined** (the derived answer, the decision it
-   follows and a one-line reason), **narrowed** (the question rewritten to what is still open) or
-   **untouched**.
+1. **Coverage closes nothing by itself.** The planner grouped the questions a strategic question
+   `covers` before there was an answer, so whether the answer given settles one is read afterwards,
+   like any other question's: the applier is told which they are, and that says nothing about their
+   verdict.
+2. **The applier reads every open question** — given the answer, the decisions on file and the open
+   questions, less every one the person asked to answer themselves (§10), which it is never given —
+   and returns per question **determined** (the derived answer, the decision it follows, a one-line
+   reason and the doubt, where there is one), **narrowed** (the question rewritten to what is still
+   open) or **untouched**.
 3. **It closes only what it can derive in one line.** A question it cannot derive with confidence
    is narrowed or left untouched, never closed on a guess; it stays for a later sitting, where its
-   recommendation may cite the answer.
+   recommendation may cite the answer. A doubt never stands in for a derivation: it is for a closure
+   that holds on the answer's own words and that somebody could still read otherwise.
 
 **A strategic question is never closed or narrowed by another answer** — by the applier, or as an
-answer a decision on file determines, §2's second test closing no strategic question: its own
-answer closes what it covers, so it stays open, to be put, and a held strategic `[C]` takes a
+answer a decision on file determines, §2's second test closing no strategic question: what it
+covers waits for its own answer, so it stays open, to be put, and a held strategic `[C]` takes a
 proposal at most.
 
 **A determined `[V]`** is recorded as a `[VD#n]` marked as applied, naming the decision it follows
@@ -232,7 +246,9 @@ what the team would propose, the `[C]` becomes a **proposal** — "we propose X,
 confirm or correct" — which the customer meets in a table (§13). Where that answer, or a delivery-team
 decision on file, shows that the question was the delivery team's to decide all along, it is re-tagged to `[V]` under
 `product-workflows:interview-tagging` §3, its cause recorded, and then applied like any `[V]`.
-Nothing but a customer answer confirmed at `/brd-reconcile` becomes a `[CD#n]`.
+Nothing but a customer answer confirmed at `/brd-reconcile` becomes a `[CD#n]`. **The other way
+round, the person asked can hand a `[V]` to the customer**, with the reason it is theirs: it is
+re-tagged `[C]` and held, and nothing closes it later in the run.
 
 **A carried `[C]` is left exactly as the customer holds it**, since `/brd-reconcile` matches the
 customer's answer to it by round and position: it is never rewritten, narrowed, re-tagged, merged or
@@ -289,25 +305,36 @@ the queue and is asked singly.
 ## 10. The end-of-sitting list
 
 At the end of every sitting, before the sitting's answers are written to the caller's record, the
-run shows what the sitting closed without asking it singly (`sitting-list`, §12):
+run shows what the sitting closed without asking it singly (`sitting-list`, §12). **It is kept to what
+a person can check at a glance**, since a list of hundreds of lines under one *all correct* is
+confirmed and never read:
 
 - each question held for the customer until now that a decision of the team closed — first, apart from the
   rest, and in a question of its own with no option marked, since only a person can say that it is not the
   customer's;
-- every answer applied in it — the question, the derived answer, what it follows — **grouped by the
-  answer it follows**, so that one answer misread shows as one group;
-- the merges and the drops made, each with its reason;
-- the rows confirmed in a table.
+- **to check**: every other closure with a doubt — the question, what became of it, what it follows,
+  the reason and the doubt — at most 25 on a screen, each further screen a question of its own, so
+  that none is passed over;
+- the drops without a doubt, each with its reason, the first 25 of them;
+- **the rest in numbers**: for each decision, what was decided and how many questions it closed, so
+  that one answer misread shows as one line; and how many questions were merged and how many rows
+  confirmed in a table.
 
-It asks **once**: all correct, or name the ones — or a whole group — to reopen. A reopened question
+**The full list — every closure, merge, drop and row on a line of its own, grouped by the answer it
+follows — is written to a file, and the run says where**, so that whoever wants to read it all can.
+
+It asks: all correct, or name the ones — or a whole group — to reopen. **Where the screen holds
+anything to check, neither option is marked**, so a person answers it whatever they said of
+recommended answers; without a doubt on it, *all correct* is the recommended one. A reopened question
 is open in the registry again, and so is every answer applied from its decision, in turn; a question
 its answer narrowed or re-tagged goes back to how it stood, one held for the customer to the customer — save a re-tagged one the person has
-answered since, whose answer stands — and one closed since in the narrowed words is reopened too; an
+answered since, whose answer stands, and one handed to the customer since, which keeps the words written for
+them — and one closed since in the narrowed words is reopened too; an
 undone merge or drop reopens the question it closed. **A question the person names to reopen here,
 one closed in narrowed words that is reopened with it, or an exception named to a table (§9), is put singly in its turn**: for the rest of the run no later plan
-records it applied or puts it in a table, no strategic answer closes it through its coverage
-(§8 step 1), and the applier is never given it after a later answer (§8 step 2), so what the person
-asked to answer is never closed again without being asked.
+records it applied or puts it in a table, and the applier is never given it after a later answer
+(§8 step 2), covered by a strategic question or not, so what the person asked to answer is never
+closed again without being asked.
 Because the list comes before the write, a question reopened there was never recorded as decided.
 The list counts nothing against the budget, and a sitting that closed nothing this way shows none. A merge or drop made before a sitting's first question is recorded with that
 sitting's number, so that its list shows it.
@@ -324,8 +351,8 @@ generated + retagged in = merged + dropped + auto + applied + table + answered +
 each term listing its questions — by round and position in an interview — each applied one naming
 what it follows, each dropped or merged one its reason. *Auto* is a candidate recorded without a
 question (intake only); *table*, confirmed in a table; *retagged* in and out, moved between tags
-with its reason. At intake the terms read: asked (`answered`), recorded without a question
-(`auto`), noted in the inventory or confirmed in a table (`table`), carried to the next sitting
+with its reason. At intake the terms read: asked (`answered`), not asked since nothing would change
+(`dropped`), recorded without a question (`auto`), noted in the inventory or confirmed in a table (`table`), carried to the next sitting
 (`open`), sent on as open by the operator's choice (`deferred`).
 
 `account` (§12) computes it. A run whose sum does not close reports the gap as a defect of the run,
@@ -345,14 +372,14 @@ its contract, and this section maps it to the rules above.
 |---|---|---|
 | `init` | makes the registry: the budget, and every question on file with any state a round already wrote | §3, §8 |
 | `add` | adds questions, strategic ones (`strategic`, `covers`) among them | §7 |
-| `merge` | closes questions as merged into another, with the reason | §5 |
-| `drop` | closes a question as dropped, with the reason | §2, §7 |
-| `record` | one event: `answered`, `applied`, `table`, `deferred` or `auto` closes the question; `narrowed`, `proposed` or `retagged` leaves it open; a question marked `customer_only` is never re-tagged | §4, §8, §9 |
+| `merge` | closes questions as merged into another, with the reason and any doubt | §5, §10 |
+| `drop` | closes a question as dropped, with the reason and any doubt | §2, §7, §10 |
+| `record` | one event: `answered`, `applied`, `table`, `deferred` or `auto` closes the question; `narrowed`, `proposed` or `retagged` leaves it open; `applied` alone carries a doubt; a question marked `customer_only` is never re-tagged | §4, §8, §9 |
 | `reopen` | `--qid`, one question; `--follows <decision-id>`, every one applied from that decision, transitively | §8, §10 |
 | `carry` | marks an open `[C]` carried, where a package carried it after it entered the registry | §1, §8 |
 | `rank` | sets the rank of each open, uncarried question named, from the planner's plan | §6, §7 |
 | `next` | the open, uncarried questions to ask, strategic first, then by rank, up to the budget | §3, §6 |
-| `sitting-list` | one sitting's end-of-sitting list | §10 |
+| `sitting-list` | one sitting's end-of-sitting list, a screen at a time (`--page`), or every closure of it (`--full`) | §10 |
 | `account` | the account per tag, and whether it closes | §11 |
 
 **`init` runs once per run**, on a fresh run folder; a resumed run finds the registry there and

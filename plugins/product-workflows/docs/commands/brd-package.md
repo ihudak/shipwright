@@ -425,7 +425,9 @@ mark on it.
   every round to be closed would deadlock the route — and a `[V]` waiting only on those answers
   would deadlock it the same way, so it is admitted too, goes to the customer in no form, and is
   named in the final report; [`/brd-interview`](brd-interview.md) puts it again once the answers are
-  recorded. Two other ways out of a held `[C]` open no way around that. The interview's re-tag of it to `[V]`, where one of
+  recorded. Three other ways out of a held `[C]` open no way around that. The interview merges two held questions that
+  ask the same, also where an earlier run wrote both, and the package then puts one of them; it drops one no answer to
+  which would change anything. Its re-tag of a `[C]` to `[V]`, where one of
   your answers shows it was yours to decide all along, before any package carries it, corrects a
   mis-tag and never closes a genuine customer question; and [`/brd-reconcile --contract`](brd-reconcile.md#an-answer-already-given-in-a-contract-document) closes only a question the customer has already answered in a contract document, so a question no such document answers still waits on the package. A `[V]`
   deferred on a question since re-tagged waits on you for that one, not the customer: it is admitted

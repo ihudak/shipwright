@@ -140,6 +140,8 @@ Parked or deferred by the final review (the ledger's lines marked `parked`, `min
 
 ## Follow-up owed
 
+**What became of these points, 2026-12-28** (`docs/superpowers/specs/2026-12-28-question-leftovers-design.md`, `workflows-core` 1.198.0, `product-workflows` 3.134.0): G1, G7, R1, R3 and R4 are settled there, and so is what was left of G5, a team question that is the customer's. G9 was corrected earlier. G2, G3, G6, G8 and R2 stand as they are: G2 records a candidate no customer is asked about, G3 and R2 cost no question, since the command's own count governs, G6 writes no second line, since a proposal equal to the last one on file is skipped, and G8 is what the stop rule means, the team's sittings being the team's. G4 has no known case.
+
 **The text gaps G1 to G9 the goal-9 replay found** (`goal9-score.md`, *Text gaps the replay found*; maintainer findings, not fixed on this branch):
 
 - **G1.** `workflows-core:question-budget` §2 drops a question that changes nothing "in every place", but `question-planner`'s mode `intake` has no drop, so a candidate whose only reason is that the code differs still costs a question.
