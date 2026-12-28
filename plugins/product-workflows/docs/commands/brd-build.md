@@ -76,7 +76,7 @@ At most 25 a sitting, and only where the files and your words leave something op
 
 ## What it needs
 
-- **`poppler-utils`**, where a PDF is among the files. Without it the run stops with `BRD_BUILD_NEEDS_POPPLER` and prints the command that installs it.
+- **`poppler-utils`**, where a PDF is among the files. Without it the run stops with `BRD_BUILD_NEEDS_POPPLER` and prints the command that installs it, or, in a container where nobody can install anything, what to turn on instead. A PDF with Chinese, Japanese or Korean text can need `poppler-data` too, which most systems install with it; where it is missing, that file is not read, and the run says how to get it.
 - **Files it can read**: `.pdf`, `.docx`, `.xlsx`, `.csv`, `.md`, `.txt`, `.png`, `.jpg`, `.gif` and `.webp`. Any other file, a password-protected one, a damaged one or one that is too large is named in the plan with what to do about it, and stops nothing. With no file it can read, the run stops with `BRD_BUILD_NOTHING_READABLE`, and with a path that leads nowhere with `BRD_BUILD_NO_SUCH_FILE`.
 - **A key for a BRD folder**, new or existing. A key that names a slice, a PRD or an Epic stops the run with `BRD_BUILD_NOT_A_BRD`.
 - **`$SPECS_PATH`**, as every command of the route.

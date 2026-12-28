@@ -137,6 +137,7 @@ PART = 24 * 1024 * 1024  # what one part of it may hold: a tree of it takes some
 ROOM = 300000000  # the letters of one file's passages, each passage counted as 500 more
 PRINTED = 200 * 1024 * 1024  # what one of poppler's programs may print
 PAGES = 5000  # the pages of a PDF
+CONTAINER = "/etc/ai-containers"  # stands in every ai-containers container, where nobody can install a program
 LARGE = "it is larger than this program reads: save the part you need as a file of its own"
 TEXT = (".md", ".markdown", ".txt")
 PICTURES = (".png", ".jpg", ".jpeg", ".gif", ".webp")
@@ -864,17 +865,24 @@ def poppler(program, *args, text=True):
                     p.terminate()
                     raise Unreadable(LARGE)
         err.seek(0)
-        said = err.read(1 << 16).decode("utf-8", "replace")
+        said = err.read(1 << 20).decode("utf-8", "replace")
     if p.returncode:
         raise Unreadable("reading it takes more than three minutes" if p.returncode == 124 else LOCKED if "password" in said.lower() else "it holds no page" if "page count 0" in said else DAMAGED)
+    if re.search(r"Missing language pack|CMap file for", said):  # it goes on without that text, and ends as if nothing were wrong
+        raise Unreadable("it holds Chinese, Japanese or Korean text that cannot be read without poppler-data, which is not on this computer: %s. Then give it again" % _install(True))
     return b"".join(got).decode("utf-8", "replace") if text else b"".join(got)
 
 
-def _install():
-    for program, words in (("apt-get", "sudo apt-get install poppler-utils"), ("dnf", "sudo dnf install poppler-utils"), ("pacman", "sudo pacman -S poppler"), ("zypper", "sudo zypper install poppler-tools"), ("apk", "sudo apk add poppler-utils"), ("brew", "brew install poppler")):
+def _install(data=False):
+    """How to get poppler-utils, or the tables of codes it needs for Chinese, Japanese and Korean, onto this computer."""
+    if os.path.isdir(CONTAINER):
+        return "turn poppler-utils=ON in this project's sandbox.conf on your own computer, run ./build.sh there and start a new container (where sandbox.conf has no such line, update ai-containers and run its ./sync-to-projects.sh first)"
+    for program, words, tables in (("apt-get", "sudo apt-get install poppler-utils", "sudo apt-get install poppler-data"), ("dnf", "sudo dnf install poppler-utils", "sudo dnf install poppler-data"),
+                                   ("pacman", "sudo pacman -S poppler", "sudo pacman -S poppler-data"), ("zypper", "sudo zypper install poppler-tools", "sudo zypper install poppler-data"),
+                                   ("apk", "sudo apk add poppler-utils", "sudo apk add poppler-data"), ("brew", "brew install poppler", "brew reinstall poppler")):
         if shutil.which(program):
-            return words
-    return "install poppler-utils"
+            return tables if data else words
+    return "install poppler-data" if data else "install poppler-utils"
 
 
 PAGE = r"(?:pages?|pag(?:ina|e)?|p[\u00e1]g(?:ina)?|pg|pp?|seite|s|sivu|sid[ae]|str(?:ana|ona)?|\u0441\u0442\u0440(?:\u0430\u043d\u0438\u0446\u0430)?|\u0441\u0442\u043e\u0440(?:\u0456\u043d\u043a\u0430)?|lpp|lk|psl|oldal|sayfa)\b\.?"
@@ -3537,6 +3545,21 @@ def pdf_case_a_pdf_that_prints_too_much_is_not_read(tmp):
     assert [(p["kind"], p["picture"]) for p in got["passages"]] == [("text", None), ("picture", None)] and "from p. 2, picture 1 on" in got["files"][0]["notes"][0], got
 
 
+def pdf_case_text_of_a_font_that_is_not_there_is_read_or_missed_aloud(tmp):
+    hello = "\u4f60\u597d\u4e16\u754c"
+    for table, codes in ((b"UniGB-UCS2-H", hello.encode("utf-16-be")), (b"GBK-EUC-H", hello.encode("gbk"))):  # the tables that turn its codes into letters are poppler-data's
+        draw = b"BT /F1 24 Tf 40 120 Td (A key opens one door.) Tj ET\nBT /F2 24 Tf 40 60 Td <%s> Tj ET" % codes.hex().encode()
+        objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+                b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 180] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>",
+                b"<< /Length %d >>\nstream\n%s\nendstream" % (len(draw), draw), b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+                b"<< /Type /Font /Subtype /Type0 /BaseFont /STSong-Light /Encoding /%s /DescendantFonts [7 0 R] >>" % table,
+                b"<< /Type /Font /Subtype /CIDFontType0 /BaseFont /STSong-Light /CIDSystemInfo << /Registry (Adobe) /Ordering (GB1) /Supplement 4 >> /DW 1000 >>"]
+        path = _write(tmp, "a.pdf", b"%PDF-1.4\n" + b"".join(b"%d 0 obj\n%s\nendobj\n" % x for x in enumerate(objs, 1)) + b"trailer\n<< /Size 8 /Root 1 0 R >>\n%%EOF\n")
+        files, got = _read_all(tmp, path)
+        read = files[0]["status"] == "read" and hello in " ".join(p["text"] for p in got)
+        assert read or files[0]["status"] == "not-read" and "poppler-data" in files[0]["why"], (table, files, got)
+
+
 def pdf_case_no_letter_is_lost(tmp):
     lines = ["# Booking", "One (see 3.4) \u2013 \u201cquoted\u201d; two.", *_columns(["a1", "Fees \u20ac 45,00"], ["a2", "late"]), "\u2022 half-open", "Last"]
     want = letters("BookingOne (see 3.4) quoted; two. a1 Fees 45,00 a2 late half-open Last")
@@ -3621,13 +3644,20 @@ def case_a_plan_finds_what_a_transcription_replaced(tmp):
 
 
 def case_without_poppler_a_pdf_stops_the_run(tmp):
-    keep = os.environ.get("PATH", "")
-    os.environ["PATH"] = tmp
+    keep, tools = os.environ.get("PATH", ""), _write(tmp, "bin/apt-get", "#!/bin/sh\n")
+    os.chmod(tools, 0o755)
+    os.environ["PATH"] = os.path.dirname(tools)
+    said = {}
     try:
-        code, out, err = _main_with(["read", "--out", tmp, "--list", _write(tmp, "list", os.fsencode(_write(tmp, "a.pdf", b"%PDF")) + b"\0")])
+        for place in (os.path.join(tmp, "none"), tmp):  # on a computer, and in a container, where nobody can install anything
+            with _limits(CONTAINER=place):
+                code, out, err = _main_with(["read", "--out", tmp, "--list", _write(tmp, "list", os.fsencode(_write(tmp, "a.pdf", b"%PDF")) + b"\0")])
+            assert code == 5 and not os.path.exists(os.path.join(tmp, "sources.json")), (code, err)
+            said[place] = err.strip().split("not installed: ")[1]
     finally:
         os.environ["PATH"] = keep
-    assert code == 5 and "poppler" in err and not os.path.exists(os.path.join(tmp, "sources.json")), (code, err)
+    assert said[os.path.join(tmp, "none")] == "sudo apt-get install poppler-utils", said
+    assert "poppler-utils=ON" in said[tmp] and "sandbox.conf" in said[tmp] and "sudo" not in said[tmp], said
 
 
 _GOLD = """---
