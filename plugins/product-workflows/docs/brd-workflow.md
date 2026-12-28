@@ -26,6 +26,9 @@ flowchart TD
         reconcile["/brd-reconcile &lt;SLICE&gt;"]:::prod
         ground["/prd-ground &lt;SLICE&gt;"]:::prod
     end
+    subgraph SCREENS["Any time — design screens"]
+        frames["/workflows-core:frames &lt;SLICE&gt;"]:::core
+    end
     subgraph EST["PM — effort proposals (optional, gate nothing)"]
         prdproposal["/prd-proposal &lt;SLICE&gt;"]:::prod
         brdproposal["/brd-proposal &lt;BRD&gt;"]:::prod
@@ -43,6 +46,9 @@ flowchart TD
     intake -->|inventory + ledger| splitroot
     splitroot -->|each confirmed slice, a PRD- folder| ground
     splitroot -.->|"Ground now (operator-elected, after the split PR merges)"| ground
+    splitroot -.->|"a slice with exported design screens — put them in its design/ before it is ground"| frames
+    frames -.->|"design/ frame-set index"| ground
+    ground -.->|"a frame set with no index"| frames
     ground -->|"verified [CG#n]/[DG#n] — required before the walk"| splitslice
     splitslice -->|allocated ledger| interview
     interview -->|"decisions.md + held [C] questions"| package
@@ -84,6 +90,7 @@ flowchart TD
 
     classDef prod fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a
     classDef cust fill:#f3f4f6,stroke:#6b7280,color:#1f2937
+    classDef core fill:#ede9fe,stroke:#6d28d9,color:#4c1d95
 ```
 
 **The right-hand box is not part of the route.** Its three nodes are the PRD pipeline's own
@@ -117,6 +124,10 @@ route. Below tier 4, `/prd-proposal` also offers the command that would raise th
 a re-run afterwards narrows the range; and `/brd-proposal` sends each slice it found
 stale, unreadable or left out back to `/prd-proposal`, one without a PRD being told what it needs first,
 then offers itself once those land.
+
+**The design-screens box is a step of yours beside the route.** It matters only where a designer has
+exported screens or mockups. [Design screens](#design-screens) says where the pictures go and what to
+run. Its one command, `/workflows-core:frames`, ships in the companion `workflows-core` plugin.
 
 **The `Off-platform` box is the route's defining feature, not a decoration.** Everything else in
 the diagram is a command this plugin runs; that box is a wait, and nothing in the plugin can
@@ -364,6 +375,30 @@ is one of the files `/brd-reconcile` hands off, and each offered command, until 
 `/create-ard` nor `/specify` waits on an unauthored PRD, so an ARD or a specification can be
 authored on a slice that passes the slice's ledger tests and holds no `prd.md`. [Workflow overview](workflow.md) draws
 the same four edges with the same labels, into the same four commands.
+
+## Design screens
+
+Where a designer has exported screens or mockups, `/prd-ground` checks the requirements against them
+as well as against the code. No command puts the pictures in place for you:
+
+1. **Put the pictures into the slice's own `design/` folder**, one folder for each set of screens,
+   each picture directly in it: `BRD-ACME-001-<slug>/PRD-ACME-001-01-<slug>/design/checkout/login.png`.
+   The slice's folder is there once the root's `/brd-split` has run. No grounding reads pictures in the
+   BRD's own `design/`, nor in an Epic's. On the idea route they go into the PRD's folder,
+   `PRD-<KEY>-<slug>/design/checkout/`.
+2. **Run `/workflows-core:frames <KEY>`**, with the key of that slice or PRD. It looks at each picture,
+   writes what it shows into the set's `index.md`, and offers one pull request with the indexes and the
+   pictures, so commit none of them yourself. Merge it.
+3. **Run `/prd-ground <KEY>`.** It reads every set that has an index and records what does not match as
+   `[DG#n]` findings, beside its code findings.
+
+In `/brd-split`'s closing question, choose *Ground each child later* where a slice has screens: *Ground
+now* starts grounding before you could add them. Where screens arrive or change after the slice was
+ground, do the three steps then, with `/prd-ground <KEY> --no-code` as the third: it checks the design
+alone and leaves the code findings as they are.
+
+A slice with no screens needs none of this. A set with no index is skipped, though, and on a slice
+`/brd-split` then stops until the set is indexed and ground.
 
 ## Parameters
 

@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.197.4] — 2026-12-28
+
+**The page of `/frames` says how to take pictures out of a set.** Nothing breaks beside an older plugin of the family. The steps were run by hand with the plugin's scripts on a scratch repository, no session was.
+
+### Added
+
+- The page has a section, *Taking frames out of a set*: delete the pictures, run `/frames`, then commit the removal on the pull request's own branch. A removal you commit on the default branch before the run stays out of the pull request, and the pictures come back.
+
+### Changed
+
+- `/frames` tells you to commit the removal of a picture once the run has ended, and its report names the branch to commit it on.
+
 ## [1.197.3] — 2026-12-28
 
 **Each command a message gives you stands on a line of its own, so that you can copy the whole line.** Before, a comma or the rest of the sentence could follow it. The texts were read, no session was run.

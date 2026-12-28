@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.133.3] — 2026-12-28
+
+**The pages say what to do with a designer's exported screens.** Only pages changed, and nothing breaks beside an older plugin of the family.
+
+### Added
+
+- `/workflows-core:frames` stands on both diagrams, the BRD workflow's and the Workflow overview's, between `/brd-split` and `/prd-ground`, and in the documentation index and the README.
+- The BRD workflow page has a section, *Design screens*: where the pictures go, which command to run, and when, on the BRD route and on the idea route. The pages of `/prd-ground` and `/brd-split` link to it.
+
 ## [3.133.2] — 2026-12-28
 
 **Each command a message gives you stands on a line of its own, so that you can copy the whole line.** Before, a comma or the rest of the sentence could follow it. The texts were read, no session was run.

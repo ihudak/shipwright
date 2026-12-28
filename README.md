@@ -29,6 +29,8 @@ Open-source Claude Code plugin marketplace, **Shipwright**: plugins that take wo
 
 **After you merge** a pull request that a workflow command opened, run `/workflows-core:after-merge`. It checks that the pull request really merged, brings each repository back to its default branch, deletes the merged branches on your machine, and names the next command. [Its page](plugins/workflows-core/docs/commands/after-merge.md) says what it never touches.
 
+**With a designer's exported screens** — PNGs out of Figma, for instance — put them into the `design/<set>/` folder of the PRD or the BRD slice they belong to and run `/workflows-core:frames <KEY>`, so that `/prd-ground` can check the requirements against them. [Design screens](plugins/product-workflows/docs/brd-workflow.md#design-screens) has the steps, and [the command's page](plugins/workflows-core/docs/commands/frames.md) says how to take a screen out again.
+
 **With many Epics**, two more commands help:
 
 - **`/workflows-core:epic-report <PRD-KEY>`** shows where every Epic of a PRD stands, whose it is, which can start now and which wait for what, with the next command for each. It is for you, for another person or for the team, reads git alone, and changes nothing. [Its page](plugins/workflows-core/docs/commands/epic-report.md) says how an Epic gets an owner.
