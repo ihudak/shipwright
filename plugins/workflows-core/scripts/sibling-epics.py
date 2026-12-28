@@ -21,10 +21,11 @@ checkout, by git-read.py's inert read, which runs no program the repository's co
 Writes into <dir> a copy of each document, names.json, shared.json, threats.json, disowned.json, met.json and index.json, and prints the last:
 {epic, ref, fetched, known, took_over, documents, background, found, files, left_out, unread}.
 - took_over: the keys this Epic had or took over, as `took_over:` in the frontmatter of its epic.md at <ref> gives them; wherever a passage is looked for by this Epic's key, by these too.
-- background: {key, name, state, branch, blob, copy} of the epic.md of each sibling <ref> holds a specification or a design of, and of every document of an Epic of took_over whose folder still stands. What the
+- background: {key, name, state, branch, blob, older, copy} of the epic.md of each sibling <ref> holds a specification or a design of, and of every document of an Epic of took_over whose folder still stands. What the
   sibling builds, those two say: this is here to be searched. Of such an epic.md, names.json holds what an open note names this Epic in, and what it asks of it.
 - fetched: whether that fetch ran and origin said which of those branches it has, null with no origin; where false, they are read as last fetched. known: what --since took as read.
-- documents: {key, name, state, branch, local, blob, repos, copy, live}, `local` where only this clone holds the branch so, `copy` being the text's file, `repos` the design's own `Repos` line,
+- documents: {key, name, state, branch, local, blob, older, repos, copy, live}, `local` where only this clone holds the branch so, `older` the names of the documents
+  its own record says it was written from of which <ref> holds another version now, null on a branch, whose document can be the newer one, and where it has no record that can be read, `copy` being the text's file, `repos` the design's own `Repos` line,
   `live` a file with that text in which every line that cannot say the Epic builds something is empty, so its line numbers hold: an item superseded or withdrawn with all
   beneath it, a section of NOT_BUILT, a `- [ ]` or `- [x]` line, a request of another Epic (ASKED_RE).
 - found: how many entries each of the five files holds; files: where each stands; left_out: how many of each its limit
@@ -232,6 +233,33 @@ def carrier(texts):
         if front.get("kind") in KINDS and re.fullmatch(KEY, front.get("key", "")):
             return front["key"]
     return None
+
+
+def _lineage():
+    """lineage.py, which reads what a document's record says, loaded once."""
+    name = "dw_lineage_for_siblings"
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lineage.py"))
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[name] = mod
+        spec.loader.exec_module(mod)
+    return sys.modules[name]
+
+
+def older(root, sha, text, now):
+    """The names of the documents <text>'s record names, of which <sha> holds a version it neither was written from nor has accepted since;
+    None with no record that can be read. A path it names is told from <root> on; one that is not there any more says nothing. <now> keeps what was looked up."""
+    try:
+        held, carries = _lineage().read_record(text)
+    except (_lineage().LineageError, ValueError):
+        return None
+    out = []
+    for path in dict.fromkeys(e["path"] for e in held["upstreams"] if e["path"] and e["blob"]):
+        if path not in now:
+            now[path] = (git(root, "rev-parse", "--verify", "--quiet", "%s:./%s" % (sha, path)) or "").strip()
+        if now[path] and now[path] not in [e["blob"] for e in held["upstreams"] + held["accepted"] if e["path"] == path]:
+            out.append(path.rpartition("/")[2])
+    return out if carries else None
 
 
 def took_over(text):
@@ -592,7 +620,7 @@ def collect(specs, ref, key, folder, out, draft, since):
     given, odd = set(), []
     now, heads = fetched(specs)
     index = {"epic": key, "ref": sha, "fetched": now, "known": sorted(known), "took_over": before, "documents": [], "background": [], "found": {}, "files": {}, "left_out": {}, "unread": []}
-    shared, merged = {}, {}
+    shared, merged, above = {}, {}, {}
     listed, unlisted, behind = documents(specs, sha, parents, key, folders, heads)
     index["unread"] = [{"key": None, "name": None, "state": "branch", "branch": b} for b in unlisted]
     for k, name, state, branch, blob, local in listed + behind:
@@ -604,6 +632,7 @@ def collect(specs, ref, key, folder, out, draft, since):
             index["unread"].append({"key": k, "name": name, "state": state, "branch": branch})
             continue
         text = raw.decode("utf-8", "replace").replace("\r\n", "\n")
+        past = older(specs, sha, text, above) if state == "merged" else None
         n = sum(1 for d in index["documents"] + index["background"] if (d["key"], d["name"]) == (k, name))
         copy = os.path.join(out, "%s-%s%s" % (k, "%d-" % (n + 1) if n else "", name))
         live = copy[:-len(".md")] + ".live.md"
@@ -611,7 +640,7 @@ def collect(specs, ref, key, folder, out, draft, since):
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(held)
         if k in before or (k, name, state, branch, blob, local) in behind:  # its Epic's last word stands elsewhere: here to find who holds a thing
-            index["background"].append({"key": k, "name": name, "state": state, "branch": branch, "blob": blob, "copy": copy})
+            index["background"].append({"key": k, "name": name, "state": state, "branch": branch, "blob": blob, "older": past, "copy": copy})
             if k in before:  # what this Epic was itself, and no sibling's word
                 continue
             res["names"] += [{"key": k, "name": name, "state": state, "branch": branch, "copy": copy, "heading": " / ".join(under), "line": n, "text": cut(t, whole.search(t).start())} for n, _, t, under, head, code in passages(text)
@@ -620,7 +649,7 @@ def collect(specs, ref, key, folder, out, draft, since):
                              if not head and not code and ASKED_RE.match(t) and whole.search(ASKED_RE.match(t).group(1))]
             continue
         repos = re.search(r"(?m)^- \*\*Repos\*\*:[ \t]*(.*)$", text)
-        index["documents"].append({"key": k, "name": name, "state": state, "branch": branch, "local": local, "blob": blob, "repos": cut(repos.group(1), 0) if repos else None, "copy": copy, "live": live})
+        index["documents"].append({"key": k, "name": name, "state": state, "branch": branch, "local": local, "blob": blob, "older": past, "repos": cut(repos.group(1), 0) if repos else None, "copy": copy, "live": live})
         where, rows = {"key": k, "name": name, "state": state, "branch": branch, "copy": copy}, passages(text)
         old = merged.setdefault((k, name), set())  # what the merged copy says already
         for n, heading, t, under, head, code in rows:
@@ -1662,6 +1691,29 @@ unread: []
             ("ACME-1-01", "epic.md", "merged", "the date", True), ("ACME-1-01", "epic.md", "merged", "the clerk", True)], "each request that is open, wherever it stands, and none that is ticked: %r" % o["names"])
         check(all(d["key"] != "ACME-1-09" for d in o["documents"]) and
               sorted((b["key"], b["name"]) for b in o["background"]) == [("ACME-1-01", "epic.md"), ("ACME-1-09", "design.md"), ("ACME-1-09", "epic.md")], "the Epic it took over is there to be searched alone: %r" % o["background"])
+        # a document says which of those above it have changed since it was written
+        AT, OLD = "specifications/PRD-ACME-1-shop/", "---\nkind: %s\nupstreams:\n%s---\n\nACME-1-02 waits.\n"
+        w = World(tmp, "older", {AT + "prd.md": "one\n", AT + "ard.md": "one\n", folder("02") + "/epic.md": "x"})
+        blob = lambda path: w.git("rev-parse", "HEAD:" + path).strip()
+        row = lambda path, b=None: "  - path: %s\n    blob: %s\n    version: null\n" % (path, b or blob(path))
+        w.commit({folder("01") + "/epic.md": "---\nkey: ACME-1-01\nkind: epic\nupstreams:\n" + row(AT + "prd.md") + "---\n"})
+        first, both = blob(AT + "prd.md"), row(AT + "prd.md") + row(AT + "ard.md") + row(folder("01") + "/epic.md")
+        w.commit({folder("01") + "/specification.md": OLD % ("specification", both), folder("03") + "/specification.md": OLD % ("specification", both), folder("04") + "/specification.md": "ACME-1-02 waits.\n",
+                  folder("05") + "/specification.md": OLD % ("specification", row(AT + "gone.md", first)), folder("06") + "/specification.md": OLD % ("specification", "  - of no form\n")})
+        o = w.run()
+        check([d["older"] for d in o["documents"]] == [[], [], None, [], None] and [(b["key"], b["older"]) for b in o["background"]][:1] == [("ACME-1-01", [])], "nothing above them has changed: %r" % o)
+        w.commit({AT + "prd.md": "two\n"})
+        w.commit({folder("03") + "/specification.md": OLD % ("specification", both + "accepted:\n" + row(AT + "prd.md"))})
+        w.git("switch", "-q", "-c", "spec/ACME-1-07-x", "HEAD~2")
+        w.commit({folder("07") + "/specification.md": OLD % ("specification", row(AT + "prd.md", first))})
+        w.git("switch", "-q", "main")
+        o = w.run()
+        check([(d["state"], d["older"]) for d in o["documents"]] == [("merged", ["prd.md"]), ("merged", []), ("merged", None), ("merged", []), ("merged", None), ("branch", None)] and
+              [(b["key"], b["older"]) for b in o["background"]][:1] == [("ACME-1-01", ["prd.md"])], "the PRD has, one of them took that in, and a branch is not judged: %r" % o)
+        inner = World(tmp, "inner", {"docs/" + AT + "prd.md": "one\n", "docs/" + folder("02") + "/epic.md": "x"})
+        inner.commit({"docs/" + folder("01") + "/specification.md": OLD % ("specification", row(AT + "prd.md", inner.git("rev-parse", "HEAD:docs/" + AT + "prd.md").strip()))})
+        inner.commit({"docs/" + AT + "prd.md": "two\n"})
+        check([d["older"] for d in inner.run(specs=os.path.join(inner.root, "docs"))["documents"]] == [["prd.md"]], "a path is told from the specs folder on")
         # what ends a matter without a question has to stand where it says, and to say it still
         OURS = ("---\nkey: ACME-1-02\nkind: epic\ntook_over: [ACME-1-09]\n---\n\n## Scope\n\n### In scope\n\n- The drawer is opened by a clerk who has signed in.\n- Asked of [[ACME-1-03]]: the price has two digits, in its epic.md.\n- Asked of [[ACME-1-01]]: the shop has a name, in its design.md.\n\n"
                 "### Out of scope\n\n- A refund of a paid order is another Epic's.\n\n## Stories\n\n### [US#1]: The drawer \u2014 Superseded by [US#2], 2026-01-01\n\n- The drawer springs open by itself at noon every day.\n\n"

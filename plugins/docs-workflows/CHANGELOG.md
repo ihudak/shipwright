@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.76.0] — 2026-12-28
+
+**`/release-notes` can keep a claim that the PRD states and that may belong to a later delivery, and a TODO marker keeps the drafted wording.** Update `docs-workflows` 1.76.0 alone, then restart Claude Code. No session was run.
+
+### Added
+
+- **A new answer, *Keep the claim as written***, where the PRD states a claim and only its place in this note is open. Until now each answer changed or removed such a claim. Each delivery is a question of its own, and the reminder at the end names each claim you kept.
+
+### Changed
+
+- **A TODO marker keeps the wording the run had drafted**, inside the comment, so that nobody has to write it again. The reminder says to take the whole comment out before you publish.
+
 ## [1.75.1] — 2026-12-28
 
 **A page check on an Antora site no longer slows down on a line that holds a very large number of HTML tags.** Update `docs-workflows` 1.75.1 alone, then restart Claude Code.

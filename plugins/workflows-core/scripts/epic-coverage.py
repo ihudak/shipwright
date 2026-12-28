@@ -4,7 +4,7 @@
   epic-coverage.py inventory --prd <prd.md> [--spec <specification.md>] --out <file>
   epic-coverage.py compare --dir <PRD folder> --inventory <file> --out <file>
   epic-coverage.py write --dir <PRD folder> --inventory <file> [--new <KEY>]... [--refined <KEY>]... [--later <ID>=<KEY>]...
-                         [--specs <root> --onto <ref>] [--key <PRD-KEY>] --out <file>
+                         [--settled <ID>]... [--settled-file <file>] [--specs <root> --onto <ref>] [--key <PRD-KEY>] --out <file>
   epic-coverage.py --selftest
 
 It implements workflows-core's epic-coverage reference; a change to its output is a change there, and to --selftest.
@@ -25,7 +25,7 @@ write brings `_coverage.md` in step with every `## Covers` and changes nothing e
 change keeps its bytes, and the text around the table stands. In a row's *Covered by*, `; `-separated, stand the Epics
 that cover it, each with a label and whatever a run wrote after it, and `to add by refining <KEY>` for a part, or the
 whole, an Epic still has to take: while one stands there the row is a gap, and it goes once that Epic covers the id.
---later writes one. --new and --refined name the Epics this run wrote. With --onto, a table another run
+--later writes one. --settled ends one, and --settled-file gives many of its ids, one on a line. --new and --refined name the Epics this run wrote. With --onto, a table another run
 has changed on <ref> since this branch left it is taken from there, and this run's rows and notes are laid on it, with each
 Epic only that run changed read as <ref> holds it: that is how two runs on one PRD are brought together. Where nobody
 changed it, --onto changes nothing.
@@ -845,6 +845,21 @@ def selftest():
         check("write's table", read(os.path.join(folder, "_coverage.md")), text)
         check("a missing PRD is one line and exit 2", main_(["inventory", "--prd", os.path.join(tmp, "none.md"), "--out", out], quiet=True), 2)
         check("an unknown key is refused", main_(["write", "--dir", folder, "--inventory", inv_file, "--new", "ACME-7-09", "--out", out], quiet=True), 2)
+        waits, ids = text.replace("| Limit | \u2014 |", "| Limit | [[ACME-7-01]] (new); to add by refining [[ACME-7-02]] |"), os.path.join(tmp, "ids.txt")
+        part = os.path.join(folder, "EPIC-ACME-7-01-x", "epic.md")
+        call = ["write", "--dir", folder, "--inventory", inv_file, "--refined", "ACME-7-01", "--key", "ACME-7", "--out", out]
+        done = []
+        for more in (["--settled", "[AC#3]", "--settled", "[AC#1]"], ["--settled-file", ids], ["--settled", "[AC#1]", "--settled-file", ids]):
+            _put(part, one.replace("[AC#2] (rows)", "[AC#3]"))
+            _put(os.path.join(folder, "_coverage.md"), waits)
+            _put(ids, "\ufeff[AC#3]\r\n\n  [AC#1]  \n")
+            done.append((main_(call + more), read(os.path.join(folder, "_coverage.md")), json.loads(read(out))["removed"]))
+        check("--settled-file ends what --settled does", (done[1] == done[0], done[2] == done[0], done[0][0], done[0][2]), (True, True, 0, {"[AC#3]": ["to add by refining ACME-7-02"]}))
+        for said in ("[AC#3], [AC#1]\n", "AC#3\n", "[AC#3]\n[AC#77]\n"):
+            _put(ids, said)
+            check(f"{said!r} is no list of ids", main_(call + ["--settled-file", ids], quiet=True), 2)
+        _put(part, one)
+        _put(os.path.join(folder, "_coverage.md"), text)
         os.makedirs(os.path.join(folder, "EPIC-ACME-7-03-it's"))
         _put(os.path.join(folder, "EPIC-ACME-7-03-it's", "epic.md"), _epic("ACME-7-03", ["[AC#3]"]))
         check("a folder outside the class of names is not read", sorted(epics_on_disk(folder)), ["ACME-7-01", "ACME-7-02"])
@@ -1143,6 +1158,21 @@ def _later(value):
     return m.group(1), m.group(2)
 
 
+def _ids(path, inv):
+    """The ids of a file that holds one on each line, in brackets."""
+    out = []
+    for n, line in enumerate(read(path).splitlines(), 1):
+        cited = line.strip()
+        if not cited:
+            continue
+        if not re.fullmatch(r"\[[^\[\]]+\]", cited):
+            raise NotRun(f"line {n} of {path} is not one id in brackets")
+        if norm(cited) not in {norm(r["id"]) for r in inv["requirements"]}:
+            raise NotRun(f"line {n} of {path} names {cited}, which is no live requirement")
+        out.append(cited)
+    return out
+
+
 def main_(argv, quiet=False):
     p = argparse.ArgumentParser(prog="epic-coverage.py")
     p.add_argument("--selftest", action="store_true")
@@ -1159,6 +1189,7 @@ def main_(argv, quiet=False):
     c.add_argument("--refined", action="append", default=[])
     c.add_argument("--later", action="append", default=[], type=_later)
     c.add_argument("--settled", action="append", default=[])
+    c.add_argument("--settled-file")
     c.add_argument("--specs")
     c.add_argument("--onto")
     c.add_argument("--key", default="")
@@ -1204,6 +1235,7 @@ def _run(args):
     for k in args.new + args.refined + [k for _, k in args.later]:
         if k not in epics:
             raise NotRun(f"no Epic under {args.dir} asserts {k}")
+    settled = args.settled + (_ids(args.settled_file, inv) if args.settled_file else [])
     base, other, stood = ours, None, None
     if args.onto:
         if not args.specs:
@@ -1227,7 +1259,7 @@ def _run(args):
             epics[k] = e
         if there is not None and there != stood and there != ours:
             base, other = there, ours
-    text, did = table(inv, epics, base, set(args.new), set(args.refined), args.later, args.settled, other, stood, args.key)
+    text, did = table(inv, epics, base, set(args.new), set(args.refined), args.later, settled, other, stood, args.key)
     if raw is not None and "\r\n" in raw:
         text = text.replace("\n", "\r\n")
     if raw is not None and raw.startswith("\ufeff"):

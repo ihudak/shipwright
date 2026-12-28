@@ -122,7 +122,7 @@ When `docs_grounding` is present, use its `docs_references` for terminology and 
      step 5 found a later release, state plainly what is breaking in the present tense, and put the
      remediation in its own paragraph opening with the literal label `**Action plan:**` — on every
      breaking note. When the source states no remediation, write `**Action plan:** <!-- TODO:
-     action plan -->` and record a `gaps[]` entry (`field: prose`, `recommended_action: "ask
+     action plan -->` and record a `gaps[]` entry (`field: prose`, `supported: false`, `recommended_action: "ask
      user"`); never invent the steps. For **New technology
      support**, use the benefit-led editorial shaping below. When a
      deprecation was detected (Process step 3), append the deprecation note (what is
@@ -153,7 +153,7 @@ When `docs_grounding` is present, use its `docs_references` for terminology and 
      - **Concrete benefit, not hedged prose.** State the user-visible payoff plainly
        (e.g. "…enabling ARM-based environments") rather than vague qualifiers ("for
        standard setups"). Never invent behaviour the PRD content (or diff summaries, or a
-       conformance entry's `shipped`, when provided) does not support — flag each unverifiable specific as a `gaps` entry (`field: prose`, `recommended_action: "ask user"`), its `reason` naming the claim.
+       conformance entry's `shipped`, when provided) does not support — flag each unverifiable specific as a `gaps` entry (`field: prose`, `supported: false`, `recommended_action: "ask user"`), its `reason` naming the claim. A claim the sources do state, but whose place in this note is open, such as one the PRD gives to a later delivery than the one this note may announce, is one too, with `supported: true` and a `reason` that says where it is stated and what is open. **One gap holds one claim that can be answered by itself**: two deliveries are two gaps.
 
      The rendered `prose` field carries this shaped body (prose and/or list/`> Note:`);
      it stays plain customer-facing content with no identifiers and no PR links, and follows the

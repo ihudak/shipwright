@@ -13,11 +13,14 @@ Epics under one PRD are specified and designed in separate runs, and you are the
 - `index` — absolute path of the script's `index.json`. It names the lists (`files`; `threats.json`, `disowned.json` and `met.json` are your caller's, and you leave them) and, under `documents`, each sibling's document: its `key`, `name`, `state` (`merged`, or `branch` with the branch's name: not merged, and it may change), and `copy`, a file holding its whole text. `name` is `design.md` or `specification.md`, or `epic.md` for an Epic with neither on the default branch: its *In scope* and its criteria say what it will do, and where the list also holds its specification on a branch, that one is the newer word. `background` lists the `epic.md` of each Epic that has one of the other two, and the documents of an Epic this one took over: search it, never take it for an Epic's last word. `took_over` holds the keys this Epic had before: what is said of one of them is said of this Epic, and what a document of such a key holds is no sibling's. Each entry of a list names its document by `key`, `state` and `branch`: two branches can hold two texts of one design.
 - `epic` — this Epic's key.
 - `own` — absolute paths of this Epic's own documents; under `draft`, its `design.md` first.
+- `epics` — in place of `index`, `epic` and `own`, under `mode: requests` alone, where one run works on several Epics: one `{epic, index, own}` for each.
 - `do_not_read` — optional: what the user has said no agent may open. Open nothing it names.
 
 `index`, a list it names or a file of `own` that cannot be read → `status: ERROR`, naming it. A `copy` that cannot be read costs itself alone: name it in `unread`.
 
 ## Method
+
+**With `epics`, do all of this for each of them by itself**, *this Epic* being the one in hand, and return a block for each. Read no text twice: the indexes list the same documents, each in a copy of its own, and two copies with one `key`, `name` and `blob` are one text. One Epic's documents are a sibling's in the others' indexes, and what you found for one settles nothing for another.
 
 1. **Read this Epic's own documents whole**: what it is to do, what it leaves out, and what it rests on that another Epic provides — a contract line, a stub, a table, a middleware, a deploy step.
 2. **`mode: before`**, and `requests` for its first three lists alone — read `names.json` whole, every entry; it can be empty, and the claims below are looked for all the same. Each entry is a passage of a sibling's document that names this Epic, one marked `asks` a request in so many words; most of the others say who does what and need nothing. Hold each piece of work a sibling gives this Epic, or leaves out as this Epic's, against `own`, and return it under `met` or `assigned`. Open the sibling's `copy` round the line before you call it work: *"until ACME-1-02 lands"* is a wait. Work several siblings name is one entry, `what` naming each of them.
@@ -38,7 +41,7 @@ Epics under one PRD are specified and designed in separate runs, and you are the
 
 ## Output
 
-Return exactly this YAML block and nothing after it:
+Return exactly this YAML block and nothing after it — with `epics`, one for each, in their order, each a fenced block of its own that opens with the line `epic: <KEY>` above `status`:
 
 ```yaml
 status: OK | ERROR
