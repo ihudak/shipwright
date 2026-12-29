@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.140.0] — 2026-12-29
+
+**You choose between few large Epics and many small ones when `/epics` shows its plan.** This release stands alone: nothing breaks beside an older plugin of the family. No session was run with the new text.
+
+### Added
+
+- **`/epics` offers *Smaller Epics* beside *Approve*.** The option says how many Epics it would come to. The plan is then drawn again with Epics of about 10 criteria, as it estimates them, and shown to you before anything is written, and you can go back to the larger ones. Since 3.139.0 the question how to cut comes only for very large Epics, so nobody saw this choice any more. The larger cut stays recommended.
+- The plan says in one line what each brings: fewer Epics mean fewer runs, smaller ones mean smaller pull requests and more people at once.
+
 ## [3.139.0] — 2026-12-29
 
 **What Shipwright's own run of `/epics` found: fewer questions, and sizes you can trust.** Update `workflows-core` 1.203.0, `product-workflows` 3.139.0 and `dev-workflows` 4.99.0 together, then restart Claude Code. No session was run with the new texts.
