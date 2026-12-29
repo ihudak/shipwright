@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.139.0] — 2026-12-29
+
+**What Shipwright's own run of `/epics` found: fewer questions, and sizes you can trust.** Update `workflows-core` 1.203.0, `product-workflows` 3.139.0 and `dev-workflows` 4.99.0 together, then restart Claude Code. No session was run with the new texts.
+
+### Changed
+
+- **`/epics` asks no more about what your plan has settled.** A requirement that the plan you approved lists as taken by no Epic is not asked about again, on a PRD's address too. The plan now says why no Epic takes it.
+- **A plan too long for one question** stands whole in a file. The question names the file, and lists each Epic with its size, and each requirement that nobody takes.
+- **The question how to cut large Epics** says that the estimate is the least an Epic comes to. You can type your reason straight into it, which keeps them all whole. If you pick the option and are asked for the reason, the code scan already runs while you write.
+- **The estimate of each Epic stands beside its real size**, in one line, before the review. In one run Epics estimated at 11 to 37 criteria were written with 30 to 72, and the numbers came only after the handoff.
+- **A requirement that holds for several things**, such as each command or each app of a PRD, gets a part for each of them in the plan, in the requirement's own words. Before, a part could be left out while the table showed the requirement as covered.
+- **Drafts reach the review with fewer known faults**: the writer reads each criterion and story once more for a second outcome, and each Independent Test names the state it starts from. The reviewer names every bundled criterion in its first review, not some now and the rest in the second.
+- **`/specify` and `/update-spec` have their corrections read**: where more than five edits answered the read of the whole specification, `overlap-reader` reads these edits too, before you are asked to confirm. It costs one more Opus agent in such a run.
+
 ## [3.138.0] — 2026-12-29
 
 **What Shipwright's own runs of `/specify` and `/create-ard` found.** Update `workflows-core` 1.202.0, `product-workflows` 3.138.0 and `dev-workflows` 4.98.0 together, then restart Claude Code. No session was run with the new texts.

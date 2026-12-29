@@ -30,7 +30,8 @@ record reads --list, a JSON array of answers, and changes the block `## Threat r
   title, where {components, contract, interface}, threat {attacker, action, asset}, cwe: only what differs from the proposal or the model.
   supersedes, with why: a new entry in place of a bound one whose Where or Threat changed.
   again  true, where the answer replaces one already recorded: what it leaves out, `take` too, stays as the entry has it. Alone, it is an answer
-         only where the design says something else than the record.
+         only where the design says something else than the record. What goes with a take (rule, test, reason, key, by, why) is taken only beside
+         it: to change one of them, give the recorded take again.
 --settled records each threat of held.json that rests on a merged document, and writes a line `- By itself:` for each of left.json; what has
 a record, or stands in --list, is passed over, and named in `otherwise` where its record says something else. --listed sets the line
 `- Walk: listed`, unless it reads reopened or finished; --finished sets that; with neither, a `- Walk: listed` goes.
@@ -1010,7 +1011,8 @@ def listed(path, keys=None):
                 allowed = {"for", "take", "again", *TAKES.get(take, ())} | ({"title", "where", "threat", "cwe", "supersedes", "why"} if take not in ("drop", "by-itself") else {"title", "where", "threat"} if take == "drop" else set())
                 extra = sorted(set(item) - allowed)
                 if extra:
-                    why = "`%s` is nothing that %s takes" % ("`, `".join(extra), "`%s`" % take if take else "an answer with no `take`")
+                    why = "`%s` is nothing that %s takes" % ("`, `".join(extra), "`%s`" % take if take else "an answer with no `take`") + (
+                        "" if take or not set(extra) & {k for with_ in TAKES.values() for k in with_} else ": give its `take` too, also where it is the one recorded")
                 elif "why" in item and take != "does-not-arise" and "supersedes" not in item:
                     why = "`why` goes with `supersedes`"
         elif set(item) - set(keys):
@@ -2059,7 +2061,8 @@ def selftest():
             stood = raw("_design-session.md")
             got = why(again())
             check_("`again` alone is no answer where nothing is in dispute: " + name, ("it stands as recorded, `%s`" % ours_ in got[0], raw("_design-session.md") == stood), (True, True))
-        check_("nor is anything of it said", why(again(rule="R"))[0], "`rule` is nothing that an answer with no `take` takes")
+        check_("nor is anything of it said", why(again(rule="R"))[0], "`rule` is nothing that an answer with no `take` takes: give its `take` too, also where it is the one recorded")
+        check_("and what no take has is told no more", why(again(colour="R"))[0], "`colour` is nothing that an answer with no `take` takes")
 
         # ---- the names an entry goes by where it is taken out
         for name, what in (("a candidate", "Candidate 1"), ("a candidate with its title", "Candidate 1 (Proposed)"), ("an own threat", "Own threat 1"), ("its id and title", "[DT#1]: %s")):

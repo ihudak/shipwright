@@ -110,7 +110,7 @@ took_over: <only where the scope says this Epic takes over another, or the file 
 - ... (each false before this Epic and true after it through this Epic's work alone, except a guard — a criterion that keeps behaviour this Epic could break working as it does, worded as a guard ("existing exports still open in version 1 readers"), true before and after; the rule, not an example — "rejects any quantity over stock on hand", not "rejects quantity 999", with a literal only where the value is the requirement, such as a limit, a rounding rule or exact text; one independently testable behaviour each; with every condition and exception its requirement or Rule states, or the Epic that holds the exception named; at most `size_limit.criteria` where the handoff carries it — past that, the Epic splits along its stories (*Sizing / sequencing*); consolidate only criteria that state the same rule, never to get under the limit)
 
 ## Independent Test
-<one line: with the Epics its Dependencies names as built before it in place, and no later one, <observable test> verifies this Epic and shows <value>>
+<one line: with the Epics its Dependencies names as built before it in place, and no later one, starting from <the state the test needs — data, accounts, what is set up, each part of it built in In scope or named under Dependencies>, <observable test> verifies this Epic and shows <value>>
 
 ## Dependencies
 - <other Epics under this PRD or elsewhere, repos, teams, external systems — named, each with what this Epic needs from it>
@@ -139,7 +139,7 @@ Create the output directory if missing — your `Write` tool auto-creates parent
 
 Traceability: every claim in each Epic must be traceable to the handoff `folder_read` (key + which item type — PRD goal, existing Epic summary, Story theme) or `code_scanner_outputs` (`evidence.path` + symbols). A scanner's claim marked `(unverified: no line read shows it)` is no evidence: leave it out, or make it an uncertainty marker (*Uncertainty markers*, below). Do not invent content the sources don't contain. **Where `scope` words a requirement otherwise than `requirements[]` does, `requirements[]` holds**, and the difference goes into `notes`. `docs_grounding` (when present) is a **consistency reference** — align terminology and avoid contradicting shipped behavior with it — but it is never itself a source of new Epic claims; every Epic claim still traces to `folder_read` or `code_scanner_outputs`.
 
-**Read the finished drafts once more, as a set, before you return.** Each need one of them has is built or named, each step of a requirement two of them share is a criterion in one, and each statement of what a system accepts, refuses, asks or answers says what the `requirements[]` text of the ids it covers says.
+**Read the finished drafts once more, as a set, before you return.** Each criterion and each story, one by one, holds one outcome: where a test could fail one part of it and pass another, split it, the size limit notwithstanding (*Never bundle*); in a live run 21 bundled criteria went to the review, by a writer that had read that rule. Each need one of them has is built or named, the state its Independent Test starts from among them, each step of a requirement two of them share is a criterion in one, and each statement of what a system accepts, refuses, asks or answers says what the `requirements[]` text of the ids it covers says.
 
 **Write restrictions** (enforced by invariants):
 - NEVER write inside `_archive/` — read-only by convention.

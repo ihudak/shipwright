@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.99.0] — 2026-12-29
+
+**`/design` shows a rule of the ARD before you answer, and has its own corrections read.** Update `workflows-core` 1.203.0, `product-workflows` 3.139.0 and `dev-workflows` 4.99.0 together, then restart Claude Code. The self-test of the changed script was run. No session was run with the new texts.
+
+### Changed
+
+- **A question that sets a limit, a match rule, a list of values or the outcome of an answer** ends with a line `Rules held:`, which quotes the rule of the ARD that governs it, or says that none does. Before, a recommended answer could depart from a rule, and you had to answer again hours later.
+- **The corrections that answer the first overlap read are read once as well**, together with what the writing changed, or alone where there are more than five. In one run 35 corrections brought most of 28 new conflicts, and nothing would have read them before the review.
+
+### Fixed
+
+- **A new rule or reason for a threat that has an answer already**: the message and the text now say that the recorded answer has to be given again with it. Before, the text read as if the new rule alone were enough, and the script refused it.
+
 ## [4.98.0] — 2026-12-29
 
 **`/design` says which clone it would read where a repository is cloned twice, and asks nothing where both hold the same code.** Update `workflows-core` 1.202.0, `product-workflows` 3.138.0 and `dev-workflows` 4.98.0 together, then restart Claude Code. No session was run with the new texts.
