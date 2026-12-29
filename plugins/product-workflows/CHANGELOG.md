@@ -11,6 +11,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ### Changed
 
+- **`/epics` asks how to cut an Epic only above 30 criteria or 8 stories**, as the plan estimates them. Before, it asked above 5 criteria or 4 stories, and nearly every Epic was kept whole. In the recorded runs, a criterion costs less in a large Epic than in a small one: about a quarter to specify, and a third to design. Once written, an Epic may hold 75 criteria before the run asks again. Nothing has been built from an Epic of more than 20 criteria yet.
 - **`/epics` asks no more about what your plan has settled.** A requirement that the plan you approved lists as taken by no Epic is not asked about again, on a PRD's address too. The plan now says why no Epic takes it.
 - **A plan too long for one question** stands whole in a file. The question names the file, and lists each Epic with its size, and each requirement that nobody takes.
 - **The question how to cut large Epics** says that the estimate is mostly too low. You can type your reason straight into it, which keeps them all whole, and no further question comes.
