@@ -37,8 +37,8 @@ program. One line for each item, `<id> :<first line>-<last>: <why>`, one for eac
   - uses a term an edited text explains, where what it says from there on is another,
   - holds a number, or a name in quotes or backticks, that an edit took out: "within a minute" there, "1 minute" or "60 s" here.
 --replaced is a list of its own too, for a session file to take: the text that each item changed, gone or no longer live since held in
-<copy>, and each line outside every item that is gone, as `- <id>:` with the old text quoted under it. An item's cases are items of their own, and its
-questions lines outside every item.
+<copy>, and each line outside every item that no longer stands under its heading, as `- <id>:` with the old text quoted under it. An item's cases are items of their own, and its
+questions lines outside every item. What is new it does not list: --changes does.
 --changes lists beside them each item added, changed, superseded or withdrawn since, to be held against what was meant.
 Of one kind alone:
   specification  a criterion without a happy path or a negative case, or with more than one `shall`, save one that stood so in
@@ -1254,16 +1254,24 @@ def replaced(doc, base):
             lines.pop()
         return lines
     quoted = lambda lines: ["  > " + line if line else "  >" for line in lines]
-    held, out, loose = {line.strip() for p in doc.parts if not p.path for line in p.lines.values()}, [], []
+
+    def outside(d):
+        """{(the heading it stands under, the line)} of each line outside every item, in the document's order."""
+        heads, last = {}, ""
+        for i, line in enumerate(d.lines):
+            last = clean(line) if i not in d.code and L.HEADING.match(line) else last
+            heads[i] = last
+        return dict.fromkeys((heads[i], line.strip()) for p in d.parts if not p.path for i, line in sorted(p.lines.items())
+                             if line.strip() and not HEADER.match(line) and not (i not in d.code and L.HEADING.match(line)))
+    held, out = outside(doc), []
     for part in base.parts:
         if part.path and not part.dead:
             now = doc.at.get(part.path)
             if now is None or now.dead or " ".join(" ".join(text(now)).split()) != " ".join(" ".join(text(part)).split()):
                 out += [f"- {shown(part.path)}{' (gone)' if now is None else ' (no longer live)' if now.dead else ''}:", *quoted(text(part))]
-        elif not part.path:
-            loose += [line for line in part.lines.values() if line.strip() and line.strip() not in held and not HEADER.match(line)]
-    for line in dict.fromkeys(loose):
-        out += ["- a line outside every item:", *quoted([in_full(line.expandtabs(4)).rstrip()])]
+    for head, line in outside(base):
+        if (head, line) not in held:
+            out += [f"- a line outside every item{', under ' + head if head else ''}:", *quoted([in_full(line.expandtabs(4)).rstrip()])]
     return out
 
 
@@ -2049,7 +2057,9 @@ def selftest():
         replaced("a criterion's own text, without its cases", spec, [("within a minute", "within an hour")], "- [U02]/[AC02]:", *own(SPEC, "#### [AC02]: Invoice", "\n\n##### Open"))
         replaced("a case that is gone", spec, [("**[TC02]: No address — Negative / boundary:**\n- *Expected result:* none\n", "")], "- [U02]/[AC02]/[TC02] (gone):", "  > **[TC02]: No address — Negative / boundary:**", "  > - *Expected result:* none")
         replaced("one that ended", ard, [("**Alternatives:** no retry", "**Withdrawn:** no retry is made\n**Alternatives:** no retry")], "- [AD#4] (no longer live):", *own(tree[ard], "### [AD#4]", "\n\n## Cross-repo"))
-        replaced("a line outside every item", spec, [("- In scope: [U01]", "- In: [U01]")], "- a line outside every item:", "  > " + next(ln for ln in SPEC.split("\n") if ln.startswith("- In scope: [U01]")))
+        replaced("a line outside every item", spec, [("- In scope: [U01]", "- In: [U01]")], "- a line outside every item, under ## Scope:", "  > " + next(ln for ln in SPEC.split("\n") if ln.startswith("- In scope: [U01]")))
+        moved = next(ln for ln in SPEC.split("\n") if ln.startswith("- In scope: [U01]"))
+        replaced("a line that moved to another section", spec, [(moved + "\n", ""), ("## User stories\n", "## Out of scope\n\n" + moved + "\n\n## User stories\n")], "- a line outside every item, under ## Scope:", "  > " + moved)
         for argv in ((spec, "--replaced"), (spec, "--base", spec, "--replaced", "--changes"), (spec, "--base", spec, "--replaced", "--again")):
             eq("no text replaced without a copy, or beside another list", call(*argv)[0], 2)
 

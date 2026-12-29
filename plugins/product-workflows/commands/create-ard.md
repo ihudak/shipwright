@@ -826,7 +826,7 @@ There are no PRs at ARD time, so repos are **architect-driven**, not PR-derived.
      >  refresh: { [per `workflows-core:scan-refresh`'s mapping for this repository (its §5) — `switch_to_default_branch`, `pull`, and `read_default_by_ref` where true — the policy being this step's answer] }
      >  do_not_read: [what the user has said no agent may open, or omit]"
 
-   Store the per-repo as-is findings (`file:line`). Descoped/unmounted repos become Open questions. A component in a marked repository — one whose `git rev-parse --show-toplevel` is `arch_toplevel` — is dispatched with `refresh: { switch_to_default_branch: false, pull: false }` whatever that answer was: that repository is the one the architecture snapshot describes, and it is never switched, pulled or stashed.
+   Store the per-repo as-is findings (`file:line`). Descoped/unmounted repos become Open questions. A component in a marked repository — one whose `git rev-parse --show-toplevel` is `arch_toplevel` — is dispatched with `refresh: { switch_to_default_branch: false, pull: false }` whatever that answer was: that repository is the one the architecture snapshot describes, and nothing but the offer of `workflows-core:architecture-grounding` step 4a pulls it; nothing switches or stashes it.
 
    **Per-repo scanner status.** Wait for each batch. Handle each returned status before continuing:
 

@@ -42,6 +42,7 @@ architecture grounding: ON <root> (<branch> @ <short-sha>, <date>)
 architecture grounding: ON <root> (<branch> @ <short-sha>, <date>; uncommitted changes)
 architecture grounding: ON <root> (<branch> @ <short-sha>, <date>; HEAD on no remote branch — links omitted)
 architecture grounding: ON <root> (<branch> @ <short-sha>, <date>; <N> commits behind origin/<default>)
+architecture grounding: ON <root> (<branch> @ <short-sha>, <date>; how far behind origin: not known)
 architecture grounding: ON <root> (<branch> @ <short-sha>, <date>; compared as last fetched)
 architecture grounding: ON <root> (<branch> @ <short-sha>, <date>; last commit <N> days old — refresh the clone)
 architecture grounding: ON <root> (not a git checkout)
@@ -60,7 +61,7 @@ security registers: OFF (<specs>/security is not readable)
 
 The team line is shown with the organisation line, always — the two roots are independent. The security line is shown beside them wherever `security_registers` is `ON` or `OFF`, and not at all where it is `none` — no `security/` directory, as in a specs repository the scan has never written to, where the run shows the organisation and team lines alone. `--no-arch` turns off all three sources — the organisation root, the team root and the security registers.
 
-The `ON` clauses combine, in the order shown. The clause on commits behind appears where `behind` is above 0 once step 4a is done, and `compared as last fetched` where that step could not fetch. The staleness clause appears beside the latter alone — a clone just fetched is as new as its origin, however old the last commit — and above **14 days**, the threshold `workflows-core:read-only-repos` §5 uses, so the two move together.
+The `ON` clauses combine, in the order shown. The clause on commits behind appears where `behind` is above 0 once step 4a is done, `how far behind origin: not known` where that step ran and `behind` is null, and `compared as last fetched` where that step could not fetch. The staleness clause appears beside the latter alone — a clone just fetched is as new as its origin, however old the last commit — and above **14 days**, the threshold `workflows-core:read-only-repos` §5 uses, so the two move together.
 
 ## Dispatch — `dispatch-architecture-grounder`
 

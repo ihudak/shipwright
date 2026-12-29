@@ -17,7 +17,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ### Changed
 
-- **The last question of `/specify` fits on a screen.** It shows each change to what you confirmed before and each test case that says something its criterion leaves unsaid. The other cases it gives as a number, with the file that holds them. Before, it listed the titles of all cases, 243 in a live run.
+- **The last question of `/specify` fits on a screen.** It shows each change to what you confirmed before and each test case that says something its criterion leaves unsaid. The other cases, which were compared with their criterion and only play it through, it gives as a number, with the file that holds them. Before, it listed the titles of all cases, 243 in a live run.
 - A statement on today's code needs its line in every section of an ARD, also under *Edge cases & risks*, and one on *all* or *none* needs a search over the whole repository.
 - Where a repository is cloned twice, `/specify` says which clone it would read, and why.
 - The old text of what a late edit changed in a specification comes from a script and is no longer copied by hand.

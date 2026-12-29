@@ -116,5 +116,5 @@ $DOCS_PATH/                         # optional: a product-docs clone, read-only 
   ...                               # searched for grounding; the plugin never writes here
 
 $ARCHITECTURE_REPO_PATH/            # optional, read-only: the architecture repository (no default)
-  index.yaml | radar/ | decisions/  # any of the layouts architecture-grounder recognises; never written, fetched or pulled
+  index.yaml | radar/ | decisions/  # any of the layouts architecture-grounder recognises; never written; fetched, and pulled only where you say so
 ```

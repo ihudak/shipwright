@@ -54,8 +54,8 @@ the line's number where something is gone; an id cited in several places is one 
   keys to seams and not to criteria; an id that is the PRD-level specification's; and, in a PRD or an ARD, a `[[KEY]]` with no
   folder, whose Epic can still be cut.
 - **To be read, one time** — `<n> of <m> points of ## <section> cite no line of code`, of an ARD: read each point it names. One that says
-  how the code is today, and where a third party's behaviour was not looked up or tried, lacks its source → **BLOCKER**; one on
-  what will be, or on a decision, needs none, and the line then stays without a word.
+  how the code is today, and where a third party's behaviour was not looked up or tried, lacks its source → **BLOCKER**. One that says something is not there has its source in the search it names: what was
+  searched for, and where. One on what will be, or on a decision, needs none. A line that such points alone leave stays without a word.
 - **To be read, and no finding yet** — `names <id>`, with or without `of <document>`, `, which <id> replaced`, `which was superseded` or
   `which was withdrawn`: true of a mention of what was too. Read each place it gives. One that takes the old item for what holds today → **MAJOR**; one that tells what was before is
   right, and needs no word.
