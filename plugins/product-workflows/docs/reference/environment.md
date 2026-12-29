@@ -57,7 +57,7 @@
 
 **When unset.** Architecture grounding reports `OFF` with a line naming the variable, and the run continues exactly as without it; the team knowledge base under `$SPECS_PATH/architecture/` is resolved separately, and still read where it exists.
 
-**When it points somewhere invalid.** `OFF` with a reason naming the variable and what failed — never an error, never a gate or reviewer BLOCKER. Grounding never writes, fetches or pulls the clone; three commands write an architecture repository, each on a branch of its own: `/init-architecture`, setting one up where there is none, `/promote-decisions`, proposing ADRs, and `/apply-decisions`, carrying accepted decisions into its chapters.
+**When it points somewhere invalid.** `OFF` with a reason naming the variable and what failed — never an error, never a gate or reviewer BLOCKER. Grounding never writes the clone: it fetches it, and pulls it only where you say so; three commands write an architecture repository, each on a branch of its own: `/init-architecture`, setting one up where there is none, `/promote-decisions`, proposing ADRs, and `/apply-decisions`, carrying accepted decisions into its chapters.
 
 **Directory layout.** Whatever the agent recognises: a catalog, a radar file, ADR folders, and standards, principles, patterns and reference-architecture folders.
 

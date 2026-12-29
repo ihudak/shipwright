@@ -41,6 +41,8 @@ reports, asks nothing and changes nothing:
 - **`--places`** — every place of a cited id, where its line names seven and says how many more, and every pair of the line on
   threat entries, which names four.
 - **`--counts`** — one line with the live items and the open questions, for a play-back or a report to copy.
+- **`--base '<copy>' --replaced`** — a list of its own and none of the finds: the text each item changed, gone or no longer live
+  since held in that copy, in the form a session file takes, so that nobody copies old text by hand.
 
 No line means nothing found. A line that ends `since the copy before` is the list of `--changes`, and no finding; a line
 `not checked: <what> (<why>)` is none either: say it in the report. Each other line is `<file>:<line>: <what>`, without
@@ -51,6 +53,9 @@ the line's number where something is gone; an id cited in several places is one 
 - **MINOR** — a number missing in a series; more than one `shall`; what *Test strategy* does not name, which `design-format`
   keys to seams and not to criteria; an id that is the PRD-level specification's; and, in a PRD or an ARD, a `[[KEY]]` with no
   folder, whose Epic can still be cut.
+- **To be read, one time** — `<n> of <m> points of ## <section> cite no line of code`, of an ARD: read each point it names. One that says
+  how the code is today, and where a third party's behaviour was not looked up or tried, lacks its source → **BLOCKER**; one on
+  what will be, or on a decision, needs none, and the line then stays without a word.
 - **To be read, and no finding yet** — `names <id>`, with or without `of <document>`, `, which <id> replaced`, `which was superseded` or
   `which was withdrawn`: true of a mention of what was too. Read each place it gives. One that takes the old item for what holds today → **MAJOR**; one that tells what was before is
   right, and needs no word.

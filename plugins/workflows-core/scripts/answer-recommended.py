@@ -53,7 +53,8 @@ RECOMMENDED = re.compile(r"\(Recommended\b")
 # customer's answers, which a person confirms before they are frozen (/brd-reconcile), a review's verdict set aside, an
 # offer's hours and the profile behind them, our answer to a customer, whether a decision of an ARD changes, and what confirms a summary of the run's own work, however a run words it:
 # every *Confirm…* but the two that TAKEN weighs.
-# Anywhere in it: a text to give, something the user does, an acceptance recorded in the user's name, a large download.
+# Anywhere in it: a text to give, something the user does, an acceptance recorded in the user's name, a large download, and a
+# marker that says it reverses an answer the user gave (workflows-core:ard-resolution, "A departure is a person's choice").
 # LEFT holds those that only their own words tell: worded anew, one drops out in silence, so the self-test looks for each in
 # the family's commands, and for a new label with a word of WEIGHTY that stands neither here nor in TAKEN.
 LEFT = ("Accept all as recommended", "All correct (Recommended", "Both have", "Carry it", "Change the decision", "Confirm the answer", "It belongs here", "Keep it — the sibling", "Keep this design", "Not a threat", "Not this design's", "Proceed as if the verdict", "Proceed — no BLOCKER", "Replace it", "Same requirement as",
@@ -63,7 +64,7 @@ TEAMS = "Your answer is recorded as the team's decision."
 USERS_OWN = re.compile(
     r"^(?:Approve|Next Epic|Stop|Cancel|Stash|Delete|Discard|Remove|Revert|Restore|Clean|Override|Merge|Start (?:fresh|again)|Archive|Ship|It is|They|Accept the risk"
     r"|Confirm(?! (?:these components|this set)\b)|" + "|".join(map(re.escape, LEFT)) + r")\b"
-    r"|you'll (?:be prompted|pick)|\bI'll\b|\bI accepted\b|\bdownloads\b"
+    r"|you'll (?:be prompted|pick)|\bI'll\b|\bI accepted\b|\bdownloads\b|\(Recommended\b[^)]*\breverses your answer\b"
     r"|'s design answers it\b|^\[\[[^]]+\]\] has (?:it|them)\b|\bto the architect\b|^Take them as\b", re.I)  # whose a threat is
 WEIGHTY = re.compile(r"\b(?:risks?|verdict|BLOCKERs?|customer|accept\w*|approv\w*|confirm\w*|dismiss\w*|drop\w*|overrid\w*|replac\w*|supersed\w*|delet\w*|discard\w*"
                      r"|remov\w*|withdraw\w*|revert\w*|reject\w*|refus\w*|publish\w*|send\w*|corrections?|hours|rates?|price\w*)\b", re.I)
@@ -183,7 +184,8 @@ def answer(call, home):
                                  "repository by itself. An answer that the user gave in person wins: where one of these answers would "
                                  "replace, narrow, or contradict one, do not use it. Go on with the user's own answer, or, "
                                  "where it cannot stand, ask the user again at once: quote that answer, say what speaks "
-                                 "against it, and mark no option as recommended, since only such a question reaches the user.",
+                                 "against it, and write what you recommend now as `(Recommended — reverses your answer: <why>)`, since "
+                                 "a mark in these words reaches the user.",
         }}
 
 
@@ -258,7 +260,7 @@ def selftest():
         spec = out["hookSpecificOutput"]
         check("the recommended option is taken", spec["updatedInput"] == {"questions": [plain], "answers": {"Q?": "B (Recommended)"}} and spec["permissionDecision"] == "allow" and spec["hookEventName"] == "PreToolUse", out)
         check("the user is told", out["systemMessage"] == "answer-recommended took: B (Recommended)", out["systemMessage"])
-        for words in ("not by the user in person", "write (auto) behind the decision", "never that the user confirmed or decided it", "An answer that the user gave in person wins", "mark no option as recommended"):
+        for words in ("not by the user in person", "write (auto) behind the decision", "never that the user confirmed or decided it", "An answer that the user gave in person wins", "(Recommended — reverses your answer: <why>)"):
             check("Claude is told: " + words, words in spec["additionalContext"])
         check("a marker with a reason", taken(q("Q?", "A (Recommended — why)", "B")) == {"Q?": "A (Recommended — why)"})
         check("several questions", taken(q("1?", "A (Recommended)", "B"), q("2?", "C", "D (Recommended)")) == {"1?": "A (Recommended)", "2?": "D (Recommended)"})
@@ -300,6 +302,9 @@ def selftest():
                       "I'll relaunch /dev-workflows:design on Opus (Recommended)", "Mount the missing repo(s) now — I'll wait, then re-scan (Recommended)", "Proceed — record that I accepted these documents as they stand (Recommended)",
                       "Build the docs index now — one-time, 90 markdown files, downloads a ~1.3 GB model on first use (Recommended — faster)"):
             check("left to the user: " + label, taken(q("Q?", label, "Other way")) is None)
+        for label in ("Keep the Rule (Recommended — reverses your answer: the Rule covers this case)", "Keep the Rule (Recommended \u2014 Reverses your answer of 2026-01-02)", "Depart from it — recorded for the architect (you'll be prompted for why) (Recommended — the Rule does not know this case)"):
+            check("what reverses an answer of the user is left to the user: " + label, taken(q("Q?", label, "Other way")) is None)
+        check("a marker's reason that only speaks of an answer", taken(q("Q?", "Keep it (Recommended — as your answer says)", "B")) == {"Q?": "Keep it (Recommended — as your answer says)"})
         for text in ("Q3/25 Who approves? " + TEAMS, "Who approves?\nYour answer is recorded as the team\u2019s\ndecision.", "Who approves? (**your answer is recorded as the team's decision**)"):
             check("a decision of the team is left to the user", taken(q(text, "The planner (Recommended — the code asks nobody)", "The driver")) is None)
         for label in ("All correct as listed (Recommended)", "Write it on Fable (Recommended)", "Re-review the edited <artifact> once (Recommended)", "Apply them (Recommended)", "Branch + commit + push + open PR to main (Recommended)", "Resume — skip settled stages (Recommended)", "Defer to design (Recommended)",

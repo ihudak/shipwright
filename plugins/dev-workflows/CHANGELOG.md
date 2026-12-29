@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.98.0] — 2026-12-29
+
+**`/design` says which clone it would read where a repository is cloned twice, and asks nothing where both hold the same code.** Update `workflows-core` 1.202.0, `product-workflows` 3.138.0 and `dev-workflows` 4.98.0 together, then restart Claude Code. No session was run with the new texts.
+
+### Changed
+
+- The questions that a design review leaves for you are read against the rules of the ARD before the first is put, so that each one quotes the rule it touches.
+- The run fetches your architecture clone and offers to pull it where it is behind, as the changelog of `workflows-core` 1.202.0 says.
+
 ## [4.97.4] — 2026-12-28
 
 **The pages name `/product-workflows:brd-build`.** Only pages changed, and nothing breaks beside an older plugin of the family.

@@ -74,7 +74,7 @@ for it.
 2. **Split it at its own items** — a story, a criterion, a finding, a conflict — into up to four questions in one call, each showing its items whole and offering the same options, the first saying how many there are. A gate split this way is passed only where every one of them is answered with the option that passes it; an answer that corrects one part reopens that part alone.
 3. **Write it to a file** where the run keeps its temporary files, and go on as in 1. Lines too many for one question are split as in 2, over more than one call where four questions do not hold them.
 
-**No item is dropped, and none is replaced by a count.** *"62 test cases"* asks the user to confirm what nothing showed them. Leave out what means nothing to the user, such as the path of a copy the run made for an agent, and say that the text is shortened wherever it is. Where a command records a question's shown text, it records the text as asked, each part of a split as a question of its own.
+**No item is dropped, and none is replaced by a count**, save where the command's own text names the items a count stands for, as `/specify`'s last gate does for test cases that add nothing to their criterion. *"62 test cases"* alone asks the user to confirm what nothing showed them. Leave out what means nothing to the user, such as the path of a copy the run made for an agent, and say that the text is shortened wherever it is. Where a command records a question's shown text, it records the text as asked, each part of a split as a question of its own.
 
 ## Choice lists are presented verbatim
 
@@ -163,10 +163,12 @@ that only the question's text names is one it cannot take. **Some of these quest
 run would answer**, since a marked option can be taken with nobody asked: one on what a customer decided
 or wants, or one that answers a customer; one that throws away work or a requirement; one that accepts a
 risk or lets a finding stand; one that confirms a summary of what the run did or is about to write; one
-that sends something to other people for the first time; one on a fact only the user holds, what they did, saw or were told; and
-one whose marked answer would undo an answer the user gave in person on the very point it asks about, in this run or in one whose
-record the run has read (a session file, a note, a ticked question, with no `(auto)` behind it), which its text quotes with its place.
-That a document says otherwise today is no such answer, nor is a text the user confirmed as part of a summary: there the mark stays.
+that sends something to other people for the first time; and one on a fact only the user holds, what they did, saw or were told.
+**That the answer the run would give reverses one the user gave is no reason to keep it back.** Where it would undo an answer
+the user gave in person on the very point the question asks about, in this run or in one whose
+record the run has read (a session file, a note, a ticked question, with no `(auto)` behind it), the mark reads
+`(Recommended — reverses your answer: <why>)`, and the text quotes that answer with its place: the hook leaves a mark in these words to the user.
+That a document says otherwise today is no such answer, nor is a text the user confirmed as part of a summary: there the mark is the plain one.
 It stays too where a document above has changed since that answer and the run is to take the change in: the question then quotes both. A choice the documents or the code speak for
 is none of these, though the user decides it: it is marked. Where no option is marked, the question's
 text may say what the run would answer, and says that the answer is the user's. A run adds no gate of its
@@ -538,7 +540,7 @@ and listed nowhere else. A reviewer of the pull request then checks exactly thos
 anything it does afterwards can change what that verdict was about — `/vuln` and `/upgrade`, which edit
 through a resumed verify step, among them.
 
-**Once the cap is spent, this is deliberately a reporting rule and not another cycle**, for every command, save that a command that dispatches `overlap-reader` — `/design`, `/specify`, `/update-spec`, `/create-prd` and `/update-prd` — first has it read, once, the edits answering the last review and the decisions settled at its questions (*The read after the last review*, which part `review` holds); that read is not a review and raises no cap. Raising the
+**Once the cap is spent, this is deliberately a reporting rule and not another cycle**, for every command, save that a command that dispatches `overlap-reader` — `/design`, `/specify`, `/update-spec`, `/create-prd`, `/update-prd` and `/create-ard` — first has it read, once, the edits answering the last review and the decisions settled at its questions (*The read after the last review*, which part `review` holds); that read is not a review and raises no cap. Raising the
 cap has no fixed point, since each new review can find something the previous fix introduced; what
 costs the reader is not the unreviewed edit but believing the verdict covers it. Where that read ran, the version line names it and the number of conflicts it returned, zero included, names each edit answering one of those conflicts as read by nothing further, and still says the verdict predates the edits. **Where no edit followed the verdict,
 say that too**, so a clean run reads as checked rather than as unreported. A run whose verdict was
@@ -558,7 +560,7 @@ survivor set, § On re-review) — and before whatever follows it, where it leav
 
 `choices: ["Apply them (Recommended)", "Go on without applying them — they stay in the final report and the pull request"]`
 
-**The question's own text lists the findings, one line per finding** — its severity, where it is,
+**The question's own text lists the findings, one numbered line per finding, from 1**, so that the last number is their count — its severity, where it is,
 and what the edit would change — and says whether a re-review remains. It never points at a list
 printed elsewhere ("listed above"): text a run prints before a question can stay in its thinking. **Left open** means not applied, not overridden and not dismissed; where the
 command triages, a finding its triage marked unverified is never applied (`workflows-core:finding-triage` § The step), here as anywhere; and the re-review's offer carries every finding of the first
@@ -624,6 +626,8 @@ final report's.**
   and to the empty string on every other. Where neither recommends one, every placeholder resolves
   to the empty string and the question's own text says that no option is recommended.
 - **The last option is always *Leave it open*.**
+
+**Where the `[AD#N]` Rules of an ARD bind the document, `/design`, `/specify` and `/update-spec` have these questions read against them before the first is put**: write every one of them, each with its options, to a temporary file, and dispatch `overlap-reader` once, `caller` the Rule read of a review's decision questions, `scope: rules`, `draft_path` that file, and the command's other inputs as its whole-artifact read passes them, `changed` and `first` left out. A question that the reply names a Rule for quotes it (`core`, *A question that rests on an `[AD#N]` Rule quotes it*), and an option it names as a departure is offered as an ARD deviation alone. In a live run two such questions went out without their Rule, and the user had to decide both points again. A review that leaves no such question makes no dispatch; where the dispatch fails, the run reads the Rules itself and says so in the question.
 
 A finding the command's triage marked unverified is never asked: it stays open, recorded where *A
 finding left open is recorded in the artifact* names the command and otherwise
@@ -722,13 +726,13 @@ fixer pass, spending the re-review there, so the offer never arises; `/fix`'s ca
 
 ### The read after a BLOCK's fix cycle
 
-**Before the re-review a `BLOCK`'s fix cycle leads to, a command that dispatches `overlap-reader` (`/design`, `/specify`, `/update-spec`, `/create-prd`, `/update-prd`) has it read the cycle's edits, once, in place of the inline read** (*An inline fix is read against what it overlaps*, below), since the re-review is the last one and would be spent on what the cycle itself wrote. `caller` names this read, and `changed` lists each edit of the cycle, one for a folded finding or a settled decision among them; the rest of the brief, and what becomes of its conflicts, is as the next section says, each settled before the re-review is dispatched and its edit read inline. An operational step is read inline all the same, since the agent reads no repository. A verdict that is not `BLOCK` leads to no such read.
+**Before the re-review a `BLOCK`'s fix cycle leads to, a command that dispatches `overlap-reader` (`/design`, `/specify`, `/update-spec`, `/create-prd`, `/update-prd`, `/create-ard`) has it read the cycle's edits, once, in place of the inline read** (*An inline fix is read against what it overlaps*, below), since the re-review is the last one and would be spent on what the cycle itself wrote. `caller` names this read, and `changed` lists each edit of the cycle, one for a folded finding or a settled decision among them; the rest of the brief, and what becomes of its conflicts, is as the next section says, each settled before the re-review is dispatched and its edit read inline. An operational step is read inline all the same, since the agent reads no repository. A verdict that is not `BLOCK` leads to no such read.
 
 ### The read after the last review
 
-**Where the cap's last review — its re-review, whether after a `BLOCK`'s fix cycle or taken at the unspent re-review offer above — is followed by an edit applied at its offer to apply what it leaves open or in an escalation's manual fix notes, or by a decision settled at a finding's question, a command that dispatches `overlap-reader` (`/design`, `/specify`, `/update-spec`, `/create-prd`, `/update-prd`) dispatches it once more, before the handoff.** An edit answering the review's findings is one applied at the offer to apply what it leaves open, or an escalation's manual fix notes; an edit of any other kind — a deferral's note, a point *A finding left open is recorded in the artifact* writes, a style pass — makes no read, and the version line alone names it. The read comes once the questions that review led to are settled, and before any such point is written.
+**Where the cap's last review — its re-review, whether after a `BLOCK`'s fix cycle or taken at the unspent re-review offer above — is followed by an edit applied at its offer to apply what it leaves open or in an escalation's manual fix notes, or by a decision settled at a finding's question, a command that dispatches `overlap-reader` (`/design`, `/specify`, `/update-spec`, `/create-prd`, `/update-prd`, `/create-ard`) dispatches it once more, before the handoff.** An edit answering the review's findings is one applied at the offer to apply what it leaves open, or an escalation's manual fix notes; an edit of any other kind — a deferral's note, a point *A finding left open is recorded in the artifact* writes, a style pass — makes no read, and the version line alone names it. The read comes once the questions that review led to are settled, and before any such point is written.
 
-- **The brief.** `caller` is the read after the last review, and `scope` is `all`. `artifact_path` is the written artifact's path, never `none`. `changed` lists each of those edits made after that review — its id, or its section where it has none, and its source: `review` for an edit answering a finding, `decision` for a decision settled at its question. The command's other inputs are those its whole-artifact read passes, each as that read passes it: `session_path` (on `/design` and `/specify` only), `spec_path` (on `/design` only), `covers` (on `/update-spec` only), `ard_paths`, `applicable_ard`, `do_not_read` and `first`. `/create-prd` and `/update-prd` make no such read, and pass `do_not_read` and `first` alone, as `/create-prd` Phase 4 gives them.
+- **The brief.** `caller` is the read after the last review, and `scope` is `all`. `artifact_path` is the written artifact's path, never `none`. `changed` lists each of those edits made after that review — its id, or its section where it has none, and its source: `review` for an edit answering a finding, `decision` for a decision settled at its question. The command's other inputs are those its whole-artifact read passes, each as that read passes it: `session_path` (on `/design` and `/specify` only), `spec_path` (on `/design` only), `covers` (on `/update-spec` only), `ard_paths`, `applicable_ard`, `do_not_read` and `first`. `/create-prd` and `/update-prd` make no such read, and pass `do_not_read` and `first` alone, as `/create-prd` Phase 4 gives them; nor does `/create-ard`, whose Phase 5 gives its brief.
 - **Its conflicts.** One that a confirmed decision, a live requirement or an inherited `[AD#N]` Rule already decides, and none of the others says otherwise, or where one side is a plain error or two wordings of one outcome, is corrected and not asked by itself (`workflows-core:grilling-technique`, *Before the play-back, read what the part settles against what overlaps it*). No play-back follows this read, so all such corrections stand in one question, a line each with what settles it: `choices: ["Apply them as listed (Recommended)", "Take some one by one (you'll be prompted for which)"]`; after a `BLOCK`'s fix cycle they are made at once and named at the run's next question. One that leaves a choice, an `uncarried` entry only where it is the person's by the specification's format, or where keeping the Rule would change what the user chose, is asked at its own question. On `status: ERROR`, or a dispatch that fails, the orchestrator runs the read inline over the brief's inputs, as for its whole-artifact read, and the version line says the agent failed and why.
 - **No loop.** After the last review, an edit answering one of this read's conflicts is not read again by the agent, and *An inline fix is read against what it overlaps*, which reaches an inline edit answering a review finding, does not reach it. The version line names each such edit as read by nothing further.
 
@@ -829,7 +833,7 @@ Where the command triages, a finding counts only as a survivor of its triage: on
 marked unverified never counts, and is never listed or folded in.
 
 The question's own text lists the findings as *Findings a review leaves open — the offer to apply
-them* says its own question does: one line per finding, with its severity, where it is and what the
+them* says its own question does: one numbered line per finding, with its severity, where it is and what the
 edit would change. A finding whose fix needs a decision the run does not have is listed too, marked
 as needing one, with the decision it needs in place of the edit; in the asking set, the text says
 that each such decision is put as a question of its own in this fix cycle on *Fold*, and otherwise

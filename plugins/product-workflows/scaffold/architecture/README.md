@@ -27,7 +27,7 @@ Set `ARCHITECTURE_REPO_PATH` to a clone of this repository. `/product-workflows:
 - uses a technology the radar holds in `hold` or `retire`;
 - proposes a technology the radar does not list.
 
-They warn when the last commit here is more than 14 days old, so pull the clone before you run one.
+They fetch this clone, say how many commits it is behind, and offer to pull it first where it is clean.
 
 ## Statuses
 
