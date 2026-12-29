@@ -1014,7 +1014,7 @@ def listed(path, keys=None):
                     why = "`%s` is nothing that %s takes" % ("`, `".join(extra), "`%s`" % take if take else "an answer with no `take`") + (
                         "" if take or not set(extra) & {k for with_ in TAKES.values() for k in with_} else ": give its `take` too, also where it is the one recorded")
                 elif "why" in item and take != "does-not-arise" and "supersedes" not in item:
-                    why = "`why` goes with `supersedes`"
+                    why = "`why` goes with `supersedes`" + ("" if take else ", or with its `take`, `does-not-arise`: give that too, also where it is the one recorded")
         elif set(item) - set(keys):
             why = "it holds more than %s" % " and ".join("`%s`" % x for x in keys)
         if not why:
@@ -2062,6 +2062,7 @@ def selftest():
             got = why(again())
             check_("`again` alone is no answer where nothing is in dispute: " + name, ("it stands as recorded, `%s`" % ours_ in got[0], raw("_design-session.md") == stood), (True, True))
         check_("nor is anything of it said", why(again(rule="R"))[0], "`rule` is nothing that an answer with no `take` takes: give its `take` too, also where it is the one recorded")
+        check_("nor of why it does not arise", why(again(why="R"))[0], "`why` goes with `supersedes`, or with its `take`, `does-not-arise`: give that too, also where it is the one recorded")
         check_("and what no take has is told no more", why(again(colour="R"))[0], "`colour` is nothing that an answer with no `take` takes")
 
         # ---- the names an entry goes by where it is taken out

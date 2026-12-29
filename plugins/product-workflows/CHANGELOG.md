@@ -13,9 +13,9 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 - **`/epics` asks no more about what your plan has settled.** A requirement that the plan you approved lists as taken by no Epic is not asked about again, on a PRD's address too. The plan now says why no Epic takes it.
 - **A plan too long for one question** stands whole in a file. The question names the file, and lists each Epic with its size, and each requirement that nobody takes.
-- **The question how to cut large Epics** says that the estimate is the least an Epic comes to. You can type your reason straight into it, which keeps them all whole. If you pick the option and are asked for the reason, the code scan already runs while you write.
+- **The question how to cut large Epics** says that the estimate is mostly too low. You can type your reason straight into it, which keeps them all whole, and no further question comes.
 - **The estimate of each Epic stands beside its real size**, in one line, before the review. In one run Epics estimated at 11 to 37 criteria were written with 30 to 72, and the numbers came only after the handoff.
-- **A requirement that holds for several things**, such as each command or each app of a PRD, gets a part for each of them in the plan, in the requirement's own words. Before, a part could be left out while the table showed the requirement as covered.
+- **A requirement that holds for several things**, such as each command or each app of a PRD, gets a part for each of them in the plan, told by the requirement's own words or by the thing's name. A part that nobody builds is named in the plan and in the report. Before, it could be left out while the table showed the requirement as covered.
 - **Drafts reach the review with fewer known faults**: the writer reads each criterion and story once more for a second outcome, and each Independent Test names the state it starts from. The reviewer names every bundled criterion in its first review, not some now and the rest in the second.
 - **`/specify` and `/update-spec` have their corrections read**: where more than five edits answered the read of the whole specification, `overlap-reader` reads these edits too, before you are asked to confirm. It costs one more Opus agent in such a run.
 
