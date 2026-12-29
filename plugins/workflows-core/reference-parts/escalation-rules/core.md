@@ -113,7 +113,7 @@ for it.
 2. **Split it at its own items** — a story, a criterion, a finding, a conflict — into up to four questions in one call, each showing its items whole and offering the same options, the first saying how many there are. A gate split this way is passed only where every one of them is answered with the option that passes it; an answer that corrects one part reopens that part alone.
 3. **Write it to a file** where the run keeps its temporary files, and go on as in 1. Lines too many for one question are split as in 2, over more than one call where four questions do not hold them.
 
-**No item is dropped, and none is replaced by a count.** *"62 test cases"* asks the user to confirm what nothing showed them. Leave out what means nothing to the user, such as the path of a copy the run made for an agent, and say that the text is shortened wherever it is. Where a command records a question's shown text, it records the text as asked, each part of a split as a question of its own.
+**No item is dropped, and none is replaced by a count**, save where the command's own text names the items a count stands for, as `/specify`'s last gate does for test cases that add nothing to their criterion. *"62 test cases"* alone asks the user to confirm what nothing showed them. Leave out what means nothing to the user, such as the path of a copy the run made for an agent, and say that the text is shortened wherever it is. Where a command records a question's shown text, it records the text as asked, each part of a split as a question of its own.
 
 ## Choice lists are presented verbatim
 
@@ -148,10 +148,12 @@ that only the question's text names is one it cannot take. **Some of these quest
 run would answer**, since a marked option can be taken with nobody asked: one on what a customer decided
 or wants, or one that answers a customer; one that throws away work or a requirement; one that accepts a
 risk or lets a finding stand; one that confirms a summary of what the run did or is about to write; one
-that sends something to other people for the first time; one on a fact only the user holds, what they did, saw or were told; and
-one whose marked answer would undo an answer the user gave in person on the very point it asks about, in this run or in one whose
-record the run has read (a session file, a note, a ticked question, with no `(auto)` behind it), which its text quotes with its place.
-That a document says otherwise today is no such answer, nor is a text the user confirmed as part of a summary: there the mark stays.
+that sends something to other people for the first time; and one on a fact only the user holds, what they did, saw or were told.
+**That the answer the run would give reverses one the user gave is no reason to keep it back.** Where it would undo an answer
+the user gave in person on the very point the question asks about, in this run or in one whose
+record the run has read (a session file, a note, a ticked question, with no `(auto)` behind it), the mark reads
+`(Recommended — reverses your answer: <why>)`, and the text quotes that answer with its place: the hook leaves a mark in these words to the user.
+That a document says otherwise today is no such answer, nor is a text the user confirmed as part of a summary: there the mark is the plain one.
 It stays too where a document above has changed since that answer and the run is to take the change in: the question then quotes both. A choice the documents or the code speak for
 is none of these, though the user decides it: it is marked. Where no option is marked, the question's
 text may say what the run would answer, and says that the answer is the user's. A run adds no gate of its

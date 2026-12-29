@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.202.0] — 2026-12-29
+
+**What Shipwright's own runs of `/specify` and `/create-ard` found.** Update `workflows-core` 1.202.0, `product-workflows` 3.138.0 and `dev-workflows` 4.98.0 together, then restart Claude Code. The scripts' self-tests were run; no session was run.
+
+### Added
+
+- **A recommendation is given also where it reverses an answer of yours.** Such a question used to say that no option is recommended. Now the option ends in `(Recommended — reverses your answer: <why>)`, and the text quotes your answer. `/workflows-core:answer-recommended` leaves these questions to you.
+- **The architecture clone is looked at before it is read.** A run that grounds its work in your architecture repository fetches the clone, says how many commits it is behind, and offers to pull it first where that is safe. Before, a clone that was behind was read without a word.
+- **`overlap-reader` reads more**: each test case against the criterion it stands under; the questions a review leaves for you against the rules of the ARD, before the first is put; and the last edits of an ARD.
+- `doc-check.py` prints the text that a revision replaced (`--replaced`), and says how many points of an ARD on today's code cite no line of it.
+
+### Changed
+
+- A list of review findings in a question is numbered, so that its last number is the count.
+- `architecture-grounding` and `scan-refresh` no longer say opposite things on whether the architecture repository is fetched.
+
 ## [1.201.0] — 2026-12-29
 
 **The rules a customer's AI asks by: every answer saved at once, short questions, nothing asked again after a break.** Update `workflows-core` 1.201.0 and `product-workflows` 3.137.0 together, then restart Claude Code. Whole reviews of a made-up package were played in Claude Code, with a second model as the customer; no customer has used it, and no other AI was tried.

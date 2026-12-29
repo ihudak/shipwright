@@ -4,6 +4,7 @@
   doc-check.py <document> [--kind <kind>] [--folder <folder>] [--specs <root> --ref <ref>] [--base <copy>]
                [--repo <slug>=<clone>@<commit>]... [--read-at <slug>=<commit>]... [--changes] [--places] [--counts] [--max <n>]
   doc-check.py <document> [--kind prd|specification] --base <copy> --again
+  doc-check.py <document> [--kind <kind>] --base <copy> --replaced
   doc-check.py --selftest
 
 It reads and reports. It asks nothing, changes nothing and stops nothing: what a find means is its reader's to say. One line
@@ -35,6 +36,9 @@ program. One line for each item, `<id> :<first line>-<last>: <why>`, one for eac
   - opens with the situation an edited criterion opens with, or opened with: the same words up to "the ... shall", the articles aside,
   - uses a term an edited text explains, where what it says from there on is another,
   - holds a number, or a name in quotes or backticks, that an edit took out: "within a minute" there, "1 minute" or "60 s" here.
+--replaced is a list of its own too, for a session file to take: the text that each item changed, gone or no longer live since held in
+<copy>, and each line outside every item that no longer stands under its heading, as `- <id>:` with the old text quoted under it. An item's cases are items of their own, and its
+questions lines outside every item. What is new it does not list: --changes does.
 --changes lists beside them each item added, changed, superseded or withdrawn since, to be held against what was meant.
 Of one kind alone:
   specification  a criterion without a happy path or a negative case, or with more than one `shall`, save one that stood so in
@@ -44,7 +48,9 @@ Of one kind alone:
                  criteria at all; a threat entry whose Test, interface or threat is not there, and two that answer one threat
   ard            a field a decision lacks or leaves empty; a contract row with no [AD#N], one naming a producer or a consumer that
                  components: does not list, or none, or a status that is none; a `Read with` of the decision behind a contract
-                 row, which is never kept beside another
+                 row, which is never kept beside another; how many points of what it says of today, under Grounding findings and
+                 under Edge cases & risks, cite no line of code, one line for each section: which of them speaks of the code as
+                 it is, and so needs one, is its reader's to say
   threat-model   a field that lacks, is empty or out of its order, in a design's threat entry too; the three tests of a stale
                  threat (threat-model-format §6), of live threats alone
 With --repo, once for each repository, each `<path>:<line>` cited, save in a note or a ticked entry: a file that is not there at
@@ -695,6 +701,28 @@ class Check:
                     if path in behind:
                         self.find(i, f"{shown(part.path)} reads with {shown(path)}, the decision of a contract row: such a one is superseded, never kept beside another")
 
+        for i, line in enumerate(doc.lines):
+            name = line.strip()[3:]
+            if i not in doc.code and re.match(r"## (?:Grounding findings\b|Edge cases\b)", line):
+                self.unsourced(name)
+
+    def unsourced(self, name):
+        """The list points of a section that cite no line of code, told in one line."""
+        doc, points = self.doc, []  # points: [its line, whether it cites one]
+        for i, line in sorted(doc.section(name).items()):
+            if i in doc.code or TICKED.match(line) or not line.strip():
+                points += [None] if TICKED.match(line) else []
+            elif re.match(r"[-*]\s", line):
+                points.append([i, bool(cited_lines(line))])
+            elif points and points[-1]:
+                points[-1][1] = points[-1][1] or line[:1] in " \t" and bool(cited_lines(line))
+        points = [p for p in points if p]
+        bare = [i for i, cites in points if not cites]
+        if bare:
+            rest = [str(doc.offset + i + 1) for i in bare[1:]]
+            more = f" (the other{'s' * (len(rest) > 1)} on line{'s' * (len(rest) > 1)} {some(rest)})" if rest else ""
+            self.find(bare[0], f"{len(bare)} of {len(points)} points of ## {clean(name)} {'cites' if len(bare) == 1 else 'cite'} no line of code{more}")
+
     def threat_model(self):
         doc, ards = self.doc, self.beside.get("ard", [])
         held = next((c for c in map(components, ards) if c), None)
@@ -1218,6 +1246,35 @@ def again(doc, base):
     return out
 
 
+def replaced(doc, base):
+    """The lines of --replaced: what each item that was edited, dropped or ended since base said there."""
+    def text(part):
+        lines = [in_full(line.expandtabs(4)).rstrip() for _, line in sorted(part.lines.items())]
+        while len(lines) > 1 and (not lines[-1] or L.HEADING.match(lines[-1])):  # the heading its cases stand under is none of its text
+            lines.pop()
+        return lines
+    quoted = lambda lines: ["  > " + line if line else "  >" for line in lines]
+
+    def outside(d):
+        """{(the heading it stands under, the line)} of each line outside every item, in the document's order."""
+        heads, last = {}, ""
+        for i, line in enumerate(d.lines):
+            last = clean(line) if i not in d.code and L.HEADING.match(line) else last
+            heads[i] = last
+        return dict.fromkeys((heads[i], line.strip()) for p in d.parts if not p.path for i, line in sorted(p.lines.items())
+                             if line.strip() and not HEADER.match(line) and not (i not in d.code and L.HEADING.match(line)))
+    held, out = outside(doc), []
+    for part in base.parts:
+        if part.path and not part.dead:
+            now = doc.at.get(part.path)
+            if now is None or now.dead or " ".join(" ".join(text(now)).split()) != " ".join(" ".join(text(part)).split()):
+                out += [f"- {shown(part.path)}{' (gone)' if now is None else ' (no longer live)' if now.dead else ''}:", *quoted(text(part))]
+    for head, line in outside(base):
+        if (head, line) not in held:
+            out += [f"- a line outside every item{', under ' + head if head else ''}:", *quoted([in_full(line.expandtabs(4)).rstrip()])]
+    return out
+
+
 # --------------------------------------------------------------------------- the command line
 
 def counts(doc):
@@ -1257,6 +1314,7 @@ def lines_of(argv):
     ap.add_argument("--read-at", action="append", default=[])
     ap.add_argument("--changes", action="store_true")
     ap.add_argument("--again", action="store_true")
+    ap.add_argument("--replaced", action="store_true")
     ap.add_argument("--places", action="store_true")
     ap.add_argument("--counts", action="store_true")
     ap.add_argument("--max", type=int, default=80)
@@ -1271,7 +1329,11 @@ def lines_of(argv):
     name = os.path.basename(a.document)
     if a.again and (not a.base or kind not in ("prd", "specification") or a.changes or a.counts or a.places or a.repo or a.read_at):
         raise NotRun("--again takes --base and a PRD or a specification, and no other flag but --kind and --folder")
+    if a.replaced and (not a.base or a.again or a.changes or a.counts or a.places or a.repo or a.read_at):
+        raise NotRun("--replaced takes --base, and no other flag but --kind and --folder")
     doc = Doc(kind, read(a.document), name)
+    if a.replaced:
+        return replaced(doc, Doc(kind, read(a.base), name))
     if a.again:
         return again(doc, Doc(kind, read(a.base), name))
     base = Doc(kind, read(a.base), os.path.basename(a.base)) if a.base else None
@@ -1810,6 +1872,11 @@ def selftest():
               (None, "§Scope changed since the copy before"), ("#### [AC02]: Invoice", "[U02]/[AC02] changed since the copy before"), argv=(*against(spec), "--changes"))
         wrong("what ended since", ard, [("**Alternatives:** no retry", "**Withdrawn:** no retry is made\n**Alternatives:** no retry")], ("- [ ] Whether", "names [AD#4], which was withdrawn"), ("### [AD#4]", "[AD#4] is no longer live since the copy before"), argv=(*against(ard), "--changes"))
 
+        # what an ARD says of today, with nothing it rests on
+        wrong("points that cite nothing", ard, [("- A pull request opened", "- Nobody writes an order twice.\n  A second write is refused.\n- [x] Every order has a total.\n- Tried on 2026-01-02: a second\n  write fails, see src/orders.py:3.\n- The shop is slow.\n- A pull request opened"), ("## Open questions", "## Edge cases & risks\n\n- An order can come twice.\n\n## Open questions")],
+              ("- Nobody writes", "2 of 5 points of ## Grounding findings (architecture as-is) cite no line of code (the other on line %d)" % (line(tree[ard], "- A pull request opened") + 5)),
+              ("- An order can come twice", "1 of 1 points of ## Edge cases & risks cites no line of code"))
+
         # a specification's own
         wrong("a criterion with no negative case, one with two statements", spec, [("Pressed twice — Negative / boundary", "Pressed twice — State / lifecycle"), ("issue one within a minute", "issue one and shall mail it")],
               ("#### [AC03]", "[U01]/[AC03] has no Negative / boundary test case"), ("#### [AC02]: Invoice", "[U02]/[AC02] says `shall` more than once, and is to be one statement"))
@@ -1973,6 +2040,28 @@ def selftest():
         eq("nothing where nothing was edited", call(now_, "--kind", "specification", "--base", first, "--again"), (0, [], ""))
         for argv in ((spec, "--again"), (ard, "--base", ard, "--again"), (spec, "--base", spec, "--again", "--counts")):
             eq("a second review of nothing it can compare", call(*argv)[0], 2)
+
+        # the text that a revision replaced
+        def replaced(what, path, changes, *want):
+            text = tree[path]
+            for old, new in changes:
+                eq(what + ": the fixture holds it once", text.count(old), 1)
+                text = text.replace(old, new)
+            put(path, text)
+            got = call(path, *against(path), "--replaced")
+            put(path, tree[path])
+            eq(what, got, (0, list(want), ""))
+
+        own = lambda text, opens, till: ["  > " + ln if ln else "  >" for ln in text[text.index(opens):text.index(till, text.index(opens) + 1)].rstrip("\n").split("\n")]
+        replaced("nothing replaced", spec, [])
+        replaced("a criterion's own text, without its cases", spec, [("within a minute", "within an hour")], "- [U02]/[AC02]:", *own(SPEC, "#### [AC02]: Invoice", "\n\n##### Open"))
+        replaced("a case that is gone", spec, [("**[TC02]: No address — Negative / boundary:**\n- *Expected result:* none\n", "")], "- [U02]/[AC02]/[TC02] (gone):", "  > **[TC02]: No address — Negative / boundary:**", "  > - *Expected result:* none")
+        replaced("one that ended", ard, [("**Alternatives:** no retry", "**Withdrawn:** no retry is made\n**Alternatives:** no retry")], "- [AD#4] (no longer live):", *own(tree[ard], "### [AD#4]", "\n\n## Cross-repo"))
+        replaced("a line outside every item", spec, [("- In scope: [U01]", "- In: [U01]")], "- a line outside every item, under ## Scope:", "  > " + next(ln for ln in SPEC.split("\n") if ln.startswith("- In scope: [U01]")))
+        moved = next(ln for ln in SPEC.split("\n") if ln.startswith("- In scope: [U01]"))
+        replaced("a line that moved to another section", spec, [(moved + "\n", ""), ("## User stories\n", "## Out of scope\n\n" + moved + "\n\n## User stories\n")], "- a line outside every item, under ## Scope:", "  > " + moved)
+        for argv in ((spec, "--replaced"), (spec, "--base", spec, "--replaced", "--changes"), (spec, "--base", spec, "--replaced", "--again")):
+            eq("no text replaced without a copy, or beside another list", call(*argv)[0], 2)
 
         # a bound on what is printed, and nothing printed that hides or hangs
         many = os.path.join(tmp, "many", "specification.md")

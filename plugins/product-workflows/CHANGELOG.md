@@ -5,6 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.138.0] — 2026-12-29
+
+**What Shipwright's own runs of `/specify` and `/create-ard` found.** Update `workflows-core` 1.202.0, `product-workflows` 3.138.0 and `dev-workflows` 4.98.0 together, then restart Claude Code. No session was run with the new texts.
+
+### Added
+
+- **`/specify` reads the rules of the ARD before you confirm the scope**, and not only before you confirm the acceptance criteria. A scope that breaks a rule reaches you once, at the right moment. It costs one more Opus agent in a run that has an ARD.
+- **`/create-ard` has the edits after its last review read by `overlap-reader`.** In a live run seven of nine decisions changed after the last review, and nothing had read them again.
+- **An ARD can rest on something that was tried.** How a tool or a service behaves is cited by its documentation or, where that leaves it open, as a dated trial with its result.
+
+### Changed
+
+- **The last question of `/specify` fits on a screen.** It shows each change to what you confirmed before and each test case that says something its criterion leaves unsaid. The other cases, which were compared with their criterion and only play it through, it gives as a number, with the file that holds them. Before, it listed the titles of all cases, 243 in a live run.
+- A statement on today's code needs its line in every section of an ARD, also under *Edge cases & risks*, and one on *all* or *none* needs a search over the whole repository.
+- Where a repository is cloned twice, `/specify` says which clone it would read, and why.
+- The old text of what a late edit changed in a specification comes from a script and is no longer copied by hand.
+
 ## [3.137.0] — 2026-12-29
 
 **A customer who stops in the middle of a review loses nothing, and gets shorter, plainer questions.** It is the prompt in the package that changed, so your customers install nothing. Update `workflows-core` 1.201.0 and `product-workflows` 3.137.0 together, then restart Claude Code. A package sent before stays as it is. Whole reviews of a made-up package were played in Claude Code, with a second model as the customer; no customer has used it, and no other AI was tried.
