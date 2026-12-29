@@ -369,8 +369,11 @@ attack.
 **Part 7 opens with the rules for putting the questions, and puts the strategic questions first.**
 The customer's agent has nothing installed, so the rules your own sittings follow reach it as plain
 text: part 7 opens with the customer block of the `question-budget` reference (shipped in
-`workflows-core`), copied word for word — sittings of at most 25 questions, strategic questions
-first, each answer to a question applied forward to the questions it decides and recorded in the
+`workflows-core`), copied word for word — every answer saved at once, in a file whose name says that
+it is unfinished until your customer agrees to send it, so that a review broken off goes on from
+there; sittings of at most 25 questions, each question short and in plain words, without the package's
+identifiers; strategic questions
+first; a point of your own review right after the question it concerns; each answer to a question applied forward to the questions it decides and recorded in the
 review's decision log as applied from the question whose answer it follows — never an answer to an
 assumption or a finding, whose bearing is asked about — the applied answers shown at the end of
 each sitting, and proposed answers to the questions that are not strategic, and confirmed
@@ -378,7 +381,7 @@ requirement readings, for the requirements the package puts for review and never
 settled, put as tables. Then come the
 held `[C]` questions, each headed `Question <round>/<position>`, the address the review's decision
 log cites, under three sub-headings: the strategic questions, each with why it is asked, the
-questions its answer settles and the answer your team proposes; then the questions carrying a
+questions its answer may settle and the answer your team proposes; then the questions carrying a
 proposed answer, as one table to confirm or correct; then the rest. A question's proposal is read
 from its round's record, so one your answer made for a question an earlier package already carried
 — whose entry does not carry it — reaches the customer in the next package. A proposal is shown only

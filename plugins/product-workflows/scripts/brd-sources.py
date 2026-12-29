@@ -4106,7 +4106,7 @@ def case_the_record_keeps_no_bank_account_and_no_address(tmp):
     d = _read_dir(tmp, _docx(tmp, [_p("A key opens one door."), _p("Pay to IBAN AT61 1904 3002 3457 3201, call +43 660 123 45 67 or write to desk@example.org by 14 October 2026."), _p("A fee of 1,000 euros is due.")]))
     choice = {"title": "T", "files": [{"id": "S1", "label": "Annex"}], "plan": [{"file": "S1", "use": "requirements"}], "themes": [{"id": "T1", "title": "Keys"}], "take": [{"passage": "S1-0001", "theme": "T1"}], "leave": [{"from": "S1-0002", "to": "S1-0003", "reason": "no-requirement"}]}
     assert _compose(d, choice)[0] == 0
-    record = _built(tmp, "sources.md")
+    record = re.sub(r"\b[0-9a-f]{64}\b", "", _built(tmp, "sources.md"))  # a file's SHA-256 may hold 660 by chance
     assert not any(x in record for x in ("1904", "3201", "660", "desk@")) and "by 14 October 2026" in record and "1,000 euros" in record and "Pay to IBAN \u2026, call \u2026 or write to \u2026 by" in record, record
 
 

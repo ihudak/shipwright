@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.201.0] — 2026-12-29
+
+**The rules a customer's AI asks by: every answer saved at once, short questions, nothing asked again after a break.** Update `workflows-core` 1.201.0 and `product-workflows` 3.137.0 together, then restart Claude Code. Whole reviews of a made-up package were played in Claude Code, with a second model as the customer; no customer has used it, and no other AI was tried.
+
+### Changed
+
+- `question-budget`'s customer block, which `/product-workflows:brd-package` copies into the package's prompt. It asks who is answering, creates the review before the first question, under a name that says it is unfinished, and goes on from it; it keeps a question to about 100 words without the package's identifiers; it puts a point of the package's own review right after the question it concerns; and it says when an answer leaves a part of a question open.
+
 ## [1.200.0] — 2026-12-28
 
 **What Shipwright's own runs of `/epics` and `/create-prd` found.** Update `workflows-core` 1.200.0 and `product-workflows` 3.136.0 together, then restart Claude Code. The scripts' self-tests were run; no session was run.

@@ -1830,9 +1830,10 @@ their own:
 
 - **`### 7.1 Strategic questions`** — every held entry carrying a `- **Covers:**` line, the strategic
   `[C]`s (`/product-workflows:brd-interview`, *Plan the sittings*), under the fixed line *ask each of
-  these before any other question: its answer settles the questions it names*. Each is rendered as
+  these before any other question: its answer may settle some of the questions it names, and those it
+  leaves open are asked*. Each is rendered as
   every held entry is, with three things more, in this order: why it is asked, from its entry's
-  `- **Why we ask:**` line; the questions its answer settles, how many and each by its
+  `- **Why we ask:**` line; the questions its answer may settle, how many and each by its
   `<round>/<position>`, from its entry's `- **Covers:**` line — naming only questions this part
   renders, since one no longer held (answered, or re-tagged) is nothing left for the customer to
   settle, and is never named as open; and the package's proposed answer, its proposal by the rule
@@ -2022,6 +2023,10 @@ rather than written.
 an instruction rather than a value** — it is the date the *reviewer* finishes, and this run does not
 know it. Say so in as many words, and work the example from a review date rather than a packaging
 one: a review of `EPIC-008` finished on 22 April 2026 is `EPIC-008 Customer Review 20260422.md`.
+Beside it stands the name the file has until then, `<BRD-KEY> Customer Review - unfinished.md`, the key
+substituted here too, with one sentence: it is the same file, created before the first question and
+renamed at the end, so that an unfinished review is never sent by mistake and one broken off can go on
+(the customer block's rule *Save every answer at once*, `workflows-core:question-budget` §13).
 **Never substitute this run's own `<YYYYMMDD>` stamp here**, however tempting the symmetry with the
 prompt, the note and the bundle: those three are dated by when they were *built*, and a returned
 review is dated by when it was *written*. Stamping the package's date onto the filename makes the

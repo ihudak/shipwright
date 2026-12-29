@@ -569,7 +569,11 @@ Anything else in that difference — an edit by hand, another session's write, w
      not passed over, or in the working tree with no such branch — the customer's pull request is not
      merged yet, or the file was put there by hand:
      `BRD_RECONCILE_REVIEW_NOT_MERGED: <file> is <on branch <branch>[, <branch>…] | in the working tree> but not on <default-ref> — merge the customer's pull request that adds it, then re-run '/product-workflows:brd-reconcile <KEY>'. Where that pull request was closed unmerged, ask the customer to send the file and re-run with '@<path to it>'; where you put the file there yourself, re-run with '@<path to it>' too.`
-     Found nowhere, or only on branches passed over → stop with step 2's `BRD_RECONCILE_NEEDS_REVIEW`: a pull request from a fork of
+     Found nowhere, or only on branches passed over → **look for an unfinished one first**, in the same places and by the same reads: a file whose name is exactly
+     `<BRD-KEY> Customer Review - unfinished.md`, the name the package's prompt gives the review until the customer agrees to send it, or the same with a package's date,
+     `<BRD-KEY> Customer Review - unfinished <YYYYMMDD>.md`, which it takes where an older package's unfinished one stood there already. Where one is there → stop:
+     `BRD_RECONCILE_REVIEW_UNFINISHED: <file> is <on <default-ref> | on branch <branch> | in the working tree>, and its name says that the customer has not finished it. Ask them to finish it and to send it under the name their prompt gives. To take in what it holds all the same, re-run '/product-workflows:brd-reconcile <KEY> @<path to it>': what is still open in it stays unanswered.`
+     Where none is → stop with step 2's `BRD_RECONCILE_NEEDS_REVIEW`: a pull request from a fork of
      the repository, or a branch the fetch could not reach, is on none of the branches this clone
      holds, and shows up here only once merged. Where a branch was left out for its name,
      `BRD_RECONCILE_REVIEW_NOT_MERGED` and this stop each say so after the message, never naming it: `<n> branch(es) of origin whose name is outside
@@ -1514,7 +1518,7 @@ package's prompt put to the customer, and all of them where no prompt says: a pa
 or a `--sent` run. Where the review's section 7 or section 8 is `stated-none` and one of those kept
 belongs there, name each with the anomalies: that section says `none`, and the package asked.
 
-**In schema mode, count what the reader may have passed over.** Each row of the canonical copy's section 4 marked `corrected`, `withdrawn` or `missing`, each row of its section 6 not marked confirmed, and each sentence beside a `none` in either that asks for something or refuses it, is among some decision's `rows`, a challenge or `notes`. One that is none of these is shown with the anomalies, quoted, and walked on the target its own id names, or as an `unmatched` answer where it names none. Of the requirements `notes` names as having no row in section 4, drop each that the resolved package's prompt lists under *Requirements you have already settled* or *Requirements waiting for our answer*, and each `[CD#n]` it does not list under *Requirements you added*, and show the rest in one line with the anomalies: the customer said nothing of them.
+**In schema mode, count what the reader may have passed over.** Each row of the canonical copy's section 4 marked `corrected`, `withdrawn` or `missing`, each row of its section 6 marked neither confirmed nor `OPEN`, and each sentence beside a `none` in either that asks for something or refuses it, is among some decision's `rows`, a challenge or `notes`. One that is none of these is shown with the anomalies, quoted, and walked on the target its own id names, or as an `unmatched` answer where it names none. Of the requirements `notes` names as having no row in section 4, drop each that the resolved package's prompt lists under *Requirements you have already settled* or *Requirements waiting for our answer*, and each `[CD#n]` it does not list under *Requirements you added*, and show the rest in one line with the anomalies: the customer said nothing of them.
 
 **Then test the digest for emptiness, because the three later gates cannot.** `BRD_RECONCILE_UNCONFIRMED`, `BRD_RECONCILE_UNDISPOSED_CORRECTION` and `BRD_RECONCILE_UNSWEPT` each count items still *undisposed*, so a digest carrying zero decisions, zero `required_changes`, zero challenges and zero `blockers` satisfies all three **vacuously**: the run freezes zero `[CD#n]`, sweeps nothing, writes a reconciliation record and reports success over a review nobody read anything out of. A count tests a property of the items that exist; what is wrong here is that none does.
 
@@ -2363,7 +2367,7 @@ operator has already sent that question back, and a candidate walked later does 
 **An answer and the answers applied from it.** A decision the reader returns with an
 `applied_from_question` naming a question, not `none`, was not asked of the customer: their reviewer's agent derived it from the answer to
 the question that marker names, and showed it to them with that answer, grouped by it, at the end
-of a sitting (`workflows-core:question-budget` §13, items 4 and 5). Its **source** is the one
+of a sitting (`workflows-core:question-budget` §13, items 6 and 8). Its **source** is the one
 decision of the digest whose target is that question. **A group** is a decision returned with
 `applied_from_question: none` that is another's source — its **root** — every decision whose source it is, and
 every decision whose source is one of those, in turn. Its **members** are those of them this walk
@@ -2378,7 +2382,8 @@ first, shown as skipped or as the array it takes where it is no member, and each
 under the answer it follows. Then ask once, on the first array below — or, where the root or any
 member carries the line saying the basis of a proposal the package showed has moved, or that no
 prompt says what was proposed (above), on the second, which recommends nothing, for the reason
-that line gives:
+that line gives; and on the second too where the review came back unfinished, saying so, since the
+customer may never have been shown what was applied since their last break:
 
 ```
 choices: ["Confirm the answer and every answer applied from it (Recommended)", "Let me name the ones to correct (you'll be prompted)"]
