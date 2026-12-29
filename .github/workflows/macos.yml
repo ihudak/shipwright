@@ -39,7 +39,7 @@ jobs:
   selftests:
     name: self-tests
     runs-on: macos-latest
-    timeout-minutes: 120
+    timeout-minutes: 180  # whole runs took 116 to 119, about 90 of them specs-git.py, and one was cut off at 120
     steps:
       - uses: actions/checkout@v4
         with:
