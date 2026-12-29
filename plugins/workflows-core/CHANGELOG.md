@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.203.0] — 2026-12-29
+
+**`overlap-reader` also reads the corrections that answered its own first read.** Update `workflows-core` 1.203.0, `product-workflows` 3.139.0 and `dev-workflows` 4.99.0 together, then restart Claude Code. No session was run with the new text.
+
+### Changed
+
+- **`overlap-reader` takes a second read of `/design`, `/specify` and `/update-spec`**: the edits and decisions that settled the conflicts of its first one. In Shipwright's own runs such corrections brought new conflicts nearly as often as they settled old ones.
+
 ## [1.202.0] — 2026-12-29
 
 **What Shipwright's own runs of `/specify` and `/create-ard` found.** Update `workflows-core` 1.202.0, `product-workflows` 3.138.0 and `dev-workflows` 4.98.0 together, then restart Claude Code. The scripts' self-tests were run; no session was run.

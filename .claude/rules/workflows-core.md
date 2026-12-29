@@ -74,7 +74,7 @@ The `workflows-core` command's line of the family workflow map and the caller li
                       └── session-analyst (workflows-core)      (used by /diagnose-session)
                       └── docs-grounder (workflows-core)        (used by /idea, /create-prd, /update-prd, /create-ard, /specify, /update-spec, /epics, /release-notes, /brd-intake, /prd-ground)
                       └── architecture-grounder (workflows-core) (used by /create-ard, /specify, /update-spec, /design)
-                      └── overlap-reader (workflows-core)       (used by /design, /specify, /update-spec — the whole-artifact read before the play-back that precedes the first review — and by these, /create-prd, /update-prd and /create-ard for the read after a `BLOCK`'s fix cycle and the read after the last review; and, scope: rules, /specify's before its Stage 2 and 4 gates, and the first three's of a review's decision questions)
+                      └── overlap-reader (workflows-core)       (used by /design, /specify, /update-spec — the whole-artifact read, once or twice, before the play-back that precedes the first review — and by these, /create-prd, /update-prd and /create-ard for the read after a `BLOCK`'s fix cycle and the read after the last review; and, scope: rules, /specify's before its Stage 2 and 4 gates, and the first three's of a review's decision questions)
                       └── sibling-reader (workflows-core)       (/design, /specify, /update-spec, /epics, on one Epic: `workflows-core:sibling-epics`)
                       └── threat-checker (workflows-core)       (used by /design, /create-ard, before a threat is taken with no question)
                       └── promotion-scout, adr-drafter (workflows-core) (used by /promote-decisions)
