@@ -67,7 +67,7 @@ You work on Epic B, and a document of Epic A asks it for something.
 1. **Copy the words of the request.** They are what stands between `Asked of [[ACME-7-02]]: ` and `, in its specification.md.`. A tick in front of the line, and what a run has put behind it, are no part of them.
 2. **To take the work in, write it into your own Epic first**, in your own words: as a criterion, a story or a line under *In scope*, in your specification or in your `epic.md`.
 3. **Add one of the three answers to your document**, as in the examples above. Between the brackets goes the key of the Epic that asks, not your own. The words of the request go between quotation marks, as you copied them.
-4. **Say behind the last dash what holds the work.** That is the ID of the story or the criterion, such as `[U02/AC03]`, or, for one without an ID, its whole text in quotation marks. Several are parted by commas. In a design alone, the work itself can stand there: `in this design: the migration of release 2 drops the column`. Write the same words into the section of the design that they change. For a refusal, write the reason instead.
+4. **Say behind the last dash what holds the work.** That is the ID of the story or the criterion, such as `[U02/AC03]`, a story standing for all of its criteria, or, for one without an ID, its whole text in quotation marks. Several are parted by commas. In a design alone, the work itself can stand there: `in this design: the migration of release 2 drops the column`. Write the same words into the section of the design that they change. For a refusal, write the reason instead.
 5. **Merge it.** Until then the request stays open for everybody else.
 
 One answer is enough. Where several documents of your Epic answer the same request, the latest one counts: the design before the specification, and the specification before the `epic.md`. Two different answers in one document count as none, so take the old one out when you change your mind.
@@ -86,7 +86,7 @@ A line that opens with one of the nine and lacks a part counts for nothing. Each
 
 ## Which commands do this for you
 
-- `/product-workflows:epics`, `/product-workflows:specify`, `/product-workflows:update-spec` and `/dev-workflows:design`, run on Epic B, ask you about each request that waits, and write the answer that you choose. Where a requirement of Epic B holds the work already, they answer without a question and say so. Run on Epic A, they tick what has been answered and name each refusal. Where a document of another Epic cannot be read, their report names it, since nobody can tell what it asks for.
+- `/product-workflows:epics`, `/product-workflows:specify`, `/product-workflows:update-spec` and `/dev-workflows:design`, run on Epic B, ask you about each request that waits, and write the answer that you choose. Where a requirement of Epic B holds the work already, they answer without a question and say so. Run on Epic A, they tick what has been answered, name each refusal, and name each change on which Epic A has not said yet whether it is enough. Where a document of another Epic cannot be read, their report names it, since nobody can tell what it asks for.
 - `/dev-workflows:conformance` looks in the code for everything that an answer of the Epic names. Where you accept there that some of it falls short, it first tells you which request this refuses.
 - [`/epic-report`](commands/epic-report.md) lists what Epics ask of each other by a reading of its own, and does not show these states.
 

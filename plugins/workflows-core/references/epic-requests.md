@@ -81,7 +81,7 @@ and an item whose opening only looks like one of the nine, since it differs in c
 - **`ok`**: whether every line that the run meant reads as meant.
 - **`lines`**: each fixed line of these documents, a line with `requirements`, as in `answers`, and `as_meant`, `null` for one that the run did not mean.
 - **`fix`**: what has to change so that they do: `id`, `line`, `old`, `new`, `shown` and `say`, what is wrong. `old` is `null` where the line is not there at all, and `new` is empty where a line has to go.
-- **`gone`**: each line that stood there before and stands there no more, its tick and mark aside, a line with `meant`, whether the list accounts for it, and `lost_now`, whether it stood there at the start of a session of this run. Where that is false, an earlier run or a person has taken it out.
+- **`gone`**: each line that stood there before and stands there no more, its tick and mark aside, a line with `meant`, whether the list accounts for it, and `lost_now`, whether it stood there at the start of a session of this run. Where that is false, an earlier run or a person has taken it out. Its `words` are `null` where nothing holds them any more.
 - **`differ`**: the answers of the same Epic in another document that say something else, lines with `counts` and `command`, the run that writes that document.
 - **`only_in_answer`**: the answers of a design whose work stands nowhere else in it, lines with `work`.
 - **`next`**: for each request on which there is something left to do, with these documents taken as merged, `id`, `command`, `after`, what has to be merged before, and `rests_on_unmerged`.
@@ -92,7 +92,7 @@ and an item whose opening only looks like one of the nine, since it differs in c
 `check --ref '<ref>' --epic '<KEY>' --at '<instant>' --texts '<file to write>'`, `--at` the instant at which the check started, in UTC, as `2026-03-20T10:00:00Z`; or `check --ref '<ref>' --prd '<KEY>'` for a check of the whole PRD, which writes no such file.
 
 - **`stop`**: `null`, or one sentence on a document or a part of the history that could not be read and in which an answer can stand. Nothing of another Epic stops a check, save of one that this Epic took over, and no earlier record does.
-- **`requirements`**: what the counting answers accept, each once: `key`, the Epic whose document holds it, which can be one that this one took over; `id`, as a check writes it, `[U10]/[AC12]`, or `null`; `document`; `text`; `kind`, `requirement`, or `work` where only the answer of a design holds it, `text` being inline code there; and `for`, the ids of the requests that it answers. `for` leaves out a request that is settled or whose change Epic A has found not enough.
+- **`requirements`**: what the counting answers accept, each once: `key`, the Epic whose document holds it, which can be one that this one took over; a story that an answer names comes with each live criterion under it, since it promises them too; `id`, as a check writes it, `[U10]/[AC12]`, or `null`; `document`; `text`; `kind`, `requirement`, or `work` where only the answer of a design holds it, `text` being inline code there; and `for`, the ids of the requests that it answers. `for` leaves out a request that is settled or whose change Epic A has found not enough.
 - **`requests`**: for each id in `for`, `a`, with `key` and `title`, `words` and `kind`, `accepted` or `changed`.
 - **`report`**, on what stops nothing.
 
@@ -125,11 +125,11 @@ The file of `--texts` takes the fingerprint of each live line of the scope, stor
 
 ### seal
 
-`seal --record '<absolute path of _conformance.md>' --epic '<KEY>' --texts '<the file of check>'`, right after a check of an Epic has written its record. It adds the fingerprints to the record as its last section, `## Texts read`, or replaces them, in one step, and gives `sealed` and `texts`, their number. It is the only call that writes into the specs. It refuses where the record is not `_conformance.md` in the folder of that Epic, where a symbolic link stands on the way to it, where the file is of another Epic or another instant than the record's `key:` and `At:` say, and where two lists or two entries of the record name one text.
+`seal --record '<absolute path of _conformance.md>' --epic '<KEY>' --texts '<the file of check>'`, right after a check of an Epic has written its record. It adds the fingerprints to the record as its last section, `## Texts read`, or replaces them, in one step, and gives `sealed`, `texts`, their number, and `unnamed`, what an answer has promised and the record gives no result for, by the names that a record can use: until the record names it, it counts as not looked for. It is the only call that writes into the specs. It refuses where the record is not `_conformance.md` in the folder of that Epic, where a symbolic link stands on the way to it, where the file is of another Epic or another instant than the record's `key:` and `At:` say, and where two lists or two entries of the record name one text.
 
 ### new-key
 
-`new-key --ref '<ref>' --prd '<KEY>'`, then `--key '<KEY>'` to ask about one key, `--given '<KEY>'` once for each key that the run has given to another new Epic already, and `--own '<folder>'` once for each folder that the run itself has written, which takes no key.
+`new-key --ref '<ref>' --prd '<KEY>'`, then `--key '<KEY>'` to ask about one key, `--given '<KEY>'` once for each key that the run has given to another new Epic already, and `--own '<folder>'` once for each Epic folder that the run itself has written, by its absolute path, which takes no key.
 
 It gives `key`, the next one behind the highest number that an Epic folder has that is free: no Epic folder has it, on the default branch, in the working copy or on an open `epics/` branch, and no merged markdown file of the PRD names it; or the one of `--key`; `passed_over`, each number left out, with `key` and `by`, what has it; `taken_by`, what has the key of `--key`, or `null`; `checked`, false where the open branches are not known as they are now; and `report`.
 
@@ -165,11 +165,12 @@ Its text gives:
 - `words.shown`, whole, however long, and `words.from`, the document of the request;
 - with a `branch`, that the request is not merged, and the name of the branch; and each of `branch_answers`, as `shown`, with its branch;
 - each line of `quote`, as `shown`, with its document: of two different answers, that neither counts while both stand, and of a refusal that fits no request, that it is no answer to this one;
-- each line under `older` whose quotation was found, with its document, as one that leaves the work out and is no answer either.
+- each line under `older` whose quotation was found, with its document, as one that leaves the work out and is no answer either;
+- for an item `again`, each line of `replaces`, as `shown`, as the answer that stands now, and what *Leave it open* does to it: it stays, or, where the run has changed the requirement that it names, it goes.
 
 Where that is too long for one question, *A question's own text has a limit* of `workflows-core:escalation-rules` says what to do; the words are never shortened. `<recommended>` is ` (Recommended — <why>)` on the one answer that the run would give, and nothing on the others. **For a request that is not merged it is nothing on any**, and the text says that none is recommended. `/workflows-core:answer-recommended` leaves the first three to the user.
 
-*Accept it with a change* and *Refuse it* ask for their text in plain words, and once more where none comes. **Left open** is a request where the user says so, where no text comes the second time, and where nobody can answer. The run then writes no line about it, an answer that the document holds stays as it is, and the report names it as one that was not answered. Neither the document nor its handoff waits for it.
+*Accept it with a change* and *Refuse it* ask for their text in plain words, and once more where none comes. **Left open** is a request where the user says so, where no text comes the second time, and where nobody can answer. The run then writes no line about it, an answer that the document holds stays as it is, save where the run has changed the requirement that it names (step 2), and the report names it as one that was not answered. Neither the document nor its handoff waits for it.
 
 **4. An answer becomes a line.**
 
@@ -188,7 +189,7 @@ Where that is too long for one question, *A question's own text has a limit* of 
 | `asked` | `words`, `to`, the key of the Epic that is asked, and `document` | a new request, as `workflows-core:sibling-epics` §5 has it written |
 | `need` | `words`, and `ticked`, `true` or `false`, where the run means how its box is to be | a new need, or one that is ticked |
 | `new-epic` | `words` | a new need that waits for a new Epic |
-| `enough`, `not-enough` | `id`, `change` | a word that the user wants written; it takes the place of the other of these two on the same change in this document, and that line goes |
+| `enough`, `not-enough` | `id`, `change`, copied from the sentence in `report` that names it, never typed | a word that the user wants written; it takes the place of the other of these two on the same change in this document, and that line goes |
 | `settled` | `id`, `how` | a word that the user wants written |
 | `marked`, `unmarked` | `id` | an entry of `marks` |
 | `reassigned` | `id`, `to`, the key that it gets | an entry of `reassign`; where `marks` changes the same line, this entry alone |
@@ -201,12 +202,13 @@ Where that is too long for one question, *A question's own text has a limit* of 
  {"id": "r-77b0e4c91a", "outcome": "refused", "reason": "the yearly report still reads the column"}]
 ```
 
-**Its own requests, on Epic A.** The run puts each entry of `marks` into its document, `new` in the place of `old`, with no question. Its report names each request that is marked *refused* now, with its reason. Where the user says for which Epic a request in `reassign` is meant, the run does the same with that entry of `to`, or names `command` where the line stands in another document. For any other key it says which Epics can stand there, and changes nothing. A document that is written again keeps every other fixed line as it stands, character for character, save one that the user has changed or taken out.
+**Its own requests, on Epic A.** The run puts each entry of `marks` into its document, `new` in the place of `old`, with no question. Its report names each request that is marked *refused* now, with its reason, and each that was accepted with a change of which `start` says in `report` that no line says yet whether it is enough; the user can tell the run that it is, or is not. Where the user says for which Epic a request in `reassign` is meant, the run does the same with that entry of `to`, or names `command` where the line stands in another document. For any other key it says which Epics can stand there, and changes nothing. A document that is written again keeps every other fixed line as it stands, character for character, save one that the user has changed or taken out.
 
 **5. After writing, it calls `written`**, before it offers its pull request, or before it ends where it offers none. Then it
 
-- applies each entry of `fix`: `new` in the place of `old`, a new line at its place where `old` is `null`, and nothing in the place of `old` where `new` is empty;
-- puts back, by its `raw`, each line of `gone` with `lost_now` true and `meant` false;
+- applies each entry of `fix`, at its `line`: `new` in the place of `old`, a new line at its place where `old` is `null`, and nothing in the place of `old` where `new` is empty;
+- puts back, by its `raw`, or by the `new` of its entry in `marks`, each line of `gone` with `lost_now` true and `meant` false;
+- does with an answer of which `report` says that it counts for nothing any more, since its requirement is gone, what step 2 says of a requirement that the run has changed;
 - writes `work` of each entry of `only_in_answer` into the section that it changes;
 
 and, where it did any of this, calls `written` again, once. What is amiss after that, an entry of `fix`, a line lost, or `ok` false, goes into the question of the handoff, or into the report where there is no such question: the line as `shown`, and what the program makes of it. Where nothing is amiss, that question names no line. An edit after this that touches a fixed line, or a requirement that one names, has the call made again before anything is pushed.
@@ -216,11 +218,11 @@ and, where it did any of this, calls `written` again, once. What is amiss after 
 - the full text of each fixed line and each mark that it has added or changed, from `lines`, as `shown`, and beside an answer the `shown` of each of its `requirements`, so that a reader sees whether they hold the work;
 - each other entry of `gone`, as `shown`, with the Epic on the other side;
 - each entry of `differ`, with which of the two answers counts and the `command` that writes the other document;
-- each entry of `next`: `command`, to be run once this is merged, and each merge in `after` before it. Where the specs are in no Git repository, it is to be run at once.
+- each `command` of `next`, once, with the words, as `shown`, of each request that it is for, to be run once this is merged, and each merge in `after` before it. Where the specs are in no Git repository, it is to be run at once. **Where it is the command that is ending, on its own Epic**, it is no next step: the report names the request as one that waits for a decision of this Epic's author, since it was refused, or accepted with a change on which this Epic has said nothing.
 
 The final report alone also has each sentence of `report`, of `start` and of `written`, once; each line of `broken`, of both, that still stands, with its document and what is wrong; each answer that was written without a question, and each request that step 2 left without an answer; each request that was not answered (step 3); what still holds refused work (step 4); and each refusal that was marked. **What it says of a request's state, or of what comes next, is what the program gave.**
 
-**7. The key of a new Epic**, in `/product-workflows:epics`. Each comes from `new-key`, with `--given` for each one that the run has given out already. One that the user names is asked about with `--key`; where `taken_by` says something, the run says what has it, and asks for another. One that the writer has given an Epic it split off is looked at the same way once that Epic is there, and where something has it, the run takes the next one from `new-key` and says so. Where `checked` is false, the plan says that the open branches are not known as they are now. **Right before the pull request is offered**, the run asks about each new key once more, that of an Epic an earlier run has left unmerged among them, with `--key` and with its own new folders as `--own`, and where one has been taken since, it says what has it and asks for another in the same way.
+**7. The key of a new Epic**, in `/product-workflows:epics`. Each comes from `new-key`, with `--given` for each one that the run has given out already. One that the user names is asked about with `--key`, and `--given` as before; where `taken_by` says something, the run says what has it, and asks for another. One that the writer has given an Epic it split off is looked at the same way once that Epic is there, and where something has it, the run takes the next one from `new-key` and says so. Where `checked` is false, the plan says that the open branches are not known as they are now. **Right before the pull request is offered**, the run asks about each new key once more, that of an Epic an earlier run has left unmerged among them, with `--key` and with its own new folders as `--own`, and where one has been taken since, it says what has it and asks for another in the same way. **The key of an Epic that an earlier run has written is taken by a folder alone**: where `taken_by` opens `the file `, that file names this very Epic, and the key stays.
 
 ## 4. What a check does
 
@@ -230,9 +232,9 @@ The final report alone also has each sentence of `report`, of `start` and of `wr
 
 **2. Quoted work that comes back as satisfied** counts only where the run itself has opened the file and the line that prove it.
 
-**3. The question on a requirement or on work that falls short** names each request in its `for`, by `words.shown`, and the Epic that asked, and says that *Accept as shipped* refuses this request. It recommends nothing.
+**3. The question on a requirement or on work that falls short** names each request in its `for`, by `words.shown`, and the Epic that asked, says of one whose `kind` is `changed` that this Epic accepted it with a change, which the requirement holds, and says that *Accept as shipped* refuses this request. It recommends nothing.
 
-**4. After its record is written, a check of an Epic calls `seal`**, in the same guarded step, so that a run that goes on in a later session repeats both. A check of the whole PRD seals nothing. **Each check then calls `states`** with its record as `--as-merged`:
+**4. After its record is written, a check of an Epic calls `seal`**, in the same guarded step, so that a run that goes on in a later session repeats both. Where `unnamed` holds something, the record has it under another name or not at all: the run puts that right and calls `seal` again, once, and the report names what is left. A check of the whole PRD seals nothing. **Each check then calls `states`** with its record as `--as-merged`:
 
 - its report names each request whose `record_says` is `accepted-as-short`, the reason or that none was given, Epic A, and `command`, to be run once the record is merged, or at once where the specs are in no Git repository;
 - the pull request lists each request whose `record_says` is `found`, with the file, the line and the commit at which its work was found, as what a reviewer opens.
@@ -251,7 +253,7 @@ Both say what this check did. Neither lists states.
 
 - **`start` gives none.** The run prints the skill's line, then once: `The requests between Epics could not be read, so this run asks and writes nothing about them. Whether there are any is not known.` It then goes on, asks nothing about a request, and writes no answer and no mark. A request that `workflows-core:sibling-epics` §5 has it write is named in the final report with its text instead, since nothing could read it back. The comparison with the other Epics goes on.
 - **The skill or this reference is not there.** What a command then says stands in the command: that `workflows-core` has to be updated.
-- **`written` gives none.** Each line that no call has read back is put back as it was, or taken out where it is new, and the final report names the text that the run had written, with `words.shown` in the place of repeated words. A requirement that was written beside an answer stays.
+- **`written` gives none.** Each line that no call has read back is put back as it was, or taken out where it is new, and the final report names the text that the run had written, with `words.shown` in the place of repeated words. A requirement that was written beside an answer stays. **Where the skill's line names an entry of `--expect`**, the run first mends that entry of its list and makes the call again.
 - **`fetched` is false, `left_out` holds a branch, or `unread` something.** The result counts all the same, and `report` says what is not known.
 - **`new-key` gives none.** The run looks itself: for the Epic folders on the default branch and on each open `epics/` branch as fetched last, with `ls-tree`, and in the working copy with `ls`, its own new folder aside, and for the key in the merged markdown files of the PRD with `grep`, both by the inert read of `workflows-core:read-only-repos` §9. The plan says that the program did not run, and so does the question of the handoff where it fails there.
 - **`check` gives none**: §4, step 1. It is the only place at which a check stops because of a request.

@@ -393,7 +393,7 @@ Two Epics of one PRD speak about a request or a need in nine fixed lines, each a
 - **What an answer names.** `<requirements>` is what holds the work in this Epic's documents: a live story or criterion of the specification by its ID, as `[U10]` or `[U10/AC12]`, and a scope line or an item of `epic.md`, which has none, by its whole text in quotation marks.
 - **Work that only the design holds.** In a design alone, `in this design: <work>` can stand in the place of `<requirements>`. That work also stands, in the same words, in the section that it changes: no comparison of documents reads a fixed line, so a change of work that stood in the answer alone would go unseen.
 - **These openings are reserved.** A line that says something else is worded differently, since one that opens so is read as a fixed line, and reported as broken where it lacks a part.
-- **An open need keeps the design from its handoff**, `- [ ] Need not decided: …` without a tick, in whichever section it stands: it counts in the header's `Open questions`, and only the user ticks it or takes it out. A request never keeps a design back, whatever has become of it.
+- **An open need keeps the design from its handoff**, `- [ ] Need not decided: …` without a tick, in whichever section it stands: it counts in the header's `Open questions`, and it is ticked or taken out on the user's word alone. A request never keeps a design back, whatever has become of it.
 
 How a run asks, answers, marks and reads back these lines, and when one counts, is `workflows-core:epic-requests`'s.
 

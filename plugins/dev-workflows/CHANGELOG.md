@@ -9,14 +9,14 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 **`/design` answers what other Epics ask of yours, and `/conformance` looks in the code for what your Epic has promised them.**
 
-**Update `workflows-core` 1.204.0, `product-workflows` 3.141.0 and `dev-workflows` 4.100.0 together on every computer first**, those of your colleagues among them, and restart Claude Code there. An older Shipwright answers a request in free words, and those count as no answer. No session was run with the new texts.
+**Update `workflows-core` 1.204.0, `product-workflows` 3.141.0 and `dev-workflows` 4.100.0 together on every computer first**, those of your colleagues among them, and restart Claude Code there. An older Shipwright answers a request in free words, and those count as no answer. The new texts were followed by hand on throwaway specs, and no session has run them yet.
 
 **A request from before this release counts as open until a run on the Epic that is asked has written its answer**, also where somebody has ticked it as *met* or *declined*. A check answers no request: `/design`, or a command of `product-workflows` that writes one of the Epic's documents, does.
 
 ### Added
 
 - **`/design` answers each request that waits for your Epic.** Where a requirement or the design holds all of the work already, and no older answer of the Epic says otherwise, it accepts the request without a question, and shows both texts side by side. Every other request is a question of its own, ahead of all the others: *Accept it*, *Accept it with a change*, *Refuse it* or *Leave it open*. The answer is a line under `## Risks & mitigations`. Work that no requirement holds stands in that line, and in the section of the design that it changes too.
-- **`/design` ticks what your Epic has asked of others once it is answered**, and reads all these lines back before the handoff. What does not read as it was meant is put right.
+- **`/design` ticks what your Epic has asked of others once it is answered**, and reads all these lines back before the handoff. What does not read as it was meant is put right. A need that nobody has decided about, `- [ ] Need not decided: …`, is asked about there: decided, no need any more, or still open, in which case the design waits.
 - **`/conformance` looks for everything that an answer has promised**, a line of the scope and work that only the design holds among it: on an Epic for what its own answers name, on a PRD for those of every Epic. A request counts as built only once the check of the Epic that promised it has found all of that. Nobody is asked whether it is.
 - **The question on something that falls short says which Epic loses it.** *Accept as shipped* refuses that Epic's request, with your reason, so no answer is recommended there.
 - **The record of a check says when each entry was last held against the code**, and an Epic's record ends with a fingerprint of each text that the check went by, under `## Texts read`. Where such a text changes afterwards, the request no longer counts as built.

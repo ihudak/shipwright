@@ -1159,10 +1159,12 @@ def _signed(req):
 
 
 def _called(req):
-    """What a record can call a requirement: its id, as a pair or in one bracket; or its words, as they are or as shown() gives them, in quotation marks or without."""
+    """What a record can call a requirement: its id, as a pair or in one bracket; or its words, as they are or as shown() gives them, in quotation marks or without, and
+    with its document in front, as the files that a check hands to its tracing agent name it."""
     if req.id:
         return _pair(req.id), req.id
-    return tuple(form % said_ for said_ in (req.text, shown(req.text)) for form in ('"%s"', "\u201c%s\u201d", "%s"))
+    names = [form % said_ for said_ in (req.text, shown(req.text)) for form in ('"%s"', "\u201c%s\u201d", "%s")]
+    return (*names, *(req.document + mark + name for mark in (":", ": ", " ") for name in names[:2] + names[3:5]))
 
 
 def _where(req):
@@ -1255,7 +1257,8 @@ def _own_record(root, path, key):
 
 
 def seal(flags):
-    """Adds the fingerprints that check has written to the record of that very check, as its last section, or replaces them."""
+    """Adds the fingerprints that check has written to the record of that very check, as its last section, or replaces them. unnamed: what an answer has promised and the record gives no
+    result for, by the names that a record can use: such a promise would count as not looked for."""
     path = _own_record(os.path.realpath(flags.specs), flags.record, flags.epic)
     text, why = _from_disk(path)
     held, lost = _from_disk(flags.texts)
@@ -1285,17 +1288,19 @@ def seal(flags):
         raise Stop("the record has no line `At:` with the instant of its check")
     if (given.get("epic"), given.get("at")) != (record.key, record.at):
         raise Stop("--texts is of another check than the record: %s is not the same" % ("the Epic" if given.get("epic") != record.key else "the instant at which it started"))
-    rows = []
+    rows, unnamed = [], []
     for t, req in zip(given["texts"], reqs):
         lists = {result for result, held_ in record.lists.items() for line in held_ if _in_list(line, req, record.key)}
         entries = [entry for entry in record.entries if entry.counts and _is_on(entry, req)]
         if len(lists) > 1 or len(entries) > 1:
             raise Stop("two %s of the record name %s, %s in %s" % ("lists" if len(lists) > 1 else "entries", req.id and _pair(req.id) or shown(req.text), req.document, req.key))
         rows.append(dict({"key": req.key, "document": req.document}, **({"id": t["id"]} if req.id else {"words": req.text}), sha256=req.print, result=min(lists) if lists else entries[0].verdict if entries else None))
+        if t.get("promised") is True and rows[-1]["result"] is None:
+            unnamed.append("%s, %s in %s" % (_pair(req.id) if req.id else shown(req.text), req.document, req.key))
     head = json.dumps({"v": 1, "epic": record.key, "at": record.at, "commit": given.get("commit")})[:-1]
     block = ["## " + SECTION, "", SENTENCE, "", "```json", head + ', "texts": [', *(" " + json.dumps(row) + "," * (n < len(rows)) for n, row in enumerate(rows, 1)), "]}", "```", ""]
     _replace(path, (rest + end * 2 + end.join(block)).encode("utf-8"))
-    return {"v": 1, "sealed": True, "texts": len(rows)}
+    return {"v": 1, "sealed": True, "texts": len(rows), "unnamed": unnamed}
 
 
 def _replace(path, data, why="the record could not be written"):
@@ -1364,6 +1369,17 @@ def _asked_for(line):
     """[Req] of an answer that accepts: the requirements that it names, or the work that it holds itself."""
     work = line.says["work"]
     return [Req(line.epic, "design.md", None, work, True, _print(work))] if work is not None else list(dict.fromkeys(r for _, _, r in line.requirements))
+
+
+def _whole(named_, reqs):
+    """<named_>, and behind each story in it the live criteria that it has among <reqs>, each once: a story that an answer names promises them too."""
+    out = {}
+    for req in named_:
+        story = F.numbers(req.id) if req.id else None
+        below = [r for r in reqs if story and len(story) == 1 and r.id and r.live and (r.key, r.document) == (req.key, req.document) and F.numbers(r.id)[:-1] == story]
+        for one in (req, *below):
+            out.setdefault(_signed(one), one)
+    return list(out.values())
 
 
 def _content(line):
@@ -1472,7 +1488,7 @@ class Out:
             if len({line.item.kind for line in on}) == 1:
                 word, q.enough = on[0], on[0].item.kind == "enough"
         q.word = word
-        self._look(q, _asked_for(q.answer) if accepts else [], depth)
+        self._look(q, _whole(_asked_for(q.answer), self.read.reqs(q.answer.epic)) if accepts else [], depth)
         # what could not be read, and could make the state another one
         q.unread = []
         if not settled and kind != "need":
@@ -2051,6 +2067,12 @@ class Own:
 
     # ---- a request that one of these Epics makes
 
+    def changes(self):
+        """Names each change with which another Epic has accepted a request of one of these, while no word of this one on it counts: nothing else in a run says that there is one."""
+        for q in self.out.requests:
+            if q.a in self.keys and q.answer and q.answer.item.kind == "changed" and q.enough is None and self.late(q).enough is None and q.state in ("accepted with a change", "built"):
+                self.tell("%s %s has accepted it with a change, in its %s: %s. No line of %s says yet whether that is enough." % (self.out.about(q), q.answer.epic, q.answer.document, shown(q.answer.says["change"]), q.a))
+
     def mark(self, line):
         """(whether the tick and the mark at a request are others than they are to be, the mark that it is to have, None for neither). A settled request, and one on which something unread bears, keep what they have."""
         views = [view.read.requests.get(line.id) for view in (self.out, self.here)]
@@ -2098,6 +2120,7 @@ class Own:
         give, mine, keys = self.give, [line for line in self.lines if line.epic in self.keys and line.branch is None], set(self.keys)
         ask, answers, marks = self.ask(), self.answers(), self.marks()
         self.promises()
+        self.changes()
         views = (self.out, self.here)
         ids = {q.id for view in views for q in view.read.requests.values() if keys & {q.a, q.lead.key}}
         asks = keys | {line.item.key for line in mine if line.flaw == "words"}  # whose documents a line of these Epics can belong to
@@ -2105,8 +2128,9 @@ class Own:
         for held in (held for view in views for held in view.read.unread):
             unread.setdefault((held.epic, held.document, held.branch, held.why), types.SimpleNamespace(epic=held.epic, document=held.document, branch=held.branch, why=held.why, requests=set())).requests.update(held.requests)
         for held in unread.values():
-            if _can_ask(held) and held.epic not in keys and held.epic in self.specs.merged:  # of one that was taken over, the answers alone would have been read
-                self.tell("The %s of %s could not be read (%s), so whether it asks %s for something is not known." % (held.document, held.epic, held.why, _and(self.keys)))
+            others = [key for key in self.keys if key != held.epic]
+            if _can_ask(held) and others and held.epic in self.specs.merged:  # of one that was taken over, the answers alone would have been read
+                self.tell("The %s of %s could not be read (%s), so whether it asks %s for something is not known." % (held.document, held.epic, held.why, _and(others)))
         return {
             "v": 1, "read": give.read(), "ask": ask, "answers": answers, "marks": marks, "reassign": self.reassign(marks),
             "own_requests": [give.line(q.line) for q in self.here.requests if q.a in keys and q.lead.kind != "need"],
@@ -2188,6 +2212,11 @@ class Written(Own):
         self.was = self._before(flags.start)
         self.fix, self.fixed, self.meant = [], set(), {}  # fixed, meant: by id(line.item)
         self.want = self._wants(_entries(flags.expect)) if flags.expect else []
+
+    def report(self):
+        """What start says too, save of a request whose line names the right one of several Epics by now."""
+        named_ = tuple(self.out.about(q) for q in self.out.requests if q.lead.kind == "several" and q.id not in self.here.read.requests)
+        return [sentence for sentence in super().report() if not sentence.startswith(named_)]
 
     def _before(self, starts):
         out = {(line.epic, line.document, _same(line.item)): (line, False) for line in self.out.read.every() if (line.epic, line.document) in self.docs and line.branch is None and line.item.column is None}
@@ -2325,11 +2354,18 @@ class Written(Own):
                 amiss.append(line)
                 self.tell("Line %d of the %s of %s reads as meant and counts for nothing all the same: %s." % (
                     line.item.first, line.document, line.epic, "it names a requirement that is none of the live ones of %s" % line.epic if line.flaw == "requirement-gone" else line.wrong or "it names no requirement"))
+            q = self.here.read.requests.get(line.id) if fine and want.kind in ("enough", "not-enough") else None
+            if q and q.enough is None:
+                fine = False
+                amiss.append(line)
+                self.tell("Line %d of the %s of %s reads as meant and counts for nothing all the same: %s." % (line.item.first, line.document, line.epic, "the change that counts is another one, %s" % shown(q.answer.says["change"])
+                                                                                                             if q.answer and q.answer.item.kind == "changed" else "no answer that counts accepts this request with a change"))
         else:  # one that the run has written before one that stood there, which it was to replace
             line = next((line for line in near if not self._stood_before(line)), None) or self._nearest(want) or next((line for line in near if want.slot != "word" or line.item.kind == want.kind or self._turned(want, line)), None)
             new = self._text(want, line)
             if new is None:
-                self.tell("What this run meant as `%s` cannot be read back: no document holds the request any more." % want.outcome)
+                held = next((held for held, _ in self.was.values() if held.id in want.ids), None)
+                self.tell("What this run meant as `%s` cannot be read back: no document holds the request any more%s." % (want.outcome, ", to which this line belonged: " + shown(held.item.raw) if held else ""))
             else:
                 amiss += [line] if line else []
                 self._mend(want, line, new, "This line reads otherwise than meant: %s." % _and(self._other(want, line) or ["it is another one"]) if line else "This line is not there.")
@@ -2366,6 +2402,9 @@ class Written(Own):
         give, ids = self.give, {line.id for line in self.mine if line.id}
         own = [line for line in self.mine if line.id and line.says and line.says["work"] and line.document == "design.md" and not _stated(line.says["work"], self.docs[line.epic, line.document])]
         after = [(q, q.next) for q in self.out.requests if q.id in ids and (q.next["command"] or q.next["merge"])]
+        for line in self.mine:
+            if line.item.kind in ANSWERS and line.flaw == "requirement-gone" and not line.wrong and id(line.item) not in self.meant:
+                self.tell("Line %d of the %s of %s counts for nothing any more: it names a requirement that is none of the live ones of %s." % (line.item.first, line.document, line.epic, line.epic))
         return {
             "v": 1, "read": give.read(), "ok": all(want.right for want in self.want),
             "lines": [give.line(line, requirements=give.names(line), as_meant=self.meant.get(id(line.item), False if id(line.item) in self.fixed else None)) for line in self.mine if not line.wrong],
@@ -2429,9 +2468,11 @@ def check(flags):
             for req in reqs:
                 now = _find(texts.get(req.document, ()), req.id, req.text) if req.key == key and req.document in LISTS else None
                 now = now if now and now.live else req
-                for_ = named_.setdefault(_signed(now), (now, []))[1]
-                if refuses and name not in for_:
-                    for_.append(name)
+                held = [r for rs in texts.values() for r in rs] if req.key == key else out.read.reqs(req.key)
+                for one in _whole([now], held):
+                    for_ = named_.setdefault(_signed(one), (one, []))[1]
+                    if refuses and name not in for_:
+                        for_.append(name)
             if refuses:
                 requests[name] = {"a": {"key": give.key(a), "title": give.epic(a)["title"] if specs.has(a) else None}, "words": give.said(words, epic, document, line), "kind": kind}
     for held in out.read.unread:
@@ -2450,7 +2491,7 @@ def check(flags):
         rows = {_signed(req): req for reqs in own[flags.epic].values() for req in reqs if req.live}
         for sign, (req, _) in named_.items():
             rows.setdefault(sign, req)
-        held = [dict({"key": req.key, "document": req.document}, **({"id": _pair(req.id)} if req.id else {"words": req.text}), sha256=req.print) for req in rows.values()]
+        held = [dict({"key": req.key, "document": req.document}, **({"id": _pair(req.id)} if req.id else {"words": req.text}), sha256=req.print, **({"promised": True} if sign in named_ else {})) for sign, req in rows.items()]
         _replace(flags.texts, json.dumps({"v": 1, "epic": flags.epic, "at": flags.at, "commit": specs.commit, "texts": held}, indent=1).encode("utf-8"), "the file of --texts could not be written")
     return {"v": 1, "read": give.read(), "stop": stop, "requirements": [
         dict({"key": req.key, "id": req.id and _pair(req.id), "document": req.document}, **({"text": shown(req.text), "kind": "work"} if req.document == "design.md" else {"text": req.text, "kind": "requirement"}), **{"for": for_}) for req, for_ in named_.values()],
@@ -3683,7 +3724,7 @@ def group_seal(t):
     os.chmod(path, 0o640)
     got = lab.call("seal", "--record", path, *epic, "--texts", _texts(lab, "02"))
     sealed = _read(path)
-    t.check(sealed.startswith(before.rstrip("\n") + "\n\n## Texts read\n\n") and sealed.endswith("]}\n```\n") and got == {"v": 1, "sealed": True, "texts": 8}, "the block is the last section, and the rest as it was", (got, sealed[-400:]))
+    t.check(sealed.startswith(before.rstrip("\n") + "\n\n## Texts read\n\n") and sealed.endswith("]}\n```\n") and got == {"v": 1, "sealed": True, "texts": 8, "unnamed": []}, "the block is the last section, and the rest as it was", (got, sealed[-400:]))
     t.same(stat.S_IMODE(os.lstat(path).st_mode), 0o640, "its mode stays")
     held = read_record(sealed, "ACME-7-02")
     t.same((held.wrong, {name: result for (_, _, name), (_, result) in held.texts.of.items()}),
@@ -4382,6 +4423,46 @@ def group_the_promise_of_an_epic_that_was_taken_over(t):
 
 # ---- its groups: what a run has written
 
+def group_a_change_waits_for_a_word(t):
+    """[U06/AC02], [U06/AC05]: a run on Epic A says which change waits for its word, and a word on another change than the one that counts does not read as meant."""
+    lab, words = Lab(t, _spec("02", _changes())), lambda change: _line("enough", "02", R, change=change)
+    says = lambda got: [sentence for sentence in got["report"] if "accepted it with a change" in sentence]
+    for writes in F.DOCUMENTS:
+        got = says(_begun(lab, "01", writes=writes))
+        t.check(len(got) == 1 and "`Two releases later`" in got[0] and "`%s`" % R in got[0] and "in its specification.md" in got[0], "it names the change, whichever document the run writes: " + writes, got)
+    t.same(says(_begun(lab, "02")), [], "a run on Epic B does not")
+    begun, of, meant = _begun(lab, "01"), {"epics": ("01",), "docs": (at("01", "specification.md"),)}, {"id": ID, "outcome": "enough", "change": "Two releases after"}
+    lab.write(_spec("01", ASKS, words("Two releases after")))
+    got = _read_back(lab, begun, meant, **of)
+    t.same((got["ok"], got["fix"], [line["as_meant"] for line in got["lines"] if line["kind"] == "enough"]), (False, [], [False]), "a word on another change")
+    t.check(any("counts for nothing all the same: the change that counts is another one, `Two releases later`." in sentence for sentence in got["report"]), "and the change that counts", got["report"])
+    lab.write(_spec("01", ASKS, words("Two releases later")))
+    got = _read_back(lab, begun, dict(meant, change="Two releases later"), **of)
+    t.same((got["ok"], says(got), says(_begun(lab, "01"))), (True, [], []), "the right one, after which nothing waits")
+    lab.put({})
+    lab.put(_spec("02", ACCEPTS))
+    begun = _begun(lab, "01")
+    t.check(any("no answer that counts accepts this request with a change" in sentence for sentence in _read_back(lab, begun, dict(meant, change="Two releases later"), **of)["report"]), "a word where no change is")
+
+
+def group_what_written_no_longer_says(t):
+    """[U05/AC12], [U02/AC12], [U10/AC12]: a request whose line names the right Epic by now; an answer whose requirement the run took away; and two Epics of one run."""
+    lab = Lab(t, dict(_own("03", took=["02"], title="Old stock"), **_own("04", took=["02"], title="Prices")))
+    lab.drop("02")
+    begun, of = _begun(lab, "01"), {"epics": ("01",), "docs": (at("01", "specification.md"),)}
+    several = lambda got: any("took that Epic over" in sentence for sentence in got["report"])
+    t.same((several(begun), several(_read_back(lab, begun, **of))), (True, True), "as long as the line names the old one")
+    lab.write(_spec("01", ASKS.replace("ACME-7-02", "ACME-7-04")))
+    t.same(several(_read_back(lab, begun, {"id": ID, "outcome": "reassigned", "to": "ACME-7-04"}, **of)), False, "and no longer")
+    lab = Lab(t, _spec("02", ACCEPTS, criteria=("One.", "Two.")))
+    begun = _begun(lab, "02")
+    lab.write(_spec("02", ACCEPTS.replace("AC01", "AC09"), criteria=("One.", "Two.")))
+    t.check(any("counts for nothing any more: it names a requirement that is none of the live ones of ACME-7-02." in sentence for sentence in _read_back(lab, begun)["report"]), "an answer whose requirement is gone, which the run did not mean")
+    lab.put(dict(_spec("02", criteria=("One.",)), **{at("03", "design.md"): b"\xff"}))
+    got = [sentence for sentence in _begun(lab, "02", "03")["report"] if "could not be read" in sentence]
+    t.check(any("so whether it asks ACME-7-02 for something is not known" in sentence for sentence in got), "a document of one of the run's Epics that can ask the other", got)
+
+
 def group_only_the_own_line_is_corrected(t):
     """[U01/AC06], [U01/AC07], [DT#3], [DT#32]: Only the run's own line is corrected."""
     two, stray, other = ("The page shall show a price.", "It shall show the currency."), _refuses("Remove another column"), _takes(R.replace("one", "two"))
@@ -4662,6 +4743,44 @@ def group_what_a_check_looks_for(t):
     lab = Lab(t, _spec("02", ACCEPTS), plain=True)
     got, texts = _look_for(lab, "02")
     t.same((len(got["requirements"]), texts["commit"], got["read"]["git"]), (1, None, False), "without Git")
+
+
+def group_a_story_stands_for_its_criteria(t):
+    """[U04/AC04], [U07/AC01], [U07/AC05], [DT#4]: an answer that names a story promises its live criteria too: a check looks for each, and one that falls short, or that has changed, ends *built*."""
+    story, other = _takes(R, "[U01]"), K1.replace("AC01", "AC02")
+    held = lambda second: {at("02", "specification.md"): _specification("ACME-7-02", "Epic", story, criteria=("The page shall show a price.", second, "It shall blink.")).replace("Criterion 3", "Criterion 3 — Withdrawn 2026-03-02: no need")}
+    lab = Lab(t, dict(held("It shall show the currency."), **_code("02")))
+    got, texts = _look_for(lab, "02")
+    t.same([(held["id"], held["for"]) for held in got["requirements"]], [("[U01]", [ID]), ("[U01]/[AC01]", [ID]), ("[U01]/[AC02]", [ID])], "the story, and each live criterion under it, for the request")
+    t.same([held.get("id") or held.get("words") for held in texts["texts"] if held.get("promised")], ["[U01]", "[U01]/[AC01]", "[U01]/[AC02]"], "the file of fingerprints says what was promised")
+    t.same([held["id"] for held in _look_for(lab)[0]["requirements"]], ["[U01]", "[U01]/[AC01]", "[U01]/[AC02]"], "a check of the whole PRD")
+    _checked(lab, "02", _record("02", _gap("[U01]/[AC02]", "accept", verdict="partial"), satisfied=[K1.replace("/[AC01]", ""), K1]))
+    q = _on(_out(lab))
+    t.same((q.state, q.refusal and q.refusal.entry.reason), ("refused", "the column is needed until June"), "a criterion that the user accepted as short refuses the request")
+    _checked(lab, "02", _record("02", _gap("[U01]/[AC02]"), satisfied=[K1.replace("/[AC01]", ""), K1]), day="2026-03-23")
+    t.same(_state(lab), "accepted", "one that falls short is not built")
+    _checked(lab, "02", _record("02", satisfied=[K1.replace("/[AC01]", ""), K1, other]), day="2026-03-24")
+    t.same(_state(lab), "built", "all of it found")
+    lab.put(held("It shall show the currency of the shop."), day="2026-03-25")
+    t.same(_state(lab), "accepted", "a criterion that has changed since")
+
+
+def group_a_record_that_does_not_name_a_promise(t):
+    """[U07/AC03]: a requirement without an ID is found by its words, with its document in front too, and seal says which promise the record gives no result for."""
+    words, work = "Given a price, when it changes, then the list shows it.", "the `v2` migration drops it"
+    lab = Lab(t, dict(dict(_own("02", _takes(R, words)), **_design("02", _takes("Print it", work=work))), **dict(_code("02"), **_spec("01", ASKS, _asks("02", "Print it")))))
+    path, texts = os.path.join(lab.root, *at("02", RECORD).split("/")), os.path.join(lab.box, "to-seal.json")
+    with open(texts, "w", encoding="utf-8") as fh:
+        json.dump(_look_for(lab, "02")[1], fh)
+    call = ("seal", "--record", path, "--epic", "ACME-7-02", "--texts", texts)
+    line = lambda form, document, said_: "%s, %s in ACME-7-02" % (form % (document, said_), document)
+    for form in ('"%.0s%s"', '%s:"%s"', '%s: "%s"', '%s "%s"'):
+        lab.write({at("02", RECORD): _record("02", _gap(form % ("epic.md", words), "accept", document="epic.md"), satisfied=[line(form, "design.md", shown(work))])})
+        t.same(lab.call(*call)["unnamed"], [], "each is named: " + form)
+        out = _out(lab, at("02", RECORD))
+        t.same([_on(out, name).next["record_says"][0] for name in (R, "Print it")], ["accepted-as-short", "found"], "and counts: " + form)
+    lab.write({at("02", RECORD): _record("02", _gap("the list", document="epic.md"))})
+    t.same(lab.call(*call)["unnamed"], ["%s, epic.md in ACME-7-02" % shown(words), "%s, design.md in ACME-7-02" % shown(work)], "what the record does not name, by the names that it can use")
 
 
 def group_what_stops_a_check(t):

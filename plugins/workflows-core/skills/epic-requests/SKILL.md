@@ -14,7 +14,7 @@ The argument is the name of one call, then its flags in the order that the call 
 - `check --ref '<default-ref>' --epic '<KEY>' --at '<instant>' --texts '<file to write>'`, or `check --ref '<default-ref>' --prd '<KEY>'`
 - `states --ref '<default-ref>' --epic '<KEY>'`, or `--prd '<KEY>'` in place of `--epic`, then `--as-merged '<path>'` once for each file, and `--table`, which has no value, where the caller gives them
 - `seal --record '<absolute path of _conformance.md>' --epic '<KEY>' --texts '<file>'`
-- `new-key --ref '<default-ref>' --prd '<KEY>'`, then, where the caller gives them, `--key '<KEY>'` once, `--given '<KEY>'` once for each key, and `--own '<folder>'` once for each folder
+- `new-key --ref '<default-ref>' --prd '<KEY>'`, then, where the caller gives them, `--key '<KEY>'` once, `--given '<KEY>'` once for each key, and `--own '<absolute path of an Epic folder>'` once for each folder
 
 The caller leaves `--ref` out only where the specs are in no Git repository. The skill adds `--specs` and `--out` itself. `workflows-core:epic-requests` is the rule, with each flag and each field of the result, and `${CLAUDE_PLUGIN_ROOT}/scripts/epic-requests.py` computes it. This text is what your run executes: making the call reads nothing more.
 

@@ -9,14 +9,14 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 **`/epics`, `/specify` and `/update-spec` answer what other Epics ask of yours, in a line that counts.**
 
-**Update `workflows-core` 1.204.0, `product-workflows` 3.141.0 and `dev-workflows` 4.100.0 together on every computer first**, those of your colleagues among them, and restart Claude Code there. An older Shipwright answers a request in free words, and those count as no answer. No session was run with the new texts.
+**Update `workflows-core` 1.204.0, `product-workflows` 3.141.0 and `dev-workflows` 4.100.0 together on every computer first**, those of your colleagues among them, and restart Claude Code there. An older Shipwright answers a request in free words, and those count as no answer. The new texts were followed by hand on throwaway specs, and no session has run them yet.
 
 **A request from before this release counts as open until a run on the Epic that is asked has written its answer**, also where somebody has ticked it as *met* or *declined*. `/epics` takes several Epics in one run.
 
 ### Added
 
 - **Each request that waits for your Epic gets its answer in your Epic's own document.** Where requirements of your Epic hold all of the work already, and no older answer of the Epic says otherwise, the run accepts it without a question, and shows the words of the request beside those of the requirement. Everything else is a question of its own: *Accept it*, *Accept it with a change*, *Refuse it* or *Leave it open*. An acceptance names the story, the criterion or the line of the scope that holds the work. A request that you leave open holds nothing up, and a later run asks again. To change an earlier answer, say so when you start the run.
-- **What your Epic has asked of others is ticked once it is answered**, with the answer behind it, and the report names each refusal with its reason. A request that was accepted with a change gets no tick until your Epic has said whether the change is enough, unless a check has refused it meanwhile.
+- **What your Epic has asked of others is ticked once it is answered**, with the answer behind it, and the report names each refusal with its reason. A request that was accepted with a change gets no tick until your Epic has said whether the change is enough, unless a check has refused it meanwhile, and until then each run on your Epic names the change.
 - **These lines are read back before the handoff.** One that does not read as it was meant is put right, and one that went missing without your word is put back. The report and the pull request show each line that the run has added or changed, and which command comes next.
 - **A need that nobody has decided about yet**, `- [ ] Need not decided: …`, counts among the open questions of a specification. `/update-spec` shows it there and proposes no answer: only you tick it or take it out.
 

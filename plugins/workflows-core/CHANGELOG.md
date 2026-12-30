@@ -9,14 +9,14 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 **What one Epic asks of another gets an answer that counts: both write it in lines of one fixed form, and one program reads them.**
 
-**Update `workflows-core` 1.204.0, `product-workflows` 3.141.0 and `dev-workflows` 4.100.0 together on every computer first**, those of your colleagues among them, and restart Claude Code there. An older Shipwright answers a request in free words, and those count as no answer. No session was run with the new texts.
+**Update `workflows-core` 1.204.0, `product-workflows` 3.141.0 and `dev-workflows` 4.100.0 together on every computer first**, those of your colleagues among them, and restart Claude Code there. An older Shipwright answers a request in free words, and those count as no answer. The new texts were followed by hand on throwaway specs, and no session has run them yet.
 
 **A request from before this release counts as open until a run on the Epic that is asked has written its answer**, also where somebody has ticked it as *met* or *declined*. Where a requirement of that Epic holds the work already, the run answers without a question. `/product-workflows:epics` takes several Epics in one run.
 
 ### Added
 
 - **Nine lines in which two Epics of a PRD speak about a request or a need**: the request; a need that nobody has decided about, and one that waits for a new Epic; the three answers, accepted, accepted with a change, and refused; and what the Epic that asked says afterwards, that the change is enough, that it is not, or that it needs nothing more. You can write each of them by hand. [Requests between Epics](docs/requests-between-epics.md) shows every line with an example.
-- **One program works out where each request stands**, open, accepted, accepted with a change, built, refused or settled, and which command comes next. It goes by merged documents alone, the record of the last check by `/dev-workflows:conformance` among them, without which no request counts as built. An answer counts only while it repeats the words of the request as they stand now. What the program could not read is named, and a request that depends on such a document stays open. The commands call it through the new skill `epic-requests`, and the reference of that name holds the rules.
+- **One program works out where each request stands**, open, accepted, accepted with a change, built, refused or settled, and which command comes next. It goes by merged documents alone, the record of the last check by `/dev-workflows:conformance` among them, without which no request counts as built. An answer counts only while it repeats the words of the request as they stand now, and one that names a story promises the criteria of that story too. What the program could not read is named, and a request that depends on such a document stays open. The commands call it through the new skill `epic-requests`, and the reference of that name holds the rules.
 
 ### Changed
 
