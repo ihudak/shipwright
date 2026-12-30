@@ -302,6 +302,12 @@ jobs:
         # in the wrong order leaves a withdrawn claim's row unallocated. Fixtures are built at run time.
         run: python3 plugins/product-workflows/scripts/split-rows.py --selftest
 
+      - name: Self-test the script that edits a specification's items
+        # /product-workflows:specify and /product-workflows:update-spec put stories, criteria and test cases in with it.
+        # Its failure modes are silent: a number given twice, or a citation that names another item than before, reads
+        # like a right one. Fixtures are built at run time.
+        run: python3 plugins/product-workflows/scripts/spec-items.py --selftest
+
       - name: Self-test the evidence citation check
         # /product-workflows:prd-ground runs it before Phase 8 writes, to leave out every evidence entry
         # whose file its commit or its frame set does not hold, or whose lines its file does not have.
