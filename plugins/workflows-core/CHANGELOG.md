@@ -18,6 +18,10 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 - **A section on working in several containers at once** in *Getting started*: how each container gets copies of its own, how to go back to one, and where to run `/workflows-core:after-merge`.
 
+### Changed
+
+- **`after-merge.py` no longer brings its selftest along**, which was more than two thirds of it. It is `scripts/selftests/after_merge_selftest.py` in the repository now, and `after-merge.py --selftest` still runs it there; run from an installed plugin, it says that the selftest is not shipped, and exits 2.
+
 ## [1.207.0] — 2026-12-30
 
 **Requests between Epics: what a second check of that release found.** This release stands alone: nothing breaks beside an older plugin of the family. The program was run; no session was.
