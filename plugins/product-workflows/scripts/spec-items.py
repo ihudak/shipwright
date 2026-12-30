@@ -29,7 +29,8 @@ The edits, one behind the other, each opened by a line of its own:
                             Edits of the copy follow, by its name
   @@ withdraw <id>          the reason in one line; the old one gets the base's text and the marker
   @@ drop <id>              an item that the base does not hold. Where it stood in the place of one, that one is live again
-  @@ revive <id>            takes back a withdrawal that the base does not hold
+  @@ revive <id>            takes back a withdrawal that the base does not hold. An item that is live again has open what was
+                            ticked with `closed with`, as in the base
 
 An <id> is U01, U01/AC02 or U01/AC02/TC03, and always, in the edits' own texts too, the number that the item had before this
 call. A new item has none: it goes by its <name>, small letters and hyphens, given anywhere in the same call and good for it
@@ -38,7 +39,7 @@ becomes the citation, in the form that fits its place. In the next call, use the
 text that names no item is refused, unless it is another specification's.
 
 The first line below `add` or `rewrite` is the title, without its number, what follows is the text, and then the cases, a line
-for each part, which can go on in the lines below it:
+for each part, which can go on in the lines below it. In cases given with their criterion, [TC01] is the first of them:
 
   T: <title> — <category>
   P: <preconditions>
@@ -50,7 +51,7 @@ is superseded names the new one from now on. In these places it goes on naming t
 line, the notes under `## Engineering review` and `## Refinement notes`, and the requirements of a line `- Accepted for`.
 Not changed at all are the IDs in backticks and in the words of the fixed lines between two Epics, and another specification's:
 those right behind [[KEY]] or `PRD-level specification`, those behind `its` or `whose` in a sentence that names one of the two,
-and those with `of its specification` behind them.
+and those with `of its specification` or `of [[KEY]]` behind them.
 
 It prints a line for each thing it did, with the numbers as they are now: `new`, `edited`, `superseded`, `withdrawn`, `dropped`,
 `live again`, and `moved` for a number that is another one. The lines of the places to read name lines of the file as written:
@@ -114,7 +115,7 @@ FIXED = re.compile(r"\s*- (?:\[[ xX]\] )?(?:(Accepted (?:with a change )?for \[\
 SEVERAL = r"(?:\[[^\[\]\n]*\](?:/\[[^\[\]\n]*\])*(?:,\s*| )(?:and |or |to )?)*"
 THEIRS = re.compile(r"(?:\[\[[^\[\]\n]+\]\](?:['’]s)?|PRD-level(?: specification)?)[,:]?\s*\(?" + SEVERAL + "$")
 ITS = re.compile(r"(?:\[\[[^\[\]\n]+\]\]|PRD-level).*\b(?:its|their|whose) \(?" + SEVERAL + "$")
-BEHIND = re.compile(r"(?:(?:,? and |,? or | to |, )\[[^\[\]\n]*\](?:/\[[^\[\]\n]*\])*)* of (?:(?:its|their) specification|the specification of )")
+BEHIND = re.compile(r"(?:(?:,? and |,? or | to |, )\[[^\[\]\n]*\](?:/\[[^\[\]\n]*\])*)* of (?:(?:its|their) specification|the specification of |\[\[)")
 ENDS = ("\n", ". ", "? ", "! ")
 
 
@@ -190,7 +191,7 @@ class Doc:
             for piece in ("title", "text", "tail"):
                 setattr(item, piece, self.chunks(getattr(item, piece), item))
             if item.marker is not None:
-                item.marker = self.chunks(item.marker, item.up, whole=True)
+                item.marker = self.chunks(item.marker, item)
         self.parts = [p if isinstance(p, Item) else self.chunks(p[0], None) for p in self.parts]
 
     def _outline(self, text, where):
@@ -305,8 +306,8 @@ class Doc:
             raise Refused("%s was dropped by an edit above" % ident)
         return found
 
-    def chunks(self, text, item, lead="", trail="", whole=False):
-        """The text with each ID in it as a Cite. lead, trail: what stands around it; whole: a marker, below this item."""
+    def chunks(self, text, item, lead="", trail=""):
+        """The text with each ID in it as a Cite. lead, trail: what stands around it."""
         said, out, end = lead + text + trail, [], len(lead)
         read = end  # up to here IDs are read, text or not: the half of one is none
         before = None  # the citation before this one, and where it ends
@@ -345,7 +346,7 @@ class Doc:
                         kinds.append(KINDS[re.match("[A-Z]+", part).group(0)])
                     stop = more.end()
                 read = stop
-                cite = self._cite(said, m.start(), stop, item, parts, kinds, joints, before, whole)
+                cite = self._cite(said, m.start(), stop, item, parts, kinds, joints, before)
                 if cite is None:
                     continue
                 before = (cite, stop)
@@ -354,7 +355,7 @@ class Doc:
             end = read = stop
         return out + [said[end:len(lead) + len(text)]]
 
-    def _cite(self, said, start, stop, item, parts, kinds, joints, before, whole):
+    def _cite(self, said, start, stop, item, parts, kinds, joints, before):
         """One ID of a text, and what it means there; None for one that is text like any other."""
         words, numbers = said[start:stop], [int(re.sub(r"\D", "", p)) for p in parts]
         line = said[said.rfind("\n", 0, start) + 1:start]
@@ -365,7 +366,8 @@ class Doc:
         fixed = FIXED.match(line)
         cite = Cite(words, None, kinds, joints)
         answer = bool(fixed and fixed.group(1) and " — " in line and " — " not in rest)
-        cite.theirs = bool(line.count("`") % 2 or fixed and not answer or THEIRS.search(line[opens:]) or ITS.search(line[opens:]) or BEHIND.match(rest) and ("[[" in line[opens:] + rest[:ends] or "PRD-level" in line[opens:]))
+        coded = any(m.start() < len(line) < m.end() for m in re.finditer(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)", line + words + rest))
+        cite.theirs = bool(coded or fixed and not answer or THEIRS.search(line[opens:]) or ITS.search(line[opens:]) or BEHIND.match(rest) and ("[[" in line[opens:] + rest[:ends] or "PRD-level" in line[opens:]))
         cite.near = "[[" in line[opens:] + rest[:ends] or "PRD-level" in line[opens:] + rest[:ends]
         section = re.findall(r"^## .*$", said[:start], re.M) if item is None else []
         cite.past = answer or bool(TICKED.match(line)) or bool(section and HISTORY.match(section[-1]))
@@ -375,7 +377,7 @@ class Doc:
         if kinds[0] == 0:
             cite.item = self.find(numbers)
         else:
-            while scope is not None and not whole and scope.level >= kinds[0]:
+            while scope is not None and scope.level >= kinds[0]:
                 scope = scope.up
             if scope is not None and scope.level == kinds[0] - 1:
                 cite.item = self.find(numbers, scope)
@@ -387,7 +389,7 @@ class Doc:
                 if other is not None and other is not cite.item:
                     cite.others = [other]
         if self.edit is not None and cite.item is None and not cite.theirs:
-            raise Refused("the text names %s, which is no item here: an ID is the number from before this call, in full outside its story, and a new item is cited by its name, [{name}]" % words)
+            raise Refused("the text names %s, which is no item here: an ID is the number from before this call, in full outside its story, and a new item is cited by its name, [{name}]. One of another specification stands right behind [[KEY]] or `PRD-level specification`, or has `of its specification` or `of [[KEY]]` behind it" % words)
         if cite.item is None and not cite.others:
             if item is not None or kinds[0] == 0:
                 return None
@@ -443,16 +445,28 @@ def ticks(old, new):
 
 def with_ticks(was, now):
     """The base's text with the ticks that stand in the file already."""
-    done = [l for l in now.split("\n") if TICKED.match(l)]
     lines = was.split("\n")
+    for done in [l for l in now.split("\n") if TICKED.match(l)]:
+        fits = [i for i, line in enumerate(lines) if line != done and ticks(line, done)]
+        if fits and done not in was.split("\n"):
+            lines[max(fits, key=lambda i: len(lines[i]))] = done
+    return "\n".join(lines)
+
+
+def reopened(was, now):
+    """The text of an item that is live again: what was closed with it is open, as in the base."""
+    lines, held = now.split("\n"), was.split("\n")
     for i, line in enumerate(lines):
-        lines[i] = next((d for d in done if d != line and ticks(line, d)), line)
+        fits = [w for w in held if w != line and ticks(w, line)]
+        if TICKED.match(line) and "closed with" in line and fits:
+            lines[i] = max(fits, key=len)
     return "\n".join(lines)
 
 
 class Run:
     def __init__(self, doc, base, date):
         self.doc, self.base, self.date, self.line = doc, base, date, 1
+        self.copied = False  # an earlier copy is written, in which an ID of what was dropped is to be none that lives
         self.told, self.dropped = [], []  # what was done to items that stood before; (item, the line of the edit)
         self.start = {i.path(): i for i in doc.items()}
         self.ended = {id(i) for i in doc.items() if i.dead()}  # not live before, so nothing is said of a citation of it
@@ -505,7 +519,7 @@ class Run:
         if closed:
             if not ticks(held, held[:at] + new + held[end:]):
                 raise Refused("%s is not live: a `- [ ]` line and an `ARD deviation:` line in it are ticked, with words behind them, and nothing else is changed" % target.known())
-            setattr(home, key, [held[:at] + new + held[end:]])
+            setattr(home, key, exchange(get(home, key), at, end, doc.chunks(new, item, held[:at], held[end:])))
         else:
             changed = exchange(get(home, key), at, end, doc.chunks(new, item, held[:at], held[end:]))
             home.__setitem__(key, changed) if isinstance(home, list) else setattr(home, key, changed)
@@ -521,6 +535,13 @@ class Run:
             if behind:
                 raise Refused("items that the base holds follow there, %s first, and none of them is renumbered" % behind[0].known())
         before = after or (scope[-1] if scope else None)
+        if before is not None and item.level == 2 and before is scope[-1]:  # questions that a text has put below the last case
+            m = re.search(r"^#{5,6} ", words_of(before.text), re.M)
+            if m:
+                held, edit, doc.edit = words_of(before.text), doc.edit, None
+                before.text, item.up.tail = doc.chunks(held[:m.start()], before), joined(doc.chunks(held[m.start():], item.up) + item.up.tail)
+                doc.edit = edit
+                self.close(item.up, "tail")
         if before is not None:
             self.blank(before)
         if item.up is not None:
@@ -561,10 +582,10 @@ class Run:
             item = item.kids[-1]
         self.close(item, "tail" if words_of(item.tail) else "text")
 
-    def cases(self, up, cases, after=None):
+    def cases(self, up, cases, after=None, counted=False):
         """New cases below a criterion. Each has its place before any text is read, so that one can cite the next."""
         made = []
-        counted = up.fate in ("new", "copy")
+        counted = counted or up.fate in ("new", "copy")
         for case in cases:
             item = Item(2, max([k.seen or 0 for k in up.kids] or [0]) + 1 if counted else None, [], up)
             item.fate, item.text = "new", [""]
@@ -634,11 +655,14 @@ class Run:
             item.title, item.text = title, joined(new + self.doc.chunks("\n".join(kept), item))
             self.doc.edit = edit
             if cases:
-                for kid in item.kids:
+                held, item.kids = item.kids, []
+                for kid in held:
                     kid.fate = "dropped"
                     self.dropped.append((kid, self.line))
-                item.kids = []
-                self.cases(item, cases)
+                for made in self.cases(item, cases, counted=True):
+                    same = [k for k in held if words_of(k.title) == words_of(made.title)]
+                    if len(same) == 1:
+                        same[0].heir = made
         self.told.append(("edited", item))
 
     def merged(self, item):
@@ -662,7 +686,7 @@ class Run:
         stays = {k.seen: k for k in item.kids if k.fixed}
         item.kids = [stays[k.seen] for k in was.kids]
         for kid, old in zip(item.kids, was.kids):
-            kid.marker = [words_of(old.marker)] if old.marker else None
+            kid.marker, kid.fate = [words_of(old.marker)] if old.marker else None, None
             self.restore(kid)
 
     def copy(self, item, up):
@@ -687,6 +711,11 @@ class Run:
         if not reason or "\n" in reason:
             raise Refused("the reason, in one line")
         marker = self.doc.chunks(" — Withdrawn %s: %s" % (self.date, reason), item)
+        for up in list(item):  # what replaced an item below it goes too, and citations name the old one, which is not live
+            for kid in up.kids:
+                old = None if kid.fixed else self.replaced(kid, up.kids)
+                if old is not None:
+                    self.back(kid, old)
         self.dropped += [(kid, self.line) for kid in item if kid is not item and not kid.fixed]
         self.restore(item)
         item.marker, item.fate = marker, "withdrawn"
@@ -697,30 +726,54 @@ class Run:
             raise Refused("%s is not withdrawn; one that is superseded is live again once the new one is dropped" % item.known())
         if self.base is None or not item.fixed or self.base.find(item.path()).marker is not None:
             raise Refused("the base has %s withdrawn already" % item.known())
+        self.live(item)
+
+    def live(self, item):
+        """An item of the base that is live again."""
         item.marker, item.fate = None, "revived"
         self.told.append(("live again", item))
+        edit, self.doc.edit = self.doc.edit, None
+        for i in item:
+            was = self.base.find(i.path())
+            if was is not None:
+                for piece in ("text", "tail"):
+                    held = words_of(getattr(i, piece))
+                    now = reopened(words_of(getattr(was, piece)), held)
+                    if now != held:
+                        setattr(i, piece, self.doc.chunks(now, i))
+        self.doc.edit = edit
 
     @staticmethod
     def pair(old, new):
-        """Citations of what stands below an item name what stands below the one in its place: the same title, or else the same place."""
+        """Citations of what stands below an item name what has the same title below the one in its place, and nothing else does."""
         live, own = [k for k in new.kids if k.marker is None], [k for k in old.kids if k.marker is None]
-        for n, kid in enumerate(own):
+        for kid in own:
             same = [k for k in live if words_of(k.title) == words_of(kid.title)]
-            kid.heir = same[0] if len(same) == 1 else live[n] if n < len(live) else None
+            alike = [k for k in own if words_of(k.title) == words_of(kid.title)]
+            kid.heir = same[alike.index(kid)] if len(same) == len(alike) else None
             if kid.heir is not None:
                 Run.pair(kid, kid.heir)
+
+    @staticmethod
+    def replaced(item, scope):
+        """The item in whose place this one stands."""
+        return next((i for i in scope if i.marker and words_of(i.marker[:1]).startswith(" — Superseded by") and any(isinstance(c, Cite) and c.item is item for c in i.marker)), None)
+
+    def back(self, item, old):
+        """Citations of a replacement name the old item again."""
+        for kid in old:
+            kid.heir = None
+        item.heir = old
+        self.pair(item, old)
 
     def drop(self, item):
         if any(i.fixed for i in item):
             raise Refused("the base holds %s: supersede or withdraw it" % item.known())
         scope = self.scope(item.up)
-        old = next((i for i in scope if i.marker and words_of(i.marker[:1]).startswith(" — Superseded by") and any(isinstance(c, Cite) and c.item is item for c in i.marker)), None)
+        old = self.replaced(item, scope)
         if old is not None:
-            for kid in old:
-                kid.heir = None
-            old.marker, old.fate, item.heir = None, "revived", old
-            self.pair(item, old)
-            self.told.append(("live again", old))
+            self.back(item, old)
+            self.live(old)
         item.fate = "dropped"
         self.dropped.append((item, self.line))
         if item.up is not None:
@@ -760,7 +813,7 @@ class Run:
         out, line = [], 1
         notes, wrong = {"now": {}, "range": [], "left": [], "look": [], "cited": {}}, {}
 
-        def cited(c, item, past):
+        def cited(c, item, past, reason=None):
             """(the words of a citation, the item it names)"""
             past = past or c.past
             target = c.item
@@ -780,13 +833,17 @@ class Run:
                     notes["left"].append((line, c.words))
                 return c.words, None
             if target.gone():
-                if past:
+                if self.copied:
+                    return c.words[:-1] + " dropped]", None
+                if reason is not None:
+                    wrong.setdefault((next((n for i, n in self.dropped if i in (target, target.up)), 1), "the reason of %s names %s, which is dropped: `@@ revive` the one, and withdraw it again with another reason" % (reason.known(), target.known())), None)
+                elif past:
                     notes["look"].append((line, c.words))
                 else:
                     n = next((n for i, n in self.dropped if i is target or i is target.up or target.up is not None and i is target.up.up), c.edit or 1)
                     wrong.setdefault((n, target), []).append(item.known() if item is not None else "the text outside the items")
                 return c.words, None
-            if past and named.heir is not None and c.words and FIXED.match(("".join(out[-40:]) + c.words).rsplit("\n", 1)[-1]):
+            if past and target is named and named.heir is not None and c.words and FIXED.match(("".join(out[-40:]) + c.words).rsplit("\n", 1)[-1]):
                 notes["left"].append((line, c.words))
             now = target.path("now")
             if target is not named and c.words and c.name is None:
@@ -809,14 +866,14 @@ class Run:
                 notes["look"].append((line, words))
             return words, target
 
-        def say(chunks, item, dead=False, past=False):
+        def say(chunks, item, dead=False, past=False, reason=None):
             nonlocal line
             before = None  # the citation before this one, as it was and as it is
             for n, c in enumerate(chunks):
-                if isinstance(c, str) or dead:
+                if isinstance(c, str) or dead and c.name is None and (c.item is None or c.item.fixed):
                     words = c if isinstance(c, str) else c.words
                 else:
-                    words, target = cited(c, item, past)
+                    words, target = cited(c, item, past or dead, reason)
                     if before and target is not None and c.item is not None and isinstance(chunks[n - 1], str) and RANGE.match(chunks[n - 1]):
                         self.between(before, (c.item, target), line, notes)
                     before = (c.item, target) if target is not None and c.item is not None else None
@@ -829,7 +886,7 @@ class Run:
             say(["%s[%s%0*d]: " % (opens, LETTERS[item.level], item.width, item.now)], item)
             say(item.title, item, dead)
             say([closes + item.rest], item)
-            say(item.marker or [], item.up, past=True)
+            say(item.marker or [], item.up, past=True, reason=item)
             say(["\n"], item)
             say(item.text, item, dead)
             for kid in item.kids:
@@ -889,6 +946,8 @@ def body(lines):
                 if " — " not in m.group(2):
                     raise Refused("the case `%s` names no category behind ` — `" % m.group(2))
             elif part == "S":
+                if re.match(r"\d+\. ", m.group(2)):
+                    raise Refused("a step is given without its number, each in a line `S:` of its own: %s" % m.group(2)[:60])
                 cases[-1]["S"].append(m.group(2).strip())
             elif cases[-1][part] is not None:
                 raise Refused("the case `%s` has two lines `%s:`" % (cases[-1]["T"], part))
@@ -1048,6 +1107,7 @@ def follow(run, text):
     for item in other.start.values():
         if item.now is None:
             item.fate = "dropped"
+    other.copied = True
     return other.render()[0]
 
 
@@ -1368,6 +1428,43 @@ def selftest():
         has("a first criterion stands ahead of the story's questions", call("@@ add story as s\nx\ny\n\n#### Open questions\n\n- [ ] z\n@@ add s\nThe one\nThe shop shall.\n"), "y\n\n#### [AC01]: The one\n\nThe shop shall.\n\n#### Open questions\n\n- [ ] z\n")
         words("what is dropped is told", call("@@ drop U01/AC03\n@@ text U02/AC01\n to [U01/AC03]\n@@ to\n"), r"^dropped \[U01/AC03\] The mail$"); words("and a case below a replacement", call("@@ supersede U01/AC02 as x\n@@ add x\n" + case % ("n", "a", "b"), base=SPEC), r"^new \[U01/AC04/TC03\]")
         refused("a replacement stands at the end", call("@@ supersede U01/AC02 as x after U01/AC01\n", base=SPEC), "after")
+        # what a second reader found
+        idle = "@@ text U02/AC01\nSend it back.\n@@ to\nSend it back.\n"
+        def later(edits, first, base=SPEC):
+            """A call on the file that another call has left."""
+            return call(edits, call(first, base=base)[1], base)
+
+        first = "@@ withdraw U01/AC02\nOut.\n@@ supersede U01 as order\n"
+        got = later(idle, first); check("an edit that changes nothing changes nothing", got[1] == call(first, base=SPEC)[1] and got[0] == 0, got[3] or got[2])
+        first = "@@ supersede U01/AC02 as x\n@@ drop x/TC02\n@@ add x as late\n" + case % ("Late", "a", "b") + "@@ text U01/AC01\nshall save the order\n@@ to\nshall save it ([{late}])\n@@ text U02/AC01\n or [U01]/[AC02]/[TC02]\n@@ to\n@@ text U02/AC01\nAs in [U01/AC02/TC02].\n@@ to\nNone.\n"
+        got = later("@@ drop U01/AC04\n", first); check("a case that stood in the place of none is cited no more", got[0] == 2 and "[U01/AC04/TC02] is dropped and still cited in [U01/AC01]" in got[3], got)
+        both = SPEC.replace("- [x] [U01/AC02] was", "- [x] It was"); path = at("copy.md", both)
+        got = call("@@ drop U01/AC02\n@@ text U02/AC01\nIf [U01/AC02] or [U01]/[AC02]/[TC02] applies\n@@ to\nIf [U01/AC03] applies\n@@ text U02/AC01\nAs in [U01/AC02/TC02].\n@@ to\nNone.\n@@ text U01/AC01\n [AC02] says what is refused.\n@@ to\n@@ text U01/AC03\n, and none by [AC02]\n@@ to\n@@ text\n([U01/AC02]): and\n@@ to\nand\n@@ text\n[U01/AC02], [U02/AC01]\n@@ to\n[U02/AC01]\n@@ text\nmeans what [U01/AC02] says\n@@ to\nmeans no\n", both, "none", "--copy", path)
+        with open(path, encoding="utf-8") as f:
+            kept = f.read()
+        check("in a copy an ID of what is dropped is none that lives", got[0] == 0 and "If [U01/AC02] applies" in got[1] and "If [U01/AC02 dropped] or [U01]/[AC02]/[TC02 dropped] applies" in kept, (got[3], kept[-700:]))
+        shut = "@@ text U01/AC02\n- [ ] How old?\n@@ to\n- [x] How old? — closed with [U01/AC02]\n@@ text U01/AC02\n- ARD deviation: [AD#4] — no mail — it is late — flag: architect\n@@ to\n- [x] ARD deviation: [AD#4] — no mail — it is late — flag: architect — closed with [U01/AC02]\n"
+        got = later("@@ drop U01/AC04\n", "@@ supersede U01/AC02 as x\n" + shut, asks); check("what was closed with an item is open again with it", got[:2] == (0, asks), got)
+        got = later("@@ revive U01/AC02\n", "@@ withdraw U01/AC02\nOut.\n" + shut, asks); check("and after a withdrawal", got[:2] == (0, asks), got)
+        named = call("@@ supersede U01/AC02 as x\n@@ text U01/AC02\n- [ ] How old?\n@@ to\n- [x] How old? — adopted, [{x}] says it\n", asks, asks); has("a name in a tick", named, "- [x] How old? — adopted, [AC04] says it")
+        has("whose number moves with it", later("@@ drop U01/AC04\n", "@@ add U01 as a\nx\ny\n@@ supersede U01/AC02 as x\n@@ text U01/AC02\n- [ ] How old?\n@@ to\n- [x] How old? — adopted, [{x}] says it\n", asks), "adopted, [AC04] says it", "— Superseded by [AC04]")
+        has("so does the reason of a case", later("@@ drop U01/AC04\n", "@@ add U01 as a\nx\ny\n@@ add U01 as b\nz\ny\n@@ withdraw U01/AC01/TC02\nIt is a case of [{b}] now.\n"), "Withdrawn 2026-03-04: It is a case of [AC04] now.")
+        got = later("@@ drop U02/AC02\n", "@@ add U02 as n\nx\ny\n@@ withdraw U01/AC03\nIt moved to [{n}].\n"); check("what a reason names is not dropped", got[0] == 2 and "the reason of [U01/AC03]" in got[3] and "revive" in got[3], got)
+        for what, edits in (("replaced", "@@ supersede U01 as order\n"), ("withdrawn", "@@ withdraw U01\nOut.\n")):
+            one = "@@ supersede U01/AC02 as refusal\n"
+            check("a story is %s behind its criterion" % what, call(one + edits, base=SPEC)[0] == 0, call(one + edits, base=SPEC)[3]); check("and in a later call: " + what, later(edits, one)[0] == 0, later(edits, one)[3])
+        words("whose citations go back to the old one", later("@@ withdraw U01\nOut.\n", "@@ supersede U01/AC02 as refusal\n"), r"^cited .* \[U01/AC02\], which is not live")
+        got = call("@@ rewrite U01/AC02\nx\ny\nT: Sold out — Happy path\nP: No copy is left.\nS: Order it.\nE: It is refused.\nT: The last copy — Negative / boundary\nP: As in [TC01], but one copy is left.\nS: Order it.\nE: It is saved.\nT: New — State / lifecycle\nP: As in [TC02].\nS: a\nE: b\n")
+        has("new cases that cite each other, and one that others cite", got, "As in [TC01], but one copy is left.", "As in [TC02].", "[U01]/[AC02]/[TC02] applies", "As in [U01/AC02/TC02].")
+        got = later("@@ drop U01/AC04\n", "@@ add U01 as a\nx\ny\n@@ supersede U01/AC02 as b\n@@ text\n## User stories\n@@ to\n- Accepted for [[ACME-7-04]]: \"the refusal\" — [{b}]\n\n## User stories\n"); has("the requirement of an answer", got, "\"the refusal\" — [U01/AC04]\n"); words("that has followed is not left", got, no=(r"^left :\d+ \[U01/AC04\]",))
+        got = later("@@ drop U01/AC04\n", "@@ supersede U01/AC02 as b\n@@ text\n## User stories\n@@ to\n- Accepted for [[ACME-7-04]]: \"the refusal\" — [{b}]\n\n## User stories\n"); has("the requirement that is taken back", got, "\"the refusal\" — [U01/AC02]\n"); words("is not left either", got, no=(r"^left :\d+ \[U01/AC04\]",))
+        has("a question that was answered stays so", later("@@ drop U01/AC04\n", "@@ supersede U01/AC02 as x\n@@ text U01/AC02\n- [ ] How old?\n@@ to\n- [x] How old? — adopted in Version 2\n", asks), "- [x] How old? — adopted in Version 2\n")
+        refused("a step with its number", call("@@ add U01/AC01\nT: x — y\nP: a\nS: 1. Order it. 2. Look.\nE: b\n"), "without its number")
+        refused("another's ID in a form nobody can tell", call("@@ text U01/AC01\nshall save the order\n@@ to\nshall save it, as [[ACME-7-02]] says ([U09/AC01])\n"), "behind [[KEY]]", "of its specification"); has("and one that can be told", call("@@ text U01/AC01\nshall save the order\n@@ to\nshall save it, by [U09/AC01] of [[ACME-7-02]]\n"), "by [U09/AC01] of [[ACME-7-02]].")
+        got = call("@@ text U01/AC01/TC02\nBoth are saved.\n@@ to\nBoth are saved.\n\n###### Open questions\n\n- [ ] [TC02]: when?\n@@ add U01/AC01\n" + case % ("New", "a", "b")); has("a case goes ahead of the questions of the same call", got, "Both are saved.\n\n**[TC03]: New — Negative / boundary:**", "- *Expected result:* b\n\n###### Open questions\n\n- [ ] [TC02]: when?\n\n#### [AC02]")
+        has("an ID in double backticks", call("@@ add U01 after U01/AC01\nx\ny\n", SPEC.replace("I get a book.", "I get a book (``[U01/AC02]``).")), "(``[U01/AC02]``)")
+        pair = asks.replace("- [ ] How old?\n", "- [ ] How old?\n- [ ] How old? Or new?\n"); two = "@@ supersede U01/AC02 as x\n@@ text U01/AC02\n- [ ] How old? Or new?\n@@ to\n- [x] How old? Or new? — new\n"
+        has("a tick stays on its question", later("@@ supersede U01 as s\n", two, pair), "- [ ] How old?\n- [x] How old? Or new? — new\n")
         # the edits themselves
         for what, edits, word in (("an id that is not there", "@@ text U01/AC09\na\n@@ to\nb\n", "U01/AC09"), ("a name that is not there", "@@ text\nand its text.\n@@ to\nsee [{late}]\n", "late"), ("a name given twice", "@@ add U01 as a\nx\ny\n@@ add U01 as a\nx\ny\n", "a"),
                                   ("an unknown edit", "@@ move U01\n", "move"), ("words ahead of the first edit", "hello\n@@ drop U01/AC03\n", "edits.txt:1"), ("no `to`", "@@ text U01\na\n", "@@ to"), ("a case that lacks a part", "@@ add U01/AC01\nT: x — y\nP: a\nE: b\n", "S:"),

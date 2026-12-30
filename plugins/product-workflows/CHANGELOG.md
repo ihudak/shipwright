@@ -11,7 +11,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ### Added
 
-- **A script edits the items of a specification** (`scripts/spec-items.py`). `/specify` and `/update-spec` hand it a list of edits: add a criterion with its test cases, replace one, withdraw one, reword one, or drop one. It gives the numbers, copies the test cases of a replaced criterion, marks the old one, and keeps every citation on the item it names. It writes the whole file or nothing, and never renumbers an ID that has merged. Until now each run wrote such a program for itself, some of them several times over.
+- **A script edits the items of a specification** (`scripts/spec-items.py`). `/specify` and `/update-spec` hand it a list of edits: add a criterion with its test cases, replace one, withdraw one, reword one, or drop one. It gives the numbers, copies the test cases of a replaced criterion, marks the old one, and keeps every citation on the item it names. It writes the whole file or nothing, reads its own result again before it does, and never renumbers an ID that has merged. Until now each run wrote such a program for itself, some of them several times over.
 
 ## [3.146.0] — 2026-12-30
 
