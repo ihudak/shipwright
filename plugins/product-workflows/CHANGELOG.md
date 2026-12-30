@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.147.0] — 2026-12-30
+
+**This release stands alone**: nothing breaks beside an older plugin of the family. The script was tried on 45 real specifications; no session was run with the new texts of the commands.
+
+### Added
+
+- **A script edits the items of a specification** (`scripts/spec-items.py`). `/specify` and `/update-spec` hand it a list of edits: add a criterion with its test cases, replace one, withdraw one, reword one, or drop one. It gives the numbers, copies the test cases of a replaced criterion, marks the old one, and keeps every citation on the item it names. It writes the whole file or nothing, and never renumbers an ID that has merged. Until now each run wrote such a program for itself, some of them several times over.
+
 ## [3.146.0] — 2026-12-30
 
 **This release stands alone**: nothing breaks beside an older plugin of the family. No session was run with the new texts.

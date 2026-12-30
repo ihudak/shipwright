@@ -251,12 +251,14 @@ superseded or withdrawn item still resolves — to the item, and through its mar
 or why it went, following the chain where the replacement was itself superseded later — so nothing that
 cites one ever points at nothing.
 
-**Renumbering a large specification.** Where a fix cycle has to renumber a whole story's ACs or TCs —
-a story split, or criteria reordered before the spec is published — rewrite that story as one section,
-renumbering it top to bottom, rather than patching IDs one by one across a long file, then re-run the
-structural pre-lint's ID checks (`/specify` Phase 5.5) over the whole file. Never renumber an ID a
-published specification carries. **It never applies to an update run**: `/update-spec` revises a
-merged specification, whose IDs it supersedes or withdraws and never renumbers.
+**A script puts the edits in**, `scripts/spec-items.py` of this plugin, and no program of the run's own:
+stories, criteria and test cases are added, reworded, replaced, withdrawn and dropped by their IDs, each
+citation stays on the item it names, and the file is written whole or not at all. `/specify` Phase 5 and
+`/update-spec` Phase 4 give the call. It follows the rules above and decides none of them: whether a change
+is one of meaning is settled before. **Before a specification has merged**, its numbers run on without a
+gap: an item put between two others, one split in two or one dropped moves the numbers behind it, and
+every citation with them. Never renumber an ID a published or a merged specification carries: with the merged
+version as its `--base`, the script refuses to.
 
 ## What an Epic covers
 
