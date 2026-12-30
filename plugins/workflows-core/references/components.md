@@ -116,7 +116,7 @@ Inputs: the resolved PRD folder and its key, the Epic key (or null), `scope` —
    - `unknown_ad` — an Epic cites an `[AD#N]` that is not an interface row;
    - `consumed_unproduced` — an Epic consumes a row whose status is `new` or `changed`, and no Epic whose target is the row's producer produces it;
    - `produced_off_target` — an Epic produces a row whose producer is not its target;
-   - `consumer_not_dependent` — a consumer's `## Dependencies` does not name, by key, the Epic that produces what it consumes;
+   - `consumer_not_dependent` — a consumer's `## Dependencies` does not name, by key, the Epic that produces what it consumes; a fixed line about a request or a need (`workflows-core:epic-requests` §1) names no dependency here;
    - `unproduced_row` (`ready` scope only) — a `new` or `changed` row no Epic produces.
 
    At `implement` scope only the gaps whose `epic` is this Epic are returned — a consumer's missing dependency is the consumer's to fix, never its producer's. A row with status `exists` is satisfied by the code, so consuming it is never a gap.

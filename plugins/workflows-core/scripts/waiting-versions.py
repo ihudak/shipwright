@@ -78,9 +78,9 @@ asked finds what waits for a run of /<name> on the folder of <KEY> and stands in
   --notes     a document whose notes are meant for whoever works on the folder, as an Epic's epic.md: each open `- [ ]` and each
               plain bullet in the sections its kind's row of lineage-kinds.json calls notes
   --asks      a document that can ask for the run, as an ARD: each open `- [ ]` that asks for it as a pointer's item does
-It reads the checkout, asks no git, and prints {items, more, unread}: items a list of {in, line, text}, line null for a pointer's,
-the same words once; more how many are left out past LISTED; unread each file that could not be read. Whether an item is met
-already is the run's to say.
+The last two leave out the fixed lines of requests between Epics (fixed_lines.py). It reads the checkout, asks no git, and prints
+{items, more, unread}: items a list of {in, line, text}, line null for a pointer's, the same words once; more how many are left out
+past LISTED; unread each file that could not be read. Whether an item is met already is the run's to say.
 
 A branch's, a folder's and a file's name come out of commits other people pushed. Each is shown, or put in a command, only in
 the class such names are held to (_branch, _fit); the rest are counted.
@@ -158,7 +158,7 @@ SETTINGS = ("-c", "core.quotePath=false", "-c", "core.precomposeunicode=false", 
 
 # The keys of a row of lineage-kinds.json that _plain reads, and each other one with the reason it does not. The self-test
 # fails on a key in neither, so that a new one is decided on here.
-ROW_READ = ("match", "notes", "ignore_lines", "ticks", "ignore_links",
+ROW_READ = ("match", "notes", "ignore_lines", "fixed_lines", "ticks", "ignore_links",
             "items", "drop_sections", "section_altitude")  # these three alone to end a code block where lineage.py ends it
 ROW_NOT_READ = {
     "front": "the whole frontmatter counts here, the lineage record too",
@@ -344,8 +344,8 @@ def _fields(data):
 
 def _plain(path, data):
     """A document's bytes without the notes other commands write into it: the sections, lines, ticks and links its kind's
-    row leaves out of a comparison, each found as lineage.py finds it. Its frontmatter is kept as it stands, and so is all of
-    a document of no kind."""
+    row leaves out of a comparison, and the lines in which two Epics speak about a request or a need, each found as lineage.py
+    finds it. Its frontmatter is kept as it stands, and so is all of a document of no kind."""
     lineage = _load("lineage")
     text = data.decode("utf-8", "surrogateescape").removeprefix("\ufeff").replace("\r\n", "\n")
     body = lineage._strip_frontmatter(text)
@@ -356,7 +356,7 @@ def _plain(path, data):
         row.get("notes") or [], row.get("ignore_lines") or [], [i["start"] for i in row.get("items") or []], row.get("drop_sections") or []))
     named = notes + dropped + [re.compile("^%s$" % re.escape(name)) for name in row.get("section_altitude") or {}]
     links = re.compile(row["ignore_links"]) if row.get("ignore_links") else None
-    lines = body.split("\n")
+    lines = lineage.blanked(lineage.kind_of(path), body).split("\n")
     code = lineage._coded(lines, lambda ln: any(rx.search(ln) for rx in starts) or any(rx.search(t) for rx in named for t in (ln, ln.lstrip("#").strip())))
     kept, inside, item = [], None, False  # inside a section of notes: the level of its heading; item: below an item's first line
     for i, line in enumerate(lines):
@@ -3618,6 +3618,15 @@ def group_notes(lab):
               ("code-grounding.md", "a stamp", found, found.replace("consumed_by: none", "consumed_by: [PRD]")),
               ("decisions.md", "a stamp", register, register.replace("consumed_by: none", "consumed_by: [PRD, ARD]", 1))]
 
+    request, words = "- Asked of [[A-1-02]]: The total in cents, in its design.md.", "The total in cents"
+    for name, text in (("specification.md", spec), ("epic.md", epic), ("design.md", design)):
+        for what, old, new in (
+                ("a request added", "", request), ("a request ticked with a mark", request, request.replace("- ", "- [x] ", 1) + ' — accepted: A-1-02 design.md, "`[U02/AC03]`"'),
+                ("an answer added", "", '- Accepted for [[A-1-02]]: "%s" — [U01/AC01]' % words), ("an answer changed", '- Accepted for [[A-1-02]]: "%s" — [U01/AC01]' % words, '- Refused for [[A-1-02]]: "%s"\n  — nobody pays in cents' % words),
+                ("a need taken out", "- [ ] Need not decided: Who rounds it?\n- Need for a new Epic: Who rounds it?", "")):
+            old, new = (text.replace("\n## Body\n", "\n## Scope\n\n- One.\n%s\n\n## Body\n" % said) for said in (old, new))
+            notes.append((name, what, old, new))
+
     def quiet(name, old, new):
         return _close(_plain(name, old.encode())) == _close(_plain(name, new.encode()))
     for name, what, old, new in notes:
@@ -3629,6 +3638,7 @@ def group_notes(lab):
             ("specification.md", "a criterion", spec, spec.replace("Given a cart.", "Given a full cart.")), ("specification.md", "a story after a section of notes", spec, spec.replace("I ship.", "I send.") + review),
             ("specification.md", "a story's title that reads as a proposal", spec.replace("[U02] Another", "[U02] Engineering proposal (/design): Another"),
              spec.replace("[U02] Another", "[U02] Engineering proposal (/design): A third")),
+            ("design.md", "a line that only looks like an answer", design, design + "- accepted for [[A-1-02]]: x\n"), ("epic.md", "a line behind an answer", epic, epic + '- Refused for [[A-1-02]]: "x" — y\n- z\n'),
             ("epic.md", "a checklist's line reworded", epic, epic.replace("- [ ] The total is", "- [x] The sum is")), ("epic.md", "a line of the body", epic, epic.replace("line 5\n", "line five\n")),
             ("design.md", "a section", design, design.replace("one step", "two steps")), ("prd.md", "a story", prd, prd.replace("I pay.", "I pay later.")),
             ("ard.md", "a rule", ard, ard.replace("One store holds", "Two stores hold")), ("ard.md", "another link", ard, ard.replace("from input.", "from input ([a page](https://example.invalid)).")),
@@ -3996,7 +4006,7 @@ def group_asked(lab):
         folder + "/3-c.md": pointer("A-1 / A-1-01", "run /update-spec for the open questions", "/product-workflows:update-spec A-1-01 for the two criteria", read="none"),
         folder + "/4-d.md": pointer("A-1", "/product-workflows:update-spec A-1-01", torn=True),
         P + "/dev-workflows/resume.md": pointer("A-1 / A-1-03", "PRD fully processed", "A-1-01: the old file asks too"),
-        EPIC: _doc("epic", "A-1-01", "\n## Scope\n\n- not a note\n\n## Refinement notes\n\n- A-1-02 needs the total\n  in cents ([AC04])\n  - with tax\n\n- [x] settled\n  - under it\n- [ ] which currency?\n"
+        EPIC: _doc("epic", "A-1-01", "\n## Scope\n\n- not a note\n\n## Refinement notes\n\n- A-1-02 needs the total\n  in cents ([AC04])\n  - with tax\n\n- [x] settled\n  - under it\n- [ ] which currency?\n- [ ] Need not decided: Who rounds the total?\n- [ ] Asked of [[A-1-02]]: A total, in its epic.md.\n"
                    "\n### Engineering review\n\n- under the notes still\n\n## Engineering review\n\n* what shipped differs\n\n```\n- in a block\n```\n\n## Covers\n\n- [US#1]\n- [ ] a criterion as a box\n"),
         ARD: _doc("ard", "A-1", "\n- [ ] /product-workflows:update-spec A-1-01 has to cite [AD#2]\n- [ ] /update-spec moves the citations\n- [ ] /product-workflows:epics A-1-01 first\n- [ ] [[A-1-01]] and the retry\n- [x] A-1-01 is done\n- A-1-01 in a plain line\n"),
     })

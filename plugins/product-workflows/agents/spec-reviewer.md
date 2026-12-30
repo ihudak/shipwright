@@ -35,7 +35,7 @@ The caller passes:
 
 1. Read the specification end-to-end before judging.
 2. Verify header fields populated; `Published` is `yes`/`no`; the `Open questions` count equals the
-   actual `- [ ]` count; the frontmatter's `upstreams:`, where present, gives each entry a `path`, a `blob` of 40 lowercase
+   actual `- [ ]` count, an unticked `Need not decided` among them and no other fixed line (*Fixed lines*, below); the frontmatter's `upstreams:`, where present, gives each entry a `path`, a `blob` of 40 lowercase
    hexadecimal characters — 64 in a SHA-256 repository — and a `version` (the lineage record; absent is valid, since
    `/specify` stamps the record after this review); a legacy `inputs_at`, where present, is 40 lowercase
    hexadecimal characters.
@@ -81,6 +81,10 @@ The caller passes:
   wording → `MINOR` unless it makes a requirement ambiguous (`BLOCKER`).
 - **Open-question consistency:** an open question asking for something already stated final → `BLOCKER`
   + **needs product input**.
+
+- **Fixed lines** (`specification-format.md` § The fixed lines — the list items, below the two lists of the scope as a rule, in which two Epics speak about a request or a need): **no finding because of one, under any check of this file**, the revision check among them. So none that the Epic waits for another one, that a request or a refusal has no story, criterion or test case, that an ID or a key inside the words a line repeats names nothing here, since those words are another document's, or how they are worded; and whether a line fits its request, or names an item that is still live, is a program's to say. Two exceptions:
+  - an unticked `- [ ] Need not decided: …` counts as an open question (step 2 of the method);
+  - an `Accepted for` or `Accepted with a change for` line whose named requirement does not hold the work that the line takes in, whole → `MAJOR`, at the section `Scope`, its Violation naming both. The work is what the quoted words ask for, or, with a change, what stands behind `instead:`; the requirement is the story or criterion whose ID the line gives, or the item that it quotes whole at its end, one of the Epic's `epic.md` among them, which is judged as quoted. Its Fix words the requirement so that it holds the work, or, where the item stands in the `epic.md`, which no run on a specification writes, has the answer name a requirement of this specification that holds the work.
 
 - **ARD conformance (conditional — only when `applicable_ard` is provided; otherwise skip silently):** no user story / scope item / AC may contradict an `AD#N` `rule`. A contradiction with **no** matching `- ARD deviation: [AD#N] — <what deviates> — <why> — flag: architect` line under an `Open questions` heading → `BLOCKER`, its Fix to keep the Rule, or the user's decision to depart from it, never the line written as though that were settled; **with** one → `MINOR`, a flagged note, whose Fix asks for no edit and no decision: the architect adjudicates it. An older `- [ ] ARD deviation: …` item, or a ticked one ending ` — adopted in Version <N>`, is such a line; any other ticked one records none.
 

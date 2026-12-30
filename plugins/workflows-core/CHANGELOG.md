@@ -5,6 +5,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.204.0] — 2026-12-29
+
+**What one Epic asks of another gets an answer that counts: both write it in lines of one fixed form, and one program reads them.**
+
+**Update `workflows-core` 1.204.0, `product-workflows` 3.141.0 and `dev-workflows` 4.100.0 together on every computer first**, those of your colleagues among them, and restart Claude Code there. An older Shipwright answers a request in free words, and those count as no answer. No session was run with the new texts.
+
+**A request from before this release counts as open until a run on the Epic that is asked has written its answer**, also where somebody has ticked it as *met* or *declined*. Where a requirement of that Epic holds the work already, the run answers without a question. `/product-workflows:epics` takes several Epics in one run.
+
+### Added
+
+- **Nine lines in which two Epics of a PRD speak about a request or a need**: the request; a need that nobody has decided about, and one that waits for a new Epic; the three answers, accepted, accepted with a change, and refused; and what the Epic that asked says afterwards, that the change is enough, that it is not, or that it needs nothing more. You can write each of them by hand. [Requests between Epics](docs/requests-between-epics.md) shows every line with an example.
+- **One program works out where each request stands**, open, accepted, accepted with a change, built, refused or settled, and which command comes next. It goes by merged documents alone, the record of the last check by `/dev-workflows:conformance` among them, without which no request counts as built. An answer counts only while it repeats the words of the request as they stand now. What the program could not read is named, and a request that depends on such a document stays open. The commands call it through the new skill `epic-requests`, and the reference of that name holds the rules.
+
+### Changed
+
+- **The comparison of Epics no longer judges whether a request was met or declined.** `sibling-reader` says which words of your Epic's own documents hold the work that is asked for, and each quotation is looked up. A request that another Epic has refused is no longer put to you as a new question.
+- **None of these lines makes a document out of date**, the check program finds no fault in one, and `overlap-reader` names no conflict because of one. A need that nobody has decided about counts as an open question of its document.
+- **With `/workflows-core:answer-recommended` on, *Accept it*, *Accept it with a change* and *Refuse it* stay with you.**
+- **`/workflows-core:epic-report` no longer takes an answer or a need under an Epic's `## Dependencies` for something the Epic waits for.** It still finds requests by a reading of its own, and does not show the states above.
+
 ## [1.203.0] — 2026-12-29
 
 **`overlap-reader` also reads the corrections that answered its own first read.** Update `workflows-core` 1.203.0, `product-workflows` 3.139.0 and `dev-workflows` 4.99.0 together, then restart Claude Code. No session was run with the new text.

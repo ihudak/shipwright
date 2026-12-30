@@ -7,7 +7,7 @@ allowed-tools: Bash
 
 # sibling-epics — what the other Epics of a PRD say about one of them
 
-The argument is flags, each value between single quotes, in this order: `--ref '<default-ref>'`, `--epic '<the Epic's key>'`, `--epic-folder '<the Epic's folder, relative to $SPECS_PATH>'`, then, where the caller gives them, `--draft '<absolute path of its design.md>'` and `--since '<index.json of an earlier call>'`. The skill adds `--specs` and `--out` itself. `workflows-core:sibling-epics` is the rule and `${CLAUDE_PLUGIN_ROOT}/scripts/sibling-epics.py` computes it. This text is what your run executes: making the call reads nothing more.
+The argument is flags, each value between single quotes, in this order: `--ref '<default-ref>'`, `--epic '<the Epic's key>'`, `--epic-folder '<the Epic's folder, relative to $SPECS_PATH>'`, then, where the caller gives them, `--draft '<absolute path of its design.md>'` and `--since '<index.json of an earlier call>'`. The skill adds `--specs` and `--out` itself. `workflows-core:sibling-epics` is the rule and `${CLAUDE_PLUGIN_ROOT}/scripts/sibling-epics.py` computes it. A request between Epics, an answer to one and a need are no entry of its lists: those come from the `epic-requests` skill (`workflows-core:epic-requests`). This text is what your run executes: making the call reads nothing more.
 
 **A value that holds a single quote or a line break is never passed.** Where one does, or a flag is any other, stands out of that order or comes twice, or `--ref`, `--epic` or `--epic-folder` is missing, run nothing: print `sibling-epics: not run (usage: the argument is not the flags the skill takes)`, and no path.
 

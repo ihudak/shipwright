@@ -22,16 +22,16 @@ Writes into <dir> a copy of each document, names.json, shared.json, threats.json
 {epic, ref, fetched, known, took_over, documents, background, found, files, left_out, unread}.
 - took_over: the keys this Epic had or took over, as `took_over:` in the frontmatter of its epic.md at <ref> gives them; wherever a passage is looked for by this Epic's key, by these too.
 - background: {key, name, state, branch, blob, older, copy} of the epic.md of each sibling <ref> holds a specification or a design of, and of every document of an Epic of took_over whose folder still stands. What the
-  sibling builds, those two say: this is here to be searched. Of such an epic.md, names.json holds what an open note names this Epic in, and what it asks of it.
+  sibling builds, those two say: this is here to be searched. Of such an epic.md, names.json holds what an open note names this Epic in.
 - fetched: whether that fetch ran and origin said which of those branches it has, null with no origin; where false, they are read as last fetched. known: what --since took as read.
 - documents: {key, name, state, branch, local, blob, older, repos, copy, live}, `local` where only this clone holds the branch so, `older` the names of the documents
   its own record says it was written from of which <ref> holds another version now, null on a branch, whose document can be the newer one, and where it has no record that can be read, `copy` being the text's file, `repos` the design's own `Repos` line,
   `live` a file with that text in which every line that cannot say the Epic builds something is empty, so its line numbers hold: an item superseded or withdrawn with all
-  beneath it, a section of NOT_BUILT, a `- [ ]` or `- [x]` line, a request of another Epic (ASKED_RE).
+  beneath it, a section of NOT_BUILT, a `- [ ]` or `- [x]` line, a fixed line: what its Epic says to another one about a request or a need (fixed_lines.py).
 - found: how many entries each of the five files holds; files: where each stands; left_out: how many of each its limit
   left out; unread: documents, or whole branches, it could not read.
 - names.json: each paragraph, list item or table row that names this Epic by its whole key or its folder, or stands under a
-  heading that does: {key, name, state, branch, copy, heading, line, text}, and `asks`, true, for a line `Asked of [[<KEY>]]: ...` of this Epic, which come first; found.asks counts them. One its own Epic has ticked, `- [x] Asked of`, is left out.
+  heading that does: {key, name, state, branch, copy, heading, line, text}. No fixed line is among them: what is asked of this Epic, and what was answered, epic-requests.py says.
 - shared.json: with --draft, this Epic's design: each file both it and a sibling's design name where they say what
   changes (architecture, interfaces, migration, pieces, data flow), {path, mine, theirs}, whose
   `mine` and `theirs` list the places, as above. A path one folder longer is the same file, that folder being a repository's
@@ -61,8 +61,9 @@ those the check does not bear out, threats being the {ref, title} of each it gav
 whose line proves nothing, to be checked once more.
 quotes reads sibling-reader's reply, and prints {checked, not_there, limits}. limits: {key, document, line, quote} of each entry that has a `fits` and whose own words forbid or limit something (LIMIT_RE): no detail of
 the line it quotes, so a question. It knows English words alone, and only some. not_there: each {list, document, line, quote} whose words do not stand in the document it names, LEAST of them in a row or a
-whole passage; of a quote that leaves words out, each piece, three words or more, in their order in one passage. What `by`, `fits` and `own` quote is looked for in --own alone; what `state` calls merged, in the merged copy; what `fits`
-quotes, and a claim of its `holder`, who has to be the Epic quoted, in the living text; what `by` or an entry of `closed` does, there or among what is out of scope or ticked. `requested` has to name the Epic asked. Such an entry proves nothing, whatever it says.
+whole passage; of a quote that leaves words out, each piece, three words or more, in their order in one passage. What `by`, `older`, `fits` and `own` quote is looked for in --own alone; what `state` calls merged, in the merged copy; what `fits`
+quotes, a claim of its `holder`, who has to be the Epic quoted, and `by` in the list `held`, the lines that hold the work of a request, in the living text; `by` in `met` there, among what is out of scope or ticked, or in an answer;
+`older`, the lines that leave such work out, in the whole document. `requested` has to name the Epic asked, or gives the `id` of a request and quotes nothing. Such an entry proves nothing, whatever it says.
 --since names the index.json of an earlier run: what is found then is what stands in documents neither it nor the ones before
 it read.
 
@@ -132,21 +133,26 @@ WORD = 300  # characters of the longest word read as a path
 OWN = ("design.md", "specification.md", "epic.md", "prd.md", "ard.md", "threat-model.md")  # the specs' own documents
 NOT_BUILT = ("out of scope", "open questions", "dependencies", "engineering review", "refinement notes", "threat review", "alternatives considered", "ard deviations", "references")  # sections, in lower case
 NOTES = ("engineering review", "refinement notes")  # those of them that hold what one run leaves for another
-ASKED_RE = re.compile(r"^\s*(?:[-*+]\s+(?:\[ \]\s+)?)?(?:\*\*)?Asked of\b([^:]{1,200}):")  # a request of another Epic, as sibling-epics section 5 has it written
-CLOSED_RE = re.compile(r"^\s*[-*+]\s+\[[xX]\]\s+(?:\*\*)?Asked of\b")  # one its own Epic has ticked, since it was answered
+ASKED_RE = re.compile(r"^\s*(?:[-*+]\s+(?:\[ \]\s+)?)?(?:\*\*)?Asked of\b([^:]{1,200}):")  # a request of another Epic, as epic-requests section 1 has it written
+ANSWERS = ("accepted", "changed", "refused")  # the fixed lines in which the Epic that is asked answers
 DEAD_RE = re.compile(r" — (?:Superseded by \[[^\]]{1,80}\](?:, \d{4}-\d\d-\d\d)?|Withdrawn(?: \d{4}-\d\d-\d\d)?(?::.*)?)\s*$")  # behind an item's own opening line
 CHANGES = ("Architecture & components", "Interfaces / contracts", "Migration / rollout / backward-compatibility", "Pieces", "Data flow")
 
 
-def _reads():
-    """git-read.py, the family's inert read, loaded once."""
-    name = "dw_git_read_for_siblings"
+def _script(file):
+    """A script beside this one, loaded once."""
+    name = "dw_%s_for_siblings" % re.sub(r"\W", "_", file[:-3])
     if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, os.path.join(os.path.dirname(os.path.abspath(__file__)), "git-read.py"))
+        spec = importlib.util.spec_from_file_location(name, os.path.join(os.path.dirname(os.path.abspath(__file__)), file))
         mod = importlib.util.module_from_spec(spec)
         sys.modules[name] = mod
         spec.loader.exec_module(mod)
     return sys.modules[name]
+
+
+def _reads():
+    """git-read.py, the family's inert read."""
+    return _script("git-read.py")
 
 
 # The GIT_ variables git is handed: its settings, as a container or a CI runner gives a safe.directory, without which git
@@ -160,6 +166,8 @@ def _env(*more):
 
 
 _INERT = {}  # {root: its inert read}, for as long as nothing here can have changed the configuration it was built from
+# paths as they are spelled and from the repository's top, and of a log each change of a folder and of a merge, whatever the user's own configuration says
+SETTINGS = ("-c", "core.precomposeunicode=false", "-c", "diff.relative=false", "-c", "log.follow=false", "-c", "log.diffMerges=separate")
 
 
 def _git(root, *args, **kw):
@@ -168,7 +176,7 @@ def _git(root, *args, **kw):
     try:
         if root not in _INERT:
             _INERT[root] = reads.inert(root, _env())
-        return reads.run(_INERT[root], *args, settings=("-c", "core.precomposeunicode=false"), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **kw)
+        return reads.run(_INERT[root], *args, settings=SETTINGS, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **kw)
     except (OSError, reads.NotRun):
         raise Stop("git could not be run in --specs")
 
@@ -236,14 +244,13 @@ def carrier(texts):
 
 
 def _lineage():
-    """lineage.py, which reads what a document's record says, loaded once."""
-    name = "dw_lineage_for_siblings"
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lineage.py"))
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules[name] = mod
-        spec.loader.exec_module(mod)
-    return sys.modules[name]
+    """lineage.py, which reads what a document's record says."""
+    return _script("lineage.py")
+
+
+def _fixed_lines():
+    """fixed_lines.py, which knows the lines that two Epics write about a request or a need."""
+    return _script("fixed_lines.py")
 
 
 def older(root, sha, text, now):
@@ -390,14 +397,22 @@ def passages(text):
 
 def living(text, settled=False):
     """<text> with each line emptied that cannot say its Epic builds something, no line taken out; with <settled>, each that cannot say
-    what its Epic does with a request: what it leaves out of scope and a note it has ticked then stand, an open one does not."""
+    what its Epic does with a request: what it leaves out of scope and a note it has ticked then stand, an open one does not. A fixed line
+    never says that it builds something; with <settled>, its answers to other Epics stand, in whatever section."""
+    fixed = {n: item for item in _fixed_lines().items(text) if item.column is None for n in range(item.first, item.last + 1)}
     dead_in = [s for s in NOT_BUILT if s != "out of scope" and not (settled and s in NOTES)] if settled else NOT_BUILT
     noted = None
     lines, out, fence, dead, case, note = text.split("\n"), [], None, None, None, None
     start = 0
     if lines and lines[0].rstrip() == "---":
         start = next((n for n, ln in enumerate(lines[1:], 2) if ln.rstrip() == "---"), 0)
-    for ln in lines[start:]:
+    for n, ln in enumerate(lines[start:], start + 1):
+        if n in fixed:
+            stands, at = settled and fixed[n].kind in ANSWERS, len(ln) - len(ln.lstrip())
+            if n == fixed[n].first and (note is None or at <= note):
+                note = None if stands else at  # what stands under a request belongs to it
+            out.append(ln if stands else "")
+            continue
         m, h = FENCE_RE.match(ln), None
         if fence:
             if m and m.group(1).startswith(fence) and not m.group(2).strip():
@@ -608,7 +623,7 @@ def collect(specs, ref, key, folder, out, draft, since):
     if draft:
         try:
             with open(draft, encoding="utf-8", errors="replace") as fh:
-                mine = files_named(passages(fh.read()))
+                mine = files_named(passages(_fixed_lines().blank(fh.read())))  # what this Epic asks of another one, it does not change itself
         except OSError:
             raise Stop("--draft cannot be read")
     before = next((old for old in (took_over(git(specs, "cat-file", "blob", "%s:%s/epic.md" % (sha, at)) or "") for at in folders) if old), [])
@@ -632,6 +647,7 @@ def collect(specs, ref, key, folder, out, draft, since):
             index["unread"].append({"key": k, "name": name, "state": state, "branch": branch})
             continue
         text = raw.decode("utf-8", "replace").replace("\r\n", "\n")
+        rows = passages(_fixed_lines().blank(text))  # what two Epics say about a request in so many words is epic-requests.py's to read
         past = older(specs, sha, text, above) if state == "merged" else None
         n = sum(1 for d in index["documents"] + index["background"] if (d["key"], d["name"]) == (k, name))
         copy = os.path.join(out, "%s-%s%s" % (k, "%d-" % (n + 1) if n else "", name))
@@ -643,20 +659,17 @@ def collect(specs, ref, key, folder, out, draft, since):
             index["background"].append({"key": k, "name": name, "state": state, "branch": branch, "blob": blob, "older": past, "copy": copy})
             if k in before:  # what this Epic was itself, and no sibling's word
                 continue
-            res["names"] += [{"key": k, "name": name, "state": state, "branch": branch, "copy": copy, "heading": " / ".join(under), "line": n, "text": cut(t, whole.search(t).start())} for n, _, t, under, head, code in passages(text)
-                             if not head and not code and any(h.lower().rstrip(":") in NOTES for h in under) and whole.search(t) and not re.match(r"[-*+]\s+\[[xX]\]", t) and not ASKED_RE.match(t)]
-            res["names"] += [{"key": k, "name": name, "state": state, "branch": branch, "copy": copy, "heading": " / ".join(under), "line": n, "text": cut(t, 0), "asks": True} for n, _, t, under, head, code in passages(text)
-                             if not head and not code and ASKED_RE.match(t) and whole.search(ASKED_RE.match(t).group(1))]
+            res["names"] += [{"key": k, "name": name, "state": state, "branch": branch, "copy": copy, "heading": " / ".join(under), "line": n, "text": cut(t, whole.search(t).start())} for n, _, t, under, head, code in rows
+                             if not head and not code and any(h.lower().rstrip(":") in NOTES for h in under) and whole.search(t) and not re.match(r"[-*+]\s+\[[xX]\]", t)]
             continue
         repos = re.search(r"(?m)^- \*\*Repos\*\*:[ \t]*(.*)$", text)
         index["documents"].append({"key": k, "name": name, "state": state, "branch": branch, "local": local, "blob": blob, "older": past, "repos": cut(repos.group(1), 0) if repos else None, "copy": copy, "live": live})
-        where, rows = {"key": k, "name": name, "state": state, "branch": branch, "copy": copy}, passages(text)
+        where = {"key": k, "name": name, "state": state, "branch": branch, "copy": copy}
         old = merged.setdefault((k, name), set())  # what the merged copy says already
         for n, heading, t, under, head, code in rows:
             at = whole.search(t)
-            if not head and not code and not CLOSED_RE.match(t) and (at or any(whole.search(h) for h in under)) and (state == "merged" or t not in old):
-                asked = ASKED_RE.match(t)
-                res["names"].append(dict(where, heading=" / ".join(under), line=n, text=cut(t, at.start() if at else 0), **({"asks": True} if asked and whole.search(asked.group(1)) else {})))
+            if not head and not code and (at or any(whole.search(h) for h in under)) and (state == "merged" or t not in old):
+                res["names"].append(dict(where, heading=" / ".join(under), line=n, text=cut(t, at.start() if at else 0)))
         if name == "design.md":
             theirs = files_named(rows)
             for path, spots in theirs.items():
@@ -685,8 +698,6 @@ def collect(specs, ref, key, folder, out, draft, since):
     for path in sorted(shared):
         if shared[path]["theirs"]:
             res["shared"].append({"path": path, "mine": [{"heading": h, "line": n, "text": t} for n, h, t in list(shared[path]["mine"].values())[:PLACES]], "theirs": shared[path]["theirs"]})
-    res["names"].sort(key=lambda e: not e.get("asks"))  # what is asked in so many words comes first, so that no limit leaves it out
-    index["found"]["asks"] = sum(1 for e in res["names"][:NAMES] if e.get("asks"))
     res["disowned"] = passed_on(passed, whole, {key} | {d[0] for d in listed}, key)
     for what, most in (("names", NAMES), ("shared", SHARED), ("threats", THREATS), ("disowned", THREATS), ("met", THREATS)):
         index["left_out"][what] = max(0, len(res[what]) - most)
@@ -776,7 +787,12 @@ def _rules_out(path, at, index, place):
         shown = _another(path, text, index["epic"])
         if shown:
             return "that document is another Epic's, since %s" % shown, "", "", ""
-        text = re.sub(r"(?s)<!--.*?(?:-->|\Z)", lambda m: "\n" * m.group(0).count("\n"), text)  # a remark is no line of the document
+        fixed, said = _fixed_lines(), text.split("\n")
+        bare = re.sub(r"(?s)<!--.*?(?:-->|\Z)", lambda m: "\n" * m.group(0).count("\n"), fixed.blank(text)).split("\n")  # a remark is no line of the document
+        for item in fixed.items(text):  # the words that a fixed line repeats open none; it stands, for living() to tell what belongs to it
+            if item.column is None:
+                bare[item.first - 1:item.last] = said[item.first - 1:item.last]
+        text = "\n".join(bare)
     lines = text.split("\n")
     if at > len(lines) or not lines[at - 1].strip():
         return "that line is empty or not there", "", "", ""
@@ -1012,22 +1028,24 @@ TOKEN_RE = re.compile(r'([{}])|^([a-z_]+):[ \t]*$|\b([a-z_]+):[ \t]*("(?:[^"\\]|
 
 
 def quoted(reply):
-    """[(the list it stands in, the name of the mapping that holds it, that mapping, the entry it is in)] of each quote of a reply, read without a YAML reader."""
-    out, stack, named, where = [], [], None, None
+    """[(the list it stands in, the name of the mapping that holds it, that mapping, the entry it is in)] of each quote of a reply, read without a YAML reader.
+    A mapping in a list inside an entry, `by: [ {...}, {...} ]`, has the name of that list."""
+    out, stack, named, where = [], [], None, None  # stack: [a mapping's name, what it holds, the name of the list in it whose mappings are read now]
     for brace, top, name, value in TOKEN_RE.findall(reply):
         if top and not stack:
             where = top
         elif brace == "{":
-            stack.append((named, {}))
+            stack.append([named or (stack[-1][2] if stack else None), {}, None])
             named = None
         elif brace and stack:
-            what, held = stack.pop()
+            what, held, _ = stack.pop()
             if held.get("quote"):
                 out.append((where, what, held, stack[0][1] if stack else held))
         elif name:
             value = value.strip()
             named = None if value else name
             if stack:
+                stack[-1][2] = name if value == "[" else None
                 stack[-1][1][name] = re.sub(r"\\(.)", r"\1", value[1:-1]) if value[:1] == '"' else "" if value == "null" else value
     return out
 
@@ -1062,18 +1080,19 @@ def quotes(index_path, reply, own):
         held.setdefault((d["key"], d["name"]), []).append((d.get("state", "merged"), _read(d["copy"], "a document of --index")))
     text, bad, limits = _read(reply, "--reply"), [], []
     found = quoted(text)
-    if len(found) != len(re.findall(r"\bquote:\s*(?!null\b)\S", re.sub(r'"(?:[^"\\]|\\.)*"', '""', text))):
+    if len(found) != len(re.findall(r"\bquote:\s*(?!null\b)\S", re.sub(r'"(?:[^"\\]|\\.)*"', '""', text))) or any(
+            where == "held" and what not in ("by", "older") for where, what, _, _ in found):  # the second: nobody could tell what such a quotation is to show
         raise Stop("the reply is not in sibling-reader's form")
     for where, what, said, entry in found:
         name = said.get("document", "")
         last = name.split()[-1] if name.split() else next(iter(mine), "")  # `requested` gives a key before the name; a clash's own side is the draft
         key = said.get("key") or next(iter(re.findall(KEY, name)), None)
-        if what in ("by", "fits", "own"):  # what this Epic says of itself stands in its own documents alone
+        if what in ("by", "older", "fits", "own"):  # what this Epic says of itself stands in its own documents alone
             key = None
         texts = [t for state, t in held.get((key, last), []) if state == "merged" or said.get("state") != "merged"] if key and key != index["epic"] else [mine[last]] if last in mine else []
-        if what == "fits" or what is None and entry.get("holder"):
+        if what == "fits" or what == "by" and where == "held" or what is None and entry.get("holder"):
             texts = [living(t) for t in texts]
-        elif what == "by" or what is None and where == "closed":
+        elif what == "by":
             texts = [living(t, settled=True) for t in texts]
         stands = next(filter(None, (_within(said["quote"], t) for t in texts)), None)
         if stands and what == "requested" and not any(k in re.findall(KEY, stands) for k in (entry.get("key") if key in (None, index["epic"]) else None, index["epic"] if key else None, *(index.get("took_over", []) if key else ()))):
@@ -1199,6 +1218,11 @@ def selftest():
         with open(draft + "2", "w", encoding="utf-8") as fh:
             fh.write(design("## Architecture & components\n\nChanges src/a.ts."))
         check(v.run("--draft", draft + "2")["shared"] == [], "a file a sibling only tests")
+        # nor is one that this design asks the other Epic to change
+        v = World(tmp, "wanted", {folder("01") + "/design.md": design("## Data flow\n\nChanges src/a.ts and src/b.ts."), folder("02") + "/epic.md": "x"})
+        with open(draft + "2", "w", encoding="utf-8") as fh:
+            fh.write(design("## Data flow\n\nChanges src/b.ts.\n\n- Asked of [[ACME-1-01]]: change src/a.ts, in its design.md."))
+        check([s["path"] for s in v.run("--draft", draft + "2")["shared"]] == ["src/b.ts"], "a file that this design only asks another Epic to change")
         # a sibling on a branch, one that branch left alone, and one merged since
         w.git("switch", "-q", "-c", "design/ACME-1-03-x")
         w.commit({folder("03") + "/design.md": design("## Architecture & components\n\nChanges `docker-compose.yml`; ACME-1-02 waits for it.")})
@@ -1630,10 +1654,10 @@ def selftest():
             "## Data flow\n\nACME-1-02 is named.\n\nACME-1-09 opens the till; ACME-1-090 does not.", "## Risks & mitigations\n\n- Asked of [[ACME-1-09]]: the till says\n  when it opened, in its design.md.\n- Asked of [[ACME-1-04]]: ACME-1-02 goes first, in its design.md.\n\nAll else is as it was.")})
         o = w.run()
         check(o["took_over"] == ["ACME-1-09", "ACME-1-10"] and [(d["key"], d["name"]) for d in o["documents"]] == [("ACME-1-01", "design.md"), ("ACME-1-03", "epic.md")], "the keys it had: %r" % o)
-        check([(e["key"], e["name"], e["text"], e.get("asks")) for e in o["names"]] == [
-            ("ACME-1-01", "design.md", "- Asked of [[ACME-1-09]]: the till says when it opened, in its design.md.", True), ("ACME-1-01", "design.md", "ACME-1-02 is named.", None),
-            ("ACME-1-01", "design.md", "ACME-1-09 opens the till; ACME-1-090 does not.", None), ("ACME-1-01", "design.md", "- Asked of [[ACME-1-04]]: ACME-1-02 goes first, in its design.md.", None),
-            ("ACME-1-03", "epic.md", "ACME-1-10 is first.", None), ("ACME-1-01", "epic.md", "- ACME-1-02 asks for the expiry.", None)] and o["found"]["asks"] == 1, "what is asked comes first, and an open note is named: %r" % o["names"])
+        check([(e["key"], e["name"], e["text"]) for e in o["names"]] == [
+            ("ACME-1-01", "design.md", "ACME-1-02 is named."), ("ACME-1-01", "design.md", "ACME-1-09 opens the till; ACME-1-090 does not."),
+            ("ACME-1-03", "epic.md", "ACME-1-10 is first."), ("ACME-1-01", "epic.md", "- ACME-1-02 asks for the expiry.")] and list(o["found"]) == ["names", "shared", "threats", "disowned", "met"],
+              "an open note is named, and what is asked in a fixed line is not: %r" % o["names"])
         check([(b["key"], b["name"]) for b in o["background"]] == [("ACME-1-01", "epic.md")] and "At most ten requests" in open(o["background"][0]["copy"], encoding="utf-8").read(), "a designed Epic's epic.md is there to be searched: %r" % o["background"])
         with open(o["documents"][0]["live"], encoding="utf-8") as fh:
             lived = fh.read()
@@ -1668,7 +1692,8 @@ unread: []
             check(old in GOOD, "the fixture holds %r" % old)
             got = [(b["list"], b["what"]) for b in quote(GOOD.replace(old, new))["not_there"]]
             check(got == want, "%r in place of %r: %r" % (new, old, got))
-        for text in (GOOD.replace("quote: \"Paying\" }", "quote: \"Paying\"\n"), "assigned:\n  - key: ACME-1-01\n    document: design.md\n    quote: \"ACME-1-02 is named.\"\n"):
+        for text in (GOOD.replace("quote: \"Paying\" }", "quote: \"Paying\"\n"), "assigned:\n  - key: ACME-1-01\n    document: design.md\n    quote: \"ACME-1-02 is named.\"\n",
+                     "held:\n  - { id: r-0123456789, work: whole, by:\n      - { document: epic.md, line: 15, quote: \"Paying\" }\n      - { document: epic.md, line: 19, quote: \"The refund of a paid order belongs to another.\" }\n    , older: [] }\n"):
             try:
                 check(False, "a reply in another form is not read: %r" % quote(text))
             except Stop as e:
@@ -1676,19 +1701,32 @@ unread: []
         check(quote("status: ERROR\nerror: no index\n") == {"checked": 0, "not_there": [], "limits": []}, "a reply with no quote")
         again = w.run("--since", w.index)
         check((again["documents"], again["background"], again["names"]) == ([], [], []), "read before: %r" % again)
-        # a request is found wherever it stands, until its Epic ticks it; and what an Epic was before is no sibling's word
+        # a fixed line names nobody, wherever it stands and whatever it says; and what an Epic was before is no sibling's word
         ASK = "- %sAsked of [[ACME-1-02]]: the slip shows %s, in its design.md.\n"
+        words = dict(key="ACME-1-02", words="The slip for ACME-1-02 shows the shelf")
+        parts = {"asked": dict(document="design.md"), "accepted": dict(requirements=[("[U01/AC01]", None)]), "changed": dict(change="a list for ACME-1-02", requirements=[("[U01]", None)]), "refused": dict(reason="ACME-1-02 has it"),
+                 "enough": dict(change="a list"), "not-enough": dict(change="a list"), "settled": dict(how="ACME-1-02 has it")}
+        said = {kind: _fixed_lines().build(kind, **words, **parts.get(kind, {})) for kind in _fixed_lines().KINDS}
+        SAYS = "\n".join(said.values()) + "\n- Accepted for ACME-1-02\n"  # the last lacks a part
         w = World(tmp, "wherever", {folder("02") + "/epic.md": "---\nkey: ACME-1-02\nkind: epic\ntook_over: [ACME-1-09]\n---\n",
                                     folder("01") + "/epic.md": "---\nkey: ACME-1-01\nkind: epic\n---\n\n## Dependencies\n\n" + ASK % ("", "the date") + ASK % ("[x] ", "the hour") + "\n## Refinement notes\n\n" + ASK % ("[ ] ", "the clerk"),
-                                    folder("01") + "/specification.md": "## Scope\n\n" + ASK % ("", "the shop") + ASK % ("[x] ", "the tax"), folder("03") + "/epic.md": "---\nkey: ACME-1-03\nkind: epic\n---\n\n## Dependencies\n\n" + ASK % ("", "the price"),
+                                    folder("01") + "/specification.md": "## Scope\n\nACME-1-02 waits here.\n\n" + ASK % ("", "the shop") + ASK % ("[x] ", "the tax") + SAYS + "\n### For ACME-1-02\n\n" + SAYS, folder("03") + "/epic.md": "---\nkey: ACME-1-03\nkind: epic\n---\n\n## Dependencies\n\n" + ASK % ("", "the price"),
                                     folder("09") + "/epic.md": "---\nkey: ACME-1-09\nkind: epic\n---\n\nACME-1-09 is itself.\n\n## Refinement notes\n\n- ACME-1-02 takes it over.\n", folder("09") + "/design.md": design("## Data flow\n\nACME-1-09 sends the slip, and ACME-1-02 waits.")})
         w.git("switch", "-q", "-c", "design/ACME-1-04-x")
         w.commit({folder("04") + "/design.md": design("## Risks & mitigations\n\n" + ASK % ("", "the cent"))})
         w.git("switch", "-q", "main")
         o = w.run()
-        check([(e["key"], e["name"], e["state"], e["text"].partition("shows ")[2].partition(",")[0], e.get("asks")) for e in o["names"]] == [
-            ("ACME-1-01", "specification.md", "merged", "the shop", True), ("ACME-1-03", "epic.md", "merged", "the price", True), ("ACME-1-04", "design.md", "branch", "the cent", True),
-            ("ACME-1-01", "epic.md", "merged", "the date", True), ("ACME-1-01", "epic.md", "merged", "the clerk", True)], "each request that is open, wherever it stands, and none that is ticked: %r" % o["names"])
+        check([(e["key"], e["name"], e["text"]) for e in o["names"]] == [("ACME-1-01", "specification.md", "ACME-1-02 waits here.")], "no fixed line is among them, and what stands beside one is: %r" % o["names"])
+        # nor does one say what its Epic builds; its answers alone say what it does with a request
+        for section in ("Scope", "Dependencies", "Risks & mitigations", "Out of scope", "Refinement notes"):
+            held = "# S\n\n## %s\n\n%s\n%s\n\n## Data\n\nIt stays.\n" % (section, SAYS.rpartition("- Accepted")[0].rstrip("\n"), "- Refused for [[ACME-1-03]]: \"The till\n  opens\" — no\n  till does")
+            answers = [n for n, ln in enumerate(held.split("\n")) if re.match(r"- (?:Accepted|Refused)|  (?:opens|till)", ln)]
+            for settled, want in ((False, []), (True, answers)):
+                got = living(held, settled=settled).split("\n")
+                check([n for n, ln in enumerate(got) if ln.strip() and 4 <= n < len(got) - 5] == want and got[-2] == "It stays." and len(got) == len(held.split("\n")) and all(got[n] == held.split("\n")[n] for n in want),
+                      "under %s, %s: %r" % (section, "the answers" if settled else "nothing", got))
+        nested = "- [ ] Which till?\n  - %s\n  - and when\n- %s\n  - how it opens\n- It opens.\n" % (said["settled"][2:], said["asked"][2:])
+        check([ln for ln in living(nested).split("\n") if ln] == ["- It opens."], "what stands under a request belongs to it, and a question goes on behind one: %r" % living(nested))
         check(all(d["key"] != "ACME-1-09" for d in o["documents"]) and
               sorted((b["key"], b["name"]) for b in o["background"]) == [("ACME-1-01", "epic.md"), ("ACME-1-09", "design.md"), ("ACME-1-09", "epic.md")], "the Epic it took over is there to be searched alone: %r" % o["background"])
         # a document says which of those above it have changed since it was written
@@ -1715,7 +1753,7 @@ unread: []
         inner.commit({"docs/" + AT + "prd.md": "two\n"})
         check([d["older"] for d in inner.run(specs=os.path.join(inner.root, "docs"))["documents"]] == [["prd.md"]], "a path is told from the specs folder on")
         # what ends a matter without a question has to stand where it says, and to say it still
-        OURS = ("---\nkey: ACME-1-02\nkind: epic\ntook_over: [ACME-1-09]\n---\n\n## Scope\n\n### In scope\n\n- The drawer is opened by a clerk who has signed in.\n- Asked of [[ACME-1-03]]: the price has two digits, in its epic.md.\n- Asked of [[ACME-1-01]]: the shop has a name, in its design.md.\n\n"
+        OURS = ("---\nkey: ACME-1-02\nkind: epic\ntook_over: [ACME-1-09]\n---\n\n## Scope\n\n### In scope\n\n- The drawer is opened by a clerk who has signed in.\n- Asked of [[ACME-1-03]]: the price has two digits, in its epic.md.\n- Asked of [[ACME-1-01]]: the shop has a name, in its design.md.\n- Accepted for [[ACME-1-01]]: \"The till takes coins\" — \"The drawer takes the coins\"\n\n"
                 "### Out of scope\n\n- A refund of a paid order is another Epic's.\n\n## Stories\n\n### [US#1]: The drawer \u2014 Superseded by [US#2], 2026-01-01\n\n- The drawer springs open by itself at noon every day.\n\n"
                 "## Refinement notes\n\n- ACME-1-01 asks that the drawer rings when it opens.\n- [x] ACME-1-01 asked for a second drawer, and gets none here.\n")
         THEIRS = design("## Data flow\n\nThe slip is printed by the till at the counter, and the clerk tears it off by hand.\n\nThe till counts the coins of the day before it is closed.")
@@ -1730,6 +1768,8 @@ unread: []
         met = lambda quote, document="epic.md", more="": "met:\n  - { key: ACME-1-01, document: design.md, line: 1, what: \"x\", by: { document: %s, line: 1, quote: \"%s\"%s } }\n" % (document, quote, more)
         claim = lambda key, quote, holder="null", requested="null", state="merged": "claims:\n  - { own: { document: epic.md, line: 1, quote: \"The drawer is opened by a clerk who has signed in.\" }, key: %s, document: design.md, state: %s, line: 1, quote: \"%s\", what: \"x\", holder: %s, requested: %s }\n" % (key, state, quote, holder, requested)
         asked = lambda document, quote: "{ document: %s, line: 1, quote: \"%s\" }" % (document, quote)
+        holds = lambda by, old: "held:\n  - { id: r-0123456789, work: whole, by: [%s], older: [%s] }\n  - { id: r-9876543210, work: none, by: [], older: [] }\n" % tuple(
+            ", ".join("{ document: %s, line: 1, quote: \"%s\" }" % (document, words) for words, document in rows) for rows in (by, old))
         SLIP, CAMERA = "The slip is printed by the till at the counter", "The price is read from the shelf by a camera."
         for what, text, want in (
                 ("a line in scope meets it", met("The drawer is opened by a clerk who has signed in."), []), ("one out of scope does", met("A refund of a paid order is another Epic's."), []),
@@ -1745,8 +1785,13 @@ unread: []
                 ("requested in this Epic's document", claim("ACME-1-01", SLIP, requested=asked("epic.md", "Asked of [[ACME-1-01]]: the shop has a name")), []), ("of somebody else", claim("ACME-1-01", SLIP, requested=asked("epic.md", "Asked of [[ACME-1-03]]: the price has two digits")), ["requested"]),
                 ("requested in the sibling's note, by a key this Epic had", claim("ACME-1-03", CAMERA, requested=asked("ACME-1-03 epic.md", "ACME-1-09 asks for the price of each single piece.")), []),
                 ("by somebody else", claim("ACME-1-03", CAMERA, requested=asked("ACME-1-03 epic.md", "ACME-1-04 asks for a price in two currencies at once.")), ["requested"]),
-                ("a request that was answered", "closed:\n  - { own: %s, key: ACME-1-01, document: design.md, state: merged, line: 1, quote: \"The till counts the coins of the day before it is closed.\", how: met }\n" % asked("epic.md", "Asked of [[ACME-1-01]]: the shop has a name, in its design.md."), []),
-                ("one whose answer is not there", "closed:\n  - { own: %s, key: ACME-1-01, document: design.md, state: merged, line: 1, quote: \"The till counts the notes of the day before it is closed.\", how: met }\n" % asked("epic.md", "Asked of [[ACME-1-01]]: the shop has a name, in its design.md."), ["quote"])):
+                ("an answer of this Epic's own does", met("Accepted for [[ACME-1-01]]: … takes the coins"), []),
+                ("requested by its id, with no quotation", claim("ACME-1-01", SLIP, requested="{ id: r-0123456789 }"), []),
+                ("what holds a request whole", holds([("The drawer is opened by a clerk who has signed in.", "epic.md")], []), []), ("held by nothing", "held:\n  - { id: r-0123456789, work: none, by: [], older: [] }\n", []),
+                ("two quotations in one list, one of them not there", holds([("The drawer is opened by a clerk who has signed in.", "epic.md"), ("The drawer is opened by a robot who has signed in.", "epic.md")], []), ["by"]),
+                ("two lists, and a quotation of each not there", holds([("The drawer is opened by nobody at all today.", "epic.md")], [("A refund of a paid order is another Epic's.", "epic.md"), ("A refund of a paid order is no Epic's.", "epic.md")]), ["by", "older"]),
+                ("what is out of scope holds nothing, and leaves it out", holds([("A refund of a paid order is another Epic's.", "epic.md")], [("A refund of a paid order is another Epic's.", "epic.md")]), ["by"]),
+                ("nor does an answer", holds([("Accepted for [[ACME-1-01]]: … takes the coins", "epic.md")], []), ["by"]), ("nor another Epic's document", holds([(SLIP, "design.md")], [(SLIP, "design.md")]), ["by", "older"])):
             got = [b["what"] for b in quote(text)["not_there"]]
             check(got == want, "%s: %r" % (what, got))
         # a request that takes something away is no detail of the line it is laid under
@@ -1782,6 +1827,7 @@ unread: []
         own, other = SPEC % "ACME-1-02", SPEC % "ACME-1-03"
         ITEMS = "# S\n\n## Stories\n\n### [U01]: Pay\n\n- [AC02] No refund form is shown in the web.\n- ~~[AC03] No refund form is shown at the till.~~\n\n<!-- No refund form is shown\n  by mail. -->\n\n```\nNo refund form is shown in a fence.\n```\n\n## Engineering review\n\n- [x] No refund form is shown, as asked.\n\n<!-- No refund form, and no end\n\n- [AC04] No refund form is shown to a guest.\n"
         OLD = "---\nkey: ACME-1\n---\n\n## Architecture decisions\n\n### [AD#1]: Old\n\n**Rule:** the shop sends no mail.\n\n**%s** %s\n\n### [AD#2]: New\n\n**Rule:** the shop sends no mail to a guest.\n"
+        ASKS = "# S\n\n## Scope\n\n- Asked of [[ACME-1-03]]: drop <!-- the web form, in its design.md.\n  - No refund form is shown to a child.\n\n- No refund form is shown in the web.\n\n<!-- No refund form is shown\n  by mail. -->\n"
         ours, whose, ended, item = "only this design's specification, an ARD that binds it or its code can rule a threat out", "that document is another Epic's", "that decision was superseded or withdrawn", "that line is no longer in force, or is a question or a note"
         elsewhere = "the place given names another item than the one the line is of"
         P_ = "PRD-ACME-1-shop/"
@@ -1799,7 +1845,8 @@ unread: []
                 ("a row of a table", "e/specification.md", "# S\n\n| Id | What |\n|---|---|\n| [AC02] | No refund form is shown. |\n", 5, "specification.md [AC02]", "ACME-1-02", None), ("an ARD's by its folder's key", P_ + "ard.md", OLD % ("Withdrawn:", "moot"), 15, "[[ACME-1]] ard.md [AD#2]", "ACME-1-02", None),
                 ("another PRD's specification", "f/specification.md", SPEC % "ACME-2", 10, "x", "ACME-1-02", whose), ("a copy of its Epic's", "g/specification.md", SPEC % "ACME-2-03", 10, "x", "ACME-1-02", whose),
                 ("one struck through", "c/specification.md", ITEMS, 8, "x", "ACME-1-02", item), ("a remark", "c/specification.md", ITEMS, 11, "x", "ACME-1-02", "that line is empty or not there"), ("a code block", "c/specification.md", ITEMS, 14, "x", "ACME-1-02", item), ("a note that was ticked", "c/specification.md", ITEMS, 19, "x", "ACME-1-02", item),
-                ("behind a remark nobody closed", "c/specification.md", ITEMS, 23, "x", "ACME-1-02", "that line is empty or not there")):
+                ("behind a remark nobody closed", "c/specification.md", ITEMS, 23, "x", "ACME-1-02", "that line is empty or not there"),
+                ("behind a request whose words open a remark", "h/specification.md", ASKS, 8, "x", "ACME-1-02", None), ("what stands beneath it", "h/specification.md", ASKS, 6, "x", "ACME-1-02", item), ("a remark behind it", "h/specification.md", ASKS, 10, "x", "ACME-1-02", "that line is empty or not there")):
             got = laid(rows((1, file_(name, text), at, place)), ("--folder", empty, *(("--epic", epic) if epic else ())))
             check(([r["why"].partition(", since ")[0] for r in got["refused"]], got["count"]) == (([want], 0) if want else ([], 1)), "%s: %r" % (what, got))
         w = World(tmp, "nowhere-siblings", {folder("02") + "/epic.md": "---\nkey: ACME-1-02\nkind: epic\n---\n", folder("04") + "/epic.md": "---\nkey: ACME-1-04\nkind: epic\n---\n\nx\n"})

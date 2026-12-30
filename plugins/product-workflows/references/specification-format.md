@@ -47,7 +47,8 @@ and passes over `kind: specification`, so the carrier is never this file. The fi
 
 Rules: `Published` starts `no` (only a human sets `yes`). `Version` starts `1`, and each
 `/update-spec` run raises it by one; `Created`, `Author` and `Published` stand through an update.
-`Open questions` is the number of `- [ ]` items in the file, wherever they stand, and each command that
+`Open questions` is the number of `- [ ]` items in the file, wherever they stand, an open need among them
+and no other fixed line (*The fixed lines*, below), and each command that
 adds or ticks one sets it. Sections appear in stage order:
 Problem statement → Scope → User stories (with nested Acceptance criteria → Test cases).
 
@@ -76,6 +77,7 @@ insufficient; why solving it matters now (business/user impact). Validation:
   who reaches it: signed out, session ended, role refused); cardinality; sensitive data; customer
   visibility.
 - `### Open questions` only for unclear include/exclude boundaries; omit if none.
+- Below the two lists stand the fixed lines, where the Epic has any (*The fixed lines*, below). None is a scope line, so this stage orders and words none, and no story has to deliver one.
 
 ## Stage 3 — User stories
 
@@ -275,6 +277,28 @@ missing:
 - a `- [ ]` question of the specification asks whether, or how, it is delivered;
 - the item that delivered it is marked `Withdrawn`, whose reason gives it up.
 
+## The fixed lines
+
+Two Epics of one PRD speak about a request or a need in nine fixed lines, each a list item of its own. In an Epic's specification they stand below the two lists of `## Scope`, ahead of its `### Open questions`. `A` is the key of the Epic that asks, and `B` the key of the Epic that is asked.
+
+| Fixed line | Written by | What it says |
+|---|---|---|
+| `- Asked of [[B]]: <what>, in its <document>.` | Epic A | The request |
+| `- [ ] Need not decided: <what>` | Epic A | Nobody has decided about this need yet. Where an Epic C fits and is still a draft, `— fits [[C]] on <branch>` stands behind it and is no part of its words. A tick says that the need has been decided |
+| `- Need for a new Epic: <what>` | Epic A | The need waits for a new Epic |
+| `- Accepted for [[A]]: "<words>" — <requirements>` | Epic B | Epic B takes the work in as asked, and these requirements hold it |
+| `- Accepted with a change for [[A]]: "<words>" — instead: <change> — <requirements>` | Epic B | Epic B does something else instead, and these requirements hold it |
+| `- Refused for [[A]]: "<words>" — <reason>` | Epic B | Epic B does not do the work |
+| `- Change is enough from [[B]]: "<words>" — "<change>"` | Epic A | Epic A accepts this change |
+| `- Change is not enough from [[B]]: "<words>" — "<change>"` | Epic A | Epic A does not accept this change |
+| `- Settled with [[B]]: "<words>" — <how>` | Epic A | Epic A needs nothing more from Epic B for this request |
+
+- **What an answer names.** `<requirements>` is what holds the work: a live story or criterion by its ID, as `[U10]` or `[U10/AC12]`, and a line under **In scope**, which has none, by its whole text in quotation marks. The answer counts only while each of them is live and such a line keeps its text.
+- **These openings are reserved.** A line that says something else is worded differently, since one that opens so is read as a fixed line, and reported as broken where it lacks a part.
+- **An open need counts in `Open questions`**, `- [ ] Need not decided: …` without a tick, wherever it stands. `/update-spec` shows it among the open questions and proposes no answer: only the user ticks it or takes it out. No other fixed line counts there, with a box or without.
+
+How a run asks, answers, marks and reads back these lines, and when one counts, is `workflows-core:epic-requests`'s.
+
 ## Notes other commands write
 
 `/dev-workflows:design` adds an `## Engineering review` section, `- [ ]` open questions and
@@ -285,12 +309,12 @@ review finding the user deferred, and for each other one the run leaves open who
 renumbered.
 
 **What an update settles.** `/update-spec` offers, as an item to change, every open `- [ ]` in the file
-save one under an item that is not live — a stage's own open question, a note and a change of an input
+save a fixed line (*The fixed lines*, above, says how an open need is shown) and one under an item that is not live — a stage's own open question, a note and a change of an input
 that an earlier update put off (`… — put off <YYYY-MM-DD>`) alike — and each
 bullet still plain under `## Refinement notes` or `## Engineering review`, a proposal that an earlier
 release of `/dev-workflows:design` wrote so among them. One it adopts becomes `- [x] … — adopted in Version <N>`, one it
 declines `- [x] …` with the reason, one the user leaves open stays as it is, and none is deleted. **An
-item that is not live keeps no open question**: an update ticks each `- [ ]` under one,
+item that is not live keeps no open question**: an update ticks each `- [ ]` under one, save a fixed line,
 `- [x] … — closed with [ACxx]`, the ID of the item superseded or withdrawn, and writes one that is open
 for the replacement too under the replacement.
 
