@@ -15,6 +15,23 @@ A section headed `— Unreleased` has not been published yet; where more than on
 - **An option that a requirement of the PRD rules out carries no *(Recommended)* mark**, so that `/workflows-core:answer-recommended` never takes it. The run looks at the requirements of every Epic, not of its own alone. In one run such an option was taken with nobody asked.
 - **Each read by `overlap-reader` is a new dispatch.** One agent that made five reads of one specification in a row cost no less for it, and a new one has not yet taken a sentence for right.
 
+## [1.208.1] — 2026-12-30
+
+**`/workflows-core:after-merge` in a container.** This release stands alone: nothing breaks beside an older plugin of the family. The program was run, also in a container with such mounts; no session was.
+
+### Fixed
+
+- **The report no longer offers to remove a worktree in which something is mounted.** A container can hold a worktree's `.git` file, and what git keeps of it, by mounts. `git worktree remove` then deleted the files there first, the ignored ones too, such as an `.env`, and failed after that with `Device or resource busy`, and the merged branch could still not be deleted. For such a worktree the report names `git switch --detach`, which takes the branch off it and changes no file, and the next run deletes the branch. Where a merge, a rebase or a bisect is half done there, it says to finish that first.
+- **For a worktree that is not there, the report names no command that has to fail.** From inside a container, one that was made outside it looks gone, and `git worktree remove` and `git worktree repair` cannot write where something is mounted. The report then names one `git update-ref`, which takes the branch off that worktree and changes no file, from inside the container too.
+
+### Added
+
+- **A section on working in several containers at once** in *Getting started*: how each container gets copies of its own, how to go back to one, and where to run `/workflows-core:after-merge`.
+
+### Changed
+
+- **`after-merge.py` no longer brings its selftest along**, which was more than two thirds of it. It is `scripts/selftests/after_merge_selftest.py` in the repository now, and `after-merge.py --selftest` still runs it there; run from an installed plugin, it says that the selftest is not shipped, and exits 2.
+
 ## [1.208.0] — 2026-12-30
 
 **`doc-check.py` shows what stands behind each citation of code.** This release stands alone: nothing breaks beside an older plugin of the family. The script was run on two real designs; no session was run with the new texts.
