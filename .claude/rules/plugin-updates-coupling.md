@@ -13,7 +13,7 @@ Loaded when a plugin's `plugin.json`, the marketplace catalog or a plugin's `CHA
 
 ## Releases to update together
 
-- **`product-workflows` 3.147.0 stands alone**: its new script is its own.
+- **`product-workflows` 3.147.0 and 3.147.1, and `workflows-core` 1.210.1, each stand alone**: the new script and the copy of `fixed_lines.py` that it loads are its own.
 - **`workflows-core` 1.210.0, `product-workflows` 3.146.0 and `dev-workflows` 4.104.2 each stand alone**: beside an older `workflows-core`, the question on a departure from a Rule asks for the reason in a second one, as before.
 - **`workflows-core` 1.209.0, `product-workflows` 3.145.0 and `dev-workflows` 4.104.1 each stand alone**: beside an older `workflows-core`, a run still asks whether to go on after an update of the plugins.
 - **`workflows-core` 1.208.0 and `dev-workflows` 4.104.0 each stand alone**: beside an older `workflows-core`, `/design` cannot list the words behind its citations, and says so.

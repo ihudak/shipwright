@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.210.1] — 2026-12-30
+
+### Changed
+
+- The self-test of `epic-requests.py` passes over the copy of `fixed_lines.py` that another plugin ships, which CI holds equal to this plugin's.
+
 ## [1.210.0] — 2026-12-30
 
 **Departing from a Rule of the architecture document takes one question, not two.** This release stands alone: nothing breaks beside an older plugin of the family. The script was run; no session was run with the new texts.

@@ -3,7 +3,8 @@ paths:
   - "plugins/workflows-core/references/epic-requests.md"
   - "plugins/workflows-core/references/sibling-epics.md"
   - "plugins/workflows-core/scripts/epic-requests.py"
-  - "plugins/workflows-core/scripts/fixed_lines.py"
+  - "plugins/*/scripts/fixed_lines.py"
+  - "plugins/product-workflows/scripts/spec-items.py"
   - "plugins/workflows-core/scripts/sibling-epics.py"
   - "plugins/workflows-core/scripts/lineage.py"
   - "plugins/workflows-core/scripts/lineage-kinds.json"
@@ -40,7 +41,7 @@ Loaded when the reference, the scripts, the skill or the guide of the requests i
 `plugins/workflows-core/references/epic-requests.md` is the **single source of truth** for the nine fixed lines in which two Epics of one PRD speak about a request or a need (§1), for what each of the six calls takes and gives (§2), and for what a document run (§3) and a check (§4) do with that, also where a call gives nothing (§5). A command cites a step of it and says where in its own phases the step has its place; what it prints where the skill or the reference is missing stands in the command itself.
 
 - `scripts/epic-requests.py` computes every answer; its docstring says what each call reads, fetches and refuses. A change to a result changes §2 of the reference, that docstring and `--selftest` in the same commit.
-- `scripts/fixed_lines.py` holds the form: `TABLE`, and the functions that read, build and blank a line. It has no command line, opens no file and knows no Git; the self-test of `epic-requests.py` tests it.
+- `scripts/fixed_lines.py` holds the form: `TABLE`, and the functions that read, build and blank a line. It has no command line, opens no file and knows no Git; the self-test of `epic-requests.py` tests it. `product-workflows` ships the same file for its `spec-items.py`, and CI holds the two equal: a change to one is copied into the other in the same commit.
 - `skills/epic-requests/SKILL.md` checks the flags and makes the one Bash call. `docs/requests-between-epics.md` is the guide for a person who writes a line by hand.
 
 ## Who calls which call
@@ -58,7 +59,7 @@ Loaded when the reference, the scripts, the skill or the guide of the requests i
 
 ## Invariants
 
-- **One program judges, and nothing else does.** No command, agent or other script takes a request, a need or an answer out of a document, works out a state or a next step, or reads one back from a report. `sibling-reader` says only what of the asked work its own Epic's documents hold (`held`). A script that has to know whether a line is a fixed one loads `fixed_lines.py` and asks `items` or `blank`; it holds no opening of its own. `group_nobody_else_judges` in the self-test reads every script of the family up to its first self-test function and fails on an opening in any but `epic-requests.py` and `fixed_lines.py`, save *Asked of* in `epic-report.py` and `sibling-epics.py`, since `/workflows-core:epic-report` finds requests by a reading of its own (`READERS`: a script that stops reading one is taken out there in the same change). It also fails a text that has an agent return a list `closed:`, or that shows a request ticked by hand.
+- **One program judges, and nothing else does.** No command, agent or other script takes a request, a need or an answer out of a document, works out a state or a next step, or reads one back from a report. `sibling-reader` says only what of the asked work its own Epic's documents hold (`held`). A script that has to know whether a line is a fixed one loads the `fixed_lines.py` of its own plugin and asks `items` or `blank`; it holds no opening of its own. `group_nobody_else_judges` in the self-test reads every script of the family up to its first self-test function and fails on an opening in any but `epic-requests.py` and `fixed_lines.py`, save *Asked of* in `epic-report.py` and `sibling-epics.py`, since `/workflows-core:epic-report` finds requests by a reading of its own (`READERS`: a script that stops reading one is taken out there in the same change). It also fails a text that has an agent return a list `closed:`, or that shows a request ticked by hand.
 - **The form has copies, and the self-test holds them** (`group_the_copies_agree`): the table, word for word, in the reference and in the formats of the three documents (`COPIES`: `epic-writer.md`, `specification-format.md`, `design-format.md`); the nine openings in the two agents that can load no reference (`NAMING`: `sibling-reader.md`, `epic-reviewer.md`); and in the guide one example of each line, which the program has to read as the guide says, each opening explained, and the six states in their order. `spec-reviewer.md` and `design-reviewer.md` cite the section of their format in place of a copy, and `overlap-reader.md`, for which no such line is a member, the reference's §1. A new copy goes into one of these lists.
 - **Both groups run in this repository alone**, where `scripts/reference-parts.py` stands above the script. An installed plugin prints `left out`; in CI, and in a run here, that line is a failure to look into, since the self-test passes with it.
 - **The form is not reworded lightly.** The lines stand in specs that no release rewrites, and one whose opening or parts differ from the table is ordinary text or a broken line. A change to the form also reads the old one, as `_OLD_MARK` reads the marks `met` and `declined` of earlier releases.
