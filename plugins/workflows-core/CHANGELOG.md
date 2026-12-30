@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.207.1] — 2026-12-30
+
+**`/workflows-core:after-merge` in a container.** This release stands alone: nothing breaks beside an older plugin of the family. The program was run, also in a container with such mounts; no session was.
+
+### Fixed
+
+- **The report no longer offers to remove a worktree in which something is mounted.** A container can hold a worktree's `.git` file, and what git keeps of it, by mounts. `git worktree remove` then deleted the files there first, the ignored ones too, such as an `.env`, and failed after that with `Device or resource busy`, and the merged branch could still not be deleted. For such a worktree the report names `git switch --detach`, which takes the branch off it and changes no file, and the next run deletes the branch.
+- **For a worktree that is not there, the report names no command that has to fail.** From inside a container, one that was made outside it looks gone, and `git worktree remove` and `git worktree repair` cannot write where something is mounted. The report says so, and asks you to run the command outside the container.
+
+### Added
+
+- **A section on working in several containers at once** in *Getting started*: how each container gets copies of its own, how to go back to one, and where to run `/workflows-core:after-merge`.
+
 ## [1.207.0] — 2026-12-30
 
 **Requests between Epics: what a second check of that release found.** This release stands alone: nothing breaks beside an older plugin of the family. The program was run; no session was.
