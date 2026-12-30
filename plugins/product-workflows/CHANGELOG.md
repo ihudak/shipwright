@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.143.0] — 2026-12-30
+
+**`/epics` looks for a departure from the architecture document in an Epic that another one takes over, too.** This release stands alone: nothing breaks beside an older plugin of the family. The script was run; no session was.
+
+### Fixed
+
+- **A departure from an `[AD#N]` Rule that comes in with the text of an Epic taken over is put to you**, and no longer first found by the review. One that the ARD grants to an Epic by name does not pass to the Epic that takes it over.
+- **The look for secrets no longer stops on an Epic's key in the coverage table.** A row on a requirement such as *A forgotten password* has the key of its Epic in the next cell, and 19 such cells of one `_coverage.md` were taken for passwords. The same word anywhere else is still asked about, and so is one with a single number, such as `ADMIN-2024`.
+
 ## [3.142.0] — 2026-12-30
 
 **`/specify` tries its rules on what is there, and asks you to confirm less.**

@@ -34,7 +34,8 @@ conformance, open_questions, out_of_date, then, follow_ups}} of the Epics the re
   address is ever written.
 - depends_on: each bullet under `## Dependencies` of epic.md. An answer to another Epic's request, a word on such an answer and a need stand there too
   (fixed_lines.py) and are left out, with what is indented beneath them: this Epic waits for none of them. What it asks of another one stays, beneath one of them too.
-- names_epics: where each Epic of the PRD stands that `depends_on` names.
+- names_epics: where each Epic of the PRD stands that `depends_on` names; in the place of one with no folder any more, each that took it over
+  (`took_over:` in the head of its epic.md), and never the Epic itself.
 - tracker: `workitem_key`, as somebody wrote it.
 - code: per block of implementation.md its repository, its branch and whether it merged: true, false, or null where no clone
   can say. A squashed or rebased branch counts as merged where a later commit of the default branch names the Epic's key.
@@ -482,16 +483,17 @@ def collect(specs, repos, key, who, fetching=True):
                   "covers": said(section(text, "Covers"), 260), "open_branches": [dict({"branch": b, "by": person[by], "documents": n}, **({"unfinished": half} if half else {})) for b, by, n, half in waiting[k]],
                   "code": [{x: c[x] for x in ("repo", "branch", "merged")} for c in code], "conformance": conf, "open_questions": questions, "out_of_date": {x: late[x] for x in ("document", "of", "unfinished", "changed") if x in late}, "then": then,
                   "follow_ups": {"open": len(follow), "first": follow[:5]} if follow else None}
-    for e in out.values():
-        e["names_epics"] = {d: out[d]["step"] for b in e["depends_on"] for d in re.findall(_siblings().KEY, b) if d in out}
-
-    pick = {"team": lambda e: True, "unassigned": lambda e: not e["owner"], "me": lambda e: (e["owner"] or "").lower() in (me.lower(), mine[0].lower())}
-    full = {k for k, e in out.items() if pick.get(low, lambda e: low in (e["owner"] or "").lower())(e)}
-    asks, more, lost = requests(folders, read, held, full)
     heirs = {}
     for f, k in folders.items():
         for old in _siblings().took_over(read(f + "/epic.md")):
             heirs.setdefault(old, []).append(k)
+    for own, e in out.items():
+        named = [d for b in e["depends_on"] for d in re.findall(_siblings().KEY, b)]
+        e["names_epics"] = {d: out[d]["step"] for n in named for d in ([n] if n in out else sorted(heirs.get(n, ()), key=_siblings().natural)) if d != own}
+
+    pick = {"team": lambda e: True, "unassigned": lambda e: not e["owner"], "me": lambda e: (e["owner"] or "").lower() in (me.lower(), mine[0].lower())}
+    full = {k for k, e in out.items() if pick.get(low, lambda e: low in (e["owner"] or "").lower())(e)}
+    asks, more, lost = requests(folders, read, held, full)
     notes += ["%s say that they took over %s: what is asked of it is told under %s." % (" and ".join(ks), old, ks[-1]) for old, ks in sorted(heirs.items()) if len(ks) > 1]
     for a in asks:
         a["step"] = out[a["of"]]["step"]
@@ -711,6 +713,14 @@ def selftest():
               "the passages that share most with it, one that leaves it out of scope among them", got["asks"][1])
         check([(n["asked"], n["by"], n["document"], n["line"]) for n in got["asks_nobody"]] == [("ACME-1-99", "ACME-1-01", "specification.md", 7)], "what is asked of an Epic that has no folder", got["asks_nobody"])
         check([a["of"] for a in report(who="unassigned", specs=asking)["asks"]] == ["ACME-1-03"] and got["asks"][0]["step"] == got["epics"]["ACME-1-02"]["step"], "of the Epics the report is for", got["asks"][0])
+        # an Epic that waits for one another took over waits for the one that has its work now, and never for itself
+        over = os.path.join(tmp, "over")
+        repository(over)
+        commit(over, {PRD + "prd.md": "---\nkind: prd\nkey: ACME-1\n---\n", folder("01") + "epic.md": epic("01", needs="- [[ACME-1-07]] \u2014 the page, which must be in place first.\n- [[ACME-1-08]], [[ACME-1-99]]"),
+                      folder("02") + "epic.md": epic("02", "took_over: [ACME-1-07]", needs="- Took over ACME-1-07 on 2026-12-30."), folder("02") + "specification.md": "# S\n",
+                      folder("03") + "epic.md": epic("03", "took_over: [ACME-1-08]"), folder("04") + "epic.md": epic("04", "took_over: [ACME-1-08]")})
+        got = report(specs=over)["epics"]
+        check(got["ACME-1-01"]["names_epics"] == {"ACME-1-02": "specified", "ACME-1-03": "drafted", "ACME-1-04": "drafted"} and not got["ACME-1-02"].get("names_epics"), "an Epic that was taken over", [got[k].get("names_epics") for k in ("ACME-1-01", "ACME-1-02")])
         # each way a request can go: twice in one Epic's documents, declined, ticked, on a branch, to a key nobody has, to one two Epics took over whose folder stands
         ways, ask = os.path.join(tmp, "ways"), "- %sAsked of [[ACME-1-%s]]: %s.\n"
         both = ask % ("", "02", "the parcel carries a tracking label") + ask % ("", "98", "a drone lands")

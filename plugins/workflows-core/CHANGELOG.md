@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.206.0] — 2026-12-30
+
+**`/workflows-core:epic-report` follows an Epic that was taken over by another one.** This release stands alone: nothing breaks beside an older plugin of the family. The scripts were run, on a live PRD too; no session was.
+
+### Fixed
+
+- **An Epic that waits for one that is gone waits for the Epic that has its work now.** Where `## Dependencies` still names the old key, the report takes the Epic whose `took_over:` holds that key. Before, such an Epic was shown as waiting for nothing.
+- **The look for secrets no longer stops on an Epic's key in the coverage table.** A row on a requirement such as *A forgotten password* has the key of its Epic in the next cell, and 19 such cells of one `_coverage.md` were taken for passwords. The same word anywhere else is still asked about, and so is one with a single number, such as `ADMIN-2024`.
+
 ## [1.205.0] — 2026-12-30
 
 **With the recommended answers switched on, you are asked to confirm only what a run assumed itself.**

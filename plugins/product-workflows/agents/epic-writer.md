@@ -244,7 +244,9 @@ the user's choice, which `/epics` asks for (its Phase 6.1), so never write an
 what `scope` gives it, draft it as its requirements have it and return the departure in
 `ard_departures` (*Output*): one entry for one departure, naming every Epic that
 makes it. A departure a refinement target's current body already makes with no
-line is one too.
+line is one too, and so is one in the body of an Epic that the target takes over. A
+departure that the ARD grants to an Epic by name does not pass to the Epic that takes
+it over.
 
 A line that body does hold is a departure somebody chose: keep it as it stands —
 on a split, in the slice that departs — and return no entry for it. Where the

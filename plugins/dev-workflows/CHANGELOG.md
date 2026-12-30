@@ -5,6 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.102.0] — 2026-12-30
+
+**`/implement` and `/fix` lose no new file to your own ignore file, and say how long the tests take.** This release stands alone: nothing breaks beside an older plugin of the family. The rule on ignored files was tried by hand; no session was run.
+
+### Added
+
+- **A run tells you before its tests how long they take**, where it knows, or that it does not know yet. A check run of hours used to look like a run that does nothing.
+
+### Changed
+
+- **A slow test suite gets the time it needs.** A suite was ended after 40 minutes, whatever it took before, so a suite of two hours never had a result. The run now keeps how many minutes a suite took, in the clone, and ends it after twice that time, never before 40 minutes. A suite that is ended while it still printed gets twice the time at the next run.
+
+### Fixed
+
+- **A new file that your own ignore file hides is no longer left out in silence.** A global ignore file that names `.claude/`, for example, kept a new rules file out of the review and out of the commit. The run now asks once whether to add it. What the repository's own `.gitignore` names stays out, and the report says so.
+- **The look for secrets no longer stops on an Epic's key in the coverage table.** A row on a requirement such as *A forgotten password* has the key of its Epic in the next cell, and 19 such cells of one `_coverage.md` were taken for passwords. The same word anywhere else is still asked about, and so is one with a single number, such as `ADMIN-2024`.
+
 ## [4.101.0] — 2026-12-30
 
 **With the recommended answers switched on, `/design` asks you to confirm only what it assumed itself.**

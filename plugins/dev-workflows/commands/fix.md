@@ -142,7 +142,7 @@ For each item whose cause is *to locate*, the orchestrator follows `${CLAUDE_PLU
 > repo: <repo>
 > mode: capture
 > command_hint: <the hint found, or omitted>
-> slow: yes <only where that section gives it, or omitted>
+> slow: <the minutes, or yes, as that section gives it; omitted where it gives none>
 > report_file: <the `baseline` file's absolute path>
 
 `OK` and `NO_TESTS` go on; so does `PARTIAL`, each suite it left unmarked `OK`/`NO_TESTS` named under the report's `### Deferred items`, with its command and its `### Notes`. `RUN_FAILED` or `COMMAND_NOT_FOUND`, once a capture that carried a kept hint has been made again without it, as that section says, asks, before any edit and while a baseline can still be taken, naming what the capture reported:

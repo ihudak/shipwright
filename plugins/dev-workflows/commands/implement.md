@@ -1083,7 +1083,7 @@ Make the baseline's file, `command mktemp -t dw-impl-baseline-XXXXXX`, never ins
   > Project root: [the repository's top level, `git rev-parse --show-toplevel` — every diff this run captures is relative to it]
   > Report file: [the `baseline_file` path — reads run-state `files.baseline_file`]
   > command_hint: [the hint found — omit the line where there is none]
-  > slow: yes [only where that section gives it — omit the line otherwise]"
+  > slow: [the minutes, or yes, as that section gives it — omit the line where it gives none]"
 
 The agent writes its whole `## Test Baseline` block into that file and returns it with the passing tests counted, not listed (writes its `Status` to run-state `report.commands_run`); a re-dispatch below is handed a fresh file, made and recorded the same way. **Test the file as soon as the dispatch returns**: where `grep -c '^## Test Baseline$' -- '<its path>'` does not print `1`, write the returned block into it yourself, verbatim. Every later dispatch is handed the path — `test-baseliner` again in verify mode at Phase 3.5, and `test-writer` — and the verify call pairs against the block's `### Suites` rows, one for each of the repository's suites. Persist the file once it holds the block, a re-dispatch's too: `run-state.py persist files.baseline_file '<its path>'`.
 
