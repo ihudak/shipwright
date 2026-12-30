@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.105.0] — 2026-12-30
+
+**`/design`'s threat review marks what it would answer, so that it can be taken for you.** Nothing breaks beside an older plugin of the family; `/workflows-core:answer-recommended threats` needs `workflows-core` 1.211.0. No session was run with the new texts.
+
+### Changed
+
+- **A question on a threat states no view without marking it.** In two runs, 19 questions said what the run would answer and marked nothing, and some of those views were overlooked. The recommended option now also gives its reason in the question, so that no second question asks for one.
+- **Where another Epic builds what a threat attacks and is not designed yet, that Epic is recommended before the architect.** Its own review puts the same threat again.
+- **Where the agent that checked a threat differs from the run, the recommendation says so** and stays with you.
+- With the recommended answers switched on, the run no longer asks for threats of your own, and the play-back opens with every threat's answer that was taken automatically.
+
 ## [4.104.2] — 2026-12-30
 
 ### Changed

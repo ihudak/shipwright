@@ -1580,3 +1580,9 @@ LB23 and LB17 come from the operator's feedback on a live BRD-route engagement: 
 
 - **`/update-spec` edits a merged specification by the script.** Replace one criterion that another one takes something over from, withdraw one, and reword one. Expect no program of the run's own, both criteria under new IDs, every `now`, `cited`, `range`, `left` and `look` line answered in the run's work, and `doc-check.py --base <archive> --changes` naming these items alone.
 - **`/specify` splits a criterion after Stage 5 has begun.** Expect the call with `--copy`, the numbers behind it moved in the file and in `_session.md`, and pre-lint's `--changes` naming the split criterion alone.
+
+## ANSWERS-THREATS — `workflows-core` 1.211.0, `dev-workflows` 4.105.0, `product-workflows` 3.148.0
+
+- **`/workflows-core:answer-recommended threats`, then `/dev-workflows:design <EPIC>` with the threat review.** Expect no question on a threat with a recommendation, save one whose recommendation says that the check does not bear it out; no *No more threats* question; one list of the answers taken at the play-back; and no text of a question that says *I would* over a list with no mark.
+- **The same before `/product-workflows:create-ard <KEY>` with a threat model.** Expect a recommended acceptance to carry the owner, the reason and the date in the question, to be taken, and to come back in the one question before the model is written.
+- **The variable in a container.** `WORKFLOWS_ANSWER_RECOMMENDED=threats` in the file its environment comes from, then `/workflows-core:answer-recommended status` in a new session: expect *by WORKFLOWS_ANSWER_RECOMMENDED*. Then `off`, leave, and resume: expect it to stay off. Then a value such as `thraets`: expect the line at the next question.

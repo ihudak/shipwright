@@ -1,8 +1,8 @@
 # Environment reference
 
-[Getting started](../getting-started.md) says what each variable is *for* and what to export before your first use of this plugin. This page says what each variable **is** — its default, what happens when it is unset, and what happens when it points somewhere unreadable. The plugin documents 13 user-settable variables.
+[Getting started](../getting-started.md) says what each variable is *for* and what to export before your first use of this plugin. This page says what each variable **is** — its default, what happens when it is unset, and what happens when it points somewhere unreadable. The plugin documents 14 user-settable variables.
 
-The thirteen are what the whole family needs. Ten are read by a reference this plugin ships, inside whichever plugin's command is running, `/frames` also checks `$SPECS_PATH` itself and stops on an unset one, and `/after-merge` reads three of them itself: `$SPECS_PATH`, without which it still runs but cannot name the next command, and, where it finds no record it can check, `$DOCS_PATH` and `$ARCHITECTURE_REPO_PATH`, to look for a merged branch there, while `/epic-report` reads `$SPECS_PATH`, and stops without it, and `$REPOS_PATH`; the eleventh, `$WORKFLOWS_FABLE_ESCALATION`, is documented here and read by `/dev-workflows:implement` alone; the twelfth, `$XDG_STATE_HOME`, is read by `scripts/run-folder.py`, which every plugin whose commands keep a run folder ships; and the thirteenth, `$WORKFLOWS_STATUSLINE_PLAN_USAGE`, is read by the status line `/workflows-core:statusline` installs. Five of the thirteen are the price-table override and the four run-flag defaults, `$XDG_STATE_HOME` says where a command keeps a run folder, in whichever plugin it runs, and `$WORKFLOWS_STATUSLINE_PLAN_USAGE` concerns no command; of the other six, `$WORKFLOWS_FABLE_ESCALATION` among them, the sibling plugins' own commands use these:
+The fourteen are what the whole family needs. Ten are read by a reference this plugin ships, inside whichever plugin's command is running, `/frames` also checks `$SPECS_PATH` itself and stops on an unset one, and `/after-merge` reads three of them itself: `$SPECS_PATH`, without which it still runs but cannot name the next command, and, where it finds no record it can check, `$DOCS_PATH` and `$ARCHITECTURE_REPO_PATH`, to look for a merged branch there, while `/epic-report` reads `$SPECS_PATH`, and stops without it, and `$REPOS_PATH`; the eleventh, `$WORKFLOWS_FABLE_ESCALATION`, is documented here and read by `/dev-workflows:implement` alone; the twelfth, `$XDG_STATE_HOME`, is read by `scripts/run-folder.py`, which every plugin whose commands keep a run folder ships; the thirteenth, `$WORKFLOWS_STATUSLINE_PLAN_USAGE`, is read by the status line `/workflows-core:statusline` installs; and the fourteenth, `$WORKFLOWS_ANSWER_RECOMMENDED`, is read by the `answer-recommended` hook before each question. Five of the fourteen are the price-table override and the four run-flag defaults, `$XDG_STATE_HOME` says where a command keeps a run folder, in whichever plugin it runs, `$WORKFLOWS_STATUSLINE_PLAN_USAGE` concerns no command, and `$WORKFLOWS_ANSWER_RECOMMENDED` concerns every one that asks; of the other six, `$WORKFLOWS_FABLE_ESCALATION` among them, the sibling plugins' own commands use these:
 
 - `dev-workflows` uses `$SPECS_PATH`, `$REPOS_PATH`, `$GIT_USER_INITIALS`, since it branches a code repository, `$ARCHITECTURE_REPO_PATH`, through `/design`'s architecture grounding, and `$WORKFLOWS_FABLE_ESCALATION`, through `/implement`'s HIGH-RISK coding — not `$DOCS_PATH`, since it grounds nothing in documentation.
 - `product-workflows` uses `$SPECS_PATH`, `$REPOS_PATH`, `$DOCS_PATH` and `$ARCHITECTURE_REPO_PATH`, through `/create-ard`, `/specify`, `/update-spec`, `/promote-decisions` and `/apply-decisions`, and `$GIT_USER_INITIALS`, since those last two and `/init-architecture` branch the architecture repository.
@@ -11,7 +11,7 @@ The thirteen are what the whole family needs. Ten are read by a reference this p
 
 All four, and this plugin's own commands that commit session files, also read `$GIT_USER_INITIALS` to name your session branch where your specs repository is in session-branch mode (*Session branch*, under `$GIT_USER_INITIALS` below) — `security-workflows` there and nowhere else.
 
-Not among the thirteen are two variables of Claude Code's own:
+Not among the fourteen are two variables of Claude Code's own:
 
 - `CLAUDE_CONFIG_DIR` is the folder Claude Code keeps its settings, its transcripts, its plugin registry and its login in, `~/.claude` where it is unset. The [status line](../commands/statusline.md), the command that installs it, the [`skill-listing` and `after-compaction` hooks](hooks.md), the cost steps, `/diagnose-session` and the commands that save an agent's answer out of its transcript look for Claude Code's files there. What this family writes for itself stays under `~/.claude/`, wherever the variable points.
 - `SLASH_COMMAND_TOOL_CHAR_BUDGET` is read by the `skill-listing` hook, to name what sets the limit on your machine.
@@ -216,6 +216,20 @@ A stopped run you resume on a session on Fable or Mythos, or under `--enforce-mo
 **Where to set it.** In the `env` block of your `settings.json`, in the folder `CLAUDE_CONFIG_DIR` names or, where it is unset, in `~/.claude`, so that the status line inherits it.
 
 **When unset.** Nothing is sent, and the status line shows the limits Claude Code passes to it.
+
+**When it points somewhere unreadable.** Not applicable — this variable holds a literal value, not a path.
+
+## `$WORKFLOWS_ANSWER_RECOMMENDED`
+
+- **`$WORKFLOWS_ANSWER_RECOMMENDED`** — whether each session answers a question with its recommended option by itself: `on`, or `threats`, which does so for what becomes of a threat too. It is what [`/workflows-core:answer-recommended`](../commands/answer-recommended.md) does for one session, for every session that has the variable.
+
+**Resolution.** What was typed in the session comes first: `on`, `threats` and `off` each win over the variable there, also after a resume. Then the variable, matched case-insensitively, without the spaces or quotes round it. `1`, `true` and `yes` read as `on`; `0`, `false` and `no` as `off`.
+
+**Where it is set.** In the file a container takes its environment from, for everybody who starts one from it, or in the `env` block of one project's `.claude/settings.local.json`, for you alone. Not in your shell's profile: every session of the machine would take it, and background sessions share the environment of the one that started their service. A session reads it as it starts.
+
+**When unset.** Off: each session asks until `/workflows-core:answer-recommended` is typed in it. An empty value reads the same.
+
+**When the value is bad.** It counts as `off`. The hook shows a line at each question that names the value, until it is mended or a level is typed in the session; `status` says it too.
 
 **When it points somewhere unreadable.** Not applicable — this variable holds a literal value, not a path.
 

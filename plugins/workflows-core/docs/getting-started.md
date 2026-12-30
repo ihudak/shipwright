@@ -36,7 +36,7 @@ It does ship ten commands of its own, and one of them is worth running first —
 
 ## What you set on your machine
 
-`workflows-core` documents thirteen environment variables: it reads ten on behalf of every plugin in the family, `/dev-workflows:implement` reads the eleventh, `WORKFLOWS_FABLE_ESCALATION`, itself, the twelfth, `XDG_STATE_HOME`, says where a command that keeps a run folder keeps it, and the thirteenth, `WORKFLOWS_STATUSLINE_PLAN_USAGE`, turns on a part of the status line. One is required for anything in the family to have somewhere to write (`SPECS_PATH`); the rest are optional. Most fall back to a documented default or are skipped silently, but three say so: an unset `ARCHITECTURE_REPO_PATH` turns architecture grounding off with a line naming the variable; where no entry of `REPOS_PATH`, or of its `/workspace` default, exists, a command that needs the code asks you to set it; and where `GIT_USER_INITIALS` is unset and neither `git config user.initials` nor the repository's existing branch names supply an identifier, a command creating a branch outside the specs repository asks you for a prefix or your initials before it creates the branch — where that repository's branch convention has a place for your name or initials, or it documents no convention at all — while a specs repository in session-branch mode commits nothing for the run, its `Specs repo:` line naming the variable to set. [Environment](reference/environment.md) has the exact defaults and failure behaviour.
+`workflows-core` documents fourteen environment variables: it reads ten on behalf of every plugin in the family, `/dev-workflows:implement` reads the eleventh, `WORKFLOWS_FABLE_ESCALATION`, itself, the twelfth, `XDG_STATE_HOME`, says where a command that keeps a run folder keeps it, the thirteenth, `WORKFLOWS_STATUSLINE_PLAN_USAGE`, turns on a part of the status line, and the fourteenth, `WORKFLOWS_ANSWER_RECOMMENDED`, has every session take the recommended answers. One is required for anything in the family to have somewhere to write (`SPECS_PATH`); the rest are optional. Most fall back to a documented default or are skipped silently, but three say so: an unset `ARCHITECTURE_REPO_PATH` turns architecture grounding off with a line naming the variable; where no entry of `REPOS_PATH`, or of its `/workspace` default, exists, a command that needs the code asks you to set it; and where `GIT_USER_INITIALS` is unset and neither `git config user.initials` nor the repository's existing branch names supply an identifier, a command creating a branch outside the specs repository asks you for a prefix or your initials before it creates the branch — where that repository's branch convention has a place for your name or initials, or it documents no convention at all — while a specs repository in session-branch mode commits nothing for the run, its `Specs repo:` line naming the variable to set. [Environment](reference/environment.md) has the exact defaults and failure behaviour.
 
 ### `SPECS_PATH`
 
@@ -60,7 +60,7 @@ Your branch identifier. Branch naming is repo-rule-first: where the target repo'
 
 ### `DEV_WORKFLOWS_COST_PRICES`
 
-An optional path to your own price table, overriding the bundled `references/cost-prices.yaml` that session-cost reporting prices tokens against. It is the variable of the twelve the family itself defines that you are least likely ever to set — the bundled defaults are used until you do. It keeps its original name so a setting already exported on a working machine is not silently ignored.
+An optional path to your own price table, overriding the bundled `references/cost-prices.yaml` that session-cost reporting prices tokens against. It is the variable of the thirteen the family itself defines that you are least likely ever to set — the bundled defaults are used until you do. It keeps its original name so a setting already exported on a working machine is not silently ignored.
 
 ### `WORKFLOWS_FABLE_ESCALATION`
 
@@ -73,6 +73,16 @@ Where a command that keeps a **run folder** keeps it: its working state for one 
 ### `WORKFLOWS_STATUSLINE_PLAN_USAGE`
 
 Set to `1`, it has the [status line](commands/statusline.md) also show the usage limits Claude Code does not pass to it: an Enterprise seat's monthly usage budget and the per-model weekly windows. It is off until you ask for it, because the status line then sends your Claude Code login token to Anthropic's usage endpoint. [Environment](reference/environment.md#workflows_statusline_plan_usage) has the rest.
+
+### `WORKFLOWS_ANSWER_RECOMMENDED`
+
+`on` or `threats`: every session answers a question with its recommended option by itself, `threats` also what becomes of a threat, as where another Epic has it or its risk is accepted. Approvals, and whatever throws work away, still reach you. [`/workflows-core:answer-recommended`](commands/answer-recommended.md) does the same for one session, and what you type there wins over the variable.
+
+- **With [ai-containers](https://github.com/ihudak/ai-containers)**, put the line `WORKFLOWS_ANSWER_RECOMMENDED=threats` into `.ai-containers/container.env` in your project, and start the container anew. That file is committed as a rule, so the setting holds for everybody who works on the project.
+- **For you alone, or without a container**, put `"env": {"WORKFLOWS_ANSWER_RECOMMENDED": "threats"}` into the project's `.claude/settings.local.json`, and restart the session.
+- **Not in your shell's profile**: every session of the machine would take it, those in the background too.
+
+[Environment](reference/environment.md#workflows_answer_recommended) has the rest.
 
 ### `WORKFLOWS_SKIP_COSTS`
 
@@ -118,6 +128,6 @@ Four of them are how you tell the plugin family it got something wrong: [`/feedb
 
 The seventh, [`/after-merge`](commands/after-merge.md), is for each time you have merged the pull requests a run opened. It checks that they really merged, brings each repository back to its default branch, deletes the merged branches on your machine, and names the next command. A run that pushes a branch for you to merge prints `After you merge, run /workflows-core:after-merge.` as a reminder.
 
-The last two help with a PRD that has many Epics. [`/epic-report`](commands/epic-report.md) shows where each Epic stands, whose it is, and which command comes next. [`/answer-recommended`](commands/answer-recommended.md) has the session take the recommended answers by itself, so that a long command such as `/specify` or `/design` interrupts you less. It is off until you type it.
+The last two help with a PRD that has many Epics. [`/epic-report`](commands/epic-report.md) shows where each Epic stands, whose it is, and which command comes next. [`/answer-recommended`](commands/answer-recommended.md) has the session take the recommended answers by itself, so that a long command such as `/specify` or `/design` interrupts you less. It is off until you type it, or set [`WORKFLOWS_ANSWER_RECOMMENDED`](#workflows_answer_recommended).
 
 See the [documentation index](README.md) for everything else, including the [Workflow overview](workflow.md).
