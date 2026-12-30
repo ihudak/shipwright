@@ -295,7 +295,7 @@ Two Epics of one PRD speak about a request or a need in nine fixed lines, each a
 
 - **What an answer names.** `<requirements>` is what holds the work: a live story or criterion by its ID, as `[U10]` or `[U10/AC12]`, and a line under **In scope**, which has none, by its whole text in quotation marks. The answer counts only while each of them is live and such a line keeps its text.
 - **These openings are reserved.** A line that says something else is worded differently, since one that opens so is read as a fixed line, and reported as broken where it lacks a part.
-- **An open need counts in `Open questions`**, `- [ ] Need not decided: …` without a tick, wherever it stands. `/update-spec` shows it among the open questions and proposes no answer: only the user ticks it or takes it out. No other fixed line counts there, with a box or without.
+- **An open need counts in `Open questions`**, `- [ ] Need not decided: …` without a tick, wherever it stands. `/update-spec` shows it among the open questions and proposes no answer: it is ticked or taken out on the user's word alone. No other fixed line counts there, with a box or without.
 
 How a run asks, answers, marks and reads back these lines, and when one counts, is `workflows-core:epic-requests`'s.
 

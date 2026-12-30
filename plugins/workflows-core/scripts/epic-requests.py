@@ -1612,11 +1612,11 @@ class Out:
     def _changed(self, line, answered):
         """[(Req as it was, Req as it is)] of what an answer names by an id and what reads otherwise than when the answer reached the default branch."""
         out = []
-        for req in _asked_for(line) if answered else ():
+        for req in _whole(_asked_for(line), self.read.reqs(line.epic)) if answered else ():
             then = next((v for v in self.specs.versions(req.key, req.document) if v.order >= answered.order and v.held), None) if req.id else None
             text = self.specs.text(then.held[0])[0] if then else None
             was = _find(requirements(req.key, req.document, text), req.id, None) if text else None
-            if was and was.live and was.print != req.print:
+            if was and was.live and was.text != req.text:
                 out.append((was, req))
         return out
 
@@ -2061,7 +2061,7 @@ class Own:
             bare = lambda req: re.sub(r"^\[(?:U|AC)[0-9]+\]:? *", "", req.text)
             held = {bare(req) for req in self.here.read.reqs(key) if req.live}
             texts = [text for folder in self.here.specs.merged[key] for name in F.DOCUMENTS if name in folder.documents for text in [self.specs.text(folder.documents[name])[0]] if text]
-            for req in _asked_for(answer):
+            for req in _whole(_asked_for(answer), self.here.read.reqs(answer.epic)):
                 if bare(req) not in held and not any(_stated(bare(req), text) for text in texts):
                     self.tell("%s %s, which %s took over, accepted it, and no document of %s holds what it promised: %s." % (self.out.about(q), answer.epic, key, key, shown(req.text)))
 
@@ -2071,7 +2071,11 @@ class Own:
         """Names each change with which another Epic has accepted a request of one of these, while no word of this one on it counts: nothing else in a run says that there is one."""
         for q in self.out.requests:
             if q.a in self.keys and q.answer and q.answer.item.kind == "changed" and q.enough is None and self.late(q).enough is None and q.state in ("accepted with a change", "built"):
-                self.tell("%s %s has accepted it with a change, in its %s: %s. No line of %s says yet whether that is enough." % (self.out.about(q), q.answer.epic, q.answer.document, shown(q.answer.says["change"]), q.a))
+                said_ = [line for line in q.said if line.item.kind != "settled" and line.says["change"] == q.answer.says["change"]]
+                away = next((line.branch for line in said_ if line.branch), None)
+                end = ("A word of %s on it stands on the open branch %s and counts once that is merged" % (q.a, shown(away)) if away and all(line.branch for line in said_)
+                       else "Two words of %s on it contradict each other, so neither counts" % q.a if said_ else "No line of %s says yet whether that is enough" % q.a)
+                self.tell("%s %s has accepted it with a change, in its %s: %s. %s." % (self.out.about(q), q.answer.epic, q.answer.document, shown(q.answer.says["change"]), end))
 
     def mark(self, line):
         """(whether the tick and the mark at a request are others than they are to be, the mark that it is to have, None for neither). A settled request, and one on which something unread bears, keep what they have."""
@@ -2363,11 +2367,14 @@ class Written(Own):
                 self.tell("Line %d of the %s of %s reads as meant and counts for nothing all the same: %s." % (
                     line.item.first, line.document, line.epic, "it names a requirement that is none of the live ones of %s" % line.epic if line.flaw == "requirement-gone" else line.wrong or "it names no requirement"))
             q = self.here.read.requests.get(line.id) if fine and want.kind in ("enough", "not-enough") else None
-            if q and q.enough is None:
-                fine = False
-                amiss.append(line)
-                self.tell("Line %d of the %s of %s reads as meant and counts for nothing all the same: %s." % (line.item.first, line.document, line.epic, "the change that counts is another one, %s" % shown(q.answer.says["change"])
-                                                                                                             if q.answer and q.answer.item.kind == "changed" else "no answer that counts accepts this request with a change"))
+            if q and q.enough is not (want.kind == "enough"):
+                change = q.answer.says["change"] if q.answer and q.answer.item.kind == "changed" else None
+                why = ("no answer that counts accepts this request with a change" if change is None else "the change that counts is another one, %s" % shown(change) if change != line.says["change"]
+                       else "the %s of %s says otherwise, and counts before this document" % (q.word.document, q.word.epic) if q.word and q.word.document != line.document else None)
+                if why:  # without one, the other word stands in this very document, and is an entry of fix
+                    fine = False
+                    amiss.append(line)
+                    self.tell("Line %d of the %s of %s reads as meant and counts for nothing all the same: %s." % (line.item.first, line.document, line.epic, why))
         else:  # one that the run has written before one that stood there, which it was to replace
             line = next((line for line in near if not self._stood_before(line)), None) or self._nearest(want) or next((line for line in near if want.slot != "word" or line.item.kind == want.kind or self._turned(want, line)), None)
             new, none = self._text(want, line), self._none(want) if line and not line.wrong and not line.flaw else None
@@ -2429,8 +2436,9 @@ class Written(Own):
         own = [line for line in self.mine if line.id and line.says and line.says["work"] and line.document == "design.md" and not _stated(line.says["work"], self.docs[line.epic, line.document])]
         after = [(q, q.next) for q in self.out.requests if q.id in ids and (q.next["command"] or q.next["merge"])]
         gone = self.gone()  # before what is read of self.fix and self.fixed below
+        dead = {(line.epic, line.document, _same(line.item)) for line in self.out.read.answers if line.flaw == "requirement-gone" and line.branch is None}  # before this run: start names it
         for line in self.mine:
-            if line.item.kind in ANSWERS and line.flaw == "requirement-gone" and not line.wrong and id(line.item) not in self.meant:
+            if line.item.kind in ANSWERS and line.flaw == "requirement-gone" and not line.wrong and id(line.item) not in self.meant and (line.epic, line.document, _same(line.item)) not in dead:
                 self.tell("Line %d of the %s of %s counts for nothing any more: it names a requirement that is none of the live ones of %s." % (line.item.first, line.document, line.epic, line.epic))
         return {
             "v": 1, "read": give.read(), "ok": all(want.right for want in self.want),
@@ -4466,10 +4474,24 @@ def group_a_change_waits_for_a_word(t):
     t.check(any("counts for nothing all the same: the change that counts is another one, `Two releases later`." in sentence for sentence in got["report"]), "and the change that counts", got["report"])
     lab.write(_spec("01", ASKS, words("Two releases later")))
     got = _read_back(lab, begun, dict(meant, change="Two releases later"), **of)
-    t.same((got["ok"], says(got), says(_begun(lab, "01"))), (True, [], []), "the right one, after which nothing waits")
-    lab.put({})
+    t.same((got["ok"], [line["as_meant"] for line in got["lines"] if line["kind"] == "enough"], says(_begun(lab, "01"))), (True, [True], []), "the right one, after which nothing waits")
+    lab.write(_spec("01", ASKS))
+    lab.put(_spec("01", ASKS, words("Two releases later")), branch="spec/ACME-7-01-order-intake")
+    t.check("A word of ACME-7-01 on it stands on the open branch `spec/ACME-7-01-order-intake`" in "".join(says(_begun(lab, "01"))), "a word that only a branch holds")
+    lab.put(_spec("01", ASKS, words("Two releases later"), _line("not-enough", "02", R, change="Two releases later")))
+    t.check("Two words of ACME-7-01 on it contradict each other" in "".join(says(_begun(lab, "01"))), "two words that cancel each other")
+    lab.put(dict(_own("01", title="Order intake"), **_spec("01", ASKS, _line("not-enough", "02", R, change="Two releases later"))))
+    begun_ = _begun(lab, "01", writes="epic.md")
+    lab.write(_own("01", words("Two releases later"), title="Order intake"))
+    got = _read_back(lab, begun_, dict(meant, change="Two releases later"), epics=("01",), docs=(at("01"),))
+    t.check(got["ok"] is False and any("the specification.md of ACME-7-01 says otherwise, and counts before this document" in sentence for sentence in got["report"]), "a later document says otherwise", got["report"])
+    lab.write(_own("01", title="Order intake"))
+    lab.put(dict(_spec("01", ASKS), **_code("02")))
+    _checked(lab, "02", _record("02", satisfied=[K1]))
+    t.same((_state(lab), len(says(_begun(lab, "01")))), ("built", 1), "a change that is built, and still waits")
     lab.put(_spec("02", ACCEPTS))
     begun = _begun(lab, "01")
+    lab.write(_spec("01", ASKS, words("Two releases later")))
     t.check(any("no answer that counts accepts this request with a change" in sentence for sentence in _read_back(lab, begun, dict(meant, change="Two releases later"), **of)["report"]), "a word where no change is")
 
 
@@ -4516,6 +4538,11 @@ def group_what_written_no_longer_says(t):
     begun = _begun(lab, "02")
     lab.write(_spec("02", ACCEPTS.replace("AC01", "AC09"), criteria=("One.", "Two.")))
     t.check(any("counts for nothing any more: it names a requirement that is none of the live ones of ACME-7-02." in sentence for sentence in _read_back(lab, begun)["report"]), "an answer whose requirement is gone, which the run did not mean")
+    lab.put(_spec("02", ACCEPTS.replace("AC01", "AC09"), criteria=("One.", "Two.")))
+    t.same([sentence for sentence in _read_back(lab, _begun(lab, "02"))["report"] if "counts for nothing any more" in sentence], [], "one whose requirement was gone before this run")
+    lab.write(_spec("02", ACCEPTS, criteria=("One.",)))
+    got = _read_back(lab, _begun(lab, "02"), {"id": "r-0000000000", "outcome": "refused", "reason": "it is late"})
+    t.check(any("What this run meant as `refused` cannot be read back" in sentence for sentence in got["report"]), "an entry of the list that belongs to no request", got["report"])
     lab.put(dict(_spec("02", criteria=("One.",)), **{at("03", "design.md"): b"\xff"}))
     got = [sentence for sentence in _begun(lab, "02", "03")["report"] if "could not be read" in sentence]
     t.check(any("so whether it asks ACME-7-02 for something is not known" in sentence for sentence in got), "a document of one of the run's Epics that can ask the other", got)
@@ -4827,6 +4854,12 @@ def group_a_story_stands_for_its_criteria(t):
     t.same(_state(lab), "built", "all of it found")
     lab.put(held("It shall show the currency of the shop."), day="2026-03-25")
     t.same(_state(lab), "accepted", "a criterion that has changed since")
+    t.same([(was.id, now.id) for was, now in _on(_out(lab)).changed], [("[U01/AC02]", "[U01/AC02]")], "and it is the one that is named as changed")
+    # an Epic that took this one over, and holds the story and one criterion of two
+    lab.drop("02")
+    lab.put(dict(_own("03", took=["02"], title="Old stock"), **_spec("03", criteria=("The page shall show a price.",))))
+    got = [sentence for sentence in _begun(lab, "03")["report"] if "holds what it promised" in sentence]
+    t.check(any("It shall show the currency of the shop." in sentence for sentence in got) and not any("show a price" in sentence for sentence in got), "the criterion that the new Epic does not hold", got)
 
 
 def group_a_record_that_does_not_name_a_promise(t):
