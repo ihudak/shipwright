@@ -37,7 +37,7 @@ It answers only where each question of the dialog has **exactly one** recommende
 - to confirm what your customer answered, before `/brd-reconcile` records it as their decision;
 - for each decision of your team in `/brd-interview`, its table and its closing list among them, since the register goes to your customer; and where `/brd-intake` takes two of their requirements for one;
 - where the recommended answer would undo one you gave yourself on that very point, in this run or in an earlier one whose record the run has read, as where a rule of the architecture document speaks against what you decided, unless a document above has changed since. Claude still says what it recommends: the option then ends in `(Recommended — reverses your answer: …)`;
-- before a review that ended in BLOCK is passed after all;
+- before a review that ended in BLOCK is passed after all, also with a fix that the run has drafted, since no review reads that fix;
 - before a threat is dropped or given to another Epic or to the architect (save, in `/design`, one that a line of the documents or of the code makes impossible, as a second agent found: it is written down as not arising, with that line), before what another run or Epic asks for is taken in where that is in doubt, before a [request of another Epic](../requests-between-epics.md) is accepted, as asked or with a change, or refused, before another Epic is asked for something or told that its design has to change, and before a decision of an ARD is changed or upheld;
 - for the profile a proposal is priced against and for the hours of its packages, and before `/brd-reconcile` turns down or puts off a change your customer asked for;
 - where the answer needs a text from you;
@@ -47,6 +47,8 @@ It answers only where each question of the dialog has **exactly one** recommende
 **Know what that includes.** Commands recommend *Branch + commit + push + open PR* at their end, so with this switched on a run pushes its branch and opens the pull request without asking. It never merges one. What a run decided is in that pull request, for you to read before you merge. And `/implement` recommends Fable for the code of a high-risk change, at a multiple of the price: set `WORKFLOWS_FABLE_ESCALATION` to `never` before the session, and it neither asks nor does it.
 
 It works on every question Claude asks in that session, also outside the commands of this plugin family.
+
+**One answer about another Epic is taken**: where yours rests on something that the other Epic's document does not hold, and the run proposes to settle the point in your own document, *settle it here as proposed*. It asks nothing of the other Epic, and stands in the pull request.
 
 ### What is shown and no longer confirmed
 

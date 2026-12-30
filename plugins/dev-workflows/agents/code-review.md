@@ -242,7 +242,7 @@ full review.
    invalidation, schema drop)? If it fails in prod, what's the undo?
 9. **ARD conformance** (conditional — only when `applicable_ard` is provided;
    otherwise this dimension does not apply — omit it silently) - does the diff
-   honor every `AD#N` `rule`? A violation with no recorded ARD-deviation → `BLOCKER`;
+   honor every `AD#N` `rule`, and every binding line without an id? A violation with no recorded ARD-deviation → `BLOCKER`;
    with one → `MAJOR` flagged note. **Read the deviation where you can actually see
    it**: the `ard_deviations` list the caller passes in this dispatch, or, when the
    caller passes none, a deviation recorded in an ARD file itself —

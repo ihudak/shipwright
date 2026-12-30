@@ -160,8 +160,9 @@ outcome asserting the *parent* AC's behaviour, reusing the AC's exact terms). Va
   criterion does not name needs that behaviour added to the criterion (or a criterion of its own) first.
   An edit to a criterion, one split in two among them, is held against each of its cases in the same pass.
 - **An id of an example product's PRD or ARD** stands without square brackets, and with a number that the
-  real ones do not hold, `requirement AC#931`: in brackets, in backticks too, the lineage check takes it for a
-  citation of the real one, and a change of that one would put this specification out of date.
+  real ones do not hold, `requirement AC#931`. The number is what counts: the lineage check reads such an id
+  with and without brackets as a citation of the real one, whose change would put this specification out of
+  date. In brackets, the check before the review also reports it as missing from the PRD.
 - Can fail: for each case name, in the run's working, a wrong build it would catch, and change the data
   or the expected result where there is none. Nothing earlier on the path — a validation, a permission,
   a cache — answers before what the case tests; a wait is timed from the event that opens its window; and test
