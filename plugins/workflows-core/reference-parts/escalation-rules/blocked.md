@@ -149,7 +149,7 @@ run would answer**, since a marked option can be taken with nobody asked: one on
 or wants, or one that answers a customer; one that throws away work or a requirement; one that accepts a
 risk or lets a finding stand; one that confirms a summary of what the run did or is about to write; one
 that sends something to other people for the first time; and one on a fact only the user holds, what they did, saw or were told.
-**That the answer the run would give reverses one the user gave is no reason to keep it back.** Where it would undo an answer
+**That the answer the run would give reverses one the user gave is no reason to keep it back.** Where it would undo, narrow or contradict an answer
 the user gave in person on the very point the question asks about, in this run or in one whose
 record the run has read (a session file, a note, a ticked question, with no `(auto)` behind it), the mark reads
 `(Recommended — reverses your answer: <why>)`, and the text quotes that answer with its place: the hook leaves a mark in these words to the user.

@@ -118,8 +118,8 @@ Validation:
   and what it shows); a control's state (disabled, hidden, read-only) states its inverse — when it is
   enabled, shown or editable again; a mark, message or highlight states when it clears.
 - **A state or a term that two or more criteria test is defined once**, before the criteria that use it are
-  drafted: in one paragraph right under `## User stories`, ahead of the first story, a sentence for each,
-  `**Finished order** means …`. The criteria use that term and explain it nowhere else, so that a
+  drafted: in one list right under `## User stories`, ahead of the first story, an entry for each,
+  `- **Finished order** means …`, in a paragraph only where there are no more than two. The criteria use that term and explain it nowhere else, so that a
   correction is one edit; in a live run one state explained piecemeal in several criteria brought 41, 34, 26
   and 12 conflicts in four reads in a row. A definition is held against the ARD, the scope and what the Epic
   covers as a criterion is, and one of a term that `prd.md` explains too, under its user stories say, against
