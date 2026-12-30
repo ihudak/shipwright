@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.104.1] — 2026-12-30
+
+### Changed
+
+- The page on resuming a run says that an update of the plugins while a run is under way is no question any more (`workflows-core` 1.209.0).
+
 ## [4.104.0] — 2026-12-30
 
 **`/design` asks what a command takes today, and holds each citation of code against its sentence.** This release stands alone: beside a `workflows-core` older than 1.208.0, the list of citations is not made and the check says that it did not run. No session was run with the new texts.

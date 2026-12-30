@@ -122,7 +122,8 @@ Validation:
   `**Finished order** means …`. The criteria use that term and explain it nowhere else, so that a
   correction is one edit; in a live run one state explained piecemeal in several criteria brought 41, 34, 26
   and 12 conflicts in four reads in a row. A definition is held against the ARD, the scope and what the Epic
-  covers as a criterion is.
+  covers as a criterion is, and one of a term that `prd.md` explains too, under its user stories say, against
+  those words, which carry no id and stand in no list: each difference is named at the play-back.
 - **Nothing is left out.** Before the stage closes, list each of these, and for one that nothing
   carries write a criterion, a stated exclusion or, where a choice stays open, an open question:
   - each in-scope line, with the story and the criterion that deliver it, and each behaviour a story's
@@ -133,7 +134,9 @@ Validation:
     part-way, and which outcomes are recorded;
   - where a criterion names some values of a field (a status, a mode, a type, a role), of an answer or
     of a platform's way of doing a thing, the other values;
-  - the way back from each state a criterion brings about (Stage 2's paired-state transitions).
+  - the way back from each state a criterion brings about (Stage 2's paired-state transitions);
+  - where a criterion picks one or some out of several, the closest, the first, the newest or the one that
+    fits, what holds where more qualify equally than it takes, and where none does.
 
   **Ask only what is the person's choice**: where more than one answer would make a sound product, and
   nothing read prefers one. A choice several triggers share is one question. Where the documents, the

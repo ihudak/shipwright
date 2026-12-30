@@ -13,6 +13,7 @@ Loaded when a plugin's `plugin.json`, the marketplace catalog or a plugin's `CHA
 
 ## Releases to update together
 
+- **`workflows-core` 1.209.0, `product-workflows` 3.145.0 and `dev-workflows` 4.104.1 each stand alone**: beside an older `workflows-core`, a run still asks whether to go on after an update of the plugins.
 - **`workflows-core` 1.208.0 and `dev-workflows` 4.104.0 each stand alone**: beside an older `workflows-core`, `/design` cannot list the words behind its citations, and says so.
 - **`workflows-core` 1.207.0, `product-workflows` 3.144.0 and `dev-workflows` 4.103.0 each stand alone**: nothing breaks where one side lags. An older `workflows-core` still leaves out what a branch says of a need, and its check goes on past an unreadable document that can answer one.
 - **`workflows-core` 1.206.0, `product-workflows` 3.143.0, `dev-workflows` 4.102.0 and `docs-workflows` 1.77.0 each stand alone**: nothing breaks where one side lags. Each looks for secrets with its own copy of `published_text.py`; an older one still stops on an Epic's key in a coverage table.
