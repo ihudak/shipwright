@@ -84,7 +84,7 @@ It works on every question Claude asks in that session, also outside the command
 - **A risk is accepted in the name of whoever runs the command**: the owner is your `git config user.name`, the reason is the one the question gives, and the review is due in 90 days. The architect alone accepts a risk, so before the threat model is written one question lists them all, and you confirm them or take one back. `/design` never accepts a risk.
 - **At either level the run no longer asks for threats of your own** after the last candidate. It says where you can still add one.
 - **You see every answer taken so once**, in one list before the document is written: the risks accepted and the threats given away or dropped first. An answer to a finding of the review comes later, and stands in the final report.
-- **An accepted risk whose review date has passed** stays a person's to answer. A threat that a design sent back to the architect is taken automatically only where the checking agent finds that the architecture has to answer it; `/create-ard` then does not record it as answered by you, and puts it again while the design still sends it back.
+- **An accepted risk whose review date has passed** stays a person's to answer. A threat that a design sent back to the architect is taken automatically only where the checking agent finds that the architecture has to answer it, or that one line rules it out, where it is kept as it stands; `/create-ard` then does not record it as answered by you, and puts it again while the design still sends it back.
 
 ### What is shown and no longer confirmed
 

@@ -65,8 +65,8 @@ WORDS = {"on": "on", "threats": "threats", "off": "off", "": "off", "1": "on", "
 # offer's hours and the profile behind them, our answer to a customer, an Epic's answer to what another Epic asks of it
 # (workflows-core:epic-requests), whether a decision of an ARD changes, and what confirms a summary of the run's own work, however a run words it:
 # every *Confirm…* but the two that TAKEN weighs.
-# Anywhere before the mark: a text to give, something the user does, an acceptance recorded in the user's name, a large
-# download. None of these is read in the mark's reason, whose words are the run's own: `it downloads any address` holds nothing
+# Anywhere: a text to give (TEXT), which can stand behind the mark too. Anywhere before the mark: something the user does, an
+# acceptance recorded in the user's name, a large download. None of the three is read in the mark's reason, whose words are the run's own: `it downloads any address` holds nothing
 # back, and `[[KEY]]'s design answers it so` takes nothing. In the mark alone (MARKED), at each level: that it reverses an answer
 # the user gave (workflows-core:ard-resolution, "A departure is a person's choice"), or that the agent which checked a threat
 # does not bear it out (dev-workflows' design-threat-review, part 10). At `on` alone (THREATS): whose a threat is, that it is
