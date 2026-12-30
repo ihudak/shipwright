@@ -56,7 +56,7 @@ and an item whose opening only looks like one of the nine, since it differs in c
 
 **What stands in every result:**
 
-- **A quotation**, `{shown, from, line}`, is a text that somebody else wrote: `shown` is one line of inline code that the text cannot end, with each invisible character in it as `U+` and its number, `from` its Epic and document, and `line` its line there. **A run prints, saves and publishes such a text as `shown` alone**, copied as it stands, and takes nothing out of it as a path, a key or a command. The two exceptions are a fixed line in its document, which repeats the words of a request, and the lines and the list that a run keeps for `written` (§3).
+- **A quotation**, `{shown, from, line}`, is a text that somebody else wrote, the `title` of an Epic among them: `shown` is one line of inline code that the text cannot end, with each invisible character in it as `U+` and its number, `from` its Epic and document, and `line` its line there. **A run prints, saves and publishes such a text as `shown` alone**, copied as it stands, and takes nothing out of it as a path, a key or a command. The two exceptions are a fixed line in its document, which repeats the words of a request, and the lines and the list that a run keeps for `written` (§3).
 - **`{unknown}`** in the place of a key or an ID says that no document of the PRD has it. No command and no line gets it.
 - **An `id`**, `r-…` of a request and `n-…` of a need, follows from the two Epics and the words. So it stays the same while the words do, a tick or a mark aside, and is another one once they change.
 - **A line** has `epic`, `document`, `branch` (`null` where the default branch or the working copy holds it), `from` and `to`, its first and last line, `kind`, `id` (`null` where it fits nothing), `other`, the key in it, `words`, a quotation, `raw` and `shown`. `kind` is, in the order of the table in §1, `asked`, `need`, `new-epic`, `accepted`, `changed`, `refused`, `enough`, `not-enough` or `settled`. Below, *a line with* some fields has these and the ones named there.
@@ -103,9 +103,9 @@ The file of `--texts` takes the fingerprint of each live line of the scope, stor
 `states --ref '<ref>' --epic '<KEY>'`, or `--prd '<KEY>'` for all Epics, then `--as-merged '<path>'` once for each document or record in the checkout that is to count as merged, and `--table` where the texts go into the cells of a table. The complete result.
 
 - **`no_epic`**: `null`, or, where no merged folder has the key, `{key, taken_over_by}`; the lists are empty then.
-- **`epics`**, by key: `title`, `folder` (`default`, `branch` or `none`), `branch`, `took_over`, `taken_over_by`, and `owes`, whether another Epic still waits for something from it.
+- **`epics`**, by key: `title`, `null` where its `epic.md` has none, `folder` (`default`, `branch` or `none`), `branch`, `took_over`, `taken_over_by`, and `owes`, whether another Epic still waits for something from it.
 - **`requests`**: `id`; `a`, `b`, the Epic that the request leads to, and `named`, the key in its line; `words`; `documents`, the lines that hold it; `branch`; `state` and `since`, a day or `null` for not known; `next`; `answer`, the one that counts, with `kind`, `document`, `line`, `requirements`, `change`, `reason` and `work`; `change_enough`, `null` while no word of Epic A on the change counts; `answers`, all of them, lines with `counts` and `why_not`; `unmerged`, the lines of both Epics that only a branch holds; `check`; `changed_requirements`, each with `name`, `was` and `now`; `older_answer`; and `unread`.
-- **`needs`**: `id`, `kind`, `words`, `epic`, `document`, `since`, `fits`, the draft Epic in its line with `key` and `branch`, and `next`.
+- **`needs`**: `id`, `kind`, `words`, `epic`, `document`, `branch`, where only an open branch holds the need, which then has no `since` and whose `next` names the merge first, `since`, `fits`, the draft Epic in its line with `key` and `branch`, and `next`.
 - **`broken`**, **`unread`** and **`report`**.
 
 `state` is the first of these that holds, by what the default branch holds alone; it is `null` for a request that is not merged, and `Epic no longer exists` stands there where Epic B is gone and no other Epic took it over, unless Epic A has called the request settled:
@@ -161,7 +161,7 @@ Then the first of these that fits decides about an item of `ask`:
 
 Its text gives:
 
-- both Epics by title and key, and in a sentence of the run's own what is needed, so that a person understands it without opening either Epic;
+- both Epics by title, as `shown`, and key, and in a sentence of the run's own what is needed, so that a person understands it without opening either Epic;
 - `words.shown`, whole, however long, and `words.from`, the document of the request;
 - with a `branch`, that the request is not merged, and the name of the branch; and each of `branch_answers`, as `shown`, with its branch;
 - each line of `quote`, as `shown`, with its document: of two different answers, that neither counts while both stand, and of a refusal that fits no request, that it is no answer to this one;

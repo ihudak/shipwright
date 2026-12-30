@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.77.0] — 2026-12-30
+
+**The look for secrets no longer stops on an Epic's key in a coverage table.** This release stands alone: nothing breaks beside an older plugin of the family.
+
+### Fixed
+
+- **The look for secrets no longer stops on an Epic's key in the coverage table.** A row on a requirement such as *A forgotten password* has the key of its Epic in the next cell, and 19 such cells of one `_coverage.md` were taken for passwords. The same word anywhere else is still asked about, and so is one with a single number, such as `ADMIN-2024`.
+
 ## [1.76.0] — 2026-12-28
 
 **`/release-notes` can keep a claim that the PRD states and that may belong to a later delivery, and a TODO marker keeps the drafted wording.** Update `docs-workflows` 1.76.0 alone, then restart Claude Code. No session was run.

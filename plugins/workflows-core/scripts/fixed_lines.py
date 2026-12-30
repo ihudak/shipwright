@@ -252,7 +252,10 @@ def _item(lines, rows, listed, within=False):
         elif kind == "new-epic":
             words = rest
         else:
-            wrong = _unquoted(kind, rest)
+            wrong, other = _unquoted(kind, rest)
+            if other is not None:  # the text behind the colon stands at the end of <said>, white space aside
+                line, column = _place(parts, len(said.rstrip()) - len(rest) + other)
+                wrong += ": character %d of line %d is U+%04X" % (column, line, ord(rest[other]))
         if not wrong and kind in STATING and not words:
             wrong = "it does not say what is needed"
         if wrong:
@@ -377,15 +380,20 @@ def _span(text):
 _LACKED = {"accepted": "the requirements", "changed": "the change and the requirements", "refused": "the reason", "enough": "the change", "not-enough": "the change", "settled": "how"}
 
 
+_QUOTES = "\u00ab\u00bb\u2018\u2019\u201a\u201b\u201c\u201d\u201e\u201f\u2033\u2036\u2039\u203a\u275d\u275e\u301d\u301e\u301f\uff02'"  # other marks that stand where a `"` has to
+
+
 def _unquoted(kind, rest):
-    """What an answer, or a word on one, lacks as far as its form alone can tell, or None."""
+    """(what an answer, or a word on one, lacks as far as its form alone can tell, the place in <rest> of another kind of quotation mark that stands there in its
+    stead), each None where there is none."""
     if rest[0] != '"':
-        return 'the words of the request do not stand in quotation marks like this one: "'
+        return 'the words of the request do not stand in quotation marks like this one: "', 0 if rest[0] in _QUOTES else None
+    ends = re.search("[%s](?= \u2014 )" % _QUOTES, rest[1:])
     if '"' not in rest[1:]:
-        return "the quotation of the words does not end"
-    if '" — ' not in rest[1:]:
-        return 'behind the quotation, " — " and %s are missing' % _LACKED[kind]
-    return None
+        return "the quotation of the words does not end" + (' with a mark like this one: "' if ends else ""), ends and ends.start() + 1
+    if '" \u2014 ' not in rest[1:]:
+        return 'behind the quotation, " \u2014 " and %s are missing' % _LACKED[kind], None
+    return None, None
 
 
 # ---- what a line repeats, and what it says behind that

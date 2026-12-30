@@ -64,6 +64,7 @@ the line it quotes, so a question. It knows English words alone, and only some. 
 whole passage; of a quote that leaves words out, each piece, three words or more, in their order in one passage. What `by`, `older`, `fits` and `own` quote is looked for in --own alone; what `state` calls merged, in the merged copy; what `fits`
 quotes, a claim of its `holder`, who has to be the Epic quoted, and `by` in the list `held`, the lines that hold the work of a request, in the living text; `by` in `met` there, among what is out of scope or ticked, or in an answer;
 `older`, the lines that leave such work out, in the whole document. `requested` has to name the Epic asked, or gives the `id` of a request and quotes nothing. Such an entry proves nothing, whatever it says.
+--reply is a file with the agent's answer, for judge and for quotes, or that agent's own transcript, a .jsonl file, of which the last report is read (run-folder.py's last_return).
 --since names the index.json of an earlier run: what is found then is what stands in documents neither it nor the ones before
 it read.
 
@@ -733,6 +734,20 @@ def _read(path, what):
         raise Stop("%s cannot be read" % what)
 
 
+def _reply(path):
+    """What an agent answered: the text of <path>, or, where that is the agent's own transcript (.jsonl), the last report it shows. Cut out of a transcript
+    by hand, the first text in the form can be the template in the agent's brief."""
+    if not path.endswith(".jsonl"):
+        return _read(path, "--reply")
+    try:
+        said = _script("run-folder.py").last_return(path)
+    except OSError:
+        raise Stop("--reply cannot be read")
+    if said is None:
+        raise Stop("--reply is a transcript that shows no report")
+    return said.replace("\r\n", "\n")
+
+
 def _beside(index_path, folder=None, epic=None):
     """(the index, what it says of a list, its folder); with <folder> alone, an index that holds nothing but <epic>, the design's own or None."""
     if index_path is None:
@@ -950,7 +965,7 @@ def judge(index_path, reply, folder=None):
     except ValueError:
         raise Stop("pairs.json is not an output of this script")
     said = {}
-    for row in _read(reply, "--reply").split("\n"):
+    for row in _reply(reply).split("\n"):
         parts = [x.strip() for x in row.strip().split(" | ", 3)]
         if re.fullmatch(REF, parts[0]):
             said.setdefault(parts[0], []).append(parts[1:])
@@ -1078,7 +1093,7 @@ def quotes(index_path, reply, own):
     held = {}
     for d in index["documents"] + index.get("background", []):
         held.setdefault((d["key"], d["name"]), []).append((d.get("state", "merged"), _read(d["copy"], "a document of --index")))
-    text, bad, limits = _read(reply, "--reply"), [], []
+    text, bad, limits = _reply(reply), [], []
     found = quoted(text)
     if len(found) != len(re.findall(r"\bquote:\s*(?!null\b)\S", re.sub(r'"(?:[^"\\]|\\.)*"', '""', text))) or any(
             where == "held" and what not in ("by", "older") for where, what, _, _ in found):  # the second: nobody could tell what such a quotation is to show
@@ -1699,6 +1714,21 @@ unread: []
             except Stop as e:
                 check(str(e) == "the reply is not in sibling-reader's form", "a reply in another form: %s" % e)
         check(quote("status: ERROR\nerror: no index\n") == {"checked": 0, "not_there": [], "limits": []}, "a reply with no quote")
+        # the agent's transcript serves as well as a file that holds its reply: the last report alone is read, never the template in its brief
+        record = lambda role, text, **more: {"type": role, "message": {"role": role, "id": "m-%s" % role, "content": [{"type": "text", "text": text}], **more}}
+        def spoken(*records):
+            script = os.path.join(tmp, "agent-a1.jsonl")
+            with open(script, "w", encoding="utf-8") as fh:
+                fh.writelines(json.dumps(r) + "\n" for r in records)
+            return quotes(w.index, script, [mine])
+        template = "Return this:\nmet:\n  - { key: <KEY>, document: design.md, line: 1, quote: \"<words>\" }\n"
+        said = spoken(record("user", template), record("assistant", GOOD, stop_reason="end_turn"))
+        check(said == {"checked": 8, "not_there": [], "limits": []}, "the last report of a transcript: %r" % said)
+        for records in ([record("user", template)], [record("user", template), record("assistant", GOOD, stop_reason="max_tokens")]):
+            try:
+                check(False, "a transcript with no report is not read: %r" % spoken(*records))
+            except Stop as e:
+                check(str(e) == "--reply is a transcript that shows no report", "a transcript with no report: %s" % e)
         again = w.run("--since", w.index)
         check((again["documents"], again["background"], again["names"]) == ([], [], []), "read before: %r" % again)
         # a fixed line names nobody, wherever it stands and whatever it says; and what an Epic was before is no sibling's word
@@ -1788,6 +1818,9 @@ unread: []
                 ("an answer of this Epic's own does", met("Accepted for [[ACME-1-01]]: … takes the coins"), []),
                 ("requested by its id, with no quotation", claim("ACME-1-01", SLIP, requested="{ id: r-0123456789 }"), []),
                 ("what holds a request whole", holds([("The drawer is opened by a clerk who has signed in.", "epic.md")], []), []), ("held by nothing", "held:\n  - { id: r-0123456789, work: none, by: [], older: [] }\n", []),
+                ("a part of the work, quoted from where it stands", holds([("The drawer is opened by a clerk who has signed in.", "epic.md")], []).replace("work: whole", "work: part"), []),
+                ("a part of it, in words that stand nowhere", holds([("The drawer is opened by nobody at all today.", "epic.md")], []).replace("work: whole", "work: part"), ["by"]),
+                ("work that a design alone holds, in a run that has none", holds([("The drawer tells the till who has opened it", "design.md")], []), ["by"]),
                 ("two quotations in one list, one of them not there", holds([("The drawer is opened by a clerk who has signed in.", "epic.md"), ("The drawer is opened by a robot who has signed in.", "epic.md")], []), ["by"]),
                 ("two lists, and a quotation of each not there", holds([("The drawer is opened by nobody at all today.", "epic.md")], [("A refund of a paid order is another Epic's.", "epic.md"), ("A refund of a paid order is no Epic's.", "epic.md")]), ["by", "older"]),
                 ("what is out of scope holds nothing, and leaves it out", holds([("A refund of a paid order is another Epic's.", "epic.md")], [("A refund of a paid order is another Epic's.", "epic.md")]), ["by"]),

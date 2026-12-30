@@ -1258,6 +1258,11 @@ def selftest_documents(failures):
         asked = [x for x in shows if len(finds("a" + ext, x)) == 1]
         check("%s: %d of %d values are asked about" % (ext, len(asked), len(shows)), asked == shows)
         check("%s: no stand-in is" % ext, not any(finds("a" + ext, x) for x in passes))
+    # an Epic's key in a row of a coverage table, which opens with a requirement's id; anywhere else a word of that shape can be a password
+    for line in ("| [AC#121] | criterion | The current pa¤ssword | SHOP-010-53 (refined); SHOP-010-59 (new) | done |", "| U17/AC13 | spec-criterion | A forgotten pa¤ssword | SHOP-1-02 | gap |", "| [U22/AC04] | spec-criterion | New pa¤ssword | `SHOP-1-02` | done |"):
+        check("an Epic's key in a requirement's row is no value: %s" % line.split("|")[1], not finds("a.md", _n(line)))
+    for line in ("| Pa¤ssword | SHOP-1-02 |", "| [AC#121] | pa¤ssword = SHOP-1-02 |", "| [AC#121] | The pa¤ssword | ADMIN-2024 | done |", "| criterion | The pa¤ssword | SHOP-1-02 | done |"):
+        check("one of its shape elsewhere, or of another shape there, is asked about: %s" % line.split("|")[1], len(finds("a.md", _n(line))) == 1)
     for line in ("Pa¤ssword: ADMIN-2024", "pa¤ssword = ROOT#123456", "pa¤ssword = RFC75191", "to¤ken=CWE-8912", "| Pa¤ssword | ROOT-2024 |", "Pa¤ssword \u2014 SHOP-20245", 'pa¤ssword = [US#4567]'):
         check("what reads as an item's number and need not be one is asked about: %s" % line.split(" ", 1)[-1], len(finds("a.md", _n(line))) == 1)
     # a value of words, a number and a sign at its end: the sign is what makes it one, and goes with it

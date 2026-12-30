@@ -117,6 +117,12 @@ Validation:
 - A loading, empty or waiting state states how a bounded wait ends it (the result arriving, a timeout
   and what it shows); a control's state (disabled, hidden, read-only) states its inverse — when it is
   enabled, shown or editable again; a mark, message or highlight states when it clears.
+- **A state or a term that two or more criteria test is defined once**, before the criteria that use it are
+  drafted: in one paragraph right under `## User stories`, ahead of the first story, a sentence for each,
+  `**Finished order** means …`. The criteria use that term and explain it nowhere else, so that a
+  correction is one edit; in a live run one state explained piecemeal in several criteria brought 41, 34, 26
+  and 12 conflicts in four reads in a row. A definition is held against the ARD, the scope and what the Epic
+  covers as a criterion is.
 - **Nothing is left out.** Before the stage closes, list each of these, and for one that nothing
   carries write a criterion, a stated exclusion or, where a choice stays open, an open question:
   - each in-scope line, with the story and the criterion that deliver it, and each behaviour a story's
@@ -153,6 +159,10 @@ outcome asserting the *parent* AC's behaviour, reusing the AC's exact terms). Va
   criterion gives is checked by some case's expected result, and an expected result that checks a behaviour the
   criterion does not name needs that behaviour added to the criterion (or a criterion of its own) first.
   An edit to a criterion, one split in two among them, is held against each of its cases in the same pass.
+- **An id of an example product's PRD or ARD** stands without square brackets, and with a number that the
+  real ones do not hold, `requirement AC#931`. The number is what counts: the lineage check reads such an id
+  with and without brackets as a citation of the real one, whose change would put this specification out of
+  date. In brackets, the check before the review can report it as missing from the PRD too.
 - Can fail: for each case name, in the run's working, a wrong build it would catch, and change the data
   or the expected result where there is none. Nothing earlier on the path — a validation, a permission,
   a cache — answers before what the case tests; a wait is timed from the event that opens its window; and test

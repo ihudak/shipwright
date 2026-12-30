@@ -5,6 +5,41 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.206.0] — 2026-12-30
+
+**`/workflows-core:epic-report` follows an Epic that was taken over by another one.** This release stands alone: nothing breaks beside an older plugin of the family. The scripts were run, on a live PRD too; no session was.
+
+### Fixed
+
+- **Requests between Epics: what the first check of that release found.**
+  - The default branch is read by its full name. A tag, or a local branch, called `origin/main` was read in its place, so whoever could push such a tag could make an answer count that nobody had merged.
+  - The title of an Epic comes as inline code with its document, like every other text somebody else wrote.
+  - A request to an Epic that is gone stays open, and names the document, where an `epic.md` that could say who took it over cannot be read. It was shown as a request to an Epic that no longer exists.
+  - A need that only an open branch holds is returned, with that branch.
+  - A curly or other quotation mark in an answer is named with its place in the line.
+  - A branch name in a sentence of the report shows an unusual character by its number.
+- **An Epic that waits for one that is gone waits for the Epic that has its work now.** Where `## Dependencies` still names the old key, the report takes the Epic whose `took_over:` holds that key. Before, such an Epic was shown as waiting for nothing.
+- **The look for secrets no longer stops on an Epic's key in the coverage table.** A row on a requirement such as *A forgotten password* has the key of its Epic in the next cell, and 19 such cells of one `_coverage.md` were taken for passwords. The same word anywhere else is still asked about, and so is one with a single number, such as `ADMIN-2024`.
+
+## [1.205.0] — 2026-12-30
+
+**With the recommended answers switched on, you are asked to confirm only what a run assumed itself.**
+
+**Update `workflows-core` 1.205.0, `product-workflows` 3.142.0 and `dev-workflows` 4.101.0 together**, then restart Claude Code. Nothing stops where one of them lags. The scripts were run; no session was run with the new texts.
+
+### Changed
+
+- **A play-back asks about the run's own assumptions alone, in a session with `/workflows-core:answer-recommended` on.** What you, the documents and the code have settled is shown and waits for nothing, and where the run assumed nothing there is no question. The final report and the pull request name what was only shown: `Shown, not confirmed in person: …`. Without the switch nothing changes. On one machine all 119 such confirmations so far had been given without a correction.
+- **A question that has a proposal offers the proposal.** Where a run rests on something a sibling Epic does not hold, or two designs clash, the first answer is now *as proposed*, so you are not asked a second time how. A `BLOCKER` that is left after the last review shows the fix the run has drafted, *Fix it as drafted*, in every command that fixes its document itself; one whose fix needs a decision still asks for your notes. `cancel`, typed as the answer, ends the run there. With the recommended answers switched on, one of these is taken for you: that a point is settled in your own Epic's document as proposed, asking nothing of the other Epic. A drafted fix for a `BLOCKER`, and a design that gives way to another one, stay with you.
+- **More questions are read against the architecture document before they reach you**: those on sibling Epics, and those that a read after a review leads to. Before, only a review's own questions were, and twice an answer that was said to keep a Rule broke it.
+- **`overlap-reader` reads more, and once more often.** Definitions, and other lines outside the numbered items, count as what a document says; so do the lines of an ARD that have no number, such as its *Stack & invariants*, which each reviewer now looks for too. It reads the edits made since a first review that did not block, where you take the second review, and once more the corrections that answered such a read, where there are more than five.
+- **What you decided on a Rule is recorded with the Rule**, so that a later read does not ask you again.
+
+### Fixed
+
+- **The list of where a second review looks first is short again.** `doc-check.py --again` took each quoted name that `is` or a colon follows for a definition, and named every line that used it: 489 lines for 12 edits on one specification, now 14. A name in quotes or backticks is a definition only where `means` or `stands for` follows, and a test case defines nothing. A definition of the form `"term" is …` is no longer found: write it in bold.
+- **`sibling-epics.py` reads an agent's answer from its transcript as well**, the last report alone, so that nobody cuts it out by hand.
+
 ## [1.204.0] — 2026-12-29
 
 **What one Epic asks of another gets an answer that counts: both write it in lines of one fixed form, and one program reads them.**

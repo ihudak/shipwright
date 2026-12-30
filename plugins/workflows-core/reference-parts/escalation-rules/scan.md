@@ -101,7 +101,7 @@ for it.
 
 **A call waits for what it rests on.** A question is the only call of its message, and where a step asks several at once, they are entries of one call: a call sent beside one is skipped, or made before its answer. A question another's answer can make needless, as the handoff's after the re-review offer, and a dispatch that a check can change, as a review's, are sent once that has returned.
 
-**A question that rests on an `[AD#N]` Rule quotes it**, as read again in the ARD for this question: the question first, in one sentence; under it, word for word, each clause that bears on it and what its Binds line says of this case, `[…]` for what is left out, and the place; the limit below never takes this quote away. Where an option is said to keep the Rule, every clause of it has been read against that option, and each `[…]` says what it leaves out, `[… who may cancel an order]`, so that a clause the option breaks does not go missing unseen. It names an option that departs from it as an ARD deviation. An option the run words itself that its inputs or an earlier answer exclude is dropped, or put as a challenge that quotes them.
+**A question that rests on an `[AD#N]` Rule quotes it**, as read again in the ARD for this question: the question first, in one sentence; under it, word for word, each clause that bears on it and what its Binds line says of this case, `[…]` for what is left out, and the place; the limit below never takes this quote away. Where an option is said to keep the Rule, every clause of it has been read against that option, and each `[…]` says what it leaves out, `[… who may cancel an order]`, so that a clause the option breaks does not go missing unseen. It names an option that departs from it as an ARD deviation. An option the run words itself that its inputs or an earlier answer exclude is dropped, or put as a challenge that quotes them. **The record of the answer names the Rule too**, where the run records its decisions: the Rule's id, the opening words of each clause that the question quoted, and the option taken, as one that keeps it or as a departure, so that a later read finds the point settled and nobody is asked again.
 
 **A command the run names of its own accord while it is still going comes with when to type it**: say first what has to happen before it, a merge or this run's end, and give no copy-ready form until then; then go on with the run, or put its open question again. One that a phase's text or a script gives goes out as it came.
 
@@ -164,7 +164,7 @@ given by the answer-recommended hook, not by the user in person*; once a compact
 `~/.claude/dev-workflows/answer-recommended/<session id>.md` lists them, the id what
 `printenv CLAUDE_CODE_SESSION_ID` prints. A question, a summary, a report or a
 record that names one later says *taken automatically*, never *you confirmed* or *as you decided*, in place of
-a command's own *you chose it* too; and no step that needs the user's own confirmation rests on one.
+a command's own *you chose it* too; and no step that needs the user's own confirmation rests on one, save a play-back gate held as `workflows-core:grilling-technique` *With the recommended answers switched on, a gate asks about the run's own assumptions alone* says.
 
 **A call holds marked questions or unmarked ones, never both**: one unmarked, or marked on an option that
 needs a text, sends the whole call to the user, and the marked ones wait with it. Keep the order, and end

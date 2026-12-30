@@ -36,7 +36,7 @@ It prints the path of a JSON file. Read that file whole, in consecutive ranges w
 
 - `epics` are those the report is for, `other_epics` the rest of the PRD in short.
 - `step` says where an Epic stands and `next` what comes next. Take both as they are.
-- **An Epic waits for another** only where the text of `depends_on` says so and the other's step, in `names_epics`, is neither `done` nor `code merged, not checked`. The text can also say that it does not wait, or that the other Epic follows.
+- **An Epic waits for another** only where the text of `depends_on` says so and the other's step, in `names_epics`, is neither `done` nor `code merged, not checked`. A key in that text which `names_epics` does not hold belongs to an Epic that is gone: the one that took its work over stands there in its place, and is the one to name. The text can also say that it does not wait, or that the other Epic follows.
 - `out_of_date` names a document that was built on an older copy of another one, or, where it holds `unfinished`, one that a stopped run left half way and somebody merged. `next` is then the command that revises it, and `then` the one after it.
 - `open_questions` counts what a specification or a design still leaves open. `next` has taken it into account. For an Epic that is designed, those of its specification hold nothing up.
 - `tracker` is the ID the team gave the Epic elsewhere.

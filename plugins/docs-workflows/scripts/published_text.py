@@ -597,6 +597,10 @@ def _without_badges(text):
 
 _ID = re.compile(r"\[[A-Z]{1,6}[#-]\d{1,6}(?:\.\d+)*\]|(?:RFC|ISO|CWE|CVE|NIST|[HREP]S)-?\d{2,6}(?:-\d+)?")  # `[US#4]`; `CWE-89`, `RFC7519`
 _ASSIGNED = re.compile(r"=[\s\"'`*]{0,6}\Z")
+# an Epic's key, `SHOP-1-02`, in a row that a requirement's id opens, as epic-coverage.py writes them: "| [AC#12] | ... | A forgotten password |
+# SHOP-1-02 (new) |". Two numbers at least, since a password can have the shape of a PRD's key, `ADMIN-2024`
+_REQUIREMENTS_ROW = re.compile(r"\s*\|\s*\[?(?:U\d{1,4}/)?[A-Z]{1,4}#?\d{1,5}\]?\s*\|")
+_EPIC = re.compile(r"[A-Z][A-Z0-9_]*(?:-\d+){2,}")
 
 
 def named_values(text):
@@ -606,8 +610,10 @@ def named_values(text):
     line = _as_read(written)
     _in_names(line, spans)
     _in_cells(line, written, spans)
+    covers = _REQUIREMENTS_ROW.match(line)
     for a, b, _ in sorted(spans):
-        if not (found and a < found[-1][1]) and not (_ID.fullmatch(line[a:b].rstrip(".,;:!?")) and not _ASSIGNED.search(line, max(0, a - 8), a)):
+        said = line[a:b].rstrip(".,;:!?")
+        if not (found and a < found[-1][1]) and not ((_ID.fullmatch(said) or covers and _EPIC.fullmatch(said)) and not _ASSIGNED.search(line, max(0, a - 8), a)):
             found.append((a, b))
     return found
 
