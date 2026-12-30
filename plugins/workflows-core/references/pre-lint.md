@@ -40,7 +40,7 @@ reports, asks nothing and changes nothing:
   sentences yourself. A new file the document does not name shows in the number alone.
 - **`--places`** — every place of a cited id, where its line names seven and says how many more, and every pair of the line on
   threat entries, which names four.
-- **`--counts`** — one line with the live items and the open questions, for a play-back or a report to copy.
+- **`--counts`** — one line with the live items and the open questions, an open `Need not decided` among them, for a play-back or a report to copy.
 - **`--base '<copy>' --replaced`** — a list of its own and none of the finds: the text each item changed, gone or no longer live
   since held in that copy, in the form a session file takes, so that nobody copies old text by hand.
 
@@ -71,6 +71,8 @@ edit, hold its lines against the last ones without their line numbers, those beh
 moves: what is left is new, and so is a line that names more places than before. Any exit but 0, and a Python that does
 not start, is a check that did not run: read the top of the script, its docstring, which lists every check, and make those
 of the kind by reading.
+
+**A fixed line is no finding, of the script or of any check below.** In an Epic file, a specification and a design, a list item that opens as one of the nine lines of `workflows-core:epic-requests` §1 is what two Epics say to each other about a request or a need. Its words, a key or an ID in them included, are repeated from the other Epic's document and stay as they are. The script passes over these lines by itself; discard each hit in one that a `grep` of this file gives, the placeholder scan's and the auto-link collision's among them, and never mend one here. **One thing counts**: a `- [ ] Need not decided: …` without a tick is an open question, in whichever section of a specification or a design it stands, and the script adds it to the count that it holds against the header.
 
 What it does not judge stays with this file and with the reviewer: whether a sentence that cited an old id is as
 true of the one that replaced it, whether a row, a test or a source fits its criterion, whether a new item overlaps
@@ -194,7 +196,7 @@ The threat model is not pasted anywhere either. It is checked because it can nam
   `## Migration / rollout / backward-compatibility`, `## Observability & release verification` are
   present for MODERATE+ **or** replaced by a
   one-line `_N/A — <why>_`; a MODERATE+ design missing `## Seams` with no `_N/A_` → MAJOR.
-- Report the `- [ ]` count under `## Open questions` (design-format requires 0 to hand off — the
+- Report the `- [ ]` count under `## Open questions`, and each open `Need not decided` of the whole design with it (design-format requires 0 to hand off — the
   design-reviewer enforces the hard block; pre-lint only reports it).
 - **Coverage** — the script names each live criterion of the specification beside the design that *Requirements coverage*, *Test
   strategy* or *Observability & release verification* does not name, where that section names criteria at all, and a test case left out

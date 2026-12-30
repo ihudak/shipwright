@@ -18,7 +18,7 @@ The workflow plugin family charges every cost-emitting run to a `phase` and a `r
 - **`docs-scaffold`** (`dev`) — setting up and branding a documentation repository: `/docs-init` and a standalone `/docs-brand` (a `/docs-brand` that `/docs-init` runs inline is charged to `/docs-init`).
 - **`docs-audit`** (`dev`) — finding what documentation a product is missing: `/docs-audit`.
 
-One more phase is this plugin's own rather than a lifecycle stage: **`plugin-feedback`**, with role `n/a`, for a run about the plugin itself ([below](#plugin-feedback)). This page says what `workflows-core`'s own eight commands do with these labels.
+One more phase is this plugin's own rather than a lifecycle stage: **`plugin-feedback`**, with role `n/a`, for a run about the plugin itself ([below](#plugin-feedback)). This page says what `workflows-core`'s own ten commands do with these labels.
 
 ## No command here owns a phase
 

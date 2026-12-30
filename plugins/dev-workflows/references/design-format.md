@@ -72,7 +72,8 @@ carries no key: the folder supplies identity, the filename supplies kind.
 
 Rules: **`Open questions` MUST be 0 to hand off.** A `design.md` is the last gate before code, so any
 unresolved `- [ ]` under its `## Open questions` hard-blocks (`design-reviewer` BLOCKER; Phase 7
-refuses; `/implement` refuses). This is the opposite of `specification.md`, where open questions are
+refuses; `/implement` refuses). An open need counts as one in whichever section it stands, so the reviewer
+and Phase 7 refuse it there too (§ The fixed lines). This is the opposite of `specification.md`, where open questions are
 tolerated. `Classification` matches the Phase 1.5 result and governs section inclusion below, save
 the optional sections', which follow their own rules.
 
@@ -186,7 +187,7 @@ reach.
    names the state it relies on and shows the running system provides it, as section 11's
    *Post-release checks* do.
 9. **## Risks & mitigations** (scaled) — engineering risks (performance, concurrency, data-loss, blast
-   radius) and the mitigation or explicit acceptance for each. Each `Architecture deviation:` line and each `Known weakness:` line (§ Architecture governance) is recorded here, and each `- Left open by the review: …` line, a review finding nobody has settled yet. A repository added to a targeted Epic's design at `/design` Phase 3, or another component of the target's own repository the design must change, is recorded here as `- Target span: <component> — <why>`: in another repository `/implement` will plan the change as a companion change, and in the same one it implements it beyond the Epic's target, and the line is what says so before it does.
+   radius) and the mitigation or explicit acceptance for each. Each `Architecture deviation:` line and each `Known weakness:` line (§ Architecture governance) is recorded here, and each `- Left open by the review: …` line, a review finding nobody has settled yet. A repository added to a targeted Epic's design at `/design` Phase 3, or another component of the target's own repository the design must change, is recorded here as `- Target span: <component> — <why>`: in another repository `/implement` will plan the change as a companion change, and in the same one it implements it beyond the Epic's target, and the line is what says so before it does. The fixed lines about requests and needs between Epics stand here too (§ The fixed lines): none is a risk, and none takes a mitigation.
 10. **## Migration / rollout / backward-compatibility** (scaled) — for a change that is deployed, first the line
     `Put into operation from: <the files, or where they lie>`, as it was read or answered; then schema/data migration, feature
     flags, rollout order, compat guarantees. `_N/A — why_` when the change is additive and
@@ -372,6 +373,29 @@ Where `/design` ran with architecture grounding ON (`workflows-core:architecture
   `<link>` is relative from `design.md` to the challenge's `weakness.register`, and the CWE appears only as that link. What the line says is authored in the grill, never copied from a register. It is advisory: it is not an open question, it never blocks handoff, and `design-reviewer` raises no finding on it.
 
 Where grounding was OFF and no `known-weakness` challenge was raised, nothing in this section is required.
+
+## The fixed lines
+
+Two Epics of one PRD speak about a request or a need in nine fixed lines, each a list item of its own. In a design they stand under `## Risks & mitigations` (section 9), so a design with one has that section at every classification, never as `_N/A — why_`. `A` is the key of the Epic that asks, and `B` the key of the Epic that is asked.
+
+| Fixed line | Written by | What it says |
+|---|---|---|
+| `- Asked of [[B]]: <what>, in its <document>.` | Epic A | The request |
+| `- [ ] Need not decided: <what>` | Epic A | Nobody has decided about this need yet. Where an Epic C fits and is still a draft, `— fits [[C]] on <branch>` stands behind it and is no part of its words. A tick says that the need has been decided |
+| `- Need for a new Epic: <what>` | Epic A | The need waits for a new Epic |
+| `- Accepted for [[A]]: "<words>" — <requirements>` | Epic B | Epic B takes the work in as asked, and these requirements hold it |
+| `- Accepted with a change for [[A]]: "<words>" — instead: <change> — <requirements>` | Epic B | Epic B does something else instead, and these requirements hold it |
+| `- Refused for [[A]]: "<words>" — <reason>` | Epic B | Epic B does not do the work |
+| `- Change is enough from [[B]]: "<words>" — "<change>"` | Epic A | Epic A accepts this change |
+| `- Change is not enough from [[B]]: "<words>" — "<change>"` | Epic A | Epic A does not accept this change |
+| `- Settled with [[B]]: "<words>" — <how>` | Epic A | Epic A needs nothing more from Epic B for this request |
+
+- **What an answer names.** `<requirements>` is what holds the work in this Epic's documents: a live story or criterion of the specification by its ID, as `[U10]` or `[U10/AC12]`, and a scope line or an item of `epic.md`, which has none, by its whole text in quotation marks.
+- **Work that only the design holds.** In a design alone, `in this design: <work>` can stand in the place of `<requirements>`. That work also stands, in the same words, in the section that it changes: no comparison of documents reads a fixed line, so a change of work that stood in the answer alone would go unseen.
+- **These openings are reserved.** A line that says something else is worded differently, since one that opens so is read as a fixed line, and reported as broken where it lacks a part.
+- **An open need keeps the design from its handoff**, `- [ ] Need not decided: …` without a tick, in whichever section it stands: it counts in the header's `Open questions`, and it is ticked or taken out on the user's word alone. A request never keeps a design back, whatever has become of it.
+
+How a run asks, answers, marks and reads back these lines, and when one counts, is `workflows-core:epic-requests`'s.
 
 ## Traceability & identifiers
 

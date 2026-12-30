@@ -48,6 +48,15 @@ The four solid edges into `a sibling plugin's pipeline command`, from the loader
 
 **`skills/reference` is why the corpus edge goes through a node instead of straight across**, and it is the mechanism the whole shared corpus turns on. `${CLAUDE_PLUGIN_ROOT}` resolves to the *reading* plugin, so a sibling cannot open a file in `references/` by path — its own plugin root names itself. It calls `Skill(skill: "workflows-core:reference", args: "<name>")` instead, and the skill resolves the path on the caller's behalf. `skills/model-routing` is the same trick applied to one specific reference, kept separate because the classification rules are loaded at one fixed point in every pipeline command and a named skill says so where an argument string does not. `skills/specs-git` is the same trick applied to a script: a command calls it for the specs repository's start or end, a gate or the handoff, or makes that request of the loader, which hands it on rather than reading the reference, and the skill runs `scripts/specs-git.py`, which does the git work and asks nothing. All three are listed in [References and skills](reference/references.md#skills).
 
+## Requests between Epics
+
+The Epics of a PRD are specified, designed and built in separate runs, and one of them often needs something that another has to build. It asks for that in a line of its own document, and the other Epic answers in a line of its own, so that no run writes in another Epic's folder. One script, which the `epic-requests` skill runs, reads these lines for the five commands below and works out where each request stands and what comes next. No agent decides that.
+
+- **The runs that write an Epic's documents.** `/product-workflows:epics`, `/product-workflows:specify`, `/product-workflows:update-spec` and `/dev-workflows:design` ask you about each request that waits for the Epic they work on, and write the answer you choose. Where a requirement of that Epic holds the work already, they answer without a question and say so. Run on the Epic that asked, they tick what has been accepted as asked or refused, and name each refusal. A request that was accepted with a change gets no tick until that Epic has said whether the change is enough, unless a check has refused it meanwhile.
+- **The check.** `/dev-workflows:conformance` looks in the code for everything that an answer has taken in. Before you accept there that some of it falls short, it says which request this refuses. Where it cannot read the requests, it stops before it looks at any code.
+
+[Requests between Epics](requests-between-epics.md) shows each of these lines with an example, says what every state means, and how to write an answer by hand.
+
 ## Cross-cutting commands
 
 These run outside any role pipeline, at any time:

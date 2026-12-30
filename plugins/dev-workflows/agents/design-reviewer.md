@@ -81,7 +81,8 @@ working tree is at it, in the working tree, since no commit holds what that scan
 1. Read the design end-to-end, then the specification, before judging.
 2. Verify header fields populated; `Classification` is one of the four; **`Open questions` equals the
    actual `- [ ]` count** and — the hard gate — that count is **0** (any unresolved `- [ ]` in
-   `design.md` → `BLOCKER`).
+   `design.md` → `BLOCKER`), an unticked `Need not decided` counted in whichever section it stands,
+   and no other fixed line (*Fixed lines*, below).
 3. For each section present, apply that section's rules from
    `${CLAUDE_PLUGIN_ROOT}/references/design-format.md`; for each omitted section, confirm a one-line
    `_N/A — why_` is present and the omission is legitimate at this classification — save the three
@@ -199,6 +200,16 @@ working tree is at it, in the working tree, since no commit holds what that scan
   version and what would settle it. A statement about what the change will do is the design's
   decision, judged by the other checks, not this one; architecture-governance citations and
   deviation lines stay out of it (Gotchas).
+- **Fixed lines** (`${CLAUDE_PLUGIN_ROOT}/references/design-format.md` § The fixed lines — the list items, under
+  **Risks & mitigations** as a rule, in which two Epics speak about a request or a need): **no finding
+  because of one, under any check here.** So none that this Epic waits for another one, that a
+  request, a refusal or a need is a risk with no mitigation, that nothing in **Requirements coverage** or
+  **Test strategy** answers one, that work behind `in this design:` also stands in the section it changes,
+  which the format asks for, that an ID or a key inside the words a line repeats names nothing here, since
+  those words are another document's, or how they are worded; and no claim about the existing system is
+  taken out of those words. Whether a line fits its request is a program's to say. **One exception:** an
+  unticked `- [ ] Need not decided: …` is an unresolved open question, in whichever section it stands →
+  `BLOCKER` (*Decision-completeness*).
 - **Verbatim duplication of the spec:** a design section restating a `specification.md` section verbatim
   instead of referencing it → `MINOR` (both docs live in the same folder; prefer a reference).
 - **Challenge coherence:** each challenge recorded in **Requirements coverage** cross-references a real
@@ -261,8 +272,8 @@ If nothing is actionable, say so and state the classification you reviewed again
   intent, not a "describes implementation" defect (implementation detail is expected in a design doc,
   unlike a specification).
 - `specification.md`-level open questions are **not** the design's open questions — do not pull them
-  into the design's `- [ ]` count. Only unresolved items under the design's own **## Open questions**
-  block the handoff.
+  into the design's `- [ ]` count. Only unresolved items under the design's own **## Open questions**,
+  and an unticked `Need not decided` in any section (*Fixed lines*), block the handoff.
 - A `- Architecture deviation: … — flag: architect` line under **Risks & mitigations**, and a link
   citing an ADR, a standard or a team record, come from `/design`'s architecture grounding
   (`design-format.md` § Architecture governance). Both are advisory and the architect's to

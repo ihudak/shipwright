@@ -32,12 +32,14 @@ conformance, open_questions, out_of_date, then, follow_ups}} of the Epics the re
   origin that holds a specification, a design or a record of the Epic the default branch lacks, and whoever committed most
   often to its merged ones. A person's commits under several names count together where they share a name or an address. No
   address is ever written.
+- depends_on: each bullet under `## Dependencies` of epic.md. An answer to another Epic's request, a word on such an answer and a need stand there too
+  (fixed_lines.py) and are left out, with what is indented beneath them: this Epic waits for none of them. What it asks of another one stays, beneath one of them too.
 - names_epics: where each Epic of the PRD stands that `depends_on` names.
 - tracker: `workitem_key`, as somebody wrote it.
 - code: per block of implementation.md its repository, its branch and whether it merged: true, false, or null where no clone
   can say. A squashed or rebased branch counts as merged where a later commit of the default branch names the Epic's key.
 asks: what these Epics' documents ask of another Epic, or it of them, those of Epics that are built first: {of, by, document, line, text, step, run, near}.
-- A request is a line `Asked of [[<KEY>]]: ...` of a specification, a design or an epic.md (sibling-epics section 5), `of` the Epic asked, also where the line
+- A request is a line `Asked of [[<KEY>]]: ...` of a specification, a design or an epic.md (epic-requests section 1), `of` the Epic asked, also where the line
   gives a key it took over; or an open note of an epic.md that names another Epic, `of` being the Epic it stands in. `document` and `line` say where it stands.
 - near: the passages of that Epic's living documents that share most with it, {document, line, text}: whether one of them meets it, a reader says.
 - run: the command that finds the request. asks_more: how many more there are.
@@ -134,6 +136,22 @@ def section(text, name):
 
 def bullets(text, cut):
     return [said(b, cut) for b in re.findall(r"^[-*] (.*?)(?=^[-*] |\Z)", text, re.M | re.S)]
+
+
+def dependencies(text):
+    """What an epic.md says that its Epic waits for, a bullet each; a request that stands beneath a need or an answer is one too."""
+    lines, indent, items = text.split("\n"), lambda line: len(line) - len(line.lstrip()), _script("fixed_lines.py").items(text)
+    for item in items:
+        if item.kind != "asked" and not item.wrong:
+            end = at = item.last
+            while at < len(lines) and (not lines[at].strip() or indent(lines[at]) > indent(item.raw)):
+                at += 1
+                end = at if lines[at - 1].strip() else end  # what stands under a fixed line belongs to it, behind a blank line too
+            lines[item.first - 1:end] = [""] * (end - item.first + 1)
+            for other in items:
+                if other.kind == "asked" and other.column is None and item.first < other.first <= end:
+                    lines[other.first - 1:other.last] = other.raw.lstrip().split("\n")
+    return bullets(section("\n".join(lines), "Dependencies"), 330)
 
 
 def default_ref(root):
@@ -460,7 +478,7 @@ def collect(specs, repos, key, who, fetching=True):
             owner, source = None, None
         follow = [x[4:] for x in bullets(read(folder + "/follow-ups.md"), 210) if x.startswith("[ ]")]
         out[k] = {"title": said(title.group(1), 160) if title else "", "repo": h.get("target"), "owner": owner and said(owner), "owner_from": source, "step": step, "next": nxt,
-                  "tracker": h.get("workitem_key"), "depends_on": bullets(section(text, "Dependencies"), 330), "goal": said(section(text, "Goal"), 260),
+                  "tracker": h.get("workitem_key"), "depends_on": dependencies(text), "goal": said(section(text, "Goal"), 260),
                   "covers": said(section(text, "Covers"), 260), "open_branches": [dict({"branch": b, "by": person[by], "documents": n}, **({"unfinished": half} if half else {})) for b, by, n, half in waiting[k]],
                   "code": [{x: c[x] for x in ("repo", "branch", "merged")} for c in code], "conformance": conf, "open_questions": questions, "out_of_date": {x: late[x] for x in ("document", "of", "unfinished", "changed") if x in late}, "then": then,
                   "follow_ups": {"open": len(follow), "first": follow[:5]} if follow else None}
@@ -709,6 +727,29 @@ def selftest():
         check(["Out" if "no courier" in n["text"] else "in" for a in got["asks"] if a["of"] == "ACME-1-02" for n in a["near"]][:1] == ["Out"], "what declines it stands first", got["asks"])
         check([(n["asked"], n["by"]) for n in got["asks_nobody"]] == [("ACME-1-98", "ACME-1-01")], "a key that no folder has, once", got["asks_nobody"])
         check([n for n in got["notes"] if "took over" in n] == ["ACME-1-02 and ACME-1-03 say that they took over ACME-1-04: what is asked of it is told under ACME-1-03."], "two that took over one", got["notes"])
+        # what two Epics say to each other under `## Dependencies` is nothing that an Epic waits for, save what it asks for; and a refusal there is held against the request
+        F, label = _script("fixed_lines.py"), "the parcel carries a tracking label"
+        build = F.build
+        waits = "- Needs [[ACME-1-03]]\n  for the shelf.\n- Settled with ACME-1-03 by phone.\n" + build("asked", "ACME-1-02", label, "epic.md")
+        a, b = [build("need", words="who prints it", fits=("ACME-1-05", "epics/ACME-1")), build("need", words="who pays it", box="x"), build("new-epic", words="a printer"), build("enough", "ACME-1-03", "a shelf", change="a box"),
+                build("not-enough", "ACME-1-03", "a door", change="a hatch"), build("settled", "ACME-1-02", "a stamp", how="nobody needs one").replace("needs one", "needs\n  one")], \
+               [build("accepted", "ACME-1-01", "a stamp", requirements=[(None, "It stamps")]), build("changed", "ACME-1-01", "a bell", change="a horn", requirements=[(None, "It hoots")]), build("refused", "ACME-1-01", label, reason="no courier reads the tracking label").replace("courier reads", "courier\n  reads")]
+        check({item.kind for line in a + b for item in F.items(line) if not item.wrong} == set(F.KINDS) - {"asked"} and [item.last for item in F.items(a[-1] + "\n" + b[-1])] == [2, 4], "the other eight of the nine, two of them over two lines")
+        both = []
+        for name, ours, theirs in (("before", "", ""), ("beside", "\n".join(a), "\n".join(b) + "\n  - since [[ACME-1-01]] has a horn")):  # the last with a bullet of its own beneath it
+            place = os.path.join(tmp, "fixed-" + name)
+            repository(place)
+            commit(place, {PRD + "prd.md": "---\nkind: prd\nkey: ACME-1\n---\n", folder("01") + "epic.md": epic("01", needs=ours + "\n" + waits), folder("02") + "epic.md": epic("02", needs="- Needs a till\n%s\n- Follows [[ACME-1-03]]." % theirs), folder("03") + "epic.md": epic("03")})
+            both.append(report(specs=place))
+        check([[(o["epics"]["ACME-1-0%d" % n]["depends_on"], o["epics"]["ACME-1-0%d" % n].get("names_epics")) for n in (1, 2)] for o in both] == [[
+            (["Needs [[ACME-1-03]] for the shelf.", "Settled with ACME-1-03 by phone.", "Asked of [[ACME-1-02]]: %s, in its epic.md." % label], {"ACME-1-03": "drafted", "ACME-1-02": "drafted"}),
+            (["Needs a till", "Follows [[ACME-1-03]]."], {"ACME-1-03": "drafted"})]] * 2, "what an Epic waits for is the same with and without them", [o["epics"] for o in both])
+        asked = build("asked", "ACME-1-02", label, "epic.md")[2:]
+        for what, beneath, more in (("behind a blank line", "\n\n  - since [[ACME-1-01]] has a horn\n\n  Nobody else has.\n", []), ("a request over two lines, with a bullet of its own", "\n  - %s\n    - and soon" % asked.replace("a tracking", "a\n    tracking"), [asked])):
+            held = dependencies(epic("02", needs="- Needs a till\n%s%s\n- Follows [[ACME-1-03]]." % (build("need", words="who pays it"), beneath)))
+            check(held == ["Needs a till", *more, "Follows [[ACME-1-03]]."], "beneath a need: " + what, held)
+        near = [[n["text"] for x in o["asks"] if x["of"] == "ACME-1-02" for n in x["near"]] for o in both]
+        check(near[0] == [] and near[1][:1] == ["- Refused for [[ACME-1-01]]: \"%s\" — no courier reads the tracking label" % label], "a refusal that stands there is held against the request", near)
         # a document a run left half way: a revision on a branch, one beside a finished one there, and one that somebody merged
         halves = os.path.join(tmp, "halves")
         full, half = "---\nkind: %s\nupstreams: []\n---\n# D\n", "---\nkind: %s\nunfinished: true\n---\n# D\n\nHalf.\n"

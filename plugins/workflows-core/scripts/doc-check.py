@@ -66,6 +66,11 @@ file shows it. A file that is new, and that the document does not name, is in th
 `not checked: <what> (<why>)` stands for each thing asked for that could not be read. --counts adds one line, `counts: ...`,
 the live items of the kind. At most <n> finds are printed, 80 unless --max says otherwise, then how many more there are.
 
+A specification and a design hold fixed lines too, in which their Epic speaks with another one about a request or a need (fixed_lines.py). What such a
+line says is repeated from another Epic, or for one, so no find comes of it, nor of its having gone since the copy before, and no list names
+it. One thing counts: a `Need not decided` that nobody has ticked is an open question, for the header's count and for --counts, in
+whichever section it stands.
+
 What it cannot judge it leaves out: whether a sentence is still true of the id that replaced another, whether a row or a test
 fits its criterion, which threats land on a design. No find is no proof that the document is right.
 Exit 0: it ran, whatever it found. Exit 2: it did not, and stderr holds one line, `doc-check: not run (<why>)`.
@@ -146,7 +151,9 @@ class Doc:
 
     def __init__(self, kind, text, name):
         self.kind, self.name = kind, name
-        self.text = text.removeprefix("\ufeff").replace("\r\n", "\n")
+        text = text.removeprefix("\ufeff").replace("\r\n", "\n")
+        self.text = L.blanked(kind, text)  # without what two Epics say to each other, each line where it stands
+        self.needs = [item.first for item in L._fixed_lines().items(text) if item.kind == "need" and item.box == " " and item.column is None] if self.text != text else []  # the lines of what is still to be decided
         self.front, body = L._parted(self.text)
         self.lines = body.split("\n")
         self.offset = len(self.text.split("\n")) - len(self.lines)
@@ -663,11 +670,11 @@ class Check:
         self.open_questions(range(len(doc.lines)))
 
     def open_questions(self, where):
-        """The header's count of open questions against the `- [ ]` lines among <where>."""
+        """The header's count of open questions against the `- [ ]` lines among <where>, and each need that is not decided."""
         doc = self.doc
         for i, line in enumerate(doc.lines):
             m = re.match(r"^- \*\*Open questions\*\*:\s*(\d+)\s*$", line)
-            n = sum(bool(OPEN.match(doc.lines[k])) for k in where if k not in doc.code) if m else 0
+            n = sum(bool(OPEN.match(doc.lines[k])) for k in where if k not in doc.code) + len(doc.needs) if m else 0
             if m:
                 return None if int(m.group(1)) == n else self.find(i, f"the header counts {int(m.group(1))} open questions, and the document holds {n}")
         return None
@@ -1284,7 +1291,7 @@ def counts(doc):
     names = {"U": "stories", "AC": "criteria", "TC": "test cases", "US": "stories", "SM": "metrics", "SMC": "counter-metrics", "UC": "use cases",
              "FR": "functional requirements", "AD": "decisions", "TH": "threats", "DT": "threat entries"}
     said = ["%d %s" % (n[s], names[s]) for s in DEFINES[doc.kind] if n[s] or len(DEFINES[doc.kind]) < 4]
-    questions = sum(bool(OPEN.match(ln)) for i, ln in enumerate(doc.lines) if i not in doc.code)
+    questions = sum(bool(OPEN.match(ln)) for i, ln in enumerate(doc.lines) if i not in doc.code) + len(doc.needs)
     return f"counts: {', '.join(said) or 'no item'} live, {gone} not live, {questions} open questions"
 
 
@@ -1886,6 +1893,35 @@ def selftest():
         wrong("which stood so before", spec, two, argv=against(spec))
         put(os.path.join(base, "specification.md"), tree[spec])
         wrong("a wrong count", spec, [("- **Open questions**: 1", "- **Open questions**: 0")], ("- **Open questions**", "the header counts 0 open questions, and the document holds 1"))
+
+        # what two Epics say to each other in fixed lines: of all of it, an open need alone counts, as an open question
+        build, words = L._fixed_lines().build, 'Drop "old", as [AC#1] and [U07]/[AC09] of the shop say, at src/gone.py:4 '
+        names = [("[U01/AC02]", None), ("[U09/AC09]", None)]
+        fixed = {"asked": dict(key="ACME-7-02", document="design.md", box="x", mark=("refused", "ACME-7-02", "design.md", "`[AD#1] had it`")), "need": dict(box="x"), "new-epic": {}, "accepted": dict(key="ACME-7-02", requirements=names),
+                 "changed": dict(key="ACME-7-02", change="It shall go, and [AD#3] shall stay", requirements=names), "refused": dict(key="ACME-7-02", reason="[AC#5] reads it"), "enough": dict(key="ACME-7-02", change="later"),
+                 "not-enough": dict(key="ACME-7-02", change="never"), "settled": dict(key="ACME-7-02", how="[US#1] does it")}
+        eq("each of the nine", list(fixed), list(L._fixed_lines().KINDS))
+        lines = "\n".join(build(kind, words=words, **parts) for kind, parts in fixed.items())
+        need, its = build("need", words=words), next(ln for ln in tree[spec].split("\n") if ln.startswith("- It meets [AC#3]"))
+        said = [(its + "\n", "%s\n\n%s\n" % (its, lines))]
+        wrong("every fixed line but the open need", spec, said)
+        wrong("nor against the copy before", spec, said, argv=(*against(spec), "--changes"))
+        wrong("nor in what they cite", spec, said, argv=repo)
+        risky = "## Risks & mitigations\n\n%s\n\n## Test strategy"
+        wrong("nor in a design", design, [("## Test strategy", risky % lines)], argv=against(design))
+        for at, note in (("a line of the scope", its), ("a criterion's text", "When the buyer chooses invoice, the shop shall issue one within a minute.")):
+            wrong("an open need the header does not count, below " + at, spec, [(note + "\n", "%s\n\n%s\n" % (note, need))], ("- **Open questions**", "the header counts 1 open questions, and the document holds 2"))
+        wrong("and one it does", spec, [(its + "\n", "%s\n\n%s\n" % (its, need)), ("- **Open questions**: 1", "- **Open questions**: 2")])
+        wrong("an open need that lacks a part is open all the same", spec, [(its + "\n", "%s\n\n- [ ] Need not decided\n" % its)], ("- **Open questions**", "the header counts 1 open questions, and the document holds 2"))
+        wrong("an open need of a design, in whichever section", design, [("## Test strategy", risky % need)], ("- **Open questions**", "the header counts 0 open questions, and the document holds 1"))
+        wrong("and an open request, which is none", design, [("## Test strategy", risky % "- [ ] Asked of [[ACME-7-02]]: Drop it, in its design.md.")])
+        put(os.path.join(base, "specification.md"), tree[spec].replace(its + "\n", "%s\n\n%s\n%s\n" % (its, lines, need)))
+        wrong("fixed lines gone since the copy before", spec, [], argv=(*against(spec), "--changes"))
+        for argv in ("--again", "--replaced"):
+            eq("nor in the list of " + argv, call(spec, *against(spec), argv), (0, [], ""))
+        put(os.path.join(base, "specification.md"), tree[spec])
+        put(os.path.join(tmp, "counted", "specification.md"), "\ufeff" + tree[spec].replace(its + "\n", "%s\n\n%s\n%s\n" % (its, lines, need)).replace("\n", "\r\n"))
+        eq("the open questions, an open need among them", call(os.path.join(tmp, "counted", "specification.md"), "--counts", "--folder", epic)[1][-1], "counts: 2 stories, 3 criteria, 6 test cases live, 6 not live, 2 open questions")
 
         # a design's own
         wrong("a criterion without its row, its test and its check", design, [("| [U01]/[AC02] | the refusal page | validated |\n", ""), ("- The invoice job: [U02]/[AC02]\n", ""), ("[TC01], [TC03]", "[TC01]"), ("[U01]/[AC02]–[U01]/[AC03]", "[U01]/[AC03]")],

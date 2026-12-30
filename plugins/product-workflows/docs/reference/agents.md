@@ -4,7 +4,7 @@
 
 ## Reviewers and planners
 
-Opus-gated quality gates, plus the verifier that re-derives evidence rather than judging it — Opus too, and pinned for the same reason the grounders are: re-derivation adjudicates — and the planner that proposes an ARD's candidate threats for the architect to dispose of, pinned to Opus as the ARD's reviewer is.
+Opus-gated quality gates, plus the verifier that re-derives evidence rather than judging it — Opus too, and pinned for the same reason the grounders are: re-derivation adjudicates — and the planner that proposes an ARD's candidate threats for the architect to dispose of, pinned to Opus as the ARD's reviewer is. `epic-reviewer` and `spec-reviewer` raise no finding because of a line in which two Epics speak about a request, save one: an answer that accepts the work and names a requirement that does not hold it.
 
 | Agent | Model | Tools | What it does | Used by |
 |---|---|---|---|---|
@@ -36,7 +36,7 @@ Read-only discovery and grounding — each returns a structured digest rather th
 
 ## Writers
 
-Produce artifact content from a structured handoff. Neither runs git.
+Produce artifact content from a structured handoff. Neither runs git. A line in which two Epics speak about a request, `epic-writer` copies word for word as `/epics` hands it over or as the Epic holds it, and words none itself.
 
 | Agent | Model | Tools | What it does | Used by |
 |---|---|---|---|---|

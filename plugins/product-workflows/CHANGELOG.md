@@ -5,6 +5,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.141.0] — 2026-12-29
+
+**`/epics`, `/specify` and `/update-spec` answer what other Epics ask of yours, in a line that counts.**
+
+**Update `workflows-core` 1.204.0, `product-workflows` 3.141.0 and `dev-workflows` 4.100.0 together on every computer first**, those of your colleagues among them, and restart Claude Code there. An older Shipwright answers a request in free words, and those count as no answer. The new texts were followed by hand on throwaway specs, and no session has run them yet.
+
+**A request from before this release counts as open until a run on the Epic that is asked has written its answer**, also where somebody has ticked it as *met* or *declined*. `/epics` takes several Epics in one run.
+
+### Added
+
+- **Each request that waits for your Epic gets its answer in your Epic's own document.** Where requirements of your Epic hold all of the work already, and no older answer of the Epic says otherwise, the run accepts it without a question, and shows the words of the request beside those of the requirement. Everything else is a question of its own: *Accept it*, *Accept it with a change*, *Refuse it* or *Leave it open*. An acceptance names the story, the criterion or the line of the scope that holds the work. A request that you leave open holds nothing up, and a later run asks again. To change an earlier answer, say so when you start the run.
+- **What your Epic has asked of others is ticked once it is answered**, with the answer behind it, and the report names each refusal with its reason. A request that was accepted with a change gets no tick until your Epic has said whether the change is enough, unless a check has refused it meanwhile, and until then each run on your Epic names the change.
+- **These lines are read back before the handoff.** One that does not read as it was meant is put right, and one that went missing without your word is put back. The report and the pull request show each line that the run has added or changed, and which command comes next.
+- **A need that nobody has decided about yet**, `- [ ] Need not decided: …`, counts among the open questions of a specification. `/update-spec` shows it there and proposes no answer: only you tick it or take it out.
+
+### Changed
+
+- **`/epics` gives a new Epic a number that nothing has and no merged document of the PRD still names.** Before, the number of a removed Epic could come back, and a request to the old Epic would now count as one to the new one. The run also looks at the open `epics/` branches, and once more right before the handoff, since two people can plan at the same time. The plan names each number that it passed over, and why. The parts of *Smaller Epics* get their numbers in the same way.
+- **The two reviewers find nothing in these lines**, neither that your Epic waits for another one nor that a test is missing, with two exceptions: an acceptance whose requirement does not hold the work is a `MAJOR`, and in a specification an undecided need counts as an open question.
+
 ## [3.140.0] — 2026-12-29
 
 **You choose between few large Epics and many small ones when `/epics` shows its plan.** This release stands alone: nothing breaks beside an older plugin of the family. No session was run with the new text.

@@ -25,6 +25,7 @@
 | break a PRD into Epics | [`/epics`](commands/epics.md) |
 | write a specification | [`/specify`](commands/specify.md) |
 | revise a merged specification, keeping its IDs | [`/update-spec`](commands/update-spec.md) |
+| answer what another Epic of the PRD asks of mine, or see what became of my own request | [Requests between Epics](commands/specify.md#requests-between-epics) — `/epics`, `/specify` or `/update-spec` on my Epic |
 | price a requirement set — work packages, hours by role, a range with its evidence | [`/prd-proposal`](commands/prd-proposal.md) |
 | roll a BRD's priced slices into one programme proposal, with its coverage counted from the ledgers | [`/brd-proposal`](commands/brd-proposal.md) |
 | read an effort proposal, or know what one guarantees before sending it | [Effort proposals](reference/proposal-format.md) |
@@ -53,7 +54,7 @@ Four pages orient you before you touch a command: [Getting started](getting-star
 - [`/prd-proposal`](commands/prd-proposal.md) — author an effort proposal for one PRD folder: work packages, hours by package and role, and a range whose width comes from per-package confidence, with every cost driver citing a record on the specs repository's default branch.
 - [`/specify`](commands/specify.md) — author an org-standard specification for one item through a relentless grill.
 - [`/update-prd`](commands/update-prd.md) — refresh an existing Product Requirements Document.
-- [`/update-spec`](commands/update-spec.md) — revise a merged specification in place: what moved upstream, what is wrong, and its own open questions and notes, its IDs kept.
+- [`/update-spec`](commands/update-spec.md) — revise a merged specification in place: what moved upstream, what is wrong, its own open questions and notes, and, on an Epic, what other Epics ask of it, its IDs kept.
 
 One step beside these ships in the companion `workflows-core` plugin: `/workflows-core:frames` indexes the design screens you put into a slice's or a PRD's `design/` folder, so that `/prd-ground` can read them ([Design screens](brd-workflow.md#design-screens)).
 

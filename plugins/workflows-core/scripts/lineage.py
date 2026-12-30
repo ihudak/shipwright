@@ -201,6 +201,31 @@ def _code(kind, lines):
     return _coded(lines, lambda ln: any(rx.search(ln) for rx in starts) or any(rx.search(t) for rx in named for t in (ln, ln.lstrip("#").strip())))
 
 
+_FIXED = None
+
+
+def _fixed_lines():
+    """fixed_lines.py, the copy beside this script, as a module: loaded at the first document that can hold such a line."""
+    global _FIXED
+    if _FIXED is None:
+        path = os.path.join(HERE, "fixed_lines.py")
+        spec = importlib.util.spec_from_file_location("fixed_lines", path)
+        module = importlib.util.module_from_spec(spec)
+        try:
+            spec.loader.exec_module(module)
+        except Exception as exc:
+            raise LineageError(f"{path}, which knows the lines that count in no comparison, cannot be loaded: {exc}")
+        _FIXED = module
+    return _FIXED
+
+
+def blanked(kind, text):
+    """A document's text with each line emptied in which its Epic speaks about a request or a need (workflows-core:epic-requests),
+    and no line taken out, for a kind whose row says that it holds such lines; the text as it is for any other. The words of such a
+    line are repeated from another Epic, or for one, so they are no text of the document's own: no change of it, no note and no id."""
+    return _fixed_lines().blank(text) if (kinds().get(kind) or {}).get("fixed_lines") else text
+
+
 def _noted(kind, lines, code):
     """The indexes of a document's lines in the sections its kind row calls notes, each heading among them. This is the one place
     that finds them: what stands there is beside the document's own text, whoever wrote it, so it is no item of it (_items), and
@@ -220,8 +245,10 @@ _POINT = re.compile(r"(?P<at>[ \t]*)(?:[-*+]|[0-9]+[.)])[ \t]+(?:\[(?P<box>[ xX]
 
 def points(path, text, notes):
     """[(line, its words)] of a document's open points: every open `- [ ]` of it or, with <notes>, each in a section of notes, and each
-    plain bullet that opens at the margin there. A point takes along what is indented beneath it."""
+    plain bullet that opens at the margin there. A point takes along what is indented beneath it. A request, an answer or a need of an
+    Epic (blanked) is none: epic-requests.py reads those, and epic-report.py the requests among them."""
     kind = kind_of(path)
+    text = blanked(kind, text)
     lines = _strip_frontmatter(text).split("\n")
     above = text.replace("\r\n", "\n").count("\n") + 1 - len(lines)
     code = _code(kind, lines) if kind else set()
@@ -255,16 +282,17 @@ def _new_notes(specs, ref, doc, read):
 
 
 def _own(kind, body):
-    """A document's body less its notes (_noted)."""
-    lines = body.split("\n")
+    """A document's body less its notes (_noted) and the lines in which its Epic speaks with another one (blanked)."""
+    lines = blanked(kind, body).split("\n")
     noted = _noted(kind, lines, _code(kind, lines))
     return "\n".join(line for i, line in enumerate(lines) if i not in noted)
 
 
 def _notes_name(kind, body):
-    """The id paths a document's notes (_noted) name, of those written in a form that can be read. Whose each is nobody can tell:
-    a note can be the Epic's own open question, or another Epic's request."""
-    lines = body.split("\n")
+    """The id paths a document's notes (_noted) name, of those written in a form that can be read, less the lines in which its Epic
+    speaks with another one (blanked). Whose each is nobody can tell: a note can be the Epic's own open question, or another Epic's
+    request."""
+    lines = blanked(kind, body).split("\n")
     said = "\n".join(lines[i] for i in sorted(_noted(kind, lines, _code(kind, lines))))
     return {(n,) for n in _named(said)} | {p for c in _CITED.findall(said) for p in _id_paths(c)}
 
@@ -344,11 +372,11 @@ def _lines_of(kind, text):
         if line is not None and buckets[key] != WITHDRAWN:  # an item marked so stays so where its id opens a line again
             buckets[key].append(_without_links(line, unlinked) if unlinked and key.startswith("[") else line)
 
-    lines = _strip_frontmatter(text).split("\n")
+    lines, whole = (_strip_frontmatter(t).split("\n") for t in (blanked(kind, text), text))
     code = _code(kind, lines)
     noted = _noted(kind, lines, code)
     for i, line in enumerate(lines):
-        if i in noted:
+        if i in noted or line != whole[i]:  # the second: a line that blanked() has emptied
             continue
         h = None if i in code else HEADING.match(line)
         depth = len(h.group(1)) if h else None
@@ -1729,7 +1757,7 @@ def _epic_ids(text, why=None):
         if why is not None:
             why.append(reason)
     lines, section, skip, loose, wide = [], None, None, set(), set()  # lines: [where it stands, text]
-    for line in _own("epic", re.sub(r"<!--.*?-->", "", _strip_frontmatter(text), flags=re.S)).split("\n"):
+    for line in _own("epic", re.sub(r"<!--.*?-->", "", _strip_frontmatter(blanked("epic", text)), flags=re.S)).split("\n"):  # blanked first: what a fixed line repeats opens no comment
         line = re.sub(r"\[\[([^\]]*)\]\]", lambda m: "US#0" if _HASH_ID.search(m.group(1)) else "", line)  # an id no list can hold
         line = _ADDRESS.sub(lambda m: m.group(0) if _ANY_ID.search(m.group(1)) else "]", line)  # its dots are no range
         h = HEADING.match(line)
@@ -3943,6 +3971,90 @@ def test_an_epic_s_checklist_is_its_text():
                            ("## Covers", "- [ ] Known weakness: CWE-89 — see the register\n\n## Covers", []), ("## Covers", "## Open questions\n\n- [ ] Which cart?\n\n## Covers", [])):
         r = compare("epic", epic, epic.replace(old, new))
         _check(f"checklist: {new!r}", r["changed"] == want and not r["added"] and not r["withdrawn"], str(r))
+
+
+def _fixed():
+    """[(what it is, a fixed line, the same one ticked, the same one in other words)], a request, a need and each answer and word among them."""
+    build, words, a, b = _fixed_lines().build, "Keep the card number", "PRD-1-01", "PRD-1-02"
+    held = [("[U02/AC03]", None), (None, "Given a card, when it is kept, then [AC#4] holds")]
+    return [(kind, build(kind, **parts), ticked or "- [x] " + build(kind, **parts)[2:], build(kind, **dict(parts, **other))) for kind, parts, ticked, other in (
+        ("asked", dict(key=b, words=words, document="design.md"), build("asked", key=b, words=words, document="design.md", box="x", mark=("accepted", b, "design.md", "`[U02/AC03]`")), dict(words="Keep it")),
+        ("need", dict(words=words), build("need", words=words, box="x"), dict(fits=("PRD-1-09", "epics/PRD-1-cards"))),
+        ("new-epic", dict(words=words), None, dict(words="Keep it")),
+        ("accepted", dict(key=a, words=words, requirements=held), None, dict(requirements=held[:1])),
+        ("changed", dict(key=a, words=words, change="Keep the last digits", requirements=held), None, dict(change="Keep none")),
+        ("refused", dict(key=a, words=words, reason="no card number is stored, as [AD#2] says"), None, dict(reason="nobody pays by card")),
+        ("enough", dict(key=b, words=words, change="Keep the last digits"), None, dict(change="Keep none")),
+        ("not-enough", dict(key=b, words=words, change="Keep the last digits"), None, dict(change="Keep none")),
+        ("settled", dict(key=b, words=words, how="the shop asks for it each time"), None, dict(how="the need is gone")))]
+
+
+def _in_place(kind, line):
+    """A document of <kind> with <line>, whole lines or none, where its Epic writes such a line."""
+    line = line and line + "\n"
+    if kind == "specification":
+        return SPEC.replace("## User stories\n", f"## Scope\n\n### In scope\n\n- Cards\n\n### Out of scope\n\n- Cash\n\n{line}\n## User stories\n", 1)
+    if kind == "epic":
+        return EPIC + f"\n## Acceptance criteria\n\n- Given a cart, when it is paid, then it is empty.\n\n## Dependencies\n\n- The shop's own.\n{line}\n## Rollout\n\n- None.\n"
+    return f"---\nkind: design\n---\n# D\n\n## Risks & mitigations\n\n- The queue fills up: it is drained each night.\n{line}\n## Rollout\n\nIn one step.\n"
+
+
+def test_a_fixed_line_moves_no_document():
+    """[U08/AC01]: a line in which an Epic speaks about a request or a need changes none of the three documents, whether it is added, ticked,
+    changed or taken out, on one line or on two."""
+    none, lines = {"added": [], "changed": [], "withdrawn": []}, _fixed()
+    _check("each of the nine", [what for what, *_ in lines] == list(_fixed_lines().KINDS), str(lines))
+    for kind in ("specification", "epic", "design"):
+        without = _in_place(kind, "")
+        for what, line, ticked, other in lines:
+            far = line.replace(": ", ":\n  ", 1)
+            for name, old, new in (("added", "", line), ("ticked", line, ticked), ("changed", line, other), ("over two lines", line, far), ("two lines changed", far, other.replace(" ", "\n  ", 3)), ("taken out", far, "")):
+                old, new = _in_place(kind, old), _in_place(kind, new)
+                r = compare(kind, old, new)
+                _check(f"{kind}: {what} {name}", old != new and r == none and _said(kind, old) == _said(kind, new) == _said(kind, without), str(r))
+        every = _in_place(kind, "\n".join(line for _, line, _, _ in lines))
+        _check(f"{kind}: all nine, with the line ends of Windows", compare(kind, without, every.replace("\n", "\r\n")) == none)
+        beside = _in_place(kind, lines[0][1] + "\n- Cards of another bank stay out.")
+        _check(f"{kind}: an ordinary line behind one counts", compare(kind, without, beside)["changed"] != [], str(compare(kind, without, beside)))
+
+
+def test_a_requirement_an_answer_names_still_moves_it():
+    """[U08/AC01/TC04], [U08/AC02]: what changes beside a fixed line counts as before, the requirement that an answer names among it."""
+    asked = next([line, ticked] for what, line, ticked, _ in _fixed() if what == "asked")
+    by_id, by_text = (_fixed_lines().build("accepted", key="PRD-1-01", words="Keep the card number", requirements=[name])
+                      for name in (("[U01/AC01]", None), (None, "Given a cart, when it is paid, then it is empty.")))
+    for name, spec, epic in (("a tick beside it", asked, asked), ("an answer that names it", [by_id] * 2, [by_text] * 2)):
+        r = compare("specification", _in_place("specification", spec[0]), _in_place("specification", spec[1]).replace("shall record the payment", "shall log the payment"))
+        _check(f"a criterion and {name}", r == {"added": [], "changed": ["[U01]/[AC01]"], "withdrawn": []}, str(r))
+        r = compare("epic", _in_place("epic", epic[0]), _in_place("epic", epic[1]).replace("then it is empty", "then it is kept"))
+        _check(f"an Epic's criterion and {name}", r == {"added": [], "changed": ["§Acceptance criteria"], "withdrawn": []}, str(r))
+    looks = "- accepted for [[PRD-1-01]]: x"
+    _check("a line that only looks like one is text", compare("design", _in_place("design", ""), _in_place("design", looks))["changed"] == ["§Risks & mitigations"])
+    _check("a document of another kind has none", compare("prd", PRD, PRD + "\n## Scope\n\n" + asked[0] + "\n")["added"] == ["§Scope"])
+
+
+def test_a_fixed_line_is_no_point():
+    """An open need is no note of another run, and no open question that asked lists; what stands beside it keeps its line."""
+    for what, line, _, _ in _fixed():
+        text = EPIC + f"\n## Refinement notes\n\n- One.\n{line}\n- [ ] Two,\n  over two lines.\n"
+        want = [(n, said) for n, said in enumerate(text.split("\n"), 1) if said in ("- One.", "- [ ] Two,")]
+        _check(f"notes beside a line: {what}", points("epic.md", text, True) == [[want[0][0], "One."], [want[1][0], "Two, over two lines."]], str(points("epic.md", text, True)))
+        text = _in_place("design", line + "\n- [ ] Which queue?")
+        _check(f"open points beside a line: {what}", [said for _, said in points("design.md", text, False)] == ["Which queue?"], str(points("design.md", text, False)))
+
+
+def test_an_id_in_repeated_words_is_none_the_document_cites():
+    """An answer repeats the words of another Epic, and names requirements of its own one: no id in it is one its document cites."""
+    for what, line, _, _ in _fixed():
+        for text in (EPIC + f"\n## Dependencies\n\n{line}\n", EPIC + f"\n## Dependencies\n\n- Accepted for [[PRD-1-02]]: \"[AC#1] to [AC#9]\" — [U09/AC09], [AC07]\n{line}\n"):
+            _check(f"an Epic cites the same: {what}", epic_cites(text) == epic_cites(EPIC), str(epic_cites(text)))
+        notes = _strip_frontmatter(EPIC + f"\n## Refinement notes\n\n- [ ] [AC#7] is open.\n{line}\n")
+        _check(f"and its notes name none in it: {what}", _notes_name("epic", notes) == _notes_name("epic", notes.replace(line, "")) != set(), str(_notes_name("epic", notes)))
+        _check(f"and a design none: {what}", not _named(_own("design", _strip_frontmatter(_in_place("design", line)))), _own("design", _in_place("design", line)))
+    _check("while an ordinary line does", _named(_own("design", "- As [AD#2] says.\n")) == {"AD#2"})
+    opens = "## Dependencies\n\n" + _fixed_lines().build("accepted", key="PRD-1-02", words="Keep <!-- the card number", requirements=[("[U09/AC09]", None)]) + "\n\n## Covers"
+    for name, text in (("a comment at the end", EPIC + "\n<!-- a remark -->\n"), ("one among the ids", EPIC.replace("\n- [U01/AC01]", "\n<!-- a remark -->\n- [U01/AC01]"))):
+        _check(f"repeated words that open a comment hide no id behind them: {name}", epic_cites(text.replace("## Covers", opens)) == epic_cites(EPIC), str(epic_cites(text.replace("## Covers", opens))))
 
 
 def test_a_write_cut_short_leaves_the_document():
