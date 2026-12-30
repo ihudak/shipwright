@@ -34,7 +34,8 @@ or a design's threat entry that is still live, a Where or an Answers that is ano
 reviewer reads the whole document all the same: this list is a help, and an edit that makes a far item untrue in other words is found by no
 program. One line for each item, `<id> :<first line>-<last>: <why>`, one for each line outside every item, and `<id> is gone`: what was edited since, and what
   - opens with the situation an edited criterion opens with, or opened with: the same words up to "the ... shall", the articles aside,
-  - uses a term an edited text explains, where what it says from there on is another,
+  - uses a term an edited text explains, where what it says from there on is another: `**Active order** means`, `**Active order**:`, or a name in
+    quotes or backticks that `means` or `stands for` something; a test case explains no term,
   - holds a number, or a name in quotes or backticks, that an edit took out: "within a minute" there, "1 minute" or "60 s" here.
 --replaced is a list of its own too, for a session file to take: the text that each item changed, gone or no longer live since held in
 <copy>, and each line outside every item that no longer stands under its heading, as `- <id>:` with the old text quoted under it. An item's cases are items of their own, and its
@@ -1170,7 +1171,10 @@ def one_citation(name, first, last, own, repos, before, whole=True):
 COUNTS = {w: str(n) for n, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())} | {
     "fifteen": "15", "twenty": "20", "thirty": "30", "forty": "40", "fifty": "50", "sixty": "60", "ninety": "90", "hundred": "100", "once": "1", "twice": "2"}
 NAMED = re.compile(r"`([^`\n]{2,80})`|\"([^\"\n]{2,80})\"|\u201c([^\u201d\n]{2,80})\u201d|\u201e([^\u201c\n]{2,80})\u201c|\u00ab([^\u00bb\n]{2,80})\u00bb")
-MEANS = re.compile(r"(?:\*\*|[\"`\u201c\u201e])([^*\"`\u201c\u201d\n]{2,60}?):?(?:\*\*|[\"`\u201d\u201c]):?\s*(?:(?:means|is|are|stands for)\b|\u2014|\u2013|:|=)", re.I)
+# a term and what it means: in bold, whatever goes on from it; in quotes or backticks only where the text says so, since a key or a file's
+# name stands so in many places, and "`acme-7` is paid" explains nothing (one run had over 100 such lines beside 45 real edits)
+MEANS = re.compile(r"(?:\*\*([^*\"`\u201c\u201d\n]{2,60}?):?\*\*:?\s*(?:(?:means|is|are|stands for)\b|\u2014|\u2013|:|=)"
+                   r"|[\"`\u201c\u201e]([^*\"`\u201c\u201d\n]{2,60}?)[\"`\u201d\u201c]\s*(?:means|stands for)\b)", re.I)
 TIMES = {"s": 1, "sec": 1, "second": 1, "min": 60, "minute": 60, "h": 3600, "hr": 3600, "hour": 3600, "day": 86400, "week": 604800}
 HEADER = re.compile(r"^- \*\*(?:Feature name|Version|Created|Author|Published|Open questions)\*\*:")  # a specification's own fields explain no term
 LOOSE = frozenset("and are as at by for from in is less more no not of on or than that the to with".split())  # behind a number, no thing it counts
@@ -1206,7 +1210,7 @@ def names(text):
 
 def meanings(text):
     """{term: what it is said to mean} of what a text defines: "**Active order** means ...", from there to the next term or the end."""
-    found = [(" ".join(m.group(1).lower().rstrip(":").split()), m.start()) for m in MEANS.finditer(text)]
+    found = [(" ".join((m.group(1) or m.group(2)).lower().rstrip(":").split()), m.start()) for m in MEANS.finditer(text)]
     return {term: " ".join(text[at:end].split()) for (term, at), end in zip(found, [at for _, at in found[1:]] + [len(text)])}
 
 
@@ -1220,7 +1224,8 @@ def again(doc, base):
     gone = [path for path in was if path not in now]
     had = [(shown(p), was.get(p, "")) for p in edited + gone] + [("a line outside every item", line) for line in loose[0] if line not in loose[1]]
     has = [(shown(p), now[p]) for p in edited] + [("a line outside every item", line) for line in loose[1] if line not in loose[0]]
-    pool = lambda of: [{key: (at, words) for at, said in texts for key, words in of(said).items()} for texts in (had, has)]
+    cases = {shown(p.path) for d in (base, doc) for p in d.parts if p.path and series(p.path[-1]).rstrip("#") == "TC"}  # they use terms, and explain none
+    pool = lambda of: [{key: (at, words) for at, said in texts if of is not meanings or at not in cases for key, words in of(said).items()} for texts in (had, has)]
     (then, today), (old, new), (numbers, kept), (called, still) = map(pool, (conditions, meanings, values, names))
     opens = {**then, **today}
     terms = {t: at for t, (at, _) in {**old, **new}.items() if t not in old or t not in new or old[t][1] != new[t][1]}
@@ -2058,6 +2063,10 @@ def selftest():
         looks("a name", "[U05]", 'holds "basket", which an edit took out of [U04]', ("the `Basket` page", "the `Cart` page"), ("I want thing 4.", "I want the `Basket` page."), ("I want thing 5.", "I want a basket."))
         for change in (("an order with a line.", "an order that is paid."), ("It is kept.", "It is thrown away.")):
             looks("a term, " + change[0], "[U05]", 'uses "active order", which [U30] explains another way now', change, ("I want thing 5.", "I want active orders."))
+        for where, said in (("I want thing 4.", 'I want "a key" is one of ours.'), ("I want thing 4.", "I want `acme-7`: a shop.")):
+            looks("no definition in a name that a sentence goes on from: " + said, "[U05]", None, (said, said + " So it is."), (where, said), ("I want thing 5.", "I want a key and acme-7."))
+        looks("a name in quotes that a text explains", "[U05]", 'uses "a key", which [U04] explains another way now', ("means one of ours", "means one of theirs"), ("I want thing 4.", 'I want "a key" means one of ours.'), ("I want thing 5.", "I want a key."))
+        looks("no definition in a test case", "[U05]", None, ("**The shop** is shut", "**The shop** is empty"), ("the reason, as [TC01] has it\n", "the reason, as [TC01] has it: **The shop** is shut\n"), ("I want thing 5.", "I want the shop."))
         late = [("comes in, the shop shall keep it.\n\n### [U05]", "comes late, the shop shall say so at once.\n\n### [U05]"), ("comes in, the shop shall keep it.\n\n### [U06]", "comes late, the shop shall say so.\n\n### [U06]"), ("When it comes late, the shop shall say so.", "When the parcel comes late, the shop shall say so.")]
         looks("the same situation", "[U05]/[AC01]", "speaks of the same situation as [U04]/[AC01]: When the parcel comes late", ("shall say so at once", "shall be silent"), *late, ("When it comes late", "When a parcel comes late"))
         looks("the situation it had been", "[U04]/[AC01]", "speaks of the same situation as [U05]/[AC01]: When a parcel comes late", ("When the parcel comes late", "When the parcel is lost"), *late, ("When it comes late", "When a parcel comes late"))

@@ -5,6 +5,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.142.0] — 2026-12-30
+
+**`/specify` tries its rules on what is there, and asks you to confirm less.**
+
+**Update `workflows-core` 1.205.0, `product-workflows` 3.142.0 and `dev-workflows` 4.101.0 together**, then restart Claude Code. Nothing stops where one of them lags. The scripts were run; no session was run with the new texts.
+
+### Added
+
+- **`/specify` tries a rule on what exists already.** Where a criterion sets a limit, a count, a test or a question for each of a set of things, such as the documents of your specs repository, the run applies it to them with a small script that only reads, before you confirm the criteria, and says for how many it gives no sound answer. In two runs such a trial found what two reviews and four reads of the text had not.
+- **A criterion that restates what the product does today is held against the code that decides it**, what that code leaves out among it.
+- **A state or a term that several criteria test is defined once**, in one paragraph right under `## User stories`. The specification format also says how a test case names an ID of an example product: without square brackets, with a number the real documents do not hold.
+
+### Changed
+
+- **With `/workflows-core:answer-recommended` on, `/specify` asks for at most three confirmations**, at the scope, at the criteria and before the review, each only for what the run assumed itself. The pull request names what was only shown.
+- **A specification that contradicts a requirement its Epic covers is found sooner.** The two reads of the whole specification get those requirements too, `spec-reviewer` reports a contradiction as a `BLOCKER`, and an assumption that narrows such a requirement is shown to you with that requirement. What sibling Epics have settled is held against the criteria as well.
+- **A `BLOCKER` left after the last review shows the fix the run has drafted**, and you take it in one answer.
+- **The edits of a review are read by an agent in more cases**, as the changelog of `workflows-core` 1.205.0 says.
+
 ## [3.141.0] — 2026-12-29
 
 **`/epics`, `/specify` and `/update-spec` answer what other Epics ask of yours, in a line that counts.**

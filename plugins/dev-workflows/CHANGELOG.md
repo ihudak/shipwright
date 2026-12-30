@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.101.0] — 2026-12-30
+
+**With the recommended answers switched on, `/design` asks you to confirm only what it assumed itself.**
+
+**Update `workflows-core` 1.205.0, `product-workflows` 3.142.0 and `dev-workflows` 4.101.0 together**, then restart Claude Code. Nothing stops where one of them lags. The scripts were run; no session was run with the new texts.
+
+### Changed
+
+- **A play-back of `/design` holds the run's own assumptions alone, in a session with `/workflows-core:answer-recommended` on.** The rest is shown, and the pull request names what you did not confirm in person.
+- **A question on a sibling Epic's design is read against the architecture document before it reaches you**, and offers what the run would write as its first answer.
+- **A `BLOCKER` left after the last review shows the fix the run has drafted**, and you take it in one answer. The edits of a review are read by an agent in more cases, as the changelog of `workflows-core` 1.205.0 says.
+- **`design-reviewer` and `code-review` also hold the lines of an ARD that have no number**, such as its *Stack & invariants*.
+
 ## [4.100.0] — 2026-12-29
 
 **`/design` answers what other Epics ask of yours, and `/conformance` looks in the code for what your Epic has promised them.**

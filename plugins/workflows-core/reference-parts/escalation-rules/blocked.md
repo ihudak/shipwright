@@ -101,7 +101,7 @@ for it.
 
 **A call waits for what it rests on.** A question is the only call of its message, and where a step asks several at once, they are entries of one call: a call sent beside one is skipped, or made before its answer. A question another's answer can make needless, as the handoff's after the re-review offer, and a dispatch that a check can change, as a review's, are sent once that has returned.
 
-**A question that rests on an `[AD#N]` Rule quotes it**, as read again in the ARD for this question: the question first, in one sentence; under it, word for word, each clause that bears on it and what its Binds line says of this case, `[…]` for what is left out, and the place; the limit below never takes this quote away. Where an option is said to keep the Rule, every clause of it has been read against that option, and each `[…]` says what it leaves out, `[… who may cancel an order]`, so that a clause the option breaks does not go missing unseen. It names an option that departs from it as an ARD deviation. An option the run words itself that its inputs or an earlier answer exclude is dropped, or put as a challenge that quotes them.
+**A question that rests on an `[AD#N]` Rule quotes it**, as read again in the ARD for this question: the question first, in one sentence; under it, word for word, each clause that bears on it and what its Binds line says of this case, `[…]` for what is left out, and the place; the limit below never takes this quote away. Where an option is said to keep the Rule, every clause of it has been read against that option, and each `[…]` says what it leaves out, `[… who may cancel an order]`, so that a clause the option breaks does not go missing unseen. It names an option that departs from it as an ARD deviation. An option the run words itself that its inputs or an earlier answer exclude is dropped, or put as a challenge that quotes them. **The record of the answer names the Rule too**, where the run records its decisions: the Rule's id, that the question quoted it, and the option taken, as one that keeps it or as a departure, so that a later read finds the point settled and nobody is asked again.
 
 **A command the run names of its own accord while it is still going comes with when to type it**: say first what has to happen before it, a merge or this run's end, and give no copy-ready form until then; then go on with the run, or put its open question again. One that a phase's text or a script gives goes out as it came.
 
@@ -205,16 +205,22 @@ question with one plausible answer.
 
 ## Review verdict BLOCK (unresolved after one fix cycle) — commands that fix inline
 
+**Where the run can draft the fix, the question offers the draft at once**, its own text holding the finding, the draft, and that `cancel`, typed as the answer, ends the run:
+
+`choices: ["Fix it as drafted (Recommended)", "Fix it another way (you'll be prompted)", "Defer to a follow-up issue (record in the final report)", "Override and accept the finding (you'll be prompted for the rationale)"]`
+
+**A `BLOCKER` whose fix needs a decision the run does not have gets no draft**, since a draft would take that decision for the user. Its question names the decision and the options the finding names, and recommends none:
+
 `choices: ["Provide manual fix notes (you'll be prompted)", "Defer to a follow-up issue (record in the final report)", "Override and accept the finding (you'll be prompted for the rationale)", "Cancel the whole run"]`
 
 Used by the commands that fix their own reviewer's findings inline, with no delegated writer — `/create-prd`, `/update-prd`, `/create-ard`, `/specify`, `/update-spec`, `/design`, `/prd-proposal` and `/brd-proposal` — when the one re-review returns `BLOCK`, whether it followed a `BLOCK`'s fix cycle or was the unspent re-review offered after a verdict that was not (*Edits after a verdict that is not BLOCK — the unspent re-review*); for `/prd-proposal` and `/brd-proposal`, which triage their re-review, when the review stayed blocked (`workflows-core:finding-triage` § On re-review). The other six do not triage their re-review, so their re-review's `BLOCK` verdict itself is what takes this rule.
-Escalate per unresolved BLOCKER individually. "Manual fix notes" → get the BLOCKER's notes as *Manual fix notes — the run drafts them* says, then apply them inline in one bounded pass, with no further re-review, reading them first per `An inline fix is read against what it overlaps` and, in a command that dispatches `overlap-reader`, once more as *The read after the last review* says. "Defer" → record the finding as deferred in the run's final report, and in the artifact as *A finding left open is recorded in the artifact* says. "Override" → ask for the user's rationale in plain text and record the finding, with it, in the run's final report. "Cancel" aborts the run.
+Escalate per unresolved BLOCKER individually. **The draft** is notes the run writes from the finding's suggested fix and the artifact, as *Manual fix notes — the run drafts them* describes them; that section's own picker is not shown here. "Fix it as drafted" → the draft is that BLOCKER's manual fix notes. "Fix it another way" and "Provide manual fix notes" → ask for them in one plain-text question, whose first line says that the run waits for the notes and does nothing until they arrive. Apply the notes inline in one bounded pass, with no further re-review, reading them first per `An inline fix is read against what it overlaps` and, in a command that dispatches `overlap-reader`, once more as *The read after the last review* says. "Defer" → record the finding as deferred in the run's final report, and in the artifact as *A finding left open is recorded in the artifact* says. "Override" → ask for the user's rationale in plain text and record the finding, with it, in the run's final report. "Cancel", chosen or typed, aborts the run.
 
 **Then the other findings**: once each BLOCKER is settled by anything but *Cancel*, the offer and the questions of *Findings a review leaves open — the offer to apply them* follow for the rest.
 
 ### Manual fix notes — the run drafts them
 
-**A bare request for notes reads as a run still at work. So the option drafts before it asks, one BLOCKER at a time.** The escalation asks about each
+**A bare request for notes reads as a run still at work. So the option drafts before it asks, one BLOCKER at a time.** What follows is `/epics`', `/document`'s, `/docs-write`'s and `/docs-verify`'s; a command that fixes inline offers its draft in the escalation's own question (above). The escalation asks about each
 unresolved BLOCKER on its own, so the drafted-notes question is asked straight after a BLOCKER's
 *Provide manual fix notes* answer and carries that BLOCKER's draft alone: notes the run drafts from the
 finding's suggested fix and the artifact, in the question's own text, never in text printed before
@@ -238,7 +244,7 @@ asks: the prompt's first line says that the run waits for the notes and does not
 arrive, and the prompt then names the decision the notes must settle and the options the finding
 names, recommending none.
 
-Everything after is unchanged: the notes are applied in one bounded pass, with no further re-review — read first per *An inline fix is read against what it overlaps* in a command that fixes inline, and once more, in a command that dispatches `overlap-reader`, as *The read after the last review* says; and applied through `doc-fixer` in `/epics`, `/document` and `/docs-write`, and in `/docs-verify` through the agent the finding belongs to — `doc-writer` for a finding on an answer's application, `doc-fixer` for any other — as their commands say.
+Everything after is unchanged: the notes are applied in one bounded pass, with no further re-review — applied through `doc-fixer` in `/epics`, `/document` and `/docs-write`, and in `/docs-verify` through the agent the finding belongs to — `doc-writer` for a finding on an answer's application, `doc-fixer` for any other — as their commands say.
 
 ## Review verdict BLOCK (unresolved after one fix cycle) — /document
 
