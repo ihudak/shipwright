@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.104.0] — 2026-12-30
+
+**`/design` asks what a command takes today, and holds each citation of code against its sentence.** This release stands alone: beside a `workflows-core` older than 1.208.0, the list of citations is not made and the check says that it did not run. No session was run with the new texts.
+
+### Added
+
+- **Where a design changes something that already runs, the run reads from its code which states and inputs it takes today, and says what becomes of each**: no Git repository, a folder outside the usual place, an older form of a file. One design had left out a case in which two commands work now, and two reads and a review had passed over it.
+- **Before the review, the words behind each citation of code are read against the sentence that makes it**, and once more where the code has moved.
+
+### Fixed
+
+- **The names under which the reads of the review phase are saved stand at the head of that phase.** After a compaction the run reads that phase alone, and had to guess them.
+
 ## [4.103.0] — 2026-12-30
 
 **A second check of an Epic finds what the first one passed, and asks about it more plainly.** This release stands alone: nothing breaks beside an older plugin of the family. The new texts were read; no session was run with them.
