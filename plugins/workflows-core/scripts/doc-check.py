@@ -5,6 +5,7 @@
                [--repo <slug>=<clone>@<commit>]... [--read-at <slug>=<commit>]... [--changes] [--places] [--counts] [--max <n>]
   doc-check.py <document> [--kind prd|specification] --base <copy> --again
   doc-check.py <document> [--kind <kind>] --base <copy> --replaced
+  doc-check.py <document> [--kind <kind>] --repo <slug>=<clone>@<commit>... --cited
   doc-check.py --selftest
 
 It reads and reports. It asks nothing, changes nothing and stops nothing: what a find means is its reader's to say. One line
@@ -55,9 +56,12 @@ Of one kind alone:
   threat-model   a field that lacks, is empty or out of its order, in a design's threat entry too; the three tests of a stale
                  threat (threat-model-format §6), of live threats alone
 With --repo, once for each repository, each `<path>:<line>` cited, save in a note or a ticked entry: a file that is not there at
-that commit, which is not said where one of the repositories could not be read, a line past its end and, in an ARD that names
+that commit, which is not said where one of the repositories could not be read, a line past its end, one that is blank, or a range that is, and, in an ARD that names
 the commit it was read at (`- <slug> @ <commit>` under grounded_repos), a line that has moved or changed since. A citation that
-carries a commit of its own is read at that one, and tested for no move.
+carries a commit of its own is read at that one, and tested for no move. One whose path fits several files is tested for nothing, and a last line says
+which these are.
+--cited is a list of its own: for each such citation the line of the document, the place, and the first words that stand there, for its reader to hold
+against the sentence. Whether a line says what is claimed of it no program can tell.
 --read-at gives, for a repository --repo names, the commit the document was read at, which a design does not say: a cited line that has moved
 or changed since is told of any document then. And where the two commits differ, up to three lines say what else moved: how many files changed
 in between, and which of them the document cites, by their path; which changed file locks the version of a dependency, cited or not; and
@@ -1089,6 +1093,15 @@ def some(words, most=30):
     return ", ".join(words[:most]) + (f" and {len(words) - most} more" if len(words) > most else "")
 
 
+def repo_of(given):
+    """(the slug, the clone, the commit) of a --repo."""
+    slug, _, rest = given.partition("=")
+    path, _, commit = rest.rpartition("@")
+    if not slug or not path or not commit:
+        raise NotRun("--repo takes <slug>=<clone>@<commit>")
+    return slug, path, commit
+
+
 def cited_lines(line):
     """(path, first line, last line, the commit it is cited at or None) of each place in code a line of a document names. A link to a forge's
     page says it whole, its own words left out."""
@@ -1107,7 +1120,7 @@ def cited_lines(line):
 def code_citations(check, repos, whole=True, given=None):
     """whole: whether every repository asked for was read; a file none of the others holds can stand in the one that was not. given:
     the commits the document was read at, by repository, beside those an ARD names."""
-    doc, before, unread = check.doc, {**read_at(check.doc), **(given or {})}, set()
+    doc, before, unread, several = check.doc, {**read_at(check.doc), **(given or {})}, set(), []
     for repo in repos:
         if repo.slug in (given or {}):
             since_read(check, repo, given[repo.slug])
@@ -1120,15 +1133,56 @@ def code_citations(check, repos, whole=True, given=None):
                     continue  # a document of the specs tree
                 try:
                     what = one_citation(name, first, last, own, repos, before, whole)
+                    held = behind(name, first, last, own, repos)
                 except L.LineageError as exc:
                     unread.add(in_full(str(exc)))
                     continue
-                if what:
+                if len(held) == 1 and held[0] and not what and not any(ln.strip() for ln in held[0]):
+                    what = f"is {'a blank line' if last == first else 'blank'} at {(own or next(r.commit for r in repos if r.files(r.commit, name)))[:10]}"
+                    check.find(i, f"{clean(name)}:{first}{'' if last == first else '-%d' % last} {what}")
+                elif what:
                     check.find(i, f"{clean(name)}:{first} {what}")
+                elif len(held) > 1:
+                    several.append(f"{clean(name)}:{first} at :{doc.offset + i + 1}")
+    if several:
+        check.missed.append(f"{len(several)} citation{'s' if len(several) > 1 else ''} whose path fits several files ({some(several)}); write each path whole")
     check.missed += [f"some citations ({why})" for why in sorted(unread)]
     old = [r.slug for r in repos if not (r.slug in before and r.at(before[r.slug]))] if doc.kind == "ard" else []
     if old:
         check.missed.append(f"whether a cited line of {clean(', '.join(old))} has moved (grounded_repos names no commit of it that the clone holds)")
+
+
+def behind(name, first, last, own, repos):
+    """[the cited lines] of each file that a citation can mean, those past the end of a file left out: none where it is in no repository given."""
+    out = []
+    for repo in repos:
+        commit = repo.at(own) if own else repo.commit
+        for path in repo.files(commit, name) if commit else ():
+            lines = repo.text(commit, path)
+            out.append(lines[first - 1:min(last, len(lines) - (lines[-1] == ""))])
+    return out
+
+
+def text_cited(doc, repos):
+    """What --cited gives: one line for each citation, and the first words that stand there."""
+    out = []
+    for part in doc.parts:
+        for i, line in sorted(part.lines.items()):
+            if part.dead or part.note or i in doc.code or TICKED.match(line):
+                continue
+            for name, first, last, own in dict.fromkeys(cited_lines(line)):
+                if L.kind_of(name):
+                    continue
+                held = behind(name, first, last, own, repos)
+                if len(held) > 1:
+                    says = f"(its path fits {len(held)} files)"
+                elif not held or not held[0]:
+                    says = "(not there)"
+                else:
+                    said = next((" ".join(ln.split()) for ln in held[0] if ln.strip()), "(blank)")
+                    says = clean(said[:160] + ("…" if len(said) > 160 else ""))
+                out.append((i, f":{doc.offset + i + 1} {clean(name)}:{first}{'' if last == first else '-%d' % last} | {says}"))
+    return [said for _, said in sorted(out, key=lambda held: held[0])]
 
 
 def one_citation(name, first, last, own, repos, before, whole=True):
@@ -1327,6 +1381,7 @@ def lines_of(argv):
     ap.add_argument("--changes", action="store_true")
     ap.add_argument("--again", action="store_true")
     ap.add_argument("--replaced", action="store_true")
+    ap.add_argument("--cited", action="store_true")
     ap.add_argument("--places", action="store_true")
     ap.add_argument("--counts", action="store_true")
     ap.add_argument("--max", type=int, default=80)
@@ -1348,6 +1403,10 @@ def lines_of(argv):
         return replaced(doc, Doc(kind, read(a.base), name))
     if a.again:
         return again(doc, Doc(kind, read(a.base), name))
+    if a.cited:
+        if not a.repo or a.base or a.changes or a.counts or a.places or a.read_at:
+            raise NotRun("--cited takes --repo, and no other flag but --kind")
+        return text_cited(doc, [Repo(*repo_of(given)) for given in a.repo])
     base = Doc(kind, read(a.base), os.path.basename(a.base)) if a.base else None
     folder = a.folder or (os.path.dirname(os.path.abspath(a.document)) if L.kind_of(name) == kind else None)
     tree = Tree(folder, a.specs, a.ref)
@@ -1360,10 +1419,7 @@ def lines_of(argv):
     check.run(a.changes, a.places)
     repos = []
     for given in a.repo:
-        slug, _, rest = given.partition("=")
-        path, _, commit = rest.rpartition("@")
-        if not slug or not path or not commit:
-            raise NotRun("--repo takes <slug>=<clone>@<commit>")
+        slug, path, commit = repo_of(given)
         try:
             repos.append(Repo(slug, path, commit))
         except L.LineageError as exc:
@@ -1710,8 +1766,8 @@ None.
 - **Withdrawn:** the model superseded it
 """
 
-THEN = "import total\n\ndef order():\n    return total()\n\n# end\n"
-NOW = "import total\nimport key\n\ndef order():\n    return total()\n\n# end\n"
+THEN = "import total\nLIMIT = 1\ndef order():\n    return total()\n\n# end\n"
+NOW = "import total\nimport key\nLIMIT = 1\ndef order():\n    return total()\n\n# end\n"
 
 
 def selftest():
@@ -2009,6 +2065,21 @@ def selftest():
         eq("and without the commit it was read at", call(plan, "--repo", "web=%s@main" % web), (0, [], ""))
         eq("a commit the clone lacks", call(plan, "--repo", "web=%s@main" % web, "--read-at", "web=" + "0" * 40)[1], ["not checked: whether web moved since 0000000000 (%s holds no such commit)" % web])
         eq("one no --repo names", call(plan, "--read-at", "web=" + read)[0], 2)
+        # a cited line that holds nothing, a path that fits two files, and the text behind each citation
+        put(os.path.join(web, "src/blank.py"), "a = 1\n\n\nb = 2\n")
+        put(os.path.join(web, "old/src/mail.py"), "import old\n")
+        git(web, "add", "-A"), git(web, "commit", "-q", "-m", "c")
+        tip, says = git(web, "rev-parse", "HEAD"), "It is read at `src/blank.py:2`, `src/blank.py:2-3`, `src/blank.py:2-4`, `mail.py:1`, `src/blank.py:9` and `src/none.py:1`.\n"
+        said = tree[plan] + "\n## Data flow\n\n" + says
+        put(plan, said)
+        at, here = line(said, "It is read at"), ["--repo", "web=%s@main" % web]
+        got = call(plan, *here)[1]
+        eq("a citation that points at nothing", got, ["design.md:%d: src/blank.py:2 is a blank line at %s" % (at, tip[:10]), "design.md:%d: src/blank.py:2-3 is blank at %s" % (at, tip[:10]),
+                                                      "design.md:%d: src/blank.py:9 is past the end: the file has 4 lines at %s" % (at, tip[:10]), "design.md:%d: src/none.py:1 is not in web at %s" % (at, tip[:10]),
+                                                      "not checked: 1 citation whose path fits several files (mail.py:1 at :%d); write each path whole" % at])
+        eq("the text behind each citation", call(plan, *here, "--cited")[1], [":%d src/blank.py:2 | (blank)" % at, ":%d src/blank.py:2-3 | (blank)" % at, ":%d src/blank.py:2-4 | b = 2" % at, ":%d mail.py:1 | (its path fits 2 files)" % at,
+                                                                              ":%d src/blank.py:9 | (not there)" % at, ":%d src/none.py:1 | (not there)" % at])
+        eq("which takes a repository, and no list beside it", (call(plan, "--cited")[0], call(plan, *here, "--cited", "--counts")[0]), (2, 2))
         put(plan, tree[plan])
 
         # a draft that stands elsewhere, a tree read at a ref, and what is said where something cannot be read

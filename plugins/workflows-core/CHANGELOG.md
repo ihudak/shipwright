@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.207.1] — 2026-12-30
+## [1.208.1] — 2026-12-30
 
 **`/workflows-core:after-merge` in a container.** This release stands alone: nothing breaks beside an older plugin of the family. The program was run, also in a container with such mounts; no session was.
 
@@ -21,6 +21,20 @@ A section headed `— Unreleased` has not been published yet; where more than on
 ### Changed
 
 - **`after-merge.py` no longer brings its selftest along**, which was more than two thirds of it. It is `scripts/selftests/after_merge_selftest.py` in the repository now, and `after-merge.py --selftest` still runs it there; run from an installed plugin, it says that the selftest is not shipped, and exits 2.
+
+## [1.208.0] — 2026-12-30
+
+**`doc-check.py` shows what stands behind each citation of code.** This release stands alone: nothing breaks beside an older plugin of the family. The script was run on two real designs; no session was run with the new texts.
+
+### Added
+
+- **`doc-check.py --cited` lists each `<path>:<line>` a document cites, with the first words that stand there.** No program can tell whether a line shows what is claimed of it, but its reader can, at a glance. In one design three citations pointed at a wrong line, and nothing had said so.
+- **A cited line that is blank, or a range that is, is a find**, and a citation whose path fits several files is named as not checked. It was passed over without a word.
+
+### Changed
+
+- **The corrections made last are held against the architecture document by the run itself.** The read after the last review leads to corrections that no agent reads again. In one run such a correction had brought in a departure from an `[AD#N]` Rule.
+- The skill `sibling-epics` says that a copy of a document keeps its name in `pair`, which knows it by that.
 
 ## [1.207.0] — 2026-12-30
 
