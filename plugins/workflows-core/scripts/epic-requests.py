@@ -913,7 +913,11 @@ class Read:
     def waits(self, a, words):
         """The line that counts of a need of Epic <a>, None where it waits no more. A tick hides the lines `Need not decided` in its own document and in earlier
         ones, and no other; of what is left, the latest document counts, and in one document the line for a new Epic."""
-        lines = self.needs.get((a, words), ())
+        return self.counts(self.needs.get((a, words), ()))
+
+    @staticmethod
+    def counts(lines):
+        """The one of these lines on one need that counts, as waits() says, None where none does."""
         ticked = min((_place(line.document) for line in lines if line.item.box == "x"), default=len(F.DOCUMENTS))
         left = [line for line in lines if line.item.kind == "new-epic" or line.item.box != "x" and _place(line.document) < ticked]
         return min(left, key=lambda line: (_place(line.document), line.item.kind != "new-epic"), default=None)
@@ -1694,8 +1698,8 @@ class Out:
         for line in lines:
             same = (line.epic, line.words, line.branch)
             if (line.epic, line.words, None) not in there and same not in there:
-                counts = min((other for other in lines if (other.epic, other.words, other.branch) == same), key=lambda other: (_place(other.document), other.item.kind != "new-epic"))
-                self.needs.append(self._need(counts))
+                own = [other for other in lines if (other.epic, other.words, other.branch) == same]
+                self.needs.append(self._need(self.read.counts(own) or own[0]))
                 there[same] = [self.needs[-1].unmerged]
             for held in there.get((line.epic, line.words, None)) or there[same]:
                 held.append(line)
@@ -1913,7 +1917,7 @@ def _as_here(specs, keys):
     """<specs> with the documents of the Epics <keys> as the working copy holds them, and who took whom over as these say it: a run that splits an Epic can give a key that it took over to the new
     one. A document that the working copy does not hold stays that of the default branch, and so does every other Epic's."""
     view = copy.copy(specs)
-    view._takers, view.merged = None, dict(specs.merged)
+    view._takers, view.merged = None, dict(specs.merged)  # _takers: worked out below, once the view holds the documents of these Epics
     for key in keys:
         own, there = specs.here.get(key, []), {folder.path: folder for folder in specs.merged.get(key, ())}
         if len(own) == len(there) == 1:  # one and the same Epic, whatever its folder is called now
@@ -1921,6 +1925,7 @@ def _as_here(specs, keys):
         here = [Folder(folder.path, key, dict(there.pop(folder.path).documents if folder.path in there else {}, **folder.documents)) for folder in own]
         if here:
             view.merged[key] = here + list(there.values())
+    view._takers = dict(specs.takers(), **view.takers())  # a key that nobody claims here, as in a checkout cut before its Epic was taken over, keeps the one who has it on the default branch
     return view
 
 
@@ -2000,6 +2005,8 @@ class Own:
         self.give._ids |= out.read.ids()
         self.lines = self.here.read.every()
         self.before = {(line.epic, line.document, _same(line.item)) for line in out.read.every() if line.branch is None}
+        # now: {the id of a request: [the ids that its lines have in the view with the working copy]}, others where this run has given a key that an Epic took over to another one
+        self.now = {q.id: list(dict.fromkeys(ident("r", q.a, self.here.read.to(q.a, line.item.key)[1], q.words) for line in q.lines)) for q in out.read.requests.values()}
 
     def tell(self, sentence):
         """Notes a sentence that the run prints as it is."""
@@ -2015,7 +2022,7 @@ class Own:
 
     def late(self, q):
         """A request as the view with the working copy has it."""
-        return self.here.read.requests.get(q.id, q)
+        return next((self.here.read.requests[name] for name in (q.id, *self.now.get(q.id, ())) if name in self.here.read.requests), q)
 
     def epic(self, key):
         return {"key": key, "title": self.give.epic(key)["title"]}
@@ -2113,7 +2120,7 @@ class Own:
             if q.a in self.keys and q.answer and q.answer.item.kind == "changed" and q.enough is None and self.late(q).enough is None and q.state in ("accepted with a change", "built"):
                 said_ = [line for line in q.said if line.item.kind != "settled" and line.says["change"] == q.answer.says["change"]]
                 away = next((line.branch for line in said_ if line.branch), None)
-                end = ("A word of %s on it stands on the open branch %s and counts once that is merged" % (q.a, shown(away)) if away and all(line.branch for line in said_)
+                end = ("A word of %s on it stands on the open branch %s and counts once that is merged" % (q.a, shown(named(away))) if away and all(line.branch for line in said_)
                        else "Two words of %s on it contradict each other, so neither counts" % q.a if said_ else "No line of %s says yet whether that is enough" % q.a)
                 self.tell("%s %s has accepted it with a change, in its %s: %s. %s." % (self.out.about(q), q.answer.epic, q.answer.document, shown(q.answer.says["change"]), end))
 
@@ -2286,13 +2293,10 @@ class Written(Own):
 
     def _wants(self, entries):
         """What the run meant, the last entry for each line. A request can have another id than at the start, where the run has given the key in its line to another Epic: it is meant by either."""
-        out, now = {}, {}
-        for q in self.out.read.requests.values():
-            for line in q.lines:
-                now.setdefault(q.id, []).append(ident("r", q.a, self.here.read.to(q.a, line.item.key)[1], q.words))
+        out = {}
         for n, want in enumerate(entries):
             want.kind = {"marked": "asked", "unmarked": "asked", "reassigned": "asked"}.get(want.outcome, want.kind if want.outcome == "gone" else want.outcome)
-            want.slot, want.ids, want.right = SLOTS[want.kind], list(dict.fromkeys([*now.get(want.id, ()), want.id])) if want.id else [], False
+            want.slot, want.ids, want.right = SLOTS[want.kind], list(dict.fromkeys([*self.now.get(want.id, ()), want.id])) if want.id else [], False
             if want.outcome in ("asked", "need", "new-epic"):  # its id follows from what it says
                 made = [ident("n", key, "", want.words) if want.outcome != "asked" else ident("r", key, self.here.read.to(key, want.to)[1], want.words) for key in self.keys]
                 want.ids = [next((held for held in made if any(line.id == held for line in self.mine)), made[0])]
@@ -2539,7 +2543,7 @@ def check(flags):
         own[key] = texts
         lost = [held for q in out.read.requests.values() if q.lead.key == key for held in q.unread if held.epic in family and held.document != RECORD]
         if (any(held.epic not in family and held.document in F.DOCUMENTS and held.branch is None for held in out.read.unread)  # a request that nobody could read can be answered there
-                or any(need.kind == "new-epic" and not need.branch and need.a not in family for need in out.needs)):  # and so can a need that waits for a new Epic
+                or any(line and line.item.kind == "new-epic" and a not in family for a, words in out.read.needs for line in [out.read.waits(a, words)])):  # and so can a need that waits for a new Epic, whatever answers it already
             lost += [held for held in out.read.unread if held.epic in family and held.branch is None and held.document in (None, *F.DOCUMENTS)]
         for held in lost:
             stops.setdefault((held.epic, held.document), held)
@@ -4526,8 +4530,8 @@ def group_a_change_waits_for_a_word(t):
     got = _read_back(lab, begun, dict(meant, change="Two releases later"), **of)
     t.same((got["ok"], [line["as_meant"] for line in got["lines"] if line["kind"] == "enough"], says(_begun(lab, "01"))), (True, [True], []), "the right one, after which nothing waits")
     lab.write(_spec("01", ASKS))
-    lab.put(_spec("01", ASKS, words("Two releases later")), branch="spec/ACME-7-01-order-intake")
-    t.check("A word of ACME-7-01 on it stands on the open branch `spec/ACME-7-01-order-intake`" in "".join(says(_begun(lab, "01"))), "a word that only a branch holds")
+    lab.put(_spec("01", ASKS, words("Two releases later")), branch="spec/ACME-7-01-$(id)")
+    t.check("A word of ACME-7-01 on it stands on the open branch `spec/ACME-7-01-U+0024U+0028idU+0029`" in "".join(says(_begun(lab, "01"))), "a word that only a branch holds")
     lab.put(_spec("01", ASKS, words("Two releases later"), _line("not-enough", "02", R, change="Two releases later")))
     t.check("Two words of ACME-7-01 on it contradict each other" in "".join(says(_begun(lab, "01"))), "two words that cancel each other")
     lab.put(dict(_own("01", title="Order intake"), **_spec("01", ASKS, _line("not-enough", "02", R, change="Two releases later"))))
@@ -5308,9 +5312,30 @@ def group_what_the_second_check_found(t):
     begun = _begun(lab, writes="epic.md")
     lab.write(dict(_own("02", title="Price list"), **_own("03", _takes(R, "The till rings."), took=["05"], title="Till", criteria=("The till rings.",))))
     old, new = (ident("r", "ACME-7-01", key, R) for key in ("ACME-7-02", "ACME-7-03"))
+    got = lab.call("start", "--epic", "ACME-7-02", "--epic", "ACME-7-03", "--writes", "epic.md")
+    t.same((got["ask"], [line["raw"] for line in got["own_unmerged"]], got["broken"]), ([], [_takes(R, "The till rings.")], []), "a later session of a run that split an Epic does not ask again")
     for what, name in (("the id that start gave", old), ("the id that it has now", new)):
         got = _read_back(lab, begun, {"id": name, "outcome": "accepted", "requirements": ["The till rings."]}, docs=(at("02"), at("03")), epics=("02", "03"))
         t.same((got["ok"], got["fix"], got["broken"], [(line["id"], line["as_meant"]) for line in got["lines"]]), (True, [], [], [(new, True)]), "a split that gives a taken-over key to the new Epic, by " + what)
+    # a checkout cut before an Epic took another one over: the default branch says so, and the run's own older copy takes nothing back
+    lab = Lab(t, dict(_own("02", title="Price list"), **_spec("01", _asks("05"))))
+    old = {at("02"): _read(os.path.join(lab.root, *at("02").split("/")))}
+    lab.put(_own("02", took=["05"], title="Price list"), day="2026-03-04")
+    lab.write(old)
+    begun = _begun(lab)
+    lab.write(_spec("02", ACCEPTS))
+    got = _read_back(lab, begun, {"id": ID, "outcome": "accepted", "requirements": ["[U01/AC01]"]})
+    t.same(([q["id"] for q in begun["ask"]], got["ok"], got["fix"], _begun(lab)["ask"]), ([ID], True, [], []), "a checkout older than the default branch keeps who took whom over")
+    # [U10/AC11]: also where a request in the same words, or the answer of another new Epic, hides the need
+    waits = _line("new-epic", None, "A till")
+    for what, more in (("a request in its words", dict(_spec("01", waits), **_design("01", _asks("03", "A till")))), ("another new Epic's refusal", dict(_spec("01", waits), **_own("05", _refuses("A till"), title="Shop")))):
+        lab = Lab(t, dict(more, **dict(_own("04", title="Till"), **_code("04"))))
+        lab.put({at("04", "design.md"): b"\xff"})
+        t.check((_look_for(lab, "04")[0]["stop"] or "").startswith("The design.md of ACME-7-04"), "[U10/AC11]: a need that is hidden by " + what)
+    # a tick on a branch hides a line `Need not decided` alone, as on the default branch
+    lab = Lab(t)
+    lab.put(dict(_own("01", waits, title="Order intake"), **_spec("01", _line("need", None, "A till").replace("[ ]", "[x]"))), branch="spec/ACME-7-01-needs", day="2026-03-05")
+    t.same([(need["kind"], need["ticked"], need["next"]["command"], len(need["unmerged"])) for need in lab.call("states", "--epic", "ACME-7-01")["needs"]], [("new-epic", False, "/product-workflows:epics ACME-7", 2)], "a need of a branch that is ticked and waits for a new Epic")
     # [U01/AC02], [DT#3], [DT#23], [U02/AC01], [U03/AC07]: what the texts say, since no test runs an agent or a command
     family = _family()
     if not family:
