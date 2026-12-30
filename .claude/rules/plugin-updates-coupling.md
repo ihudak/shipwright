@@ -13,6 +13,7 @@ Loaded when a plugin's `plugin.json`, the marketplace catalog or a plugin's `CHA
 
 ## Releases to update together
 
+- **`workflows-core` 1.208.0 and `dev-workflows` 4.104.0 each stand alone**: beside an older `workflows-core`, `/design` cannot list the words behind its citations, and says so.
 - **`workflows-core` 1.207.0, `product-workflows` 3.144.0 and `dev-workflows` 4.103.0 each stand alone**: nothing breaks where one side lags. An older `workflows-core` still leaves out what a branch says of a need, and its check goes on past an unreadable document that can answer one.
 - **`workflows-core` 1.206.0, `product-workflows` 3.143.0, `dev-workflows` 4.102.0 and `docs-workflows` 1.77.0 each stand alone**: nothing breaks where one side lags. Each looks for secrets with its own copy of `published_text.py`; an older one still stops on an Epic's key in a coverage table.
 - **Update `workflows-core` 1.205.0, `product-workflows` 3.142.0 and `dev-workflows` 4.101.0 together; the other two are unchanged.** Nothing stops where one side lags. Beside an older `workflows-core`, `/specify` and `/design` name rules that the older texts do not hold: every play-back is confirmed whole, questions on siblings go out unread, and `overlap-reader` passes over the inputs `covers` (on `/specify`) and `siblings`. Beside the newer core, an older dependent offers the older list for a `BLOCKER` that is left, and then drafts nothing. Two scripts were run; no session was.

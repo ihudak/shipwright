@@ -41,6 +41,9 @@ reports, asks nothing and changes nothing:
 - **`--places`** — every place of a cited id, where its line names seven and says how many more, and every pair of the line on
   threat entries, which names four.
 - **`--counts`** — one line with the live items and the open questions, an open `Need not decided` among them, for a play-back or a report to copy.
+- **`--repo '<slug>=<clone>@<commit>' --cited`** — a list of its own and none of the finds: each `<path>:<line>` cited, with
+  the line of the document and the first words that stand there. **Hold each against the sentence that cites it**: the script
+  tells a line that is blank, gone or moved, and never one that says something else than is claimed of it.
 - **`--base '<copy>' --replaced`** — a list of its own and none of the finds: the text each item changed, gone or no longer live
   since held in that copy, in the form a session file takes, so that nobody copies old text by hand.
 
