@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.207.0] — 2026-12-30
+
+**Requests between Epics: what a second check of that release found.** This release stands alone: nothing breaks beside an older plugin of the family. The program was run; no session was.
+
+### Fixed
+
+- **What an open branch says of a need that the default branch has already is shown**, at that need and with the branch: that it waits for a new Epic now, say. Before, such a line was read and dropped. A need that a branch holds with a tick comes back too, as ticked. Neither changes a state.
+- **A check of an Epic stops where it cannot read a document in which the answer to a need can stand** that waits for a new Epic. It said that this stops nothing, and did not look for the promised work.
+- **A gap in the record of the whole PRD counts where the Epic's own record says nothing of the requirement**, also where a release before `dev-workflows` 4.100.0 wrote it, without the time of its look.
+- **A long specification is read in a time that goes with its length.** Each story and criterion was held against all the others, so that a document of 8,000 stories, which no real one has, took some four seconds, and one made for the purpose could hold up every run on the PRD.
+- **Two more sentences show an unusual character in the name of a branch by its number.**
+- **An Epic that is split can give a key it took over to the new Epic, which then answers the requests to that key.** The read-back called such a line wrong, with a correction equal to the line itself, since it took from the default branch who took over whom. Found on a live PRD.
+- **What a run adds to a pull request's text of its own is checked before the push, not in the same call.** In one run, a sentence was found wrong after it had gone out.
+
 ## [1.206.0] — 2026-12-30
 
 **`/workflows-core:epic-report` follows an Epic that was taken over by another one.** This release stands alone: nothing breaks beside an older plugin of the family. The scripts were run, on a live PRD too; no session was.

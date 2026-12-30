@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.144.0] — 2026-12-30
+
+**Requests between Epics: what a second check of that release found.** This release stands alone: nothing breaks beside an older plugin of the family. The new texts were read; no session was run with them.
+
+### Fixed
+
+- **The reviewer of an `epic.md` looks up a requirement that an answer names by its ID**, in the specification beside it, and reports one that does not hold the work. Before, it did so only where the answer quoted the requirement.
+- **`/specify` asks about each request of another Epic before it writes the first section**, as the other commands do, and no longer until the scope is closed.
+- **`/update-spec` names no next command of its own for a request** where the lines about requests could not be read back. The run takes its new lines out again there, so the command that it named would have found nothing.
+- **`/epics` holds its drafts against two lists before each review.** Every requirement without an Epic that you have settled is named to the reviewer, where one run named 74 of 108 and the review raised the rest. And after a split, the Epic that keeps the key is read once more for what has left it.
+
 ## [3.143.0] — 2026-12-30
 
 **`/epics` looks for a departure from the architecture document in an Epic that another one takes over, too.** This release stands alone: nothing breaks beside an older plugin of the family. The script was run; no session was.
