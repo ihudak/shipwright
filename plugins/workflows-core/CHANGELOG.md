@@ -11,8 +11,8 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ### Fixed
 
-- **The report no longer offers to remove a worktree in which something is mounted.** A container can hold a worktree's `.git` file, and what git keeps of it, by mounts. `git worktree remove` then deleted the files there first, the ignored ones too, such as an `.env`, and failed after that with `Device or resource busy`, and the merged branch could still not be deleted. For such a worktree the report names `git switch --detach`, which takes the branch off it and changes no file, and the next run deletes the branch.
-- **For a worktree that is not there, the report names no command that has to fail.** From inside a container, one that was made outside it looks gone, and `git worktree remove` and `git worktree repair` cannot write where something is mounted. The report says so, and asks you to run the command outside the container.
+- **The report no longer offers to remove a worktree in which something is mounted.** A container can hold a worktree's `.git` file, and what git keeps of it, by mounts. `git worktree remove` then deleted the files there first, the ignored ones too, such as an `.env`, and failed after that with `Device or resource busy`, and the merged branch could still not be deleted. For such a worktree the report names `git switch --detach`, which takes the branch off it and changes no file, and the next run deletes the branch. Where a merge, a rebase or a bisect is half done there, it says to finish that first.
+- **For a worktree that is not there, the report names no command that has to fail.** From inside a container, one that was made outside it looks gone, and `git worktree remove` and `git worktree repair` cannot write where something is mounted. The report then names one `git update-ref`, which takes the branch off that worktree and changes no file, from inside the container too.
 
 ### Added
 

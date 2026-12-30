@@ -67,7 +67,7 @@ SAFE = "merged with all your commits, or was closed and you no longer need them"
 _WORD = r"""(?:[^\s'"()]|'[^']*'|"[^"]*")+"""
 FORMS = [re.compile(form.replace("AT", "git -C " + _WORD).replace("WORD", _WORD)) for form in (
     r"AT status(?: -u)?(?![\w-])", r"git status(?![\w-])", r"AT log -p --cc WORD(?: --not [0-9a-f]{12})?",
-    r"AT switch --detach(?=, which takes )",
+    r"AT (?:switch --detach|update-ref --no-deref HEAD HEAD)(?=, which takes )",
     r"AT log -p --output=/dev/null WORD", r"AT worktree repair(?: <where it is now>)?(?=[,;.]|$)",
     r"git still has what was staged there, its commits on no branch and its submodules' commits: if you need none of that, run "
     r"(?:AT worktree unlock WORD, since it is locked, and then )?AT worktree remove WORD",

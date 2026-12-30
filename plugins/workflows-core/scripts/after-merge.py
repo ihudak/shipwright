@@ -211,7 +211,7 @@ A merged branch's record goes once the branch is deleted, is not here (save wher
 neither of the two holds, save where the user is to read its commits first and it is checked out: that takes a later run. Where the line has them
 take the branch off the worktree at hand, or remove that, each record that names it goes on to another that is here, and the next run starts from there.
 No line lets them remove a worktree that something is mounted in, as in a container (_worktrees): git would delete its files and fail. What frees
-its branch is named instead, git switch --detach; and for one that is not here, that this command has to run outside the container.
+its branch is named instead: git switch --detach, or, for one that is not here, git update-ref on the HEAD that git keeps for it.
 With a branch that is deleted or not here goes its tracking ref, where origin had no such branch when check asked and the
 merged head or origin's default branch holds the ref's commit.
 In the specs repository session files (specs-repo-git §2.1) are no uncommitted changes: the switch carries them, and in
@@ -1427,9 +1427,8 @@ NAMED = 5  # the paths with uncommitted changes that the report names
 GIT_SAYS = "put right what that names"
 
 
-def _stopped(sg, root, head):
-    """(why nothing in the checkout at <root>, HEAD on <head>, may be moved or deleted, the way on); (None, None) where
-    nothing says so."""
+def _halted(sg, root):
+    """(what git is in the middle of in the checkout at <root>, the way on); (None, None) where in nothing."""
     busy = sg.sb._in_progress(root)
     if busy and busy["reason"] == "locked":
         return "another git command holds %s" % busy["path"], "wait until it has finished"
@@ -1437,6 +1436,15 @@ def _stopped(sg, root, head):
     if busy or os.path.lexists(full):
         return ("a git operation is in progress there (%s)" % (busy["path"] if busy else bisect),
                 "finish it or abort it")
+    return None, None
+
+
+def _stopped(sg, root, head):
+    """(why nothing in the checkout at <root>, HEAD on <head>, may be moved or deleted, the way on); (None, None) where
+    nothing says so."""
+    why, way = _halted(sg, root)
+    if why:
+        return why, way
     state = sg._load_module("specs_git_state")
     try:
         runs = sg.open_runs_of(state, state.session_id(), head, root, time.time())
@@ -1477,7 +1485,7 @@ def _mounts(table="/proc/self/mountinfo"):
 
 
 def _worktrees(sg, root):
-    """[{path, branch (its full ref, or None), locked, own, state, mounted}] of the worktrees of <root>'s repository, as git lists
+    """[{path, branch (its full ref, or None), locked, own, state, entry, mounted}] of the worktrees of <root>'s repository, as git lists
     them, the main one first, by its git directory where that stands elsewhere, as a submodule's does. <own> is the checkout
     at <root>, wherever git takes it to stand. A linked one is here, its state None, where the .git at its path and git's
     entry for it lead to one another, and where that cannot be read. Else git goes on refusing to switch to its branch, and
@@ -1486,8 +1494,9 @@ def _worktrees(sg, root):
       moved   its .git leads to where this repository stood once, and our entry of that name leads to it
       other   its .git and an entry of another repository lead to one another, most often of the one this was copied from
       taken   anything else, such as a new clone or another worktree of this repository
-    A linked one is mounted where something is, at or below its path or the folder of its entry: a container's launcher holds
-    its .git and what git runs so. git worktree remove deletes what it can of both, fails, and goes on listing it."""
+    A linked one is mounted where something is, at or below its path or <entry>, the folder git keeps for it: a container's
+    launcher holds its .git and what git runs so. git worktree remove then deletes what it can of the files and fails, and goes
+    on listing it where the mount is in the entry. Both are looked for only where the system lists mounts."""
     out, common = [], _common(sg, root)
     got = sg.sb.git(root, "worktree", "list", "--porcelain", "-z", check=False)
     # A git before 2.36 has no -z there: line by line, where only a path that holds a line break reads wrong.
@@ -1496,7 +1505,7 @@ def _worktrees(sg, root):
         name, _, value = field.partition(" ")
         if name == "worktree":
             out.append({"path": value, "branch": None, "locked": False, "own": False, "state": None,
-                        "mounted": False})
+                        "entry": None, "mounted": False})
         elif name in ("branch", "locked"):
             out[-1][name] = value if name == "branch" else True
 
@@ -1515,18 +1524,18 @@ def _worktrees(sg, root):
             return "moved"
         return "taken" if os.path.lexists(x["path"]) else "gone"
 
-    def mounted(x, real=os.path.realpath):
-        ours, file = os.path.join(common, "worktrees"), real(os.path.join(x["path"], ".git"))
-        held = lambda folder: any(m == real(folder) or m.startswith(real(folder) + os.sep) for m in mounts)
-        return held(x["path"]) or any(held(entry) for entry in (os.path.join(ours, name) for name in os.listdir(ours))
-                                      if real(_leads(os.path.join(entry, "gitdir")) or "") == file)
-
-    mounts = _mounts() if out[1:] else []
+    mounts, entries, real = _mounts() if out[1:] else [], {}, os.path.realpath
+    with contextlib.suppress(OSError):
+        for entry in [os.path.join(common, "worktrees", name) for name in (os.listdir(os.path.join(common, "worktrees")) if mounts else ())]:
+            with contextlib.suppress(OSError, ValueError):  # one that is damaged, or closed, says nothing of the others
+                entries.setdefault(real(_leads(os.path.join(entry, "gitdir")) or common), []).append(entry)
     for x in out[1:]:
         with contextlib.suppress(PermissionError):
             x["state"] = state(x)
-        with contextlib.suppress(OSError):  # what cannot be read is said of as if nothing were mounted
-            x["mounted"] = bool(mounts) and mounted(x)
+        with contextlib.suppress(OSError, ValueError):
+            x["entry"] = next((e for e in entries.get(real(os.path.join(x["path"], ".git")), ()) if is_of(x, e)), None)
+            tops = [real(folder) for folder in (x["path"], x["entry"]) if folder] if mounts else []
+            x["mounted"] = any(m == top or m.startswith(top + os.sep) for m in mounts for top in tops)
     mine = os.path.realpath(sg.sb.text(sg.sb.git(root, "rev-parse", "--absolute-git-dir")))
     at = None if mine == common else os.path.realpath(os.path.dirname(_leads(os.path.join(mine, "gitdir")) or ""))
     for x in out[:1] if at is None else [x for x in out[1:] if os.path.realpath(x["path"]) == at and is_of(x, mine)][:1]:
@@ -1549,20 +1558,25 @@ def _not_here(root, listed, tree):
     """What to do about <tree>, one of <listed>, _worktrees', that has a state. From a container one that stands outside it
     looks gone, so each step has its if. git worktree prune would drop each that is gone; and repair, whatever path it is
     given, leads each .git that stands at a listed path to our entry. That is right for one that is moved, and takes a live
-    worktree from its own repository where another is, so it is named beside none of these."""
+    worktree from its own repository where another is, so it is named beside none of these. Neither works on one that is mounted,
+    nor can that be moved away: there its entry leaves the branch, by the one git call that asks for no worktree."""
     words, git = _ar(), "git -C %s worktree " % _ar().word(root)
-    at = lambda state: words._and(words.short(x["path"]) for x in listed if x["state"] == state)
+    at = lambda state: words._and(words.short(x["path"]) for x in listed if x["state"] == state and (
+        x is tree or state == "other" or not x["mounted"]))
+    held = any(x["mounted"] and x["state"] in ("moved", "taken") for x in listed)
     if tree["state"] == "other":
         return "use the repository that %s was copied from, or a new clone, in its place" % words.short(root)
+    if tree["entry"] and (tree["mounted"] or tree["state"] == "moved" and held):
+        return "run git -C %s update-ref --no-deref HEAD HEAD, which takes %s off that worktree and changes no file (something is " \
+               "mounted in a worktree here or where git keeps it, as in a container, and git can neither remove nor repair such a " \
+               "one)" % (words.word(tree["entry"]), tree["branch"][len("refs/heads/"):])
     if at("taken"):
         return "move what stands at %s to another place, since it is not the worktree that git lists there" % at("taken")
-    if tree["mounted"]:
-        return OUTSIDE
-    if at("moved") and not at("other"):
+    if at("moved") and not at("other") and not held:
         return "run %srepair" % git
     if tree["state"] == "moved":
         return "take %s off git's list first, another repository's worktree, since git's repair would write into it too" % at("other")
-    repair = "if it was moved, or this repository was, run %srepair <where it is now>; " % git if not at("other") else ""
+    repair = "if it was moved, or this repository was, run %srepair <where it is now>; " % git if not (at("other") or held) else ""
     if sum(x["path"] == tree["path"] for x in listed) > 1:
         return repair + "if you deleted it, first run that for the other one that git lists at that path"
     return "%sif you deleted it, git still has what was staged there, its commits on no branch and its submodules' commits: if " \
@@ -1572,8 +1586,6 @@ def _not_here(root, listed, tree):
 
 
 MOUNTED = "something is mounted in it, as in a container, and git would delete its files and then fail"
-OUTSIDE = "nothing here can take it off git's list, since something is mounted in the folder where git keeps it, as in a " \
-          "container: run this command outside the container"
 GOES = "with it go the files git ignores there, what git status does not show, what was committed there on no branch and, where " \
        "it has submodules, all that is in it, their repositories too"
 
@@ -1581,14 +1593,14 @@ GOES = "with it go the files git ignores there, what git status does not show, w
 def _held_there(root, listed, tree):
     """That <tree>, one of <listed>, _worktrees', has the branch, and what to do so that a later run can delete it."""
     if tree["state"]:
-        way = "nothing there is to be moved, and git keeps the branch as long as it lists that one" if tree["state"] == "other" \
-            else _not_here(root, listed, tree)
         return "git still lists a worktree for it at %s, %s: %s" % (
-            tree["path"], STATES[tree["state"]], way + ("" if tree["state"] == "other" or way == OUTSIDE else
-                                                        "; then run this command again"))
+            tree["path"], STATES[tree["state"]], "nothing there is to be moved, and git keeps the branch as long as it lists that one"
+            if tree["state"] == "other" else _not_here(root, listed, tree) + "; then run this command again")
     if tree["mounted"]:
-        return "it is checked out at %s: run git -C %s switch --detach, which takes it off there and changes no file, then run " \
-               "this command again. Do not remove that worktree: %s" % (tree["path"], _ar().word(tree["path"]), MOUNTED)
+        why, way = _halted(_sg(), tree["path"])  # git switch refuses in the middle of most of it
+        return "it is checked out at %s%s: %srun git -C %s switch --detach, which takes it off there and changes no file, then run " \
+               "this command again. Do not remove that worktree: %s" % (
+                   tree["path"], ", and %s" % why if why else "", way + ", then " if why else "", _ar().word(tree["path"]), MOUNTED)
     return "it is checked out at %s: once it no longer is, run this command again%s" % (
         tree["path"], ". If you remove that worktree, " + GOES if tree is not listed[0] else "")
 
@@ -2273,7 +2285,7 @@ def _settle_repo(sg, op, root, specs, items, seen, known):
 
 
 def _go_on(sg, op, root, known, notes):
-    """Where the report lets the user remove the linked worktree at <root>: the record of each of <known> that names it names
+    """Where the report has the user take the branch off the linked worktree at <root>, or remove that: the record of each of <known> that names it names
     another worktree now that is here, so that the next run starts from there."""
     try:
         listed = _worktrees(sg, root)
