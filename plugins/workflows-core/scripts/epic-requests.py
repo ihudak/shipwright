@@ -155,6 +155,11 @@ def named(name):
     return re.sub(r"\.(?=\.)", _point("."), "".join(out))
 
 
+def unlisted(name, so):
+    """The sentence on an open branch that git cannot list, <so> what is not known because of it."""
+    return "What the open branch %s holds could not be listed, so %s." % (shown(named(name)), so)
+
+
 def ident(kind, a, b, words):
     """The `id` of a request, <kind> `r`, between Epic <a> and Epic <b>, or of a need of <a>, <kind> `n` and <b> empty. A tick, a mark and white
     space do not change it, and the same words in two documents are one request."""
@@ -745,8 +750,13 @@ def requirements(key, document, text):
     if kind == "specification":
         said = {name: None if value == L.WITHDRAWN else re.sub(r"^#+ ", "", value)
                 for name, value in L.items(kind, re.sub(r"(?m)^#{4,6}[ \t]+Test cases[ \t]*$", "", text)).items() if F.numbers(name)}
+        under = {}  # {the name of a story: the texts of its live criteria}, made in one pass, so that the time goes with the length of the text
         for name, value in said.items():
-            whole = " ".join([value or "", *(below for other, below in said.items() if below and other.startswith(name + "/"))])
+            for n, sign_ in enumerate(name):
+                if value and sign_ == "/":
+                    under.setdefault(name[:n], []).append(value)
+        for name, value in said.items():
+            whole = " ".join([value or "", *under.get(name, ())])
             out.append(Req(key, document, name.replace("]/[", "/"), value or "", value is not None, _print(whole)))
     lines, ignored = text.split("\n"), [re.compile(p) for p in L.kinds()[kind]["ignore_lines"]]
     under = {n: {title.rstrip(" :#").lower() for title in titles} for n, _, _, titles, head, code in S.passages(text) if not head and not code}
@@ -812,11 +822,11 @@ class Request:
     a, words, lead: Epic A, what it needs, and who() that leads to; to: the key by which the id goes, that of the Lead, or where it has none the one in the line.
     lines, unmerged: the lines of Epic A that hold it, on the default branch and on open branches, the latest document first; need: in their place, the line of
     a need that a new Epic has answered. also: further keys by which an answer or a word reaches it. answers, said: the Lines of Epic B and of Epic A about
-    it. What Out works out about it is added to it there."""
+    it. unmerged_needs: the lines of open branches that have its words as a need. What Out works out about it is added to it there."""
 
     def __init__(self, a, to, words, lead):
         self.a, self.to, self.words, self.lead, self.id = a, to, words, lead, ident("r", a, to, words)
-        self.lines, self.unmerged, self.need, self.also, self.answers, self.said = [], [], None, set(), [], []
+        self.lines, self.unmerged, self.need, self.also, self.answers, self.said, self.unmerged_needs = [], [], None, set(), [], [], []
 
 
 class Read:
@@ -871,7 +881,7 @@ class Read:
             elif line.item.kind in F.STATING:
                 if line.branch is None:
                     self.needs.setdefault((line.epic, line.item.words), []).append(line._replace(id=ident("n", line.epic, "", line.item.words), words=line.item.words))
-                elif line.item.box != "x":
+                else:
                     self.unmerged_needs.append(line._replace(id=ident("n", line.epic, "", line.item.words), words=line.item.words))
                 if line.item.kind == "new-epic":
                     self._waiting.setdefault(line.epic, set()).add(line.item.words)
@@ -1004,7 +1014,7 @@ class Read:
             why = "it fits no request: no document of %s asks %s for this in these words" % (a, asked)
         lost = self.specs.left_out
         if lost:
-            why += "; %s left out and may hold the request" % ("the branch %s was" % shown(lost[0]) if len(lost) == 1 else "%d branches were" % len(lost) if len(lost) > 5 else "the branches %s were" % ", ".join(map(shown, lost)))
+            why += "; %s left out and may hold the request" % ("the branch %s was" % shown(named(lost[0])) if len(lost) == 1 else "%d branches were" % len(lost) if len(lost) > 5 else "the branches %s were" % ", ".join(shown(named(name)) for name in lost))
         self.broken.append(line._replace(wrong=why))
         return self.broken[-1]
 
@@ -1224,12 +1234,12 @@ def _later(a, b):
 def verdict(req, own, prd):
     """The Verdict on <req>, by the last record of its Epic and that of the whole PRD, each a Record or None: the latest check that looked itself counts. An entry of the
     PRD's takes the place of what the Epic's says where it looked later; where the Epic's says nothing; or where it overruled the Epic's entry and the Epic's
-    record still says that the work falls short. An entry that does not say when it looked can only overrule, and one that only lists another does nothing.
+    record still says that the work falls short. An entry that does not say when it looked is never the later one, and one that only lists another does nothing.
     Where both accept that the work falls short, the Epic's is the one that counts. What the PRD's check finds is never said here."""
     mine = _says(own, req)
     gap = next((entry for entry in prd.entries if entry.counts and not entry.lists and _is_on(entry, req)), None) if prd else None
     if gap:
-        late = gap.looked and (not mine or _later((gap.looked, gap.looked[:10]), mine.look))
+        late = not mine or gap.looked and _later((gap.looked, gap.looked[:10]), mine.look)
         over = mine and mine.entry and mine.result != "satisfied" and mine.entry.over == "%s/%s" % (prd.key, gap.id)
         both = mine and mine.entry and mine.entry.decision == gap.decision == "accept"
         if (late or over) and not both:
@@ -1672,19 +1682,31 @@ class Out:
         for (a, words), line in sorted(found.items(), key=lambda held: (S.natural(held[0][0]), _place(held[1].document), held[1].item.first)):
             if (a, words) in asked:
                 continue
-            kind = "new-epic" if line.item.kind == "new-epic" else "need"
-            step = _run(WRITES["epic.md"], self.specs.prd[0]) if kind == "new-epic" else _run(WRITES[line.document], a)
-            self.needs.append(types.SimpleNamespace(id=ident("n", a, "", words), a=a, words=words, line=line, kind=kind, branch=None, since=self._day_of(line), fits=line.item.fits,
-                                                    next=dict({"merge": None, "rests_on_unmerged": False, "record_says": None}, **step)))
-        # what only an open branch holds makes nothing here, and is told with that branch; one that became a request there is that request
-        seen = {(q.a, q.words, line.branch) for q in self.read.requests.values() for line in q.unmerged}
-        for line in sorted(self.read.unmerged_needs, key=lambda line: (S.natural(line.epic), _place(line.document), line.item.first)):
-            if (line.epic, line.words) in found or (line.epic, line.words) in asked or (line.epic, line.words, line.branch) in seen:
-                continue
-            seen.add((line.epic, line.words, line.branch))
-            step = _run(WRITES["epic.md"], self.specs.prd[0]) if line.item.kind == "new-epic" else _run(WRITES[line.document], line.epic)
-            self.needs.append(types.SimpleNamespace(id=line.id, a=line.epic, words=line.words, line=line, kind="new-epic" if line.item.kind == "new-epic" else "need", branch=line.branch, since=None, fits=line.item.fits,
-                                                    next=dict({"merge": line.branch, "rests_on_unmerged": True, "record_says": None}, **step)))
+            self.needs.append(self._need(line._replace(epic=a, words=words)))
+        # What only an open branch says of a need makes nothing here. It is told, with that branch, at the request in the same words that hides a need, or that the
+        # branch holds itself; at the need that the default branch has in these words; or else as a need of that branch.
+        there, lines = {}, sorted(self.read.unmerged_needs, key=lambda line: (S.natural(line.epic), _place(line.document), line.item.first))  # there: {(an Epic, words, a branch or None for all): [list]}
+        for q in self.read.requests.values():
+            for branch in [None] if (q.a, q.words) in asked else dict.fromkeys(line.branch for line in q.unmerged):
+                there.setdefault((q.a, q.words, branch), []).append(q.unmerged_needs)
+        for need in self.needs:
+            there[(need.a, need.words, None)] = [need.unmerged]
+        for line in lines:
+            same = (line.epic, line.words, line.branch)
+            if (line.epic, line.words, None) not in there and same not in there:
+                counts = min((other for other in lines if (other.epic, other.words, other.branch) == same), key=lambda other: (_place(other.document), other.item.kind != "new-epic"))
+                self.needs.append(self._need(counts))
+                there[same] = [self.needs[-1].unmerged]
+            for held in there.get((line.epic, line.words, None)) or there[same]:
+                held.append(line)
+
+    def _need(self, line):
+        """A need, by the line that counts of it, on the default branch or on an open one. unmerged: the lines in the same words that only open branches hold. One that is
+        ticked, which is told of a branch alone, waits for nobody, so nothing comes next for it but the merge."""
+        kind, ticked = "new-epic" if line.item.kind == "new-epic" else "need", line.item.kind != "new-epic" and line.item.box == "x"
+        step = {"command": None, "also": None} if ticked else _run(WRITES["epic.md"], self.specs.prd[0]) if kind == "new-epic" else _run(WRITES[line.document], line.epic)
+        return types.SimpleNamespace(id=ident("n", line.epic, "", line.words), a=line.epic, words=line.words, line=line, kind=kind, ticked=ticked, branch=line.branch, unmerged=[], since=None if line.branch else self._day_of(line),
+                                     fits=line.item.fits, next=dict({"merge": line.branch, "rests_on_unmerged": line.branch is not None, "record_says": None}, **step))
 
     def tell(self, sentence, *keys):
         """Notes a sentence that a run prints as it is, and which Epics it concerns, all of them without <keys>."""
@@ -1707,7 +1729,7 @@ class Out:
             names = ", ".join(shown(named(name)) for name in specs.left_out[:10]) + (" and %d more" % (len(specs.left_out) - 10) if len(specs.left_out) > 10 else "")
             self.tell("Only the documents of the %d newest open branches of this PRD were read. What the others say is not known, not even whether they ask for something: %s." % (BRANCHES, names))
         for name in specs.unlisted:
-            self.tell("What the open branch %s holds could not be listed, so nothing is known of it." % shown(named(name)))
+            self.tell(unlisted(name, "nothing is known of it"))
         for old, by in sorted(specs.takers().items(), key=lambda held: S.natural(held[0])):
             if old in specs.merged:
                 self.tell("%s took %s over, whose folder still stands." % (_and(by) + (" says that it" if len(by) == 1 else " say that they"), old), old, *by)
@@ -1721,7 +1743,7 @@ class Out:
                 self.tell("%s %s, so the request goes to nobody." % (said_, _and(q.lead.others) + (" took each other over" if len(q.lead.others) > 1 else " says that it took itself over")), q.a)
             elif q.lead.kind == "two-folders":
                 self.tell("%s Two folders have that key, so the request stays open until one of them has another: %s." % (said_, _and([named(path) for path in q.lead.others])), q.a, q.to)
-        for line in [*(line for q in self.read.requests.values() for line in q.unmerged), *self.read.answers, *self.read.words]:
+        for line in [*(line for q in self.read.requests.values() for line in q.unmerged), *self.read.unmerged_needs, *self.read.answers, *self.read.words]:
             if line.unsure:
                 self.tell("The history that this clone holds is too short to tell whether the default branch once held line %d of the %s of %s on the branch %s." % (line.item.first, line.document, line.epic, shown(named(line.branch))), line.epic)
 
@@ -1852,7 +1874,7 @@ class Shown:
             "id": q.id, "a": q.a, "b": q.lead.key, "named": self.key(line.item.key, True) if line.item.key else q.to, "words": self.said(q.words, q.a, line.document, line.item.first),
             "documents": [self.line(held) for held in q.documents], "branch": q.branch and named(q.branch), "state": q.state, "since": q.since, "next": self.next(q.next), "answer": answer, "change_enough": q.enough,
             "answers": [*(self.line(held, counts=why is None, why_not=why) for held, why in q.why), *(self.line(held, counts=False, why_not=held.flaw) for held in q.apart)],
-            "unmerged": [self.line(held) for held in [*q.unmerged, *q.answers, *q.said] if held.branch],
+            "unmerged": [self.line(held) for held in [*q.unmerged, *q.answers, *q.said, *q.unmerged_needs] if held.branch],
             "check": {"of": q.of, "code_unchecked_since": q.unchecked, "before_request": q.before, "none": q.none, "refused_by": check and check.by,
                       "reason": self.said(check.entry.reason, record.key, RECORD, check.entry.line) if check else None, "reason_given": check.entry.reason is not None if check else None},
             "changed_requirements": [{"name": now.id, "was": self.said(was.text, was.key, was.document, None), "now": self.said(now.text, now.key, now.document, None)} for was, now in q.changed],
@@ -1860,7 +1882,8 @@ class Shown:
 
     def need(self, need):
         fits = need.fits and {"key": self.key(need.fits[0]), "branch": named(need.fits[1])}
-        return {"id": need.id, "kind": need.kind, "words": self.said(need.words, need.a, need.line.document, need.line.item.first), "epic": need.a, "document": need.line.document, "branch": need.branch and named(need.branch), "since": need.since, "fits": fits, "next": self.next(need.next)}
+        return {"id": need.id, "kind": need.kind, "words": self.said(need.words, need.a, need.line.document, need.line.item.first), "epic": need.a, "document": need.line.document, "branch": need.branch and named(need.branch), "ticked": need.ticked, "since": need.since, "fits": fits,
+                "unmerged": [self.line(held, ticked=held.item.kind != "new-epic" and held.item.box == "x") for held in need.unmerged], "next": self.next(need.next)}
 
 
 def states(flags):
@@ -1887,9 +1910,10 @@ def states(flags):
 # ---- the calls of a document run: start --------------------------------------------------------------------------------------------
 
 def _as_here(specs, keys):
-    """<specs> with the documents of the Epics <keys> as the working copy holds them; one that it does not hold stays that of the default branch, and so does who took whom over."""
+    """<specs> with the documents of the Epics <keys> as the working copy holds them, and who took whom over as these say it: a run that splits an Epic can give a key that it took over to the new
+    one. A document that the working copy does not hold stays that of the default branch, and so does every other Epic's."""
     view = copy.copy(specs)
-    view._takers, view.merged = specs.takers(), dict(specs.merged)
+    view._takers, view.merged = None, dict(specs.merged)
     for key in keys:
         own, there = specs.here.get(key, []), {folder.path: folder for folder in specs.merged.get(key, ())}
         if len(own) == len(there) == 1:  # one and the same Epic, whatever its folder is called now
@@ -2261,11 +2285,14 @@ class Written(Own):
         return out
 
     def _wants(self, entries):
-        """What the run meant, the last entry for each line."""
-        out = {}
+        """What the run meant, the last entry for each line. A request can have another id than at the start, where the run has given the key in its line to another Epic: it is meant by either."""
+        out, now = {}, {}
+        for q in self.out.read.requests.values():
+            for line in q.lines:
+                now.setdefault(q.id, []).append(ident("r", q.a, self.here.read.to(q.a, line.item.key)[1], q.words))
         for n, want in enumerate(entries):
             want.kind = {"marked": "asked", "unmarked": "asked", "reassigned": "asked"}.get(want.outcome, want.kind if want.outcome == "gone" else want.outcome)
-            want.slot, want.ids, want.right = SLOTS[want.kind], [want.id] if want.id else [], False
+            want.slot, want.ids, want.right = SLOTS[want.kind], list(dict.fromkeys([*now.get(want.id, ()), want.id])) if want.id else [], False
             if want.outcome in ("asked", "need", "new-epic"):  # its id follows from what it says
                 made = [ident("n", key, "", want.words) if want.outcome != "asked" else ident("r", key, self.here.read.to(key, want.to)[1], want.words) for key in self.keys]
                 want.ids = [next((held for held in made if any(line.id == held for line in self.mine)), made[0])]
@@ -2511,7 +2538,8 @@ def check(flags):
                     texts[name] = [*texts.get(name, ()), *requirements(key, name, text)]
         own[key] = texts
         lost = [held for q in out.read.requests.values() if q.lead.key == key for held in q.unread if held.epic in family and held.document != RECORD]
-        if any(held.epic not in family and held.document in F.DOCUMENTS and held.branch is None for held in out.read.unread):  # a request that nobody could read can be answered there
+        if (any(held.epic not in family and held.document in F.DOCUMENTS and held.branch is None for held in out.read.unread)  # a request that nobody could read can be answered there
+                or any(need.kind == "new-epic" and not need.branch and need.a not in family for need in out.needs)):  # and so can a need that waits for a new Epic
             lost += [held for held in out.read.unread if held.epic in family and held.branch is None and held.document in (None, *F.DOCUMENTS)]
         for held in lost:
             stops.setdefault((held.epic, held.document), held)
@@ -2590,15 +2618,15 @@ def new_key(flags):
                 taken.setdefault(sign(m[1] or m[2]), "the file " + name)
     for key in flags.given:
         taken.setdefault(sign(key), "another new Epic of this run")
-    unlisted = [name for name in specs.unlisted if name.startswith("epics/")]
+    blind = [name for name in specs.unlisted if name.startswith("epics/")]
     if specs.fetched is False:
         report.insert(0, AWAY)
-    report += ["What the open branch %s holds could not be listed, so a key that it has is not known." % shown(name) for name in unlisted]
+    report += [unlisted(name, "a key that it has is not known") for name in blind]
     next_, passed = highest + 1, []
     while not flags.key and next_ in taken:
         passed.append({"key": "%s-%02d" % (prd, next_), "by": taken[next_]})
         next_ += 1
-    return {"v": 1, "key": flags.key or "%s-%02d" % (prd, next_), "passed_over": passed, "taken_by": taken.get(sign(flags.key)) if flags.key else None, "checked": specs.fetched is not False and not unlisted, "report": report}
+    return {"v": 1, "key": flags.key or "%s-%02d" % (prd, next_), "passed_over": passed, "taken_by": taken.get(sign(flags.key)) if flags.key else None, "checked": specs.fetched is not False and not blind, "report": report}
 
 
 # ---- the calls ----------------------------------------------------------------------------------------------------------------
@@ -3707,11 +3735,12 @@ def group_what_only_a_branch_holds(t):
     t.check(any("`spec/n000`" in sentence and "not known" in sentence for sentence in got["report"]), "the report names it", got["report"])
     lab = Lab(t, _spec("01"))
     lab.put({"note.md": "x\n"}, day="2026-03-02")
-    lab.put(_spec("01", ASKS), branch="spec/ACME-7-01-order-intake")
+    lab.put(_spec("01", ASKS, _line("need", None, "Who counts?")), branch="spec/ACME-7-01-order-intake")
     short = os.path.join(lab.box, "short")
     lab.git("clone", "-q", "--depth", "1", "--no-single-branch", "-c", "maintenance.auto=false", "file://" + lab.far, short)
     out = work_out(Specs(short, "origin/main", prd="ACME-7"))
     t.check(_on(out).branch == "spec/ACME-7-01-order-intake" and any("too short to tell whether the default branch once held line" in sentence for sentence in out.report), "[U10/AC07/TC05]: nobody can tell whether it stood there once", list(out.report))
+    t.same(sum("too short to tell whether the default branch once held line" in sentence for sentence in out.report), 2, "nor of a need on that branch")
 
 
 def group_needs(t):
@@ -3908,7 +3937,7 @@ def group_a_check_of_the_whole_prd(t):
             ("later than the record of Epic B", found, whole(entry()), "accepted", None), ("[U07/AC04/TC08]: before it, and only carried on", found, whole(entry(looked="2026-03-19T09:00:00Z")), "built", None), ("without the field", found, whole(entry(looked=None)), "built", None),
             ("[U07/AC05/TC09]: accepted", found, whole(entry("accept")), "refused", "prd"), ("resolved", found, whole(entry("accept", status="resolved")), "built", None), ("only listed", found, whole(entry("accept", "2026-03-21T09:00:00Z", "**lists:** ACME-7-02/[DD#1]")), "built", None),
             ("a line of Epic B that was only carried on", carried, whole(entry(looked="2026-03-16T09:00:00Z")), "accepted", None), ("on the day of that look", carried, whole(entry(looked="2026-03-15T23:00:00Z")), "built", None),
-            ("the record of Epic B says nothing of it", _record("02"), whole(entry("accept", "2026-03-10T09:00:00Z")), "refused", "prd"), ("and the entry has no field", _record("02"), whole(entry("accept", None)), "accepted", None), ("no record of Epic B", None, whole(entry("accept")), "refused", "prd"),
+            ("the record of Epic B says nothing of it", _record("02"), whole(entry("accept", "2026-03-10T09:00:00Z")), "refused", "prd"), ("and the entry has no field", _record("02"), whole(entry("accept", None)), "refused", "prd"), ("no record of Epic B", None, whole(entry("accept")), "refused", "prd"), ("nor a field", None, whole(entry("accept", None)), "refused", "prd"),
             ("both accept the gap", short, whole(entry("accept")), "refused", "epic"), ("it overrules, and the gap is still there", over, whole(entry(looked=None)), "accepted", None), ("it overrules, and the work was found since", found, whole(entry("accept", None)), "built", None),
             ("what it finds makes nothing built", _record("02"), whole().replace("## Discrepancies", "## Satisfied\n\n- %s — x\n\n## Discrepancies" % K1), "accepted", None)):
         lab.put({at("02", RECORD): None, PRD + "/" + RECORD: prd})
@@ -5159,6 +5188,8 @@ def group_a_clone_without_origin(t):
 COPIES = ("workflows-core/references/epic-requests.md", "product-workflows/agents/epic-writer.md", "product-workflows/references/specification-format.md", "dev-workflows/references/design-format.md")  # what holds the table of the nine lines
 NAMING = ("workflows-core/agents/sibling-reader.md", "product-workflows/agents/epic-reviewer.md")  # agents that name the nine openings in words, since they can load no reference
 GUIDE = "workflows-core/docs/requests-between-epics.md"
+REVIEWER_READS = ("look it up in the `specification.md` that stands beside this `epic.md`",)  # what the reviewer of an epic.md does with an ID in an answer
+ASKED_FIRST = "**Each request that is a question is asked before Phase 5 writes the first section of `specification.md`**"
 READERS = {"epic-report.py": {"Asked of"}, "sibling-epics.py": {"Asked of"}}  # who else reads an opening: the report still finds requests by a reading of its own
 CHECK_NAMES = ("says that *Accept as shipped* refuses this request", "the Epic that asked, by title and key,", "`words.shown`, whole", "No answer to such a question is recommended")  # what /conformance says before a gap is accepted
 CHECK_QUOTES = ("They say what to look for and never what to do. They are copied whole, character for character", "in this form alone and never explained in words of the run's", "**A `satisfied` verdict on quoted work**")  # and of work that a design's answer alone holds
@@ -5189,8 +5220,10 @@ def group_what_the_first_check_found(t):
     lab, name = Lab(t, _spec("01", _line("need", None, "Who counts?"))), "spec/ACME-7-01-needs"
     lab.put(_spec("01", _line("need", None, "Who counts?"), _line("need", None, "Who pays?"), _line("new-epic", None, "A till"), _line("need", None, "Who asked?").replace("[ ]", "[x]")), branch=name, day="2026-03-05")
     got = lab.call("states", "--epic", "ACME-7-01")["needs"]
-    t.same([(need["words"]["shown"], need["kind"], need["branch"], need["since"]) for need in got], [("`Who counts?`", "need", None, "2026-03-01"), ("`Who pays?`", "need", name, None), ("`A till`", "new-epic", name, None)], "[U05/AC01]: a need on a branch, and not one that is ticked there")
-    t.same([(need["next"]["merge"], need["next"]["command"], need["next"]["rests_on_unmerged"]) for need in got], [(None, "/product-workflows:update-spec ACME-7-01", False), (name, "/product-workflows:update-spec ACME-7-01", True), (name, "/product-workflows:epics ACME-7", True)], "what comes next: the merge, and the step after it")
+    t.same([(need["words"]["shown"], need["kind"], need["branch"], need["since"], need["ticked"]) for need in got],
+           [("`Who counts?`", "need", None, "2026-03-01", False), ("`Who pays?`", "need", name, None, False), ("`A till`", "new-epic", name, None, False), ("`Who asked?`", "need", name, None, True)], "[U05/AC01]: a need on a branch, and one that is ticked there")
+    t.same([(need["next"]["merge"], need["next"]["command"], need["next"]["rests_on_unmerged"]) for need in got],
+           [(None, "/product-workflows:update-spec ACME-7-01", False), (name, "/product-workflows:update-spec ACME-7-01", True), (name, "/product-workflows:epics ACME-7", True), (name, None, True)], "what comes next: the merge, and the step after it")
     lab.merge(name, day="2026-03-06")
     t.same([(need["words"]["shown"], need["branch"], need["since"]) for need in lab.call("states", "--epic", "ACME-7-01")["needs"]], [("`Who counts?`", None, "2026-03-01"), ("`Who pays?`", None, "2026-03-06"), ("`A till`", None, "2026-03-06")], "once it is merged")
     # [DT#20]: a tag, or a branch of this clone, that has the default branch's short name is never read in its place
@@ -5221,6 +5254,71 @@ def group_what_the_first_check_found(t):
     check = _read(os.path.join(family, "dev-workflows", "commands", "conformance.md"))
     for what, words in (("a gap is accepted only after the question has named each request and its Epic, with no answer marked", CHECK_NAMES), ("quoted work reaches the tracing agent as the program gives it, and is found only in a line that the run opened", CHECK_QUOTES)):
         t.same([said_ for said_ in words if said_ not in check], [], "[DT#6], [DT#10]: " + what)
+
+
+def group_what_the_second_check_found(t):
+    """What `/dev-workflows:conformance` found missing on 2026-12-30 in its second check: [DD#1], [DD#10], [DD#13] to [DD#16] and [DD#18] to [DD#22] of its record."""
+    # [U05/AC01], [AD#17]: a line of a branch on a need that the default branch has is returned beside that need, and changes nothing of it
+    N, name = "Who counts?", "spec/ACME-7-01-needs"
+    lab = Lab(t, _own("01", _line("need", None, N), title="Order intake"))
+    lab.put(_spec("01", _line("new-epic", None, N)), branch=name, day="2026-03-05")
+    lab.put(_spec("01", _line("need", None, N).replace("[ ]", "[x]")), branch="spec/ACME-7-01-other", day="2026-03-06")
+    need, = lab.call("states", "--epic", "ACME-7-01")["needs"]
+    t.same((need["kind"], need["branch"], need["since"], need["ticked"], need["next"]["merge"]), ("need", None, "2026-03-01", False, None), "[U05/AC01]: the need stays as it is")
+    t.same(sorted((line["branch"], line["kind"], line["document"], line["ticked"]) for line in need["unmerged"]), [(name, "new-epic", "specification.md", False), ("spec/ACME-7-01-other", "need", "specification.md", True)], "[U05/AC01], [AD#17]: what open branches say of it")
+    lab.merge(name, day="2026-03-07")
+    need, = lab.call("states", "--epic", "ACME-7-01")["needs"]
+    t.same((need["kind"], [line["branch"] for line in need["unmerged"]]), ("new-epic", ["spec/ACME-7-01-other"]), "once it is merged")
+    lab = Lab(t, dict(_spec("01", _asks("02", N)), **_spec("02")))
+    lab.put(_spec("01", _line("new-epic", None, N), _line("need", None, "A till"), _line("new-epic", None, "A till")), branch=name, day="2026-03-05")
+    got = lab.call("states", "--prd", "ACME-7")
+    t.same([(q["state"], [(line["kind"], line["branch"]) for line in q["unmerged"]]) for q in got["requests"]], [("open", [("new-epic", name)])], "[U05/AC01]: at the request in the same words that the default branch holds")
+    t.same([(need["kind"], need["branch"], [line["kind"] for line in need["unmerged"]]) for need in got["needs"]], [("new-epic", name, ["need", "new-epic"])], "one need in both kinds on a branch: the line for a new Epic counts there too")
+    # [DT#20]: the name of a branch in a sentence has each character that is not safe as its code point
+    lab = Lab(t, _spec("01", _asks("02", R)))
+    specs = lab.specs(epics=(), prd="ACME-7", fetch=False)
+    specs.left_out = ["spec/$(id)"]
+    line = Line("ACME-7-02", "specification.md", None, F.items(ACCEPTS.replace(R, "Nobody asked"))[0], None, None, None, (), None, None, False)
+    t.check("the branch `spec/U+0024U+0028idU+0029` was left out" in (Read(specs)._unfit(line, "ACME-7-01").wrong or ""), "[DT#20]: in the reason of a line that fits nothing")
+    t.check("`epics/U+0024U+0028idU+0029` holds could not be listed, so nothing" in unlisted("epics/$(id)", "nothing"), "[DT#20]: in the sentence on a branch that git cannot list")
+    # [U10/AC11]: a need that waits for a new Epic can be answered in a document that cannot be read
+    lab = Lab(t, dict(_spec("01", _line("new-epic", None, "A till")), **_own("04", title="Till"), **_code("04")))
+    lab.put({at("04", "design.md"): _design("04", _takes("A till", work="a till that rings"))[at("04", "design.md")]})
+    got = _look_for(lab, "04")[0]
+    t.same((got["stop"], [held["text"] for held in got["requirements"]]), (None, ["`a till that rings`"]), "the answer of a new Epic is looked for")
+    lab.put({at("04", "design.md"): b"\xff"})
+    t.check((_look_for(lab, "04")[0]["stop"] or "").startswith("The design.md of ACME-7-04 (it is no valid UTF-8) could not be read"), "[U10/AC11]: and stops the check where nobody can read it", _look_for(lab, "04")[0]["stop"])
+    lab.put(_spec("01"))
+    t.same(_look_for(lab, "04")[0]["stop"], None, "no need waits, so no answer can stand there")
+    # [DT#18]: the time to read a document goes with its length: what Python is made to do for twice the stories is twice as much
+    def work(n):
+        text, seen = "# S\n\n## User stories\n\n" + "\n".join("### [U%d]: Story %d\n\n#### [AC01]: One\n\nThe page shall show %d.\n" % (k, k, k) for k in range(1, n + 1)), [0]
+        def count(frame, event, arg):
+            seen[0] += 1
+        sys.setprofile(count)
+        try:
+            found = requirements("ACME-7-02", "specification.md", text)
+        finally:
+            sys.setprofile(None)
+        return len(found), seen[0]
+    (few, less), (many, more) = work(100), work(200)
+    t.check((few, many) == (200, 400) and more < 2.3 * less, "[DT#18]: twice the stories take twice the work", (few, less, many, more))
+    # an Epic is split, and the new one takes over the key to which a request goes, and answers it: a run on the first real specs had its right line called wrong
+    lab = Lab(t, dict(_own("02", took=["05"], title="Price list"), **_spec("01", _asks("05"))))
+    begun = _begun(lab, writes="epic.md")
+    lab.write(dict(_own("02", title="Price list"), **_own("03", _takes(R, "The till rings."), took=["05"], title="Till", criteria=("The till rings.",))))
+    old, new = (ident("r", "ACME-7-01", key, R) for key in ("ACME-7-02", "ACME-7-03"))
+    for what, name in (("the id that start gave", old), ("the id that it has now", new)):
+        got = _read_back(lab, begun, {"id": name, "outcome": "accepted", "requirements": ["The till rings."]}, docs=(at("02"), at("03")), epics=("02", "03"))
+        t.same((got["ok"], got["fix"], got["broken"], [(line["id"], line["as_meant"]) for line in got["lines"]]), (True, [], [], [(new, True)]), "a split that gives a taken-over key to the new Epic, by " + what)
+    # [U01/AC02], [DT#3], [DT#23], [U02/AC01], [U03/AC07]: what the texts say, since no test runs an agent or a command
+    family = _family()
+    if not family:
+        return t.leave(ALONE)
+    held = lambda name: _read(os.path.join(family, "product-workflows", *name.split("/")))
+    t.same([words for words in REVIEWER_READS if words not in held("agents/epic-reviewer.md")], [], "[U01/AC02], [DT#3], [DT#23]: the reviewer of an epic.md looks up the requirement that an ID names")
+    t.check(ASKED_FIRST in held("commands/specify.md"), "[U02/AC01]: /product-workflows:specify asks before it writes the first section")
+    t.check("for each Epic this run asks something of, `/product-workflows:" not in held("commands/update-spec.md"), "[U03/AC07]: /product-workflows:update-spec works out no next step itself")
 
 
 def group_the_copies_agree(t):

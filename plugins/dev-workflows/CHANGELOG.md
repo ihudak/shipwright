@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.103.0] — 2026-12-30
+
+**A second check of an Epic finds what the first one passed, and asks about it more plainly.** This release stands alone: nothing breaks beside an older plugin of the family. The new texts were read; no session was run with them.
+
+### Changed
+
+- **`/conformance` holds each gap it has confirmed against the requirements that passed.** Each tracer judges its own share, so one passed what another found: a second check of one Epic, hours after the first and on the same code, found nine requirements short that the first had taken as met. What may share a cause with a confirmed gap is read again now.
+- **The question on a gap ends with what the run would answer, and why.** No option is marked, so nothing is ever answered for you, and a gap in work that was promised to another Epic comes without.
+- **You can type a decision for each requirement of a group at once**, and none of them is asked about again.
+
+### Fixed
+
+- **A decision on one gap is not carried over to another one on the same requirement.** Where the gap you decided on is mended and the check finds another, it asks you again and says so, and the line that asked for the first is ticked.
+- **`/fix` builds what is still lacking.** A line that asks for a fix again repeats the first one word for word, also where most of it is mended. The run now goes by what the record says is left.
+
 ## [4.102.0] — 2026-12-30
 
 **`/implement` and `/fix` lose no new file to your own ignore file, and say how long the tests take.** This release stands alone: nothing breaks beside an older plugin of the family. The rule on ignored files was tried by hand; no session was run.

@@ -50,6 +50,8 @@ A caller that takes only fix items — the code defects `/dev-workflows:conforma
 
 **Lines that ask for one fix are one item**: those that match one entry — a line and the one that asked for it again — or one finding. The item is fixed once, and each of its lines is ticked (§5).
 
+**What is left to fix stands in the entry, not in the line.** A line that asks again repeats the first one word for word, also where a part of what it names was mended since. So the fix of a `/dev-workflows:conformance` item is what the matched entry's `shipped:` says is lacking, taken from the copy of the record whose `At:` is the later one, and the line says how it was first asked for. Where the two differ, the caller shows both, and builds what the entry lacks.
+
 ## 5. Ticking the follow-up of a fix that landed
 
 A follow-up line is a request. **Its tick says that the change it asks for was committed, never that the defect is closed.** Closing stays with `/dev-workflows:conformance`'s record and `/security-workflows:scan`'s register, and whichever of them still finds the defect asks for it again, on a line of its own (`workflows-core:followup-emission` § *Re-queuing a confirmed fix* and *A security finding's line*). So a tick is safe where its commit never reaches the default branch, its pull request closed or the commit dropped by a rebase: the next check that finds the defect asks again.
