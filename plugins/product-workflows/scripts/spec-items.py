@@ -1312,7 +1312,7 @@ def selftest():
                                   ("a line across a story", "@@ add U01\nx\ny\n", SPEC.replace("#### [AC02]", "---\n\n#### [AC02]")), ("a heading without its colon", "@@ add U01\nx\ny\n", SPEC.replace("#### [AC02]: The", "#### [AC02] The")),
                                   ("a case with its colon outside", "@@ add U01/AC02\n" + case % ("x", "a", "b"), SPEC.replace("copy — Negative / boundary:**", "copy — Negative / boundary**:")), ("a title with its number", "@@ add U01\n#### [AC04]: Four\ny\n", SPEC), ("a number that stands twice", "@@ add U01\nx\ny\n", SPEC.replace("#### [AC03]", "#### [AC02]"))):
             refused("never a number twice: " + what, call(edits, spec), was=spec)
-        refused("nor an item that no edit makes", call("@@ text U01/AC03\nand none by [AC02].\n@@ to\nand none.\n\n#### [AC04]: x\n\ny\n"), "[U01/AC04]", "holds a heading")
+        refused("nor an item that no edit makes", call("@@ text U01/AC03\nand none by [AC02].\n@@ to\nand none.\n\n#### [AC04]: x\n\ny\n"), "[AC04]", "no item")
         loose = SPEC.replace("shall refuse the order.\n", "shall refuse the order.\n- [ ] How old?\n")
         has("a question with no heading stays too", call("@@ rewrite U01/AC02\nNew\nThe shop shall refuse.\n", loose), "The shop shall refuse.\n\n- [ ] How old?\n\n##### Test cases")
         turned = SPEC.replace("[AC02]: The refusal", "[AC09]: The refusal").replace("[AC03]: The mail", "[AC02]: The mail").replace("[AC09]: The refusal", "[AC03]: The refusal")
