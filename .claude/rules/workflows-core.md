@@ -57,7 +57,7 @@ The host installs `workflows-core` alongside any of the four family plugins that
 - **A key belongs to one specs repository**, which the record names (`specs`). A record of another one is left alone and named in the report.
 - **`check` reads what the merged work left open before `settle` runs**, which removes the records a later run would need to find a unit's missed checks and open pointers.
 - **The merge of a unit's code is no next step before its checks**, whether anything has merged or not: `_to_merge` in `after_merge_report.py` decides it.
-- **The report states only what a user can use**: a new state is a new entry with its own exact-text check in `after-merge.py`'s selftest, never a rule in the command file.
+- **The report states only what a user can use**: a new state is a new entry with its own exact-text check in `scripts/selftests/after_merge_selftest.py`, which `after-merge.py --selftest` runs in the script's own namespace, never a rule in the command file.
 - **It alone removes resume pointers**, superseded ones only, by a pull request that deletes and does nothing else (`workflows-core:session-hygiene` §1), and it writes none.
 
 ## Workflow map

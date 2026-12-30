@@ -90,6 +90,14 @@ Persistent default for the `--checks-first` flag of `/dev-workflows:implement` a
 
 Persistent default for the `--enforce-model` run flag — pins every subagent an applicable command dispatches to one model (an alias, a full model id, or `routing` for no enforcement), bypassing model-routing's own per-step selection. Where the agent tool selects models by family only, a version-specific value is honoured only for its family's newest model and runs as the family name; the harness picks the version. [Run flags](reference/environment.md#run-flags) lists every value it accepts.
 
+## Several containers at once
+
+Containers that mount the same folder share one checkout: when a run in one of them switches the branch, the files change under all the others. [ai-containers](https://github.com/ihudak/ai-containers) can give each container copies of its own instead. Put `SANDBOX_COPIES=on` into `sandbox.local.env`, in your project's `.ai-containers` folder. Each launch then gives its container a **set**: a copy of the project and one of your specs repository. For every other repository that runs write to, such as your documentation, put `:copy` behind its path in `EXTRA_MOUNTS`. [Container copies](https://github.com/ihudak/ai-containers/blob/main/docs/container-copies.md) has the rest.
+
+- **You set nothing more here.** The project's folder has the number of its set in its name, such as `/workspace/bookstore-1`; every other copy stands at its usual place. The commands find a repository by its `origin`, whatever its folder is called, as long as the container has one clone of it.
+- **What a run writes into a repository is in its set alone until it is pushed.** To go on with work that stopped, start a container with the same set, `./runme.sh --copy 1`. Its branches and uncommitted files are there, and `claude --continue` finds its conversation.
+- **After a merge, run [`/workflows-core:after-merge`](commands/after-merge.md) in a container with the set the branch was pushed from.** It deletes the merged branches there. A set that still holds one counts as unfinished, so no other container gets it. Sets that share a `~/.claude` share the records of your pull requests too, so run the command again until it finds nothing more: a first run can [pass over a branch](commands/after-merge.md#limits-and-the-way-out-of-each). A second checkout that an agent made with `git worktree` stays, and can hold the set as well: [Second checkouts](https://github.com/ihudak/ai-containers/blob/main/docs/container-copies.md#second-checkouts) has the two commands for it.
+
 ## Install the status line
 
 **Worth doing before your first real run.** Two things come out of it.
