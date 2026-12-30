@@ -25,8 +25,8 @@ first, beside the switch, in <session id>.md; what cannot be noted is not answer
 The notes are on one machine, so the end of a run lists them in the specs repository, where they are committed: specs-git.py's
 end asks waiting() for the answers no list holds yet, writes the text of listing() and marks them with listed(), by a line
 behind them in the notes (workflows-core:specs-repo-git section 4, *The automatic answers*). Notes older than KEEP days go
-when a session switches it on or takes its first answer, once each answer in them is listed; the others stay. Switches of
-that age go in any case.
+when a session switches it on or takes its first answer, once each answer in them is listed; the others stay. What a session
+said of the switch stays for SWITCH days: without it, the variable would answer in a session that said `off`.
 
 It cannot know what the user answered in person before, so it tells Claude that such an answer wins (on 2026-12-25 it had
 replaced two of them in a design run).
@@ -65,24 +65,28 @@ WORDS = {"on": "on", "threats": "threats", "off": "off", "": "off", "1": "on", "
 # offer's hours and the profile behind them, our answer to a customer, an Epic's answer to what another Epic asks of it
 # (workflows-core:epic-requests), whether a decision of an ARD changes, and what confirms a summary of the run's own work, however a run words it:
 # every *Confirm…* but the two that TAKEN weighs.
-# Anywhere in it, at each level (NEVER): a text to give, something the user does, an acceptance recorded in the user's name, a
-# large download, and a marker that says it reverses an answer the user gave (workflows-core:ard-resolution, "A departure is a
-# person's choice") or that the agent which checked a threat does not bear it out (dev-workflows' design-threat-review, part 10).
-# At `on` alone (THREATS): whose a threat is, that it is none, that nothing of it is left, and a risk accepted, each of them
-# whole: what would ask for a text next says "for the reason above" where the question gives that text.
+# Anywhere before the mark: a text to give, something the user does, an acceptance recorded in the user's name, a large
+# download. None of these is read in the mark's reason, whose words are the run's own: `it downloads any address` holds nothing
+# back, and `[[KEY]]'s design answers it so` takes nothing. In the mark alone (MARKED), at each level: that it reverses an answer
+# the user gave (workflows-core:ard-resolution, "A departure is a person's choice"), or that the agent which checked a threat
+# does not bear it out (dev-workflows' design-threat-review, part 10). At `on` alone (THREATS): whose a threat is, that it is
+# none, that nothing of it is left, and a risk accepted, each of them whole: what would ask for a text next says "for the
+# reason above" where the question gives that text.
 # LEFT holds those that only their own words tell: worded anew, one drops out in silence, so the self-test looks for each in
 # the family's commands, and for a new label with a word of WEIGHTY that stands neither here nor in TAKEN.
 LEFT = ("Accept all as recommended", "Accept it", "Accept it with a change", "All correct (Recommended", "Both have", "Carry it", "Change the decision", "Change this design as proposed", "Confirm the answer", "Depart from it", "Fix it as drafted", "It belongs here", "Keep it — the sibling", "Keep this design", "Not a threat", "No rest", "Not this design's", "Proceed as if the verdict", "Proceed — no BLOCKER", "Refuse it", "Replace it", "Same requirement as",
         "Take the correction", "Take the list as it stands", "Use it as shown", "Use these hours", "The decision stands")
 # In the question's own text: /brd-interview closes each question of the team's with it, since its options' words are new each time.
 TEAMS = "Your answer is recorded as the team's decision."
-NEVER = r"you'll (?:be prompted|pick)|\bI'll\b|\bI accepted\b|\bdownloads\b|\(Recommended\b[^)]*\b(?:reverses your answer|the check does not bear)\b"
-THREATS = re.compile(r"^(?:Accept the risk, for the reason above|Not a threat|Not this design's, for the reason above|Return (?:it|them) to the architect, for the reason above|No rest)\b"
-                     r"|'s design answers it\b|^\[\[[^]]+\]\] has (?:it|them)\b|^Take (?:it|them) as \[\[", re.I)
+TEXT = r"you'll (?:be prompted|pick)"
+MARKED = re.compile(r"\b(?:reverses your answer|the check does not bear)\b", re.I)
+THREATS = re.compile(r"^(?:(?:Accept the risk, for the reason above|Not a threat|Not this design's, for the reason above|Return (?:it|them) to the architect, for the reason above|No rest)\b"
+                     r"|\[\[[^]]+\]\](?:'s design answers it| has (?:it|them))\b|Take (?:it|them) as \[\[)", re.I)
 USERS_OWN = re.compile(
     r"^(?:Approve|Next Epic|Stop|Cancel|Stash|Delete|Discard|Remove|Revert|Restore|Clean|Override|Merge|Start (?:fresh|again)|Archive|Ship|It is|They|Accept the risk"
-    r"|Confirm(?! (?:these components|this set)\b)|" + "|".join(map(re.escape, LEFT)) + r")\b|" + NEVER + r"|\bto the architect\b|" + THREATS.pattern, re.I)
-NEVER = re.compile(NEVER, re.I)
+    r"|Confirm(?! (?:these components|this set)\b)|" + "|".join(map(re.escape, LEFT)) + r")\b"
+    r"|\bI'll\b|\bI accepted\b|\bdownloads\b|\bto the architect\b|" + TEXT + "|" + THREATS.pattern, re.I)
+TEXT = re.compile(TEXT, re.I)
 WEIGHTY = re.compile(r"\b(?:risks?|verdict|BLOCKERs?|customer|accept\w*|approv\w*|confirm\w*|dismiss\w*|drop\w*|overrid\w*|replac\w*|supersed\w*|delet\w*|discard\w*"
                      r"|remov\w*|withdraw\w*|revert\w*|reject\w*|refus\w*|publish\w*|send\w*|corrections?|hours|rates?|price\w*)\b", re.I)
 TAKEN = ("A changed decision", "Accept all proposed locations", "Accept proposed space mapping", "Accept revised classification",
@@ -92,7 +96,8 @@ TAKEN = ("A changed decision", "Accept all proposed locations", "Accept proposed
 SESSION = re.compile(r"[A-Za-z0-9-]{8,64}")
 LISTED = re.compile(r"<!-- listed: the first ([0-9]+), in .* -->")  # a line of the notes, which no answer's lines can be
 LIMIT = 2
-KEEP = 30
+KEEP = 30  # days: the notes of a session, once a list holds them
+SWITCH = 365  # days: what a session said of the switch, since without it the variable would answer in its place
 
 
 def folder(home):
@@ -126,7 +131,9 @@ def level(home, session, value):
 def theirs(label, threats):
     """Whether a recommended option stays with the user."""
     label = label.replace("\u2019", "'")
-    return bool(NEVER.search(label) or USERS_OWN.search(label) and not (threats and THREATS.search(label)))
+    mark = RECOMMENDED.search(label)
+    head, reason = (label[:mark.end()], label[mark.end():]) if mark else (label, "")
+    return bool(TEXT.search(label) or MARKED.search(reason) or USERS_OWN.search(head) and not (threats and THREATS.search(head)))
 
 
 def choose(questions, threats=False):
@@ -186,11 +193,11 @@ def listed(home, session, count, where):
 
 
 def clear(home, session):
-    """Removes the switches of other sessions that are older than KEEP days, and their notes once each answer in them is listed."""
+    """Removes the notes of other sessions that are older than KEEP days, once each answer in them is listed, and their switches after SWITCH days."""
     for name in os.listdir(folder(home)):  # its own files alone
         path = os.path.join(folder(home), name)
         stem, end = os.path.splitext(name)
-        if end in (".on", ".off", ".md") and SESSION.fullmatch(stem) and stem != session and time.time() - os.path.getmtime(path) > KEEP * 86400:
+        if end in (".on", ".off", ".md") and SESSION.fullmatch(stem) and stem != session and time.time() - os.path.getmtime(path) > (KEEP if end == ".md" else SWITCH) * 86400:
             if end != ".md" or not waiting(home, stem)[1]:
                 os.remove(path)
 
@@ -339,13 +346,21 @@ def selftest():
                                     "- [2026-12-25 01:27] Q?\n  - **A (Recommended)**\n", "", "", "", "")):
             with open(path, "w") as fh:
                 fh.write(text)
-            os.utime(path, (1, 1))
+            os.utime(path, (time.time() - (KEEP + 1) * 86400,) * 2)
         switch("on", TWO, where)
-        check("old notes go once a list holds each answer, an old switch goes, and nothing that is not its own", [os.path.exists(p) for p in old] == [False, True, False, False, True, False], os.listdir(folder(where)))
+        check("old notes go once a list holds each answer, and nothing that is not its own", [os.path.exists(p) for p in old] == [False, True, True, False, True, True], os.listdir(folder(where)))
+        for path in old[2:3] + old[5:]:
+            os.utime(path, (time.time() - (SWITCH - 1) * 86400,) * 2)
+        switch("on", TWO, where)
+        check("a switch outlives the notes: without it the variable would answer a session that said off", [os.path.exists(p) for p in old[2:3] + old[5:]] == [True, True])
+        for path in old[2:3] + old[5:]:
+            os.utime(path, (time.time() - (SWITCH + 1) * 86400,) * 2)
+        switch("on", TWO, where)
+        check("until nobody can come back to that session", [os.path.exists(p) for p in old[2:3] + old[5:]] == [False, False])
 
         # the levels, and the variable that sets one where the session said nothing
         away = q("T?", "Return it to the architect, for the reason above (Recommended — the check says so too)", "Answer it")
-        for value, want in ((None, "off"), ("", "off"), (" ", "off"), ("off", "off"), ("0", "off"), ("false", "off"), ("no", "off"), ("on", "on"), (" On ", "on"), ("1", "on"), ("true", "on"), ("YES", "on"), ("threats", "threats"), ("Threats", "threats")):
+        for value, want in ((None, "off"), ("", "off"), (" ", "off"), ("off", "off"), ("0", "off"), ("false", "off"), ("no", "off"), ("on", "on"), (" On ", "on"), ("1", "on"), ("true", "on"), ("YES", "on"), ("threats", "threats"), ("Threats", "threats"), ("\"threats\"", "threats"), ("'on'", "on")):
             got = level(home(on=()), ONE, value)
             check("the variable alone: %r" % (value,), got == (want, "variable" if want != "off" else "", ""), got)
         check("its answers", [bool(taken(x, where=home(on=()), value=v)) for v in ("on", "threats", "off", None) for x in (plain, away)] == [True, False, True, True, False, False, False, False])
@@ -422,6 +437,13 @@ def selftest():
                       "Answer it in this design, by a Rule it has to keep (Recommended — the check does not bear it out: it is built here)", "Not a threat — drop it (Recommended — reverses your answer: [AD#3] stops it)",
                       "Approve & continue (Recommended)", "Stop here — a later run goes on from this point (Recommended)", "Accept it (Recommended)", "Refuse it (Recommended)", "Confirm — write it (Recommended)", "Override and accept the finding (Recommended)"):
             check("the user's with threats too: " + label, taken(q("Q?", label, "Other way"), where=home(verb="threats")) is None)
+        because = " (Recommended — [[ACME-1-03]]'s design answers it so: not a threat, nothing to give to the architect, and it downloads what I accepted)"
+        for opens in LEFT + ("Approve & continue", "Stop here", "Confirm — write it", "Override and accept the finding"):
+            if not THREATS.search(opens):
+                check("a mark's reason takes nothing from the user: " + opens, [taken(q("Q?", opens + because, "Other way"), where=home(verb=v)) for v in ("on", "threats")] == [None, None])
+        for opens in ("Answer it in this design, by a Rule it has to keep", "Defer to design", "B"):
+            check("and keeps nothing back: " + opens, all(taken(q("Q?", opens + because, "Other way"), where=home(verb=v)) for v in ("on", "threats")))
+        check("a text asked for behind the mark is one all the same", taken(q("Q?", "B (Recommended) (you'll be prompted for it)", "A")) is None)
         check("and so is a decision of the team", taken(q("Who? " + TEAMS, "Not a threat (Recommended)", "B"), where=home(verb="threats")) is None)
         for label in ("Answer it in this design, by a Rule it has to keep (Recommended)", "Record an [AD#N] for it (Recommended)", "Defer to design (Recommended — the store is chosen there)", "It does not arise here (Recommended)", "B (Recommended)"):
             check("taken at either level: " + label, all(taken(q("Q?", label, "Other way"), where=home(verb=v)) for v in ("on", "threats")))

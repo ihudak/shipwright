@@ -79,7 +79,7 @@ Set to `1`, it has the [status line](commands/statusline.md) also show the usage
 `on` or `threats`: every session answers a question with its recommended option by itself, `threats` also what becomes of a threat, as where another Epic has it or its risk is accepted. Approvals, and whatever throws work away, still reach you. [`/workflows-core:answer-recommended`](commands/answer-recommended.md) does the same for one session, and what you type there wins over the variable.
 
 - **With [ai-containers](https://github.com/ihudak/ai-containers)**, put the line `WORKFLOWS_ANSWER_RECOMMENDED=threats` into `.ai-containers/container.env` in your project, and start the container anew. That file is committed as a rule, so the setting holds for everybody who works on the project.
-- **For you alone, or without a container**, put `"env": {"WORKFLOWS_ANSWER_RECOMMENDED": "threats"}` into the project's `.claude/settings.local.json`, and restart the session.
+- **For you alone, or without a container**, put `{"env": {"WORKFLOWS_ANSWER_RECOMMENDED": "threats"}}` into the project's `.claude/settings.local.json`, or only the `env` part where the file is there already, and restart the session.
 - **Not in your shell's profile**: every session of the machine would take it, those in the background too.
 
 [Environment](reference/environment.md#workflows_answer_recommended) has the rest.

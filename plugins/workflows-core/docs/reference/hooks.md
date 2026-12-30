@@ -1,13 +1,13 @@
 # Hooks reference
 
-`workflows-core` bundles six hooks, declared in `hooks/hooks.json` and installed automatically with the plugin — there is nothing to opt into separately, save that `answer-recommended` does nothing until you switch it on for a session. None of them stops anything: **a hook never blocks Claude.** Each script ends in an unconditional `exit 0` regardless of what it detects or whether its own logic errors out, by contract — a hook exists to notify, remind, tell Claude something, keep an installed file current or answer a question you left to it, never to gate a tool call.
+`workflows-core` bundles six hooks, declared in `hooks/hooks.json` and installed automatically with the plugin — there is nothing to opt into separately, save that `answer-recommended` does nothing until you switch it on, for a session or by a variable. None of them stops anything: **a hook never blocks Claude.** Each script ends in an unconditional `exit 0` regardless of what it detects or whether its own logic errors out, by contract — a hook exists to notify, remind, tell Claude something, keep an installed file current or answer a question you left to it, never to gate a tool call.
 
 | Hook | Event | Matcher | What it does |
 |---|---|---|---|
 | `notify-done` | `Stop` | — | Raises a cross-platform desktop notification, "Claude Code finished", at the end of every turn. |
 | `skill-listing` | `Stop` | — | Says under Claude's answer, once a day, that Claude Code left skill descriptions out of the list Claude chooses from, and what to set. Otherwise it says nothing. |
 | `test-notify` | `PostToolUse` | `Bash` | Detects a test-runner invocation, parses its pass/fail counts, and raises a desktop notification summarizing the result. |
-| `answer-recommended` | `PreToolUse` | `AskUserQuestion` | In a session where you typed `/workflows-core:answer-recommended`, takes the recommended option of a question. In every other it does nothing. |
+| `answer-recommended` | `PreToolUse` | `AskUserQuestion` | In a session where you typed `/workflows-core:answer-recommended`, or that has `WORKFLOWS_ANSWER_RECOMMENDED` set, takes the recommended option of a question. In every other it does nothing. |
 | `statusline-refresh` | `SessionStart` | — | Replaces the status line `/workflows-core:statusline` installed with this plugin version's script, where it is unedited, and writes the identity record the status line's first line reads. |
 | `after-compaction` | `SessionStart` | `compact` | After a compaction in the middle of one of the family's long commands, tells Claude which file holds the command's text and on which lines each part stands. |
 
