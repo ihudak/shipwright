@@ -50,7 +50,8 @@ if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" 
 RECOMMENDED = re.compile(r"\(Recommended\b")
 # Recommended options that stay with the user, by how the label opens: approving a plan, starting the next Epic, ending the
 # run, whatever throws away, hides, replaces or hands out work, what says that a person did or found something, a
-# customer's answers, which a person confirms before they are frozen (/brd-reconcile), a review's verdict set aside, an
+# customer's answers, which a person confirms before they are frozen (/brd-reconcile), a review's verdict set aside or answered by a
+# draft that no review reads, a design that gives way to another one, an
 # offer's hours and the profile behind them, our answer to a customer, an Epic's answer to what another Epic asks of it
 # (workflows-core:epic-requests), whether a decision of an ARD changes, and what confirms a summary of the run's own work, however a run words it:
 # every *Confirm…* but the two that TAKEN weighs.
@@ -58,7 +59,7 @@ RECOMMENDED = re.compile(r"\(Recommended\b")
 # marker that says it reverses an answer the user gave (workflows-core:ard-resolution, "A departure is a person's choice").
 # LEFT holds those that only their own words tell: worded anew, one drops out in silence, so the self-test looks for each in
 # the family's commands, and for a new label with a word of WEIGHTY that stands neither here nor in TAKEN.
-LEFT = ("Accept all as recommended", "Accept it", "Accept it with a change", "All correct (Recommended", "Both have", "Carry it", "Change the decision", "Confirm the answer", "It belongs here", "Keep it — the sibling", "Keep this design", "Not a threat", "Not this design's", "Proceed as if the verdict", "Proceed — no BLOCKER", "Refuse it", "Replace it", "Same requirement as",
+LEFT = ("Accept all as recommended", "Accept it", "Accept it with a change", "All correct (Recommended", "Both have", "Carry it", "Change the decision", "Change this design as proposed", "Confirm the answer", "Fix it as drafted", "It belongs here", "Keep it — the sibling", "Keep this design", "Not a threat", "Not this design's", "Proceed as if the verdict", "Proceed — no BLOCKER", "Refuse it", "Replace it", "Same requirement as",
         "Take the correction", "Take the list as it stands", "Use it as shown", "Use these hours", "The decision stands")
 # In the question's own text: /brd-interview closes each question of the team's with it, since its options' words are new each time.
 TEAMS = "Your answer is recorded as the team's decision."
@@ -71,7 +72,7 @@ WEIGHTY = re.compile(r"\b(?:risks?|verdict|BLOCKERs?|customer|accept\w*|approv\w
                      r"|remov\w*|withdraw\w*|revert\w*|reject\w*|refus\w*|publish\w*|send\w*|corrections?|hours|rates?|price\w*)\b", re.I)
 TAKEN = ("A changed decision", "Accept all proposed locations", "Accept proposed space mapping", "Accept revised classification",
          "Accept these slices as proposed", "Ask the customer about this", "Confirm these components", "Confirm this set", "It no longer applies",
-         "Keep <the customer's word", "Open a pull request that deletes them", "Proceed — I confirm this is a docs repo", "Record it for a human",
+         "Keep <the customer's word", "Open a pull request that deletes them", "Proceed — I confirm this is a docs repo", "Record it for a human", "Rest nothing on it — settle it here as proposed",
          "Supersede it by a decision", "Use the acceptance criteria")  # weighed: a pull request or a later question shows it
 SESSION = re.compile(r"[A-Za-z0-9-]{8,64}")
 LISTED = re.compile(r"<!-- listed: the first ([0-9]+), in .* -->")  # a line of the notes, which no answer's lines can be
@@ -304,6 +305,9 @@ def selftest():
                       "I'll relaunch /dev-workflows:design on Opus (Recommended)", "Mount the missing repo(s) now — I'll wait, then re-scan (Recommended)", "Proceed — record that I accepted these documents as they stand (Recommended)",
                       "Build the docs index now — one-time, 90 markdown files, downloads a ~1.3 GB model on first use (Recommended — faster)"):
             check("left to the user: " + label, taken(q("Q?", label, "Other way")) is None)
+        for label in ("Fix it as drafted (Recommended)", "Change this design as proposed (Recommended — theirs is merged)", "Rest nothing on it — settle it here (you'll be prompted) (Recommended — it is one line)"):
+            check("a verdict that blocks, a design that gives way, and a text stay with the user: " + label, taken(q("Q?", label, "Other way")) is None)
+        check("what this document settles by itself is taken", taken(q("Q?", "Rest nothing on it — settle it here as proposed (Recommended — it is one line)", "Keep it — the sibling still has to provide it")))
         check("accepting a request stays with the user, and so do the two other answers to it", {"Accept it", "Accept it with a change", "Refuse it"} <= set(LEFT), LEFT)
         for label in ("Keep the Rule (Recommended — reverses your answer: the Rule covers this case)", "Keep the Rule (Recommended \u2014 Reverses your answer of 2026-01-02)", "Depart from it — recorded for the architect (you'll be prompted for why) (Recommended — the Rule does not know this case)"):
             check("what reverses an answer of the user is left to the user: " + label, taken(q("Q?", label, "Other way")) is None)

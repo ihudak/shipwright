@@ -214,7 +214,7 @@ given by the answer-recommended hook, not by the user in person*; once a compact
 `~/.claude/dev-workflows/answer-recommended/<session id>.md` lists them, the id what
 `printenv CLAUDE_CODE_SESSION_ID` prints. A question, a summary, a report or a
 record that names one later says *taken automatically*, never *you confirmed* or *as you decided*, in place of
-a command's own *you chose it* too; and no step that needs the user's own confirmation rests on one.
+a command's own *you chose it* too; and no step that needs the user's own confirmation rests on one, save a play-back gate held as `workflows-core:grilling-technique` *With the recommended answers switched on, a gate asks about the run's own assumptions alone* says.
 
 **A call holds marked questions or unmarked ones, never both**: one unmarked, or marked on an option that
 needs a text, sends the whole call to the user, and the marked ones wait with it. Keep the order, and end
