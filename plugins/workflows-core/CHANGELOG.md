@@ -11,6 +11,13 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ### Fixed
 
+- **Requests between Epics: what the first check of that release found.**
+  - The default branch is read by its full name. A tag, or a local branch, called `origin/main` was read in its place, so whoever could push such a tag could make an answer count that nobody had merged.
+  - The title of an Epic comes as inline code with its document, like every other text somebody else wrote.
+  - A request to an Epic that is gone stays open, and names the document, where an `epic.md` that could say who took it over cannot be read. It was shown as a request to an Epic that no longer exists.
+  - A need that only an open branch holds is returned, with that branch.
+  - A curly or other quotation mark in an answer is named with its place in the line.
+  - A branch name in a sentence of the report shows an unusual character by its number.
 - **An Epic that waits for one that is gone waits for the Epic that has its work now.** Where `## Dependencies` still names the old key, the report takes the Epic whose `took_over:` holds that key. Before, such an Epic was shown as waiting for nothing.
 - **The look for secrets no longer stops on an Epic's key in the coverage table.** A row on a requirement such as *A forgotten password* has the key of its Epic in the next cell, and 19 such cells of one `_coverage.md` were taken for passwords. The same word anywhere else is still asked about, and so is one with a single number, such as `ADMIN-2024`.
 
