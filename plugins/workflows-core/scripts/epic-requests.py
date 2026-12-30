@@ -1454,7 +1454,7 @@ class Out:
     def _asks(self, q):
         """The Version with which Epic A first asked: that of the document that has held the request, or the need that it was, the longest."""
         def holds(text):
-            return any(item.words == q.words and not item.wrong and (self.read.to(q.a, item.key)[1] in (q.to, *q.also) if item.kind == "asked" else q.need is not None and item.kind == "new-epic")
+            return any(item.words == q.words and not item.wrong and (self.read.to(q.a, item.key)[1] in (q.to, *q.also) if item.kind == "asked" else item.kind == "new-epic")
                        for item in _fixed(text))
         found = [self.specs.stood(q.a, name, holds) for name in dict.fromkeys(line.document for line in q.documents)]
         return max((version for version in found if version), key=lambda version: version.order, default=None)
@@ -1862,7 +1862,7 @@ def states(flags):
     keys = {key for q in requests for key in (q.a, q.lead.key, q.line.item.key) if key and (specs.has(key) or specs.of_prd(key))} | ({key} if key else set(specs.merged))
     asks = {line.item.key for line in lines if line.flaw == "words" and line.epic == key} | ({key} if key else set())  # whose documents the lines of this Epic can belong to
     result.update(
-        epics={one: give.epic(one) for one in sorted(keys, key=S.natural)}, requests=[give.request(q) for q in requests], needs=[give.need(need) for need in out.needs if key in (None, need.a)],
+        epics={one: give.epic(one) for one in sorted(sorted(keys), key=S.natural)}, requests=[give.request(q) for q in requests], needs=[give.need(need) for need in out.needs if key in (None, need.a)],
         broken=[give.broken(line) for line in out.read.broken if key in (None, line.epic, line.item.key)], unread=[give.unread(held) for held in out.read.unread if key is None or _can_ask(held) or held.requests & ids or held.epic in asks],
         report=[sentence for sentence, about in out.report.items() if key is None or about is None or key in about])
     return result
@@ -1934,8 +1934,8 @@ def _with_mark(item, mark):
 
 def _stated(words, text):
     """Whether a document says <words> itself: neither in a fixed line, nor in what it leaves out of scope."""
-    words = F.one(words).rstrip(".")
-    return any(words in F.one(said_) for _, _, said_, _, head, _ in S.passages(S.living("\n".join(_split(text)))) if not head)
+    words = F.one(words).rstrip(".").casefold()
+    return any(words in F.one(said_).casefold() for _, _, said_, _, head, _ in S.passages(S.living("\n".join(_split(text)))) if not head)
 
 
 def _lost(held):
@@ -2235,7 +2235,9 @@ class Written(Own):
                 first = row.get("from") if isinstance(row.get("from"), int) else item.first
                 item = item._replace(first=first, last=first + item.last - item.first, raw=row["raw"])
                 line = known._replace(item=item, branch=None) if known else Line(key, name, None, item, row.get("id") if isinstance(row.get("id"), str) else None, item.words, None, (), None, item.wrong, None)
-                out[key, name, _same(item)] = (line, True)
+                same = _same(item)  # one that the default branch held and holds no more was taken out there, by a person or another run, and not lost in this one
+                taken = self.specs.git and (key, name, same) not in self.before and self.specs.ever(key, name, _with(same))
+                out[key, name, same] = (line, not taken)
         return out
 
     def _wants(self, entries):
@@ -2344,6 +2346,12 @@ class Written(Own):
             for line in there:
                 self.meant[id(line.item)] = self.meant.get(id(line.item), True) and not any(line is held for held in amiss)
 
+    def _none(self, want):
+        """The first requirement that the list names for an answer and that is no live one of the Epic that answers; None where each is."""
+        reqs = [r for key in self.keys for r in self.here.read.reqs(key)] if want.slot == "answer" else []
+        found = lambda name: _find(reqs, name if F.numbers(name) else None, F.one(name))
+        return next((name for name in want.requirements or () if reqs and not (found(name) and found(name).live)), None)
+
     def _one_line(self, want, there):
         """(those of <there>, the lines on the same request or need, that are not as the run meant them, whether the one that it was to write is there and alone)."""
         right, near = [line for line in there if not self._other(want, line)], sorted(there, key=lambda line: line.item.kind != want.kind)
@@ -2362,8 +2370,11 @@ class Written(Own):
                                                                                                              if q.answer and q.answer.item.kind == "changed" else "no answer that counts accepts this request with a change"))
         else:  # one that the run has written before one that stood there, which it was to replace
             line = next((line for line in near if not self._stood_before(line)), None) or self._nearest(want) or next((line for line in near if want.slot != "word" or line.item.kind == want.kind or self._turned(want, line)), None)
-            new = self._text(want, line)
-            if new is None:
+            new, none = self._text(want, line), self._none(want) if line and not line.wrong and not line.flaw else None
+            if none:  # the slip is in the list: a line that counts is never made one that does not
+                amiss.append(line)
+                self.tell("The list of what this run meant names %s, which is no live requirement of %s, so line %d of the %s stays as it is." % (shown(none), line.epic, line.item.first, line.document))
+            elif new is None:
                 held = next((held for held, _ in self.was.values() if held.id in want.ids), None)
                 self.tell("What this run meant as `%s` cannot be read back: no document holds the request any more%s." % (want.outcome, ", to which this line belonged: " + shown(held.item.raw) if held else ""))
             else:
@@ -2376,14 +2387,29 @@ class Written(Own):
                     self._mend(want, other, "", "Beside the answer that was meant, the document holds this one to the same request." if want.slot == "answer" else "Beside the word that was meant, the document holds the other one on the same change.")
         return amiss, fine
 
+    def _altered(self, line):
+        """The line that stands in the place of <line>, which is gone, and says it in other words: a new one of its kind in its document that nothing accounts for, on the same request, or else the one with
+        most of its words, and half of them at least."""
+        words, near = _tokens(line.item.raw), []
+        for other in self.mine:
+            if (other.epic, other.document, SLOTS[other.item.kind]) == (line.epic, line.document, SLOTS[line.item.kind]) and not self._stood_before(other) and id(other.item) not in self.fixed and not self.meant.get(id(other.item)):
+                near.append((other.id is not None and other.id == line.id, sum((words & _tokens(other.item.raw)).values()), other))
+        same, much, other = max(near, key=lambda held: held[:2], default=(False, 0, None))
+        return other if same or much * 2 >= sum(words.values()) else None
+
     def gone(self):
-        """Each line that one of these documents held before and holds no more."""
+        """Each line that one of these documents held before and holds no more. One of this run that stands there in other words, though nothing says that it was to change, is an entry of `fix` in
+        its place: put back beside the other one, it would make two answers, which count as none, or two requests."""
         now, out = {key: _sames(text) for key, text in self.docs.items()}, []
         for (key, name, same), (line, lost) in self.was.items():
             if same in now[key, name]:
                 continue
             slot = SLOTS[line.item.kind]
             meant = any(want.slot == slot and want.outcome not in ("marked", "unmarked") and (line.id in want.ids if want.ids else self._nameless(want, line)) for want in self.want)
+            other = self._altered(line) if lost and not meant else None
+            if other:
+                self._mend(types.SimpleNamespace(ids=[line.id]), other, line.item.raw, "This line stood there in other words at the start of this run, and nothing says that it was to change.")
+                continue
             out.append(self.give.line(line, lost_now=lost, meant=meant))
         return out
 
@@ -2402,13 +2428,14 @@ class Written(Own):
         give, ids = self.give, {line.id for line in self.mine if line.id}
         own = [line for line in self.mine if line.id and line.says and line.says["work"] and line.document == "design.md" and not _stated(line.says["work"], self.docs[line.epic, line.document])]
         after = [(q, q.next) for q in self.out.requests if q.id in ids and (q.next["command"] or q.next["merge"])]
+        gone = self.gone()  # before what is read of self.fix and self.fixed below
         for line in self.mine:
             if line.item.kind in ANSWERS and line.flaw == "requirement-gone" and not line.wrong and id(line.item) not in self.meant:
                 self.tell("Line %d of the %s of %s counts for nothing any more: it names a requirement that is none of the live ones of %s." % (line.item.first, line.document, line.epic, line.epic))
         return {
             "v": 1, "read": give.read(), "ok": all(want.right for want in self.want),
             "lines": [give.line(line, requirements=give.names(line), as_meant=self.meant.get(id(line.item), False if id(line.item) in self.fixed else None)) for line in self.mine if not line.wrong],
-            "fix": self.fix, "gone": self.gone(), "differ": self.differ(), "only_in_answer": [give.line(line, work=give.said(line.says["work"], line.epic, line.document, line.item.first)) for line in own],
+            "fix": self.fix, "gone": gone, "differ": self.differ(), "only_in_answer": [give.line(line, work=give.said(line.says["work"], line.epic, line.document, line.item.first)) for line in own],
             "next": [{"id": q.id, "command": step["command"], "after": ["merge " + named(step["merge"])] if step["merge"] else [], "rests_on_unmerged": step["rests_on_unmerged"]} for q, step in after],
             "broken": [give.broken(line) for line in self.mine if line.wrong and id(line.item) not in self.fixed], "report": self.report()}
 
@@ -2945,6 +2972,7 @@ def group_a_line_that_only_looks_like_one(t):
             ("one capital too many", "- Accepted For" + rest, "accepted", 12, '"F"'),
             ("another dash", "– Accepted for" + rest, "accepted", 1, "U+2013"),
             ("a bullet", "• Accepted for" + rest, "accepted", 1, "U+2022"),
+            ("no blank behind the hyphen", "-Accepted for" + rest, "accepted", 2, '"A"'),
             ("a Cyrillic letter", "- \u0410ccepted for" + rest, "accepted", 3, "U+0410"),
             ("a letter of another width", "- Accepte\uff44 for" + rest, "accepted", 10, "U+FF44"),
             ("an invisible character", "- Accepted\u200b for" + rest, "accepted", 11, "U+200B"),
@@ -4445,6 +4473,36 @@ def group_a_change_waits_for_a_word(t):
     t.check(any("no answer that counts accepts this request with a change" in sentence for sentence in _read_back(lab, begun, dict(meant, change="Two releases later"), **of)["report"]), "a word where no change is")
 
 
+def group_an_answer_that_a_run_has_altered(t):
+    """[U01/AC08], [DT#8]: an answer that the run has altered without meaning to is put right, and the state stays; what another run took out of the default branch meanwhile stays out; and a slip in the run's
+    own list harms no line."""
+    two = ("One.", "Two.")
+    for what, was, now in (("a reason", REFUSES, REFUSES.replace("yearly", "monthly")), ("a requirement", ACCEPTS, ACCEPTS.replace("AC01", "AC02"))):
+        lab = Lab(t, _spec("02", was, criteria=two))
+        begun = _begun(lab, "02")
+        lab.write(_spec("02", now, criteria=two))
+        got = _read_back(lab, begun)
+        t.same(([(held["old"], held["new"]) for held in got["fix"]], got["gone"]), ([(now, was)], []), what)
+    for name in ("U01/AC01", "[AC01]", '"One."'):
+        got = _read_back(lab, begun, {"id": ID, "outcome": "accepted", "requirements": [name]}) if lab.write(_spec("02", ACCEPTS, criteria=two)) is None else None
+        t.same((got["ok"], got["fix"], any("The list of what this run meant names" in sentence for sentence in got["report"])), (False, [], True), "a name in the list that no requirement has: " + name)
+    lab.put(_spec("02", REFUSES, criteria=two))
+    begun = _begun(lab, "02")
+    lab.put(_spec("02", criteria=two))
+    t.same([(line["raw"], line["lost_now"]) for line in _read_back(lab, begun)["gone"]], [(REFUSES, False)], "what was taken out on the default branch between two sessions was not lost in this run")
+
+
+def group_a_need_that_became_a_request(t):
+    """[U05/AC08], [U03/AC03]: the answer of the new Epic is no older than its request, also once Epic A names that Epic in place of the need."""
+    need = "A page on which a shop compares its prices"
+    lab = Lab(t, _spec("01", _line("new-epic", None, need)))
+    lab.put(dict(_own("04", _takes(need, "Given a price, when it changes, then the list shows it."), title="Compare"), **{at("04", RECORD): None}), day="2026-03-08")
+    lab.put(_spec("01", _asks("04", need)), day="2026-03-09")
+    q = _on(_out(lab), need)
+    t.same((q.state, q.older), ("accepted", False), "the need asked first")
+    t.check(not any("older than this request" in sentence for sentence in _begun(lab, "04")["report"]), "and no run says otherwise")
+
+
 def group_what_written_no_longer_says(t):
     """[U05/AC12], [U02/AC12], [U10/AC12]: a request whose line names the right Epic by now; an answer whose requirement the run took away; and two Epics of one run."""
     lab = Lab(t, dict(_own("03", took=["02"], title="Old stock"), **_own("04", took=["02"], title="Prices")))
@@ -4569,11 +4627,16 @@ def group_a_line_that_is_gone(t):
     first = _begun(lab, "01")
     for what, lines, meant, want in (
             ("[TC01]: a change of something else", (ASKS, need, word), [], []), ("a tick and a mark", ("- [x] " + ASKS[2:], need, word), [], []), ("[DT#8]: two that got lost", (ASKS,), [], [(need, None, True, False), (word, "ACME-7-03", True, False)]),
-            ("one with other words", (ASKS.replace("one", "two"), need, word), [], [(ASKS, "ACME-7-02", True, False)]), ("[TC03]: one that the user takes out", (ASKS, word), [{"id": ident("n", "ACME-7-01", "", "Who tells the shops?"), "outcome": "gone", "kind": "need"}], [(need, None, True, True)]),
+            ("[TC03]: one that the user takes out", (ASKS, word), [{"id": ident("n", "ACME-7-01", "", "Who tells the shops?"), "outcome": "gone", "kind": "need"}], [(need, None, True, True)]),
             ("a need that became one for a new Epic", (ASKS, _line("new-epic", None, "Who tells the shops?"), word), [{"outcome": "new-epic", "words": "Who tells the shops?"}], [(need, None, True, True)])):
         lab.write(_spec("01", *lines))
         got = _read_back(lab, first, *meant, **A)
         t.same((back(got), got["ok"]), (want, True), what)
+    # one that stands there in other words, though nothing says so: put back beside the other one, it would be two requests, or two answers
+    for what, was, now in (("a request", ASKS, ASKS.replace("one", "two")), ("a need", need, need.replace("shops", "shop")), ("a word on a request", word, word.replace("done", "gone")), ("a quotation mark", word, word.replace('"', "\u201c", 1))):
+        lab.write(_spec("01", *(now if line == was else line for line in (ASKS, need, word))))
+        got = _read_back(lab, first, **A)
+        t.same((back(got), [(held["old"], held["new"]) for held in got["fix"]]), ([], [(now, was)]), "one with other words: " + what)
     lab.write(_spec("01", ASKS, need, word))
     got = _read_back(lab, first, {"id": ID, "outcome": "gone", "kind": "asked"}, **A)
     t.same((got["ok"], [(held["old"], held["new"]) for held in got["fix"]]), (False, [(ASKS, "")]), "one that was to go, and stands")
@@ -4645,7 +4708,8 @@ def group_what_written_says_besides(t):
     # work that a design's answer holds
     lab, line = Lab(t), _takes(R, work="the migration of release 2 drops it")
     begun = _begun(lab, writes="design.md")
-    for what, more, want in (("nowhere else", "", ["`the migration of release 2 drops it`"]), ("out of scope alone", "\n## Out of scope\n\n- the migration of release 2 drops it\n", ["`the migration of release 2 drops it`"]), ("in a section, over two lines", "\n## Migration\n\nIn March, the migration of\nrelease 2 drops it.\n", [])):
+    for what, more, want in (("nowhere else", "", ["`the migration of release 2 drops it`"]), ("out of scope alone", "\n## Out of scope\n\n- the migration of release 2 drops it\n", ["`the migration of release 2 drops it`"]), ("in a section, over two lines", "\n## Migration\n\nIn March, the migration of\nrelease 2 drops it.\n", []),
+                             ("as a sentence of its own", "\n## Migration\n\nThe migration of release 2 drops it.\n", [])):
         lab.write({path: text + more for path, text in _design("02", line).items()})
         got = _read_back(lab, begun, {"id": ID, "outcome": "accepted", "work": "the migration of release 2 drops it"}, docs=(at("02", "design.md"),))
         t.same((got["ok"], [held["work"]["shown"] for held in got["only_in_answer"]]), (True, want), "[U04/AC04/TC05]: " + what)

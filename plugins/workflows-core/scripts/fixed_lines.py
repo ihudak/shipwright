@@ -281,6 +281,8 @@ def _like(said, listed):
         at += 1
         while said[at:at + 1].isspace():
             at += 1
+    if not at and not listed and said[:1] in ("-", "*", "+") and _OPEN.match(said, 1):
+        place = at = 1  # no blank behind the marker
     box = _BOX.match(said, at)
     at = box.end() if box else at
     opened = _OPEN.match(said, at) if place is not None else None

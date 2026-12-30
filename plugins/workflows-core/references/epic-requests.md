@@ -80,8 +80,8 @@ and an item whose opening only looks like one of the nine, since it differs in c
 
 - **`ok`**: whether every line that the run meant reads as meant.
 - **`lines`**: each fixed line of these documents, a line with `requirements`, as in `answers`, and `as_meant`, `null` for one that the run did not mean.
-- **`fix`**: what has to change so that they do: `id`, `line`, `old`, `new`, `shown` and `say`, what is wrong. `old` is `null` where the line is not there at all, and `new` is empty where a line has to go.
-- **`gone`**: each line that stood there before and stands there no more, its tick and mark aside, a line with `meant`, whether the list accounts for it, and `lost_now`, whether it stood there at the start of a session of this run. Where that is false, an earlier run or a person has taken it out. Its `words` are `null` where nothing holds them any more.
+- **`fix`**: what has to change so that they do: `id`, `line`, `old`, `new`, `shown` and `say`, what is wrong. `old` is `null` where the line is not there at all, and `new` is empty where a line has to go. A line that stood there at the start of a session of this run, and stands there in other words now though the list says nothing of it, is among them, with its former text as `new`.
+- **`gone`**: each line that stood there before and stands there no more, its tick and mark aside, a line with `meant`, whether the list accounts for it, and `lost_now`, whether it stood there at the start of a session of this run and the default branch has not lost it since. Where that is false, an earlier run or a person has taken it out. Its `words` are `null` where nothing holds them any more.
 - **`differ`**: the answers of the same Epic in another document that say something else, lines with `counts` and `command`, the run that writes that document.
 - **`only_in_answer`**: the answers of a design whose work stands nowhere else in it, lines with `work`.
 - **`next`**: for each request on which there is something left to do, with these documents taken as merged, `id`, `command`, `after`, what has to be merged before, and `rests_on_unmerged`.
