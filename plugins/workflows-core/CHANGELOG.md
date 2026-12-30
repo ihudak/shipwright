@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.209.0] — 2026-12-30
+
+**A run no longer stops because you updated the plugins while it was working.** This release stands alone: nothing breaks beside an older plugin of the family. No session was run with the new texts.
+
+### Changed
+
+- **Where only the version of the plugins differs from the one a run began with, the run goes on and says so in one line.** It used to ask whether to go on, recommended to stop, and did so again at each later look. Another specs repository, another `origin` or other repository folders are asked about as before.
+- **An option that a requirement of the PRD rules out carries no *(Recommended)* mark**, so that `/workflows-core:answer-recommended` never takes it. The run looks at the requirements of every Epic, not of its own alone. In one run such an option was taken with nobody asked.
+- **Each read by `overlap-reader` is a new dispatch.** One agent that made five reads of one specification in a row cost no less for it, and a new one has not yet taken a sentence for right.
+
 ## [1.208.1] — 2026-12-30
 
 **`/workflows-core:after-merge` in a container.** This release stands alone: nothing breaks beside an older plugin of the family. The program was run, also in a container with such mounts; no session was.

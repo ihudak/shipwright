@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.145.0] — 2026-12-30
+
+**`/specify` holds a criterion against what a program really returns.** This release stands alone: nothing breaks beside an older plugin of the family. No session was run with the new texts.
+
+### Added
+
+- **A criterion that rests on what a program or an interface returns is held against its code**, in the state the criterion speaks of. What is not there becomes a part of the Epic, or is asked of the one that builds it.
+- **A criterion that picks one out of several says what holds where more fit equally well**, and where none does.
+
+### Changed
+
+- **A term that the PRD explains is held against the PRD's own words** where the specification explains it again, and each difference is shown to you.
+- A text that lists its items gives no count of them. One question said *eight* over a list of ten.
+
 ## [3.144.0] — 2026-12-30
 
 **Requests between Epics: what a second check of that release found.** This release stands alone: nothing breaks beside an older plugin of the family. The new texts were read; no session was run with them.
