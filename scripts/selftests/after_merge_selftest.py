@@ -2086,7 +2086,7 @@ m._fo()._which = lambda root: at
         """What settle finds of the superseded pointers, off a plan with one merged unit of that folder."""
         _write(plan, json.dumps({"items": [], "specs": dict(EMPTY["specs"], path=specs), "settled": {
             "repos": [], "skipped": []}, "cleanup": _call(tmp, "m._cleanup(sg, plan)", """
-plan = {"specs": {"path": %r}, "items": [{"state": "merged", "folder": m.PRD}]}""" % specs)}))
+plan = {"specs": {"path": %r}, "items": [{"state": "merged", "folder": %r}]}""" % (specs, PRD))}))
         got = json.loads(_read(plan))["cleanup"]
         return got["due"], got["host_answer"], got["pending"]
 
@@ -2439,7 +2439,7 @@ def group_gitlab_specs(tmp):
     def cleanup():
         """What settle finds of the superseded pointers, off a plan with one merged unit of that folder, and its lines."""
         got = _call(tmp, "m._cleanup(sg, plan)", """
-plan = {"specs": {"path": %r}, "items": [{"state": "merged", "folder": m.PRD}]}""" % specs)
+plan = {"specs": {"path": %r}, "items": [{"state": "merged", "folder": %r}]}""" % (specs, PRD))
         whole = dict(EMPTY, specs=dict(EMPTY["specs"], path=specs), settled={"repos": [], "skipped": []}, cleanup=got)
         _write(plan, json.dumps(whole))
         return (got["due"], got["host_answer"], got["pending"]), "\n".join(_ar().report(whole))
@@ -6303,9 +6303,9 @@ class _Next:
 specs, at = %r, m._default(sg, %r)
 with m._environment(m.OFFLINE):
     commits, session, lost = m._branches(sg, specs, at, %r)
-    said = m._checks(sg, specs, m.UNIT, "api", commits, lost, %r, *%r)
-    found = m._open_pointers(sg, specs, commits[0], session, m.PRD)[0]
-""" % (specs or self.specs, specs or self.specs, heads, api or self.api, merged or (None, None)))
+    said = m._checks(sg, specs, %r, "api", commits, lost, %r, *%r)
+    found = m._open_pointers(sg, specs, commits[0], session, %r)[0]
+""" % (specs or self.specs, specs or self.specs, heads, UNIT, api or self.api, merged or (None, None), PRD))
 
     def said(self, *merged, **kw):
         got = self.ask(*merged, **kw)
