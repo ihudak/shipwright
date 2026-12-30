@@ -59,7 +59,7 @@ RECOMMENDED = re.compile(r"\(Recommended\b")
 # marker that says it reverses an answer the user gave (workflows-core:ard-resolution, "A departure is a person's choice").
 # LEFT holds those that only their own words tell: worded anew, one drops out in silence, so the self-test looks for each in
 # the family's commands, and for a new label with a word of WEIGHTY that stands neither here nor in TAKEN.
-LEFT = ("Accept all as recommended", "Accept it", "Accept it with a change", "All correct (Recommended", "Both have", "Carry it", "Change the decision", "Change this design as proposed", "Confirm the answer", "Fix it as drafted", "It belongs here", "Keep it — the sibling", "Keep this design", "Not a threat", "Not this design's", "Proceed as if the verdict", "Proceed — no BLOCKER", "Refuse it", "Replace it", "Same requirement as",
+LEFT = ("Accept all as recommended", "Accept it", "Accept it with a change", "All correct (Recommended", "Both have", "Carry it", "Change the decision", "Change this design as proposed", "Confirm the answer", "Depart from it", "Fix it as drafted", "It belongs here", "Keep it — the sibling", "Keep this design", "Not a threat", "Not this design's", "Proceed as if the verdict", "Proceed — no BLOCKER", "Refuse it", "Replace it", "Same requirement as",
         "Take the correction", "Take the list as it stands", "Use it as shown", "Use these hours", "The decision stands")
 # In the question's own text: /brd-interview closes each question of the team's with it, since its options' words are new each time.
 TEAMS = "Your answer is recorded as the team's decision."
@@ -309,7 +309,7 @@ def selftest():
             check("a verdict that blocks, a design that gives way, and a text stay with the user: " + label, taken(q("Q?", label, "Other way")) is None)
         check("what this document settles by itself is taken", taken(q("Q?", "Rest nothing on it — settle it here as proposed (Recommended — it is one line)", "Keep it — the sibling still has to provide it")))
         check("accepting a request stays with the user, and so do the two other answers to it", {"Accept it", "Accept it with a change", "Refuse it"} <= set(LEFT), LEFT)
-        for label in ("Keep the Rule (Recommended — reverses your answer: the Rule covers this case)", "Keep the Rule (Recommended \u2014 Reverses your answer of 2026-01-02)", "Depart from it — recorded for the architect (you'll be prompted for why) (Recommended — the Rule does not know this case)"):
+        for label in ("Keep the Rule (Recommended — reverses your answer: the Rule covers this case)", "Keep the Rule (Recommended \u2014 Reverses your answer of 2026-01-02)", "Depart from it — recorded for the architect (you'll be prompted for why) (Recommended — the Rule does not know this case)", "Depart from it for the reason above — recorded for the architect (Recommended — the Rule does not know this case)"):
             check("what reverses an answer of the user is left to the user: " + label, taken(q("Q?", label, "Other way")) is None)
         check("a marker's reason that only speaks of an answer", taken(q("Q?", "Keep it (Recommended — as your answer says)", "B")) == {"Q?": "Keep it (Recommended — as your answer says)"})
         for text in ("Q3/25 Who approves? " + TEAMS, "Who approves?\nYour answer is recorded as the team\u2019s\ndecision.", "Who approves? (**your answer is recorded as the team's decision**)"):

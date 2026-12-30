@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.146.0] — 2026-12-30
+
+**This release stands alone**: nothing breaks beside an older plugin of the family. No session was run with the new texts.
+
+### Changed
+
+- **`/epics` takes the reason for a departure from a Rule from the question itself**, where you choose it there.
+- **The terms of a specification stand as one list**, an entry for each, right under *User stories*. In paragraphs, one term was said in two places, and several conflicts came of it.
+
 ## [3.145.0] — 2026-12-30
 
 **`/specify` holds a criterion against what a program really returns.** This release stands alone: nothing breaks beside an older plugin of the family. No session was run with the new texts.

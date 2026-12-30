@@ -13,6 +13,7 @@ Loaded when a plugin's `plugin.json`, the marketplace catalog or a plugin's `CHA
 
 ## Releases to update together
 
+- **`workflows-core` 1.210.0, `product-workflows` 3.146.0 and `dev-workflows` 4.104.2 each stand alone**: beside an older `workflows-core`, the question on a departure from a Rule asks for the reason in a second one, as before.
 - **`workflows-core` 1.209.0, `product-workflows` 3.145.0 and `dev-workflows` 4.104.1 each stand alone**: beside an older `workflows-core`, a run still asks whether to go on after an update of the plugins.
 - **`workflows-core` 1.208.0 and `dev-workflows` 4.104.0 each stand alone**: beside an older `workflows-core`, `/design` cannot list the words behind its citations, and says so.
 - **`workflows-core` 1.207.0, `product-workflows` 3.144.0 and `dev-workflows` 4.103.0 each stand alone**: nothing breaks where one side lags. An older `workflows-core` still leaves out what a branch says of a need, and its check goes on past an unreadable document that can answer one.
@@ -43,4 +44,3 @@ Loaded when a plugin's `plugin.json`, the marketplace catalog or a plugin's `CHA
 - **Update `workflows-core` 1.186.0 with `dev-workflows` 4.88.0 or later**: a follow-up for a repository with no `origin` is written with its folder's name, which an older `/implement` does not find among that repository's tasks. A session file written by this one and resumed beside an older `workflows-core` costs one question. The texts were read, their program run.
 - **`docs-workflows` 1.72.0 stands alone**: no other plugin of the family changes with it. Beside a colleague's older `docs-workflows` on one documentation repository, the bullet that opens *Update `docs-workflows` to 1.69.0 or later* says which version reads its files; one of 1.69.0 to 1.71.0 does, and writes the older form back by its own refresh. The scripts were run, the texts not.
 - **`workflows-core` 1.185.0 stands alone**: nothing breaks beside an older plugin of the family. An older one leaves the lists it finds in `dev-workflows/answers/` as they are, and commits none of its own. The scripts were run.
-- **`workflows-core` 1.183.0 and `product-workflows` 3.126.1 each stand alone**: nothing breaks beside an older plugin of the family. The specifications repository's commit messages and pull requests are looked through for passwords by the core's own scripts, whatever plugin hands them over. The scripts were run, the texts not.

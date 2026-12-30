@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.210.0] — 2026-12-30
+
+**Departing from a Rule of the architecture document takes one question, not two.** This release stands alone: nothing breaks beside an older plugin of the family. The script was run; no session was run with the new texts.
+
+### Changed
+
+- **The question on a departure from an `[AD#N]` Rule offers the reason that the run has given**, *Depart from it for the reason above*, beside another one that you type. You were asked for the reason in a second question each time; in one run the answer was *as proposed* six times. The new answer stays with you while the recommended answers are switched on.
+- **A correction that narrows or contradicts an answer you gave in person is asked by itself**, and no longer stands in a list of corrections that is applied as a whole.
+
+### Fixed
+
+- **A departure is closed only by changing the text or by your answer.** One run had closed one with a definition and a note, and nobody had been asked.
+
 ## [1.209.0] — 2026-12-30
 
 **A run no longer stops because you updated the plugins while it was working.** This release stands alone: nothing breaks beside an older plugin of the family. No session was run with the new texts.
