@@ -5397,7 +5397,7 @@ def group_nobody_else_judges(t):
         for part in ("scripts", "hooks", "references", "skills"):
             for folder, _, names in os.walk(os.path.join(family, plugin, part)):
                 for name in sorted(names):
-                    if not name.endswith((".py", ".sh", ".mjs", ".js")) or "selftest" in name or plugin == "workflows-core" and name in ("fixed_lines.py", os.path.basename(__file__)):
+                    if not name.endswith((".py", ".sh", ".mjs", ".js")) or "selftest" in name or name == "fixed_lines.py" or plugin == "workflows-core" and name == os.path.basename(__file__):
                         continue
                     looked += 1
                     text = _said_by(os.path.join(folder, name))

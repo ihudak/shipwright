@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.147.1] — 2026-12-30
+
+### Fixed
+
+- **The script for a specification's items asks one place which lines are requests between two Epics**, the `fixed_lines.py` that `workflows-core` has, of which this plugin now ships the same copy. It had a list of its own, which a self-test of `workflows-core` rightly refused. Nothing changes in what the script does, save that a line which only looks like such a request is text like any other.
+
 ## [3.147.0] — 2026-12-30
 
 **This release stands alone**: nothing breaks beside an older plugin of the family. The script was tried on 45 real specifications; no session was run with the new texts of the commands.
