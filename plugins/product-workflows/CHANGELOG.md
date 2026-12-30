@@ -22,8 +22,17 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ### Changed
 
-- **`/epics` gives a new Epic a number that nothing has and no merged document of the PRD still names.** Before, the number of a removed Epic could come back, and a request to the old Epic would now count as one to the new one. The run also looks at the open `epics/` branches, and once more right before the handoff, since two people can plan at the same time. The plan names each number that it passed over, and why.
+- **`/epics` gives a new Epic a number that nothing has and no merged document of the PRD still names.** Before, the number of a removed Epic could come back, and a request to the old Epic would now count as one to the new one. The run also looks at the open `epics/` branches, and once more right before the handoff, since two people can plan at the same time. The plan names each number that it passed over, and why. The parts of *Smaller Epics* get their numbers in the same way.
 - **The two reviewers find nothing in these lines**, neither that your Epic waits for another one nor that a test is missing, with two exceptions: an acceptance whose requirement does not hold the work is a `MAJOR`, and in a specification an undecided need counts as an open question.
+
+## [3.140.0] — 2026-12-29
+
+**You choose between few large Epics and many small ones when `/epics` shows its plan.** This release stands alone: nothing breaks beside an older plugin of the family. No session was run with the new text.
+
+### Added
+
+- **`/epics` offers *Smaller Epics* beside *Approve*.** The option says how many Epics it would come to. The plan is then drawn again with Epics of about 10 criteria, as it estimates them, and shown to you before anything is written, and you can go back to the larger ones. Since 3.139.0 the question how to cut comes only for very large Epics, so nobody saw this choice any more. The larger cut stays recommended.
+- The plan says in one line what each brings: fewer Epics mean fewer runs, smaller ones mean smaller pull requests and more people at once.
 
 ## [3.139.0] — 2026-12-29
 
