@@ -216,7 +216,7 @@ def main():
     g.add_argument("--only", default="")
     g.add_argument("--except", dest="leave", default="")
     p.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
-    p.add_argument("--timeout", type=float, default=5400, help="seconds each test may take (5400; the longest took 1813 on a hosted Mac, whose job ends at 7200)")
+    p.add_argument("--timeout", type=float, default=5400, help="seconds each test may take (5400, below the 7200 a Linux job may take; macos.yml gives a hosted Mac 9000)")
     p.add_argument("--list", action="store_true")
     a = p.parse_args()
     found = shipped()
