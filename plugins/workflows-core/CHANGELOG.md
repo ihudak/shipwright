@@ -14,7 +14,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 - **A title that names the Epic's key is enough once the server has deleted the branch of the work**, whatever is left of it on your computer. Before, tidying up after a squash merge could turn *merged* into *not decided*. The price: where a pull request was closed without a merge, its branch deleted, and another commit names the key, the code counts as merged.
 - **Of several clones of one repository, each Epic is looked for in the one that holds its work.** One clone was read for all Epics before, so a new Epic in a second clone could take *merged* away from the finished ones in the first.
 - **A deleted branch whose work is found nowhere, and which no title names, is not decided.** It read as *not merged*, with the step to merge a branch that is gone.
-- **With a Git older than 2.38, it is not decided whether code is merged while its branch still stands**, whatever a title says. The point says to update Git.
+- **With a Git older than 2.38, a title is not enough while the branch still stands.** Unless the recorded commit itself is on the default branch, it is not decided whether the code is merged, and the point says to update Git.
 
 ### Fixed
 

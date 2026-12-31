@@ -1553,8 +1553,8 @@ class _Merge:
         return len(made.parents) < 2 and made.at >= self.clone.since(block) and bool(self._title.search(made.subject))
 
     def walk(self, block):
-        """([the commits by which the work of an entry is compared, in their order], the tip of its branch or None, whether the branch was pushed, by the record or by what was fetched of it, and the
-        server has it no more)."""
+        """([the commits by which the work of an entry is compared, in their order], the tip of its branch or None, whether the branch was pushed, by the record, by what was fetched of it or by the
+        upstream that git noted for the branch here, and the server has it no more)."""
         if block not in self._walks:
             self._walks[block] = self._walk(block)
         return self._walks[block]
@@ -1568,9 +1568,8 @@ class _Merge:
         if there and gone and earlier and not (commit and clone.leads_to(commit, there)):
             there = None  # an earlier build can have left it under the same name
         tip = there if there and (not own or clone.leads_to(own, there)) else own
-        # its push: by the entry, by what was fetched of it, or by what git noted in the branch here when it was pushed by hand; a clone without `origin` asks no server
-        noted = lambda: not earlier and (clone.out("for-each-ref", "--format=%(upstream)", "refs/heads/" + block.branch) or "").strip() == ORIGIN + block.branch
-        deleted = bool(block.branch) and gone and bool(clone.out("config", "--get", "remote.origin.url")) and bool(block.pushed or there or noted())
+        noted = lambda: own and not earlier and [(clone.out("config", "--get", "branch.%s.%s" % (block.branch, name)) or "").strip() for name in ("remote", "merge")] == ["origin", "refs/heads/" + block.branch]
+        deleted = bool(block.branch) and gone and bool(block.pushed or there or noted())
         if not tip:
             return [commit] if commit else [], None, deleted
         first = clone.recorded(min(earlier, key=_order).commit)[0] if earlier else None
@@ -1596,9 +1595,9 @@ class _Merge:
 
     def by_title(self, block):
         """Whether a commit with the key in its subject is enough: no clone here holds anything of the work, or its branch was pushed and the server has it no more. What is left here can then stand behind
-        what was merged, so it is no evidence against the title."""
+        what was merged, so it is no evidence against the title. A clone without `origin` asks no server, so there nobody says that the branch is gone."""
         works, _, deleted = self.walk(block)
-        return not works or deleted
+        return not works or deleted and bool(self.clone.out("config", "--get", "remote.origin.url"))
 
     def cut_off(self, block):
         """Whether the shortened history of the default branch begins behind the work of an entry, so that a commit which brought it can be missing here."""
@@ -1687,15 +1686,15 @@ class _Merge:
         return bool(there) and changed.isdisjoint(there)
 
     def _is_how_it_came(self, made, block):
-        """Whether a commit holds the work of an entry while its first parent does not; with nothing left to compare, or only what stands behind a branch that the server has deleted, whether its subject has
-        the key and it takes nothing back from the default branch itself, since such a commit repeats the subject, key and all."""
+        """Whether a commit holds the work of an entry while its first parent does not; with nothing left to compare, or only what stands behind a branch that the server has deleted and is not on the default
+        branch, whether its subject has the key and it takes nothing back from the default branch itself, since such a commit repeats the subject, key and all."""
         if not self.names_the_key(made, block) and self._is_elsewhere(made, block):
             return False
         works = self._with_work(block)
         how = self.tried(block, made.id, works=works)
         if "nothing" in how:
             return not made.parents or "nothing" not in self.tried(block, made.parents[0], works=works)
-        return self.names_the_key(made, block) and (not how or self.walk(block)[2]) and not self.takes_from_it(made)
+        return self.names_the_key(made, block) and (not how or self.by_title(block) and "nothing" not in self.tried(block, self.ref, works=works)) and not self.takes_from_it(made)
 
     def _with_work(self, block):
         """The commits of an entry's walk, less each that holds none of the work, as one that takes it back on the branch does: that adds nothing to whatever it is compared with. It leaves all as it stood before
@@ -1711,7 +1710,7 @@ class _Merge:
         said = _BY_SUBJECT.fullmatch(made.subject)
         if said:
             return said[1] == "Revert" and not _BY_SUBJECT.fullmatch(said[2])
-        ours = lambda commit: commit in self.recorded or commit in self.made and self._title.search(self.made[commit].subject) and not _BY_SUBJECT.fullmatch(self.made[commit].subject)
+        ours = lambda commit: commit in self.recorded or commit in self.made and not _BY_SUBJECT.fullmatch(self.made[commit].subject) and bool(self._title.search(self.made[commit].subject) or self._entries_of(commit))
         named = (self.clone.recorded(told)[0] for told in _TAKES_BACK.findall(made.message))
         return any(commit and ours(commit) and self.clone.leads_to(commit, self.ref) for commit in named)
 
