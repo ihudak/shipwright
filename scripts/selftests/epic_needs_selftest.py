@@ -1177,7 +1177,7 @@ def group_little_is_left(tmp):
     repo = shop_of(tmp)
     one = built(repo, push=False)
     repo.there({"log.txt": "said\n"}, message="[ACME-7-01] Announce it in the log")
-    same(lands(repo, one), no, "AC09/TC40: never pushed, its branch here, and a colleague's commit that names the key")
+    same(lands(repo, one), no, "never pushed, its branch here, and a colleague's commit that names the key")
     repo.git("push", "-q", "origin", "feat/a")
     repo.there({"alert.txt": "after the review\n"}, "feat/a")
     repo.squash("feat/a", KEYED + " (#3)")
@@ -1250,6 +1250,37 @@ def group_little_is_left(tmp):
     same((lands(repo, one), lands(repo, one, later)), (yes, open_("no clone", "neither")), "a later build under the same branch name, of which nothing is here: what the first one left says nothing of it")
 
     repo = shop_of(tmp)
+    one = built(repo, files={"alert.txt": "a\n", "extra.txt": "x\n"})
+    repo.there({"extra.txt": None}, "feat/a")
+    squash = repo.squash("feat/a", KEYED + " (#3)")
+    repo.drop("feat/a")
+    same(lands(repo, one), yes, "a part of it dropped in the review, squashed, and its branch deleted there")
+    repo.revert(squash)
+    colleague(repo)
+    same(lands(repo, one), open_("taken back"), "and that squash reverted, with a later commit that names the key")
+
+    repo = shop_of(tmp)
+    commit = repo.here({"alert.txt": "a\n"}, "feat/a", True, KEYED)
+    colleague(repo)
+    same(lands(repo, entry(commit[:9], Repo.now[0], branch="feat~a")), open_("no clone", "tip"), "an entry that names no branch which a command may hold: nothing says that the server has deleted it")
+
+    repo = shop_of(tmp)
+    one = built(repo, push=False)
+    repo.git("push", "-q", "-u", "origin", "feat/a:feat/a")
+    repo.there({"alert.txt": "after the review\n"}, "feat/a")
+    repo.squash("feat/a", KEYED + " (#3)")
+    repo.drop("feat/a")
+    repo.git("update-ref", "-d", ORIGIN + "feat/a")
+    same(lands(repo, one), yes, "pushed by hand, and what was fetched of it pruned: the branch here still says that it was pushed")
+
+    repo = shop_of(tmp)
+    one = built(repo)
+    repo.there({"alert.txt": "mine\n"}, message="[ACME-7-01] Another start")
+    same(lands(repo, one), no, "AC09/TC38: the branch still stands, and conflicts with a colleague's commit that names the key")
+    repo.git("remote", "rename", "origin", "upstream")
+    same(lands(repo, one, fetching=False)[0] in ("no", "open"), True, "a clone whose server is not called origin: no title counts, since nobody says that the branch is gone")
+
+    repo = shop_of(tmp)
     one = built(repo)
     repo.squash("feat/a", KEYED + " (#3)")
     repo.drop("feat/a")
@@ -1286,9 +1317,9 @@ def group_little_is_left(tmp):
     repo = shop_of(tmp)
     one = built(repo)
     repo._far()
-    for call in (("checkout", "-q", "--orphan", "fresh"), ("commit", "-q", "-m", "chore: a new history"), ("push", "-q", "--force", "origin", "HEAD:refs/heads/main")):
+    for call in (("checkout", "-q", "--orphan", "fresh"), ("commit", "-q", "-m", "[ACME-7-01] A new history"), ("push", "-q", "--force", "origin", "HEAD:refs/heads/main")):
         repo.git(*call, where=repo.far)
-    same(lands(repo, one), open_("no clone", "compared"), "a default branch with a history of its own, with which git compares nothing")
+    same(lands(repo, one), open_("no clone", "compared"), "AC09/TC34: a default branch with a history of its own, with which git compares nothing, and a commit there that names the key")
 
     repo = shop_of(tmp)
     one = built(repo, files={"list.txt": "one\ntwo\nthree\nfour\n"})
@@ -1325,7 +1356,7 @@ def group_two_clones(tmp):
     repo.git("worktree", "add", "-q", "--detach", beside("shop-z"))
     same(read(entry("abcdef1", Repo.now[0])), "shop-x", "a clone before a worktree, and of the clones the last by its name")
 
-    # AC10/TC05 and TC06: finished Epics in one clone, a new one in the other
+    # finished work in one clone, new work in the other
     box = os.path.join(tmp, "spread")
     os.makedirs(box)
     first, specs = Repo(box, "bookstore"), Repo(box)
@@ -1601,7 +1632,7 @@ def group_every_case(tmp):
     same(says(five("[[ACME-7-01]] \u2014 saves the alerts; this Epic does not wait for [[ACME-7-01]].", "The list of alerts, which [[ACME-7-01]] saves"), one), [], "AC07/TC19: another line has the answer")
     same(says(five("[[ACME-7-01]], [[ACME-7-02]] \u2014 the alerts; this Epic does not wait for [[ACME-7-02]]."), one, an_epic("02")), [("denied", "01", ["05"])], "AC07/TC21: only some of the keys are named again")
     steps = {cause: point.step for case, cause in MERGED_OR_NOT if case == "no clone" for point in points(some_facts(coded("01", merged_=open_code(case, cause))))}
-    same(steps, {cause: {"do": sentence, "name": {"quoted": app}} for cause, sentence in (("none", TO_CLONE), ("default", TO_ASK), ("shallow", TO_DEEPEN), ("neither", TO_LOOK), ("tip", TO_LOOK), ("compared", TO_LOOK), ("old", TO_UPDATE), ("unreadable", TO_CLONE))}, "each cause for which a clone does not show the code has its step")
+    same(steps, {cause: {"do": sentence, "name": {"quoted": app}} for cause, sentence in (("none", TO_CLONE), ("default", TO_ASK), ("shallow", TO_DEEPEN), ("neither", TO_LOOK), ("tip", TO_LOOK), ("compared", TO_LOOK), ("unreadable", TO_CLONE))} | {"old": {"do": TO_UPDATE, "name": None}}, "each cause for which a clone does not show the code has its step")
     unread = [point for point in points(some_facts(one, left_out=4, unlisted=1)) if point.case == "branches left out"]
     same(sorted((point.about, point.cause) for point in unread),
          [("what 4 more open branches hold", "More open branches change the folder of the PRD than the %d that are read." % BRANCHES), ("what one open branch holds", "Git cannot list the folder of the PRD, or that of an Epic in it, on this branch.")],

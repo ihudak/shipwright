@@ -107,7 +107,21 @@ def group_u45_accepted_unknown(tmp):
     same((spec["behind"], spec["accepted"]), ("open", []), "U05/AC09/TC05: a new decision that nobody cites, and no answer")
     made.specs.there({at("03", DESIGN): design_text("03", head=ups_of(made.specs, at("03", SPEC), u45_ARD, at("03")) + u45_accepts(u45_ARD, u45_blob(made.specs, u45_ARD)))})
     spec = epic_of(answer_of(made), "03")["documents"]["specification"]
-    same((spec["behind"], [held["document"] for held in spec["accepted"]]), ("no", ["ard"]), "U04/AC15/TC08: an answer without which it would not be decided is named")
+    same((spec["behind"], spec["accepted"]), ("no", [{**u45_OF_ARD, "in": "design", "by": {"quoted": "Bea Holm"}}]), "U04/AC15/TC08: an answer without which it would not be decided is named")
+
+
+def group_u45_accepted_and_moved_on(tmp):
+    with patched(prd_text=lambda *more, ups=(): u45_two_stories()):
+        made = a_prd(tmp, {"01": like("designed", covers=("[US#1]", "[AC#1]"))})
+    first = "The list shows each alert with its time."
+    made.specs.there({u45_PRD: u45_two_stories(first)})
+    made.specs.there({at("01", DESIGN): design_text("01", head=ups_of(made.specs, at("01", SPEC), at("01")) + u45_accepts(u45_PRD, u45_blob(made.specs, u45_PRD)))})
+    said = lambda: [(name, epic_of(answer, "01")["documents"][name]["behind"], [held["document"] for held in epic_of(answer, "01")["documents"][name]["accepted"]]) for name in ("epic.md",)]
+    answer = answer_of(made)
+    same(said(), [("epic.md", "no", ["prd"])], "a criterion that the Epic covers has changed, and an answer accepts it")
+    made.specs.there({u45_PRD: u45_two_stories(first).replace("A button stops an alert.", "A key stops an alert.")})
+    answer = answer_of(made)
+    same(said(), [("epic.md", "no", ["prd"])], "and it is named still once a criterion has changed that is another Epic's")
 
 
 def group_u45_accepted(tmp):

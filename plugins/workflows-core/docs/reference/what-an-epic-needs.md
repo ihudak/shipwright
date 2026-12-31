@@ -127,7 +127,7 @@ Code is not merged where git finds the work missing on the default branch, and t
 
 Where a later commit takes the code back, it is [not decided](#what-is-not-decided) whether the code is merged. That is looked for by the recorded commit, its merge, and the commit by which the work counts: a revert of another commit of the same branch is not noticed. What was taken back on the Epic's own branch before its merge does not count for that, save where the branch was merged by a fast-forward: nothing shows then where the branch ended, so it stays not decided. In a repository that only the design names, there is no code yet.
 
-Where several clones of one repository stand side by side, each Epic is looked for in the one that has the recorded commit on its own branch, else in one with that commit, else in one with a branch of that name. Where none of them has any of it, a clone comes before a worktree, and then their names decide.
+Where several clones of one repository stand side by side, each Epic is looked for in the one that has the recorded commit on its own branch, else in one with that commit, else in one with a branch of that name. Where several do, or none has any of it, a clone comes before a worktree, and then their names decide.
 
 ## Documents that are not merged yet
 
@@ -166,10 +166,10 @@ Where the program cannot tell something for certain, it says so, with the cause 
 | A line opens with the key of its own Epic | What the Epic waits for by this key | `/product-workflows:epics` with the key of the Epic |
 | Epics name each other in a ring, and something else that is not decided leaves open whether each waits for the code of the others | Whether they form a circle | What settles that other point |
 | The repository of the code has no clone here, or one that cannot be read | Whether the code is merged | To clone the repository |
-| The history of its clone is cut short behind the work, or holds nothing of it | Whether the code is merged | To fetch the whole history |
+| The history of its clone is cut short behind the work | Whether the code is merged | To fetch the whole history |
 | Its clone does not say which branch is the default one | Whether the code is merged | To have the clone ask its server for the default branch |
 | Its clone holds neither the recorded commit nor its branch, and no title on the default branch names the key | Whether the code is merged | To look on the server whether this code was merged |
-| Its clone holds the recorded commit without its branch, or a branch that the server has deleted since its push, and the default branch shows neither the work nor a title with the key | Whether the code is merged | To look on the server whether this code was merged |
+| Its clone holds the recorded commit without its branch, or a branch that the server has deleted since its push, and nothing on the default branch counts as its merge | Whether the code is merged | To look on the server whether this code was merged |
 | Git cannot compare the code with the default branch, as where the clone lacks a part of it | Whether the code is merged | To look on the server whether this code was merged |
 | Git is older than 2.38 and cannot compare code | Whether the code is merged | To update Git |
 | The repository of the code could not be fetched, and what was fetched last does not hold the code | Whether the code is merged | To fetch it |

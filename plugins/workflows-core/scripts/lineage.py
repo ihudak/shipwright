@@ -1354,8 +1354,8 @@ def check(specs, ref, docs, output=None, accepted_from=(), disk=True):
     epics names each Epic whose ids a link was read by, at the copy read, for accept to record beside what was accepted.
     Each entry of stale and accepted has held_by, the documents that hold the acceptance which counts there, and void, each other one given
     for that link: {by, blob}, the document that holds it and the version it names, which is not the one that stands and none that first stood
-    on ref after the recorded one. It counts for nothing: it is an answer to an earlier text, or names a copy that ref never held. One of accepted has idle,
-    True, where the change that it answers for concerns the Epic in no way, so that the link would pass without it."""
+    on ref after the recorded one. It counts for nothing: it is an answer to an earlier text, or names a copy that ref never held. One of either that an
+    acceptance answers for has idle, True, where the changes since the recorded copy concern the Epic in no way, so that the link would pass without it."""
     _need_ref(specs, ref)
     ref = _commit(specs, ref)
     places, homes = {}, {}  # a recorded path -> where ref holds that document now; what _where_now found of folders
@@ -1647,17 +1647,19 @@ def _settle(res, judge, link, copy, givers, after):
     link["taken"] = []
     link["touches"], link["unsure"] = judge.lists(link)
     link["unread"] = judge.unread(link) if link["touches"] is None else None
+    idle = {"idle": True} if link["touches"] == [] and link["unsure"] == [] else {}
     taken = judge.taken(link, givers) if copy else None
     if taken is not None:
         keep = (after | taken) & {k for h in HOWS for k in link[h]}
         if not keep:
             res["accepted"].append({"downstream": link["downstream"], "upstream": link["upstream"], "blob": link["current"]["blob"],
                                     **({"now_in": link["now_in"]} if "now_in" in link else {}), "held_by": _holders(givers), "void": link["void"],
-                                    **({"idle": True} if link["touches"] == [] and link["unsure"] == [] else {})})
+                                    **idle})
             return
         for field in (*HOWS, "touches", "unsure"):
             link[field] = [k for k in link[field] if k in keep] if link[field] is not None else None
         link["taken"], link["accepted_copy"], link["held_by"] = _in_order((taken - after) & keep), copy, _holders(givers)
+        link.update(idle)
     res["stale"].append(link)
 
 

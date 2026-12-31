@@ -14,13 +14,13 @@ A section headed `— Unreleased` has not been published yet; where more than on
 - **A title that names the Epic's key is enough once the server has deleted the branch of the work**, whatever is left of it on your computer. Before, tidying up after a squash merge could turn *merged* into *not decided*. The price: where a pull request was closed without a merge, its branch deleted, and another commit names the key, the code counts as merged.
 - **Of several clones of one repository, each Epic is looked for in the one that holds its work.** One clone was read for all Epics before, so a new Epic in a second clone could take *merged* away from the finished ones in the first.
 - **A deleted branch whose work is found nowhere, and which no title names, is not decided.** It read as *not merged*, with the step to merge a branch that is gone.
-- **With a Git older than 2.38, a title is no longer enough while the branch still stands.** The point says to update Git.
+- **With a Git older than 2.38, it is not decided whether code is merged while its branch still stands**, whatever a title says. The point says to update Git.
 
 ### Fixed
 
 - A clone with a shortened history says *not merged* where that history reaches back to before the work. It said *not decided* there.
 - The report names a document that is behind for an Epic without code, too, below its lists and with no command.
-- It no longer says that a document is up to date only by an answer where the change never concerned the Epic, and names nobody as the one who gave an answer where a shortened history does not show it.
+- It no longer says that a document is up to date only by an answer where the change never concerned the Epic, goes on saying it once something else has changed since, and names nobody as the one who gave an answer where a shortened history does not show it.
 
 ## [1.212.1] — 2026-12-31
 

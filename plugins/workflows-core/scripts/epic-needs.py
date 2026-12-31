@@ -40,8 +40,8 @@ PRD's where it is the PRD's own and one number more, and, whatever it looks like
 What is behind, lineage.py's check says, with the answers in `accepted:` that the default branch holds (read_behind). Whether code is behind goes
 by the history of the design on the default branch, against the implementation record (code_behind). Whether code is merged goes by the merged test
 of implementation-format section 5, but for this (merged). A title with the key is enough wherever the branch was pushed and the server has it no more,
-since what is left here can stand behind what was merged; it is not enough where git could compare nothing and the branch still stands. And three things
-leave it open: that last one; a pushed branch that is gone, with neither its work nor a title on the default branch; and a commit which takes the work back,
+since what is left here can stand behind what was merged; it is not enough where git could compare nothing and the branch still stands. Among what
+leaves it open are that last one; a branch that is gone, with neither its work nor a title on the default branch; and a commit which takes the work back,
 one that came after the work had reached the default branch, and not one that an Epic's own branch brought along with it. After a fast-forward nothing
 shows which one it was, so there it is open. Each Epic is read in the clone that holds its work (the_clone).
 
@@ -599,7 +599,7 @@ def clones(places, wanted):
 
 
 def the_clone(folders, block):
-    """Which of the clones of one repository, in the order of clones(), holds the work of an entry (step 2 there): one whose own branch holds the recorded commit, else one that has the commit, since
+    """Which of the clones of one repository, in the order of clones(), holds the work of an entry (step 2 there, and between its two parts one that has the commit alone): one whose own branch holds the recorded commit, else one that has the commit, since
     work that was never pushed stands nowhere else, else one that has a branch of that name, and the first of them where none does."""
     if len(folders) == 1:
         return folders[0]
@@ -1296,9 +1296,10 @@ class _Lineage:
         answered = [entry for entry in found["accepted"] if entry.get("downstream", entry.get("missing")) == path]
         above = lambda entry: entry.get("upstream") or entry["missing"]
         document.void = tuple(dict.fromkeys((self.named(above(entry)), self.named(void["by"]), void["blob"]) for entry in [*(link for link in mine if link["upstream"]), *answered] for void in entry["void"]))
-        if document.behind == NO:  # an answer on which nothing rests, since the change never concerned the Epic, is not named
-            answered = [entry for entry in answered if not entry.get("idle")]
-            document.accepted = tuple(dict.fromkeys((self.named(above(entry)), self.named(by), self.answered_by(by, above(entry), entry["blob"])) for entry in answered for by in entry["held_by"]))
+        if document.behind == NO:  # an answer on which nothing rests, since the change never concerned the Epic, is not named; one that a later change of other work followed still is
+            answered = [(entry, entry["blob"]) for entry in answered if not entry.get("idle")]
+            answered += [(link, (link["accepted_copy"] or {}).get("blob")) for link in mine if link["upstream"] and link["held_by"] and not link.get("idle")]
+            document.accepted = tuple(dict.fromkeys((self.named(above(entry)), self.named(by), self.answered_by(by, above(entry), blob)) for entry, blob in answered for by in entry["held_by"]))
 
     def answered_by(self, by, above, blob):
         """Who committed the line last by which the document <by> accepts a version of <above>: the one that names <blob>, else the last on that document. ""
@@ -1562,12 +1563,14 @@ class _Merge:
         clone, (commit, _) = self.clone, self.clone.recorded(block.commit)
         own = clone.names("refs/heads/" + block.branch) if block.branch else None
         there = clone.names(ORIGIN + block.branch) if block.branch else None  # also where the server has deleted it since: it can be the last that shows what was merged
-        gone = not there or self.heads is not None and block.branch not in self.heads
+        gone = block.branch not in self.heads if self.heads is not None else not there
         earlier = [other for other in self.blocks if other.branch == block.branch and _order(other) < _order(block)]
         if there and gone and earlier and not (commit and clone.leads_to(commit, there)):
             there = None  # an earlier build can have left it under the same name
         tip = there if there and (not own or clone.leads_to(own, there)) else own
-        deleted = gone and (block.pushed or bool(there))
+        # its push: by the entry, by what was fetched of it, or by what git noted in the branch here when it was pushed by hand; a clone without `origin` asks no server
+        noted = lambda: not earlier and (clone.out("for-each-ref", "--format=%(upstream)", "refs/heads/" + block.branch) or "").strip() == ORIGIN + block.branch
+        deleted = bool(block.branch) and gone and bool(clone.out("config", "--get", "remote.origin.url")) and bool(block.pushed or there or noted())
         if not tip:
             return [commit] if commit else [], None, deleted
         first = clone.recorded(min(earlier, key=_order).commit)[0] if earlier else None
@@ -1692,7 +1695,7 @@ class _Merge:
         how = self.tried(block, made.id, works=works)
         if "nothing" in how:
             return not made.parents or "nothing" not in self.tried(block, made.parents[0], works=works)
-        return self.names_the_key(made, block) and (not how or "conflict" in how and self.walk(block)[2]) and not self.takes_from_it(made)
+        return self.names_the_key(made, block) and (not how or self.walk(block)[2]) and not self.takes_from_it(made)
 
     def _with_work(self, block):
         """The commits of an entry's walk, less each that holds none of the work, as one that takes it back on the branch does: that adds nothing to whatever it is compared with. It leaves all as it stood before
@@ -1733,7 +1736,7 @@ def merged(clone, ref, block, blocks, key, heads):
     if clone.fetched is False:
         return point("not fetched")
     if not works:
-        return point("no clone", "shallow" if clone.shallow() else "neither")
+        return point("no clone", "shallow" if test.cut_off(block) else "neither")
     if not clone.can_compare():
         return point("no clone", "old")
     if test.cut_off(block) or test.blind(block, named):
@@ -2721,7 +2724,9 @@ class Rules:
     def _step_for_code(self, point):
         if point.case == "taken back":
             return _do(TO_BUILD)
-        sentence = TO_FETCH if point.case == "not fetched" else {"none": TO_CLONE, "unreadable": TO_CLONE, "default": TO_ASK, "neither": TO_LOOK, "tip": TO_LOOK, "compared": TO_LOOK, "old": TO_UPDATE}.get(point.cause, TO_DEEPEN)
+        if point.cause == "old":
+            return _do(TO_UPDATE)
+        sentence = TO_FETCH if point.case == "not fetched" else {"none": TO_CLONE, "unreadable": TO_CLONE, "default": TO_ASK, "neither": TO_LOOK, "tip": TO_LOOK, "compared": TO_LOOK}.get(point.cause, TO_DEEPEN)
         return _do(sentence, _repo(point.repo or ""))
 
     def _told_of_document(self, point, owners):
