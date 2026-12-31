@@ -595,18 +595,18 @@ def _without_badges(text):
     return "".join(parts) + text[done:]
 
 
-_IN_BRACKETS = r"\[[A-Z]{1,6}[#-]?\d{1,6}(?:\.\d+)*\]"
+_IN_BRACKETS = r"\[[A-Z]{1,6}(?:[#-]\d{1,6}|\d{1,3})(?:\.\d+)*\]"
+_KEY = r"[A-Z][A-Z0-9_]{0,9}(?:-\d{1,3})"  # with how many numbers it has: a short name and short numbers, since a made code comes in longer groups or more
 # `[US#4]`, `[U03]/[AC02]/[TC01]\u2013[TC05]`, `[[SHOP-1-02]]`, each with a genitive's `'s`; `CWE-89`, `RFC7519`
-_ID = re.compile(r"(?:%s(?:[/\u2013-]%s)*|\[\[[A-Z][A-Z0-9_]*(?:-\d+)+\]\])(?:['\u2019]s)?|(?:RFC|ISO|CWE|CVE|NIST|[HREP]S)-?\d{2,6}(?:-\d+)?" % (_IN_BRACKETS, _IN_BRACKETS))
+_ID = re.compile(r"(?:%s(?:[/\u2013-]%s)*|\[\[%s{1,3}\]\])(?:['\u2019]s)?|(?:RFC|ISO|CWE|CVE|NIST|[HREP]S)-?\d{2,6}(?:-\d+)?" % (_IN_BRACKETS, _IN_BRACKETS, _KEY))
 _ASSIGNED = re.compile(r"=[\s\"'`*]{0,6}\Z")
 # an Epic's key, `SHOP-1-02`, in a row that a requirement's id opens, as epic-coverage.py writes them: "| [AC#12] | ... | A forgotten password |
 # SHOP-1-02 (new) |". Two numbers at least, since a password can have the shape of a PRD's key, `ADMIN-2024`
 _REQUIREMENTS_ROW = re.compile(r"\s*\|\s*\[?(?:U\d{1,4}/)?[A-Z]{1,4}#?\d{1,5}\]?\s*\|")
-_EPIC = re.compile(r"[A-Z][A-Z0-9_]*(?:-\d+){2,}")
-# and one that a sentence leads up to, by an article and a colon or a dash: "the rule for a short password: SHOP-1-02". Not with a year in it, as
-# ADMIN-2024-12 has, and not where the value stands in quotes, is told ("the password is ...") or stands behind a label, `Admin password:`
+_EPIC = re.compile(_KEY + "{2,3}")
+# and one that a sentence leads up to, by an article and a colon or a dash: "the rule for a short password: SHOP-1-02". Not where
+# the value stands in quotes, is told ("the password is ...") or stands behind a label, `Admin password:`
 _LED_UP = re.compile(r"(?i)\b(?:an?|the|its|their|each|every|any|no)\s[^|;=:\"'`]{1,80}(?::|\s[\u2013\u2014-])\s\Z")
-_YEAR = re.compile(r"-(?:19|20)\d\d(?!\d)")
 
 
 def _names_an_item(line, a, b, covers):
@@ -615,7 +615,7 @@ def _names_an_item(line, a, b, covers):
     said = line[a:b].rstrip(".,;:!?")
     if _ASSIGNED.search(line, max(0, a - 8), a):
         return False
-    return bool(_ID.fullmatch(said) or _EPIC.fullmatch(said) and (covers or not _YEAR.search(said) and _LED_UP.search(line, max(0, a - 120), a)))
+    return bool(_ID.fullmatch(said) or _EPIC.fullmatch(said) and (covers or _LED_UP.search(line, max(0, a - 120), a)))
 
 
 def named_values(text):
@@ -1267,7 +1267,10 @@ def selftest():
     for name, text, value in (
             ("a setting", "%s: %s", "SHOP-1-02"), ("one in a list", "- DB_%s: %s", "SHOP-1-02"), ("a label", "Admin %s: %s", "SHOP-1-02"), ("one in quotes", "the %s: \"%s\"", "SHOP-1-02"), ("one given by =", "the %s=%s", "SHOP-1-02"),
             ("an id given by =", "the %s=%s", "[DD#1]"), ("one that is told", "the %s is %s", "SHOP-1-02"), ("a year in it", "the admin %s: %s", "ADMIN-2024-12"), ("one number", "the admin %s: %s", "ADMIN-2024"),
-            ("a word and digits", "the %s: %s", "hunter2" * 2), ("a cell of another table", "| a %s | %s |", "SHOP-1-02")):
+            ("a word and digits", "the %s: %s", "hunter2" * 2), ("a cell of another table", "| a %s | %s |", "SHOP-1-02"),
+            ("a code in long groups", "the %s: %s", "ABCD-1234567890-123456"), ("a code in groups of four", "the %s: %s", "ABCD-1234-5678-9012"), ("a code in many groups", "the %s: %s", "AB-12-34-56-78-90-12"),
+            ("a code behind a long word", "the %s: %s", "ABCDEFGHJKLMNPQR-12-34"), ("a code in a row of a requirement", "| [AC#12] | c | The %s | %s |", "ABCD-1234567890-123456"),
+            ("a code in two brackets", "the %s: %s", "[[ABCD-1234567890]]"), ("a code in one", "the %s: %s", "[ABCD123456]")):
         text = text % (pw, value)
         check("%s: has the shape of a key or an id, and goes" % name, take_out(text) == (text.replace(value, MARK % PASSWORD), {"named-value": 1}))
         if name != "one that is told":  # that scan reads no sentence

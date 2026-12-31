@@ -17,7 +17,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 ### Fixed
 
 - An option said *No Epic is named for it yet* beneath a question that quoted another Epic's line. It says now that this line speaks of the thing and does not say that the Epic makes it.
-- **The look for passwords takes no document's id or Epic's key for one.** Behind a word such as *password* it left out `[AC#12]`, joined ids such as `[U03]/[AC02]`, `[[SHOP-1-02]]`, an Epic's key in a coverage row, and one that a sentence leads up to: *the rule for a short password: SHOP-1-02*. They stay now in a commit message, a pull request and a comment, and the scan of a commit's lines asks about none of them. In 1,017 documents of a real specs repository it had taken 78 for passwords; now it takes none. What stands behind `=`, in quotes, or behind a bare `password:` still goes, and so does a key with one number or a year in it, `ADMIN-2024`.
+- **The look for passwords takes no document's id or Epic's key for one.** Behind a word such as *password* it left out `[AC#12]`, joined ids such as `[U03]/[AC02]`, `[[SHOP-1-02]]`, an Epic's key in a coverage row, and one that a sentence leads up to: *the rule for a short password: SHOP-1-02*. They stay now in a commit message, a pull request and a comment, and the scan of a commit's lines asks about none of them. In 1,017 documents of a real specs repository it had taken 78 for passwords; now it takes none. What stands behind `=`, in quotes, or behind a bare `password:` still goes, and so does what has one number or longer groups of digits, `ADMIN-2024` or `ABCD-1234-5678`.
 
 ## [4.105.0] — 2026-12-30
 
