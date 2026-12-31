@@ -498,7 +498,7 @@ def collect(specs, repos, key, who, fetching=True):
     for a in asks:
         a["step"] = out[a["of"]]["step"]
     for k in full if len(full) > MANY else ():  # a whole team: leave out what one person's report alone needs
-        out[k].update(goal=None, covers=None, code=None, depends_on=[b[:170] for b in out[k]["depends_on"]])
+        out[k].update(goal=None, covers=None, code=None)  # not depends_on: that an Epic does not wait can stand at a bullet's end
         if out[k]["follow_ups"]:
             out[k]["follow_ups"]["first"] = [x[:110] for x in out[k]["follow_ups"]["first"][:2]]
     short = ("title", "repo", "owner", "step", "next")
@@ -775,6 +775,12 @@ def selftest():
         check([got["ACME-1-0%d" % n]["next"] for n in (1, 2, 3, 4)] == ["/dev-workflows:design ACME-1-01", "merge spec/ACME-1-02 (its design.md is unfinished: go on with it there first) of the specs repository",
               "/dev-workflows:design ACME-1-03", "/product-workflows:specify ACME-1-04"], "what a run left half way is gone on with, on a branch and on the default branch", {k: v["next"] for k, v in got.items()})
         check(got["ACME-1-03"].get("out_of_date") == {"document": "design.md", "of": "ACME-1-03", "unfinished": True, "changed": []} and got["ACME-1-03"]["then"] == "/dev-workflows:implement ACME-1-03", "and the one that was merged is named so", got["ACME-1-03"])
+        # a report on more Epics than MANY tells each in short, and still whether an Epic waits: a bullet can say so at its end
+        crowd, long = os.path.join(tmp, "crowd"), "Needs [[ACME-1-01]] for its parcels: " + "the list, " * 15 + "and the label. Does not wait for it."
+        repository(crowd)
+        commit(crowd, {PRD + "prd.md": "---\nkind: prd\nkey: ACME-1\n---\n", **{folder("%02d" % n) + "epic.md": epic("%02d" % n, needs="- " + long if n == 2 else "- none") for n in range(1, MANY + 2)}})
+        got = report(specs=crowd)["epics"]
+        check(len(got) == MANY + 1 and "goal" not in got["ACME-1-02"] and got["ACME-1-02"]["depends_on"] == [long], "a team's report holds the whole of what an Epic says of waiting", got["ACME-1-02"])
         # as the command calls it
         call = lambda *a: subprocess.run([sys.executable, os.path.abspath(__file__), *a], stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=dict(env, TMPDIR=tmp))
         r = call("collect", "--specs", specs, "--repos", "/workspace", "--prd", "acme-1", "--for", "Bea Holm")

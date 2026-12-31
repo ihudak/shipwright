@@ -17,7 +17,7 @@ What goes: a private key, whole or cut off; tokens of a known form; a password o
 query; an authorization header, a cookie; what is given to a name such as DB_PASSWORD, by a sign, a flag, an element, in the
 next cell of a table or on the next line, unless the whole of it is written as a word, a path, a piece of a program or a
 stand-in is; and near such a name, with nothing to tie the two, what is long and clearly made; and whatever secret-scan.py
-would report. What stays: a password made of words alone, or shorter than six characters; one in a sentence that is short, or
+would report. What stays: what names an item of a document or an Epic, such as [AC#12] or [[SHOP-1-02]]; a password made of words alone, or shorter than six characters; one in a sentence that is short, or
 reads as a digest or a uuid; a secret of no known form with no name near it; one in user:password@host:path, which reads as a
 line of an AUTHORS file does; one that is encoded, or broken over lines; a person, a host, a folder. A secret in the name of a
 file or a folder goes out with the commit whatever the text says: this program does not look there. How much goes and how much
@@ -595,12 +595,27 @@ def _without_badges(text):
     return "".join(parts) + text[done:]
 
 
-_ID = re.compile(r"\[[A-Z]{1,6}[#-]\d{1,6}(?:\.\d+)*\]|(?:RFC|ISO|CWE|CVE|NIST|[HREP]S)-?\d{2,6}(?:-\d+)?")  # `[US#4]`; `CWE-89`, `RFC7519`
+_IN_BRACKETS = r"\[[A-Z]{1,6}[#-]?\d{1,6}(?:\.\d+)*\]"
+# `[US#4]`, `[U03]/[AC02]/[TC01]\u2013[TC05]`, `[[SHOP-1-02]]`, each with a genitive's `'s`; `CWE-89`, `RFC7519`
+_ID = re.compile(r"(?:%s(?:[/\u2013-]%s)*|\[\[[A-Z][A-Z0-9_]*(?:-\d+)+\]\])(?:['\u2019]s)?|(?:RFC|ISO|CWE|CVE|NIST|[HREP]S)-?\d{2,6}(?:-\d+)?" % (_IN_BRACKETS, _IN_BRACKETS))
 _ASSIGNED = re.compile(r"=[\s\"'`*]{0,6}\Z")
 # an Epic's key, `SHOP-1-02`, in a row that a requirement's id opens, as epic-coverage.py writes them: "| [AC#12] | ... | A forgotten password |
 # SHOP-1-02 (new) |". Two numbers at least, since a password can have the shape of a PRD's key, `ADMIN-2024`
 _REQUIREMENTS_ROW = re.compile(r"\s*\|\s*\[?(?:U\d{1,4}/)?[A-Z]{1,4}#?\d{1,5}\]?\s*\|")
 _EPIC = re.compile(r"[A-Z][A-Z0-9_]*(?:-\d+){2,}")
+# and one that a sentence leads up to, by an article and a colon or a dash: "the rule for a short password: SHOP-1-02". Not with a year in it, as
+# ADMIN-2024-12 has, and not where the value stands in quotes, is told ("the password is ...") or stands behind a label, `Admin password:`
+_LED_UP = re.compile(r"(?i)\b(?:an?|the|its|their|each|every|any|no)\s[^|;=:\"'`]{1,80}(?::|\s[\u2013\u2014-])\s\Z")
+_YEAR = re.compile(r"-(?:19|20)\d\d(?!\d)")
+
+
+def _names_an_item(line, a, b, covers):
+    """Whether what stands at <a> to <b> of <line>, behind a secret's name, names an item of a document or an Epic and is no value;
+    <covers>: the line is a row that a requirement's id opens."""
+    said = line[a:b].rstrip(".,;:!?")
+    if _ASSIGNED.search(line, max(0, a - 8), a):
+        return False
+    return bool(_ID.fullmatch(said) or _EPIC.fullmatch(said) and (covers or not _YEAR.search(said) and _LED_UP.search(line, max(0, a - 120), a)))
 
 
 def named_values(text):
@@ -612,8 +627,7 @@ def named_values(text):
     _in_cells(line, written, spans)
     covers = _REQUIREMENTS_ROW.match(line)
     for a, b, _ in sorted(spans):
-        said = line[a:b].rstrip(".,;:!?")
-        if not (found and a < found[-1][1]) and not ((_ID.fullmatch(said) or covers and _EPIC.fullmatch(said)) and not _ASSIGNED.search(line, max(0, a - 8), a)):
+        if not (found and a < found[-1][1]) and not _names_an_item(line, a, b, covers):
             found.append((a, b))
     return found
 
@@ -726,6 +740,9 @@ def _look(text, until):
             alone = _LINE_IS_VALUE.match(line) if named else None
             if alone and not here and (_mixed(alone[2]) or alone[1]) and _judge(alone[2], False, bool(alone[1])):
                 here.append((*alone.span(2), "named-value"))
+            if here:
+                covers = _REQUIREMENTS_ROW.match(line)
+                here = [s for s in here if s[2] != "named-value" or not _names_an_item(line, s[0], s[1], covers)]
         named = _NAME_ENDS_LINE.search(line, max(0, len(line) - 120)) is not None
         spans += [(at + a, at + b, kind) for a, b, kind in here]
         at += len(line) + 1
@@ -1239,6 +1256,22 @@ def selftest():
             ("words after a name", _n("The access to¤ken is read once; the se¤cret: rotate it yearly. AP¤I key required, pa¤ssword (hashed) and pa¤ss: 12 of 14")),
             ("a key's first and last line in a sentence", "a file opens with " + block + " and ends with " + ending + ", nothing else"), ("a mark", MARK % PASSWORD)):
         check("%s: stays as it is" % name, take_out(text) == (text, {}))
+    # what names an item of a document, or an Epic: behind a secret's name it is no value, in a text that is published as in a commit's lines
+    for name, text in (
+            ("an id in brackets", "its %s: [DD#1], and a wrong %s is [AD#31]" % (pw, pw)), ("ids joined", "a refused %s \u2014 [U03]/[AC02]/[TC01]\u2013[TC05]" % pw),
+            ("a link to an Epic", "the mail on a changed %s: [[SHOP-1-48]]" % pw), ("a link's genitive", "the page that takes a %s is [[ACME-7]]'s" % pw),
+            ("an Epic's key in a sentence", "the rule for a short %s: SHOP-1-02" % pw), ("one that ends the sentence", _n("the reset to¤ken: SHOP-1-48.")), ("one behind a dash", _n("counting a made-up to¤ken \u2014 SHOP-1-46")),
+            ("the Epics in a row of a requirement", "| [AC#12] | criterion | A forgotten %s | SHOP-1-02 (new); SHOP-1-13 (refined) |" % pw), ("a weakness and a standard", _n("a to¤ken: CWE-89, a pa¤ssword: RFC7519"))):
+        check("%s: names an item, and stays" % name, take_out(text) == (text, {}))
+        check("%s: nor does the scan of a commit find one" % name, named_values(text) == [])
+    for name, text, value in (
+            ("a setting", "%s: %s", "SHOP-1-02"), ("one in a list", "- DB_%s: %s", "SHOP-1-02"), ("a label", "Admin %s: %s", "SHOP-1-02"), ("one in quotes", "the %s: \"%s\"", "SHOP-1-02"), ("one given by =", "the %s=%s", "SHOP-1-02"),
+            ("an id given by =", "the %s=%s", "[DD#1]"), ("one that is told", "the %s is %s", "SHOP-1-02"), ("a year in it", "the admin %s: %s", "ADMIN-2024-12"), ("one number", "the admin %s: %s", "ADMIN-2024"),
+            ("a word and digits", "the %s: %s", "hunter2" * 2), ("a cell of another table", "| a %s | %s |", "SHOP-1-02")):
+        text = text % (pw, value)
+        check("%s: has the shape of a key or an id, and goes" % name, take_out(text) == (text.replace(value, MARK % PASSWORD), {"named-value": 1}))
+        if name != "one that is told":  # that scan reads no sentence
+            check("%s: the scan of a commit finds it" % name, [text[a:b] for a, b in named_values(text)] == [value])
     # a private key
     body = [word(64) for _ in range(3)]
     for name, text, left in (

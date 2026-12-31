@@ -1,6 +1,6 @@
 {
   "name": "product-workflows",
-  "version": "3.148.0",
+  "version": "3.148.1",
   "description": "Twenty slash commands for a product's requirements, architecture and specification: /brd-build, one BRD from a customer's files; a six-command BRD-to-PRD route (/brd-intake → /brd-split → /prd-ground → /brd-split → /brd-interview → /brd-package → /brd-reconcile) that grounds a customer's requirements, settles them and seeds PRD, ARD and specification; the idea→PRD→ARD→specification ladder (/idea → /create-prd → /update-prd → /create-ard → /specify), and /update-spec revising a merged spec; /epics, deriving Epics; /init-architecture, setting up an architecture repository, and /harvest-decisions, /promote-decisions and /apply-decisions, keeping ARD decisions as team records, ADRs and its chapters; and /prd-proposal and /brd-proposal, pricing graded requirements in human hours, never money. Twenty agents read, ground, review and write; fifteen reference files hold formats and rules.",
   "author": {
     "name": "Ivan Gudak",

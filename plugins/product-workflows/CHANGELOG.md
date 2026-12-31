@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.148.1] — 2026-12-31
+
+**The look for passwords leaves ids and Epic keys alone.** This release stands alone: nothing breaks beside an older plugin of the family.
+
+### Fixed
+
+- **The look for passwords takes no document's id or Epic's key for one.** Behind a word such as *password* it left out `[AC#12]`, joined ids such as `[U03]/[AC02]`, `[[SHOP-1-02]]`, an Epic's key in a coverage row, and one that a sentence leads up to: *the rule for a short password: SHOP-1-02*. They stay now in a commit message, a pull request and a comment, and the scan of a commit's lines asks about none of them. In 1,017 documents of a real specs repository it had taken 78 for passwords; now it takes none. What stands behind `=`, in quotes, or behind a bare `password:` still goes, and so does a key with one number or a year in it, `ADMIN-2024`.
+
 ## [3.148.0] — 2026-12-30
 
 **`/create-ard`'s threat model marks what it would answer, so that it can be taken for you.** Nothing breaks beside an older plugin of the family; `/workflows-core:answer-recommended threats` needs `workflows-core` 1.211.0. No session was run with the new texts.
