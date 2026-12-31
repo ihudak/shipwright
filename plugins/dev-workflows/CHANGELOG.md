@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.106.1] — 2026-12-31
+
+**`/conformance` finds the Epic that builds a thing without naming its Rule, and asks again where two answers on the same lines differ.** Nothing breaks beside an older plugin of the family. No session was run with the new texts.
+
+### Changed
+
+- **What another open Epic makes is looked for by its name too**, in the `epic.md` of the other Epics, and not by the Rule's id alone. An Epic that says *the admin sign-in answers a missing password with 401* need not know which Rule asks for it. Both readers get these lines, and such a line counts only where it speaks of the very case that falls short, and its Epic changes the same component.
+- **Requirements on the same lines of code that no document settles are asked side by side.** Where you fix the code for one and leave the other as it is, both are put once more, each with the other's answer.
+
+### Fixed
+
+- An option said *No Epic is named for it yet* beneath a question that quoted another Epic's line. It says now that this line speaks of the thing and does not say that the Epic makes it.
+- **The look for passwords takes no document's id or Epic's key for one.** Behind a word such as *password* it left out `[AC#12]`, joined ids such as `[U03]/[AC02]`, `[[SHOP-1-02]]`, an Epic's key in a coverage row, and one that a sentence leads up to: *the rule for a short password: SHOP-1-02*. They stay now in a commit message, a pull request and a comment, and the scan of a commit's lines asks about none of them. In 1,017 documents of a real specs repository it had taken 78 for passwords; now it takes none. What stands behind `=`, in quotes, or behind a bare `password:` still goes, save an id in brackets, and so does what has one number or longer groups of digits, `ADMIN-2024` or `ABCD-1234-5678`. A real password in the shape of an Epic's key that a sentence leads up to, *the root password: ROOT-12-34*, stays in the text now.
+
 ## [4.106.0] — 2026-12-31
 
 **`/implement` asks you before it builds an Epic on code that is not there.**

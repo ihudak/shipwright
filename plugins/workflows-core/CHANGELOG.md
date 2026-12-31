@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.212.1] — 2026-12-31
+
+**The look for passwords leaves ids and Epic keys alone.** This release stands alone: nothing breaks beside an older plugin of the family.
+
+### Fixed
+
+- **The look for passwords takes no document's id or Epic's key for one.** Behind a word such as *password* it left out `[AC#12]`, joined ids such as `[U03]/[AC02]`, `[[SHOP-1-02]]`, an Epic's key in a coverage row, and one that a sentence leads up to: *the rule for a short password: SHOP-1-02*. They stay now in a commit message, a pull request and a comment, and the scan of a commit's lines asks about none of them. In 1,017 documents of a real specs repository it had taken 78 for passwords; now it takes none. What stands behind `=`, in quotes, or behind a bare `password:` still goes, save an id in brackets, and so does what has one number or longer groups of digits, `ADMIN-2024` or `ABCD-1234-5678`. A real password in the shape of an Epic's key that a sentence leads up to, *the root password: ROOT-12-34*, stays in the text now.
+
 ## [1.212.0] — 2026-12-31
 
 **One program works out what each Epic of a PRD needs next, for which others it waits, and what of this nobody can tell for certain.** `/workflows-core:epic-report`, the start of `/dev-workflows:implement`, and the plan and the review of `/product-workflows:epics` show its answer, so all three go by the same rules, and no model judges any more which Epic waits for which. [What an Epic needs](docs/reference/what-an-epic-needs.md) holds the rules.

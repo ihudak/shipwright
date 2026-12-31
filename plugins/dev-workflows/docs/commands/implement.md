@@ -184,6 +184,7 @@ What looks like a password or a token is taken out of the commit message, the pu
 **It is a net with holes, not a check to rely on.** It knows a secret by its shape alone: of 494 invented passwords and tokens it took out 66 in 100, and in less common places fewer than half. Of 419 harmless lines it changed fewer than 3 in 100. Read a pull request before you share it. Where the look cannot run, the text goes out as it is, and a line says so. It does not see:
 
 - a password made of plain words, or of small letters alone;
+- one in the shape of an Epic's key, two or three numbers of at most three digits each, that a sentence leads up to, *the root password: ROOT-12-34*, and one in brackets like an id, `[ADMIN-2024]`;
 - a short one in the middle of a sentence;
 - one with nothing beside it that says what it is: a user and a password written `admin / <password>`, an argument such as `login('jane', '<password>')`, a value in a table under a heading, or what a mail server or a database prints of a login;
 - one whose name stands lines above it, or is in another language than English and German;
