@@ -600,16 +600,16 @@ _IN_BRACKETS = r"\[[A-Z]{1,6}(?:[#-]\d{1,6}|\d{1,3})(?:\.\d+)*\]"
 _KEY = r"[A-Z][A-Z0-9_]{0,9}(?:-\d{1,3})"  # with how many numbers it has: a short name and short numbers, since a made code comes in longer groups or more
 # `[US#4]`, `[U03]/[AC02]/[TC01]\u2013[TC05]`, `[[SHOP-1-02]]`, each with a genitive's `'s`; `CWE-89`, `RFC7519`, `RS256`: each standard in the
 # digits that it has and no others, since `PS482913` is a password
-_ID = re.compile(r"(?:%s(?:[/\u2013-]%s)*|\[\[%s{1,3}\]\])(?:['\u2019]s)?|RFC-?\d{3,5}|(?:ISO|NIST)-?\d{3,5}(?:-\d{1,3})?|CWE-?\d{2,4}|CVE-\d{4}-\d{4,7}|[HREP]S-?(?:256|384|512)" % (_IN_BRACKETS, _IN_BRACKETS, _KEY))
+_ID = re.compile(r"(?:%s(?:[/\u2013-]%s)*|\[\[%s{1,3}\]\])(?:['\u2019]s)?|RFC-?\d{3,5}|(?:ISO|NIST)-?\d{3,5}(?:-\d{1,3})?(?:-(?:19|20)\d\d)?|CWE-?\d{2,4}|CVE-\d{4}-\d{4,7}|[HREP]S-?(?:256|384|512)" % (_IN_BRACKETS, _IN_BRACKETS, _KEY))
 _ASSIGNED = re.compile(r"=[\s\"'`*]{0,6}\Z")
 # an Epic's key, `SHOP-1-02`, in a row that a requirement's id opens, as epic-coverage.py writes them: "| [AC#12] | ... | A forgotten password |
 # SHOP-1-02 (new) |". Two numbers at least, since a password can have the shape of a PRD's key, `ADMIN-2024`
 _REQUIREMENTS_ROW = re.compile(r"\s*\|\s*\[?(?:U\d{1,4}/)?[A-Z]{1,4}#?\d{1,5}\]?\s*\|")
 _EPIC = re.compile(_KEY + "{2,3}")
-_EPIC_IN_ROW = re.compile(r"[A-Z][A-Z0-9_]*(?:-\d{1,3}){2,}")  # with a name of any length: such a row says what it is
+_EPIC_IN_ROW = re.compile(r"(?:[A-Z][A-Z0-9_]{0,9}|[A-Z][A-Z_]*)(?:-\d{1,3}){2,3}")  # a name of letters alone can be longer there
 # and one that a sentence leads up to, by an article and a colon or a dash: "the rule for a short password: SHOP-1-02". Not where
 # the value stands in quotes, is told ("the password is ...") or stands behind a label, `Admin password:`
-_LED_UP = re.compile(r"(?i)\b(?:an?|the|its|their|each|every|any|no)\s[^|;=:\"'`]{1,80}(?::|\s[\u2013\u2014-])\s\Z")
+_LED_UP = re.compile(r"(?i)\b(?:an?|the|its|their|each|every|any|no)\s(?:[^|;=:\"'`.!?]|[.!?](?!\s)){1,80}(?::|\s[\u2013\u2014-])\s\Z")
 
 
 def _names_an_item(line, a, b, covers):
@@ -1266,7 +1266,8 @@ def selftest():
             ("a link to an Epic", "the mail on a changed %s: [[SHOP-1-48]]" % pw), ("a link's genitive", "the page that takes a %s is [[ACME-7]]'s" % pw),
             ("an Epic's key in a sentence", "the rule for a short %s: SHOP-1-02" % pw), ("one that ends the sentence", _n("the reset to¤ken: SHOP-1-48.")), ("one behind a dash", _n("counting a made-up to¤ken \u2014 SHOP-1-46")),
             ("the Epics in a row of a requirement", "| [AC#12] | criterion | A forgotten %s | SHOP-1-02 (new); SHOP-1-13 (refined) |" % pw), ("an Epic with a long name there", "| [AC#12] | criterion | A forgotten %s | MARKETPLACE-1-02 (new) |" % pw),
-            ("a link to an Epic there", "| [AC#12] | A forgotten %s | [[SHOP-1-02]] (new) |" % pw), ("a weakness and a standard", _n("a to¤ken: CWE-89, a pa¤ssword: RFC7519"))):
+            ("a link to an Epic there", "| [AC#12] | A forgotten %s | [[SHOP-1-02]] (new) |" % pw), ("a weakness and a standard", _n("a to¤ken: CWE-89, a pa¤ssword: RFC7519")),
+            ("a standard with its year", "the policy for a %s: ISO-27001-2022, and the older %s: ISO27001-2013" % (pw, pw))):
         check("%s: names an item, and stays" % name, take_out(text) == (text, {}))
         check("%s: nor does the scan of a commit find one" % name, named_values(text) == [])
     for name, text, value in (
@@ -1277,7 +1278,9 @@ def selftest():
             ("a code behind a long word", "the %s: %s", "ABCDEFGHJKLMNPQR-12-34"), ("a code in a row of a requirement", "| [AC#12] | c | The %s | %s |", "ABCD-1234567890-123456"),
             ("a code in two brackets", "the %s: %s", "[[ABCD-1234567890]]"), ("a code in one", "the %s: %s", "[ABCD123456]"),
             ("one that opens like a standard", "Admin %s: %s", "PS482913"), ("one like a standard, in quotes", "the %s: \"%s\"", "HS2024"), ("one like a standard, in groups", "the %s: %s", "RS-482913-482913482913"),
-            ("a key with a loud end", "the root %s: %s", "ROOT-12-34!")):
+            ("a key with a loud end", "the root %s: %s", "ROOT-12-34!"),
+            ("a code with a mixed name in a row of a table", "| DB1 | Admin %s | %s |", "QX7RT2M9KLP4W8-12-34"), ("a code in many groups there", "| [AC#12] | recovery %s | %s |", "AB-12-34-56-78-90-12"),
+            ("a label behind a sentence", "The server is up. Admin %s: %s", "ROOT-12-34"), ("a setting behind one", "Rotated the key. DB_%s: %s", "ROOT-12-34")):
         text = text % (pw, value)
         check("%s: has the shape of a key or an id, and goes" % name, take_out(text) == (text.replace(value, MARK % PASSWORD), {"named-value": 1}))
         if name != "one that is told":  # that scan reads no sentence
