@@ -95,6 +95,33 @@ def group_u45_not_concerned(tmp):
     answer = answer_of(made)
     same((epic_of(answer, "01")["documents"]["epic.md"]["behind"], u45_behind(answer, "02", "epic.md", "specification"), points_of(answer, n="02")),
          ("yes", {"epic.md": "no", "specification": "no"}, []), "U04/AC06/TC01: a criterion of a story that only one Epic covers makes no document of the other behind")
+    made.specs.there({at("02", DESIGN): design_text("02", head=ups_of(made.specs, at("02", SPEC), at("02")) + u45_accepts(u45_PRD, u45_blob(made.specs, u45_PRD)))})
+    of_two = epic_of(answer_of(made), "02")["documents"]
+    same([(name, of_two[name]["behind"], of_two[name]["accepted"]) for name in ("epic.md", "specification")], [("epic.md", "no", []), ("specification", "no", [])], "U04/AC15/TC05: an answer on which nothing rests is not named")
+
+
+def group_u45_accepted_unknown(tmp):
+    made = a_prd(tmp, {"03": "designed"}, ard=True)
+    made.specs.there({u45_ARD: ard_text("Each alert is saved once.", ups_of(made.specs, u45_PRD)) + "\n### [AD#11]: One bell\n\n- **Rule**: There is one bell.\n"})
+    spec = epic_of(answer_of(made), "03")["documents"]["specification"]
+    same((spec["behind"], spec["accepted"]), ("open", []), "U05/AC09/TC05: a new decision that nobody cites, and no answer")
+    made.specs.there({at("03", DESIGN): design_text("03", head=ups_of(made.specs, at("03", SPEC), u45_ARD, at("03")) + u45_accepts(u45_ARD, u45_blob(made.specs, u45_ARD)))})
+    spec = epic_of(answer_of(made), "03")["documents"]["specification"]
+    same((spec["behind"], spec["accepted"]), ("no", [{**u45_OF_ARD, "in": "design", "by": {"quoted": "Bea Holm"}}]), "U04/AC15/TC08: an answer without which it would not be decided is named")
+
+
+def group_u45_accepted_and_moved_on(tmp):
+    with patched(prd_text=lambda *more, ups=(): u45_two_stories()):
+        made = a_prd(tmp, {"01": like("designed", covers=("[US#1]", "[AC#1]"))})
+    first = "The list shows each alert with its time."
+    made.specs.there({u45_PRD: u45_two_stories(first)})
+    made.specs.there({at("01", DESIGN): design_text("01", head=ups_of(made.specs, at("01", SPEC), at("01")) + u45_accepts(u45_PRD, u45_blob(made.specs, u45_PRD)))})
+    said = lambda: [(name, epic_of(answer, "01")["documents"][name]["behind"], [held["document"] for held in epic_of(answer, "01")["documents"][name]["accepted"]]) for name in ("epic.md",)]
+    answer = answer_of(made)
+    same(said(), [("epic.md", "no", ["prd"])], "a criterion that the Epic covers has changed, and an answer accepts it")
+    made.specs.there({u45_PRD: u45_two_stories(first).replace("A button stops an alert.", "A key stops an alert.")})
+    answer = answer_of(made)
+    same(said(), [("epic.md", "no", ["prd"])], "and it is named still once a criterion has changed that is another Epic's")
 
 
 def group_u45_accepted(tmp):
@@ -111,6 +138,13 @@ def group_u45_accepted(tmp):
     spec = epic_of(answer, "03")["documents"]["specification"]
     same((spec["behind"], spec["accepted"]), ("no", [{**u45_OF_ARD, "in": "design", "by": {"quoted": "Bea Holm"}}]), "U04/AC06/TC02: the version of the ARD was accepted for the specification, in the design built on it")
     same(u45_behind(answer, "03", "design"), {"design": "yes"}, "U04/AC06/TC02: an answer in the design's own head does not count for the design")
+    made.specs.there({"notes.txt": "x\n"}, message="chore: go on", who=("Cem Aydin", "cem@example.com"))
+    short = made.specs.shallow("specs", 1)
+    alone = os.path.join(short.box, "alone")
+    os.makedirs(alone)
+    os.rename(short.root, os.path.join(alone, "specs"))
+    answer = sound(load(os.path.join(alone, "specs"), alone, prd="ACME-7", fetching=False).answer(None))
+    same(epic_of(answer, "03")["documents"]["specification"]["accepted"], [{**u45_OF_ARD, "in": "design", "by": None}], "U04/AC15/TC07: a clone with a shortened history does not show who gave the answer")
 
 
 def group_u45_accepted_for_the_prd(tmp):

@@ -5,6 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.212.2] — 2026-12-31
+
+**The program that says what each Epic needs tells more often for certain whether code is merged.** This release stands alone: nothing breaks beside an older plugin of the family. The scripts were run, `/workflows-core:epic-report` was not run in a session with the new text.
+
+### Changed
+
+- **A title that names the Epic's key is enough once the server has deleted the branch of the work**, whatever is left of it on your computer. Before, tidying up after a squash merge could turn *merged* into *not decided*. The price: where a pull request was closed without a merge, its branch deleted, and another commit names the key, the code counts as merged.
+- **Of several clones of one repository, each Epic is looked for in the one that holds its work.** One clone was read for all Epics before, so a new Epic in a second clone could take *merged* away from the finished ones in the first.
+- **A deleted branch whose work is found nowhere, and which no title names, is not decided.** It read as *not merged*, with the step to merge a branch that is gone.
+- **With a Git older than 2.38, a title is not enough while the branch still stands.** Unless the recorded commit itself is on the default branch, it is not decided whether the code is merged, and the point says to update Git.
+
+### Fixed
+
+- A clone with a shortened history says *not merged* where that history reaches back to before the work. It said *not decided* there.
+- The report names a document that is behind for an Epic without code, too, below its lists and with no command.
+- It no longer says that a document is up to date only by an answer where the change never concerned the Epic, goes on saying it once something else has changed since, and names nobody as the one who gave an answer where a shortened history does not show it.
+
 ## [1.212.1] — 2026-12-31
 
 **The look for passwords leaves ids and Epic keys alone.** This release stands alone: nothing breaks beside an older plugin of the family.
