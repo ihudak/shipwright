@@ -1,29 +1,37 @@
 #!/usr/bin/env python3
-"""answer-recommended.py — takes the option marked "(Recommended)" for the user, in a session where the user switched that on.
+"""answer-recommended.py — takes the option marked "(Recommended)" for the user, in a session where that is switched on.
 
-  answer-recommended.py on | off | status    for /workflows-core:answer-recommended; prints one line
-  answer-recommended.py answer               a PreToolUse hook's JSON on stdin; prints the hook's JSON, or nothing
+  answer-recommended.py on | threats | off | status   for /workflows-core:answer-recommended; prints one line
+  answer-recommended.py level                          for a run: prints on, threats or off
+  answer-recommended.py answer                         a PreToolUse hook's JSON on stdin; prints the hook's JSON, or nothing
   answer-recommended.py --selftest
 
-The switch holds for one session: a file named after the session's id, in ~/.claude/dev-workflows/answer-recommended/. It is
-no environment variable, since all background sessions share the environment of the one that started their service: a
-variable set for one switched it on in the others (seen on 2026-12-25). /clear, /branch and --fork-session start a session
-with an id of its own, so the switch is off there; one resumed keeps its id, and the switch.
+**The levels.** `on` takes every recommended option but those of USERS_OWN. `threats` takes those of THREATS too: a threat
+that is given to another Epic or to the architect, that is none, or whose risk is accepted.
 
-It answers a call only where every question in it has exactly one recommended option, that option is none of USERS_OWN, and
-the question has not been answered here LIMIT times already: an answer that brings the same question back would go round for
-ever. Everything else is asked as usual, and so is everything where something goes wrong here. Each answer is noted first,
-beside the switch, in <session id>.md; what cannot be noted is not answered.
+**What sets one.** First what the user typed in the session: <session id>.on in ~/.claude/dev-workflows/answer-recommended/,
+which holds the level (an empty one, of a release before the levels, is `on`), or <session id>.off. /clear, /branch and
+--fork-session start a session with an id of its own, which has neither; one resumed keeps its id, and the switch. Then the
+environment's WORKFLOWS_ANSWER_RECOMMENDED, for a container or a project in which every session is to run so. The variable
+is no place for one session's choice: all background sessions share the environment of the one that started their service, so
+one set for that one switched it on in the others (seen on 2026-12-25). So the documents name a container's environment file
+and a project's settings, never the shell's profile. A value that is none counts as off, and the hook and level() say so.
+
+It answers a call only where every question in it has exactly one recommended option, that option is not the user's at this
+level, and the question has not been answered here LIMIT times already: an answer that brings the same question back would go
+round for ever. Everything else is asked as usual, and so is everything where something goes wrong here. Each answer is noted
+first, beside the switch, in <session id>.md; what cannot be noted is not answered.
 
 The notes are on one machine, so the end of a run lists them in the specs repository, where they are committed: specs-git.py's
 end asks waiting() for the answers no list holds yet, writes the text of listing() and marks them with listed(), by a line
 behind them in the notes (workflows-core:specs-repo-git section 4, *The automatic answers*). Notes older than KEEP days go
-when a session switches it on, once each answer in them is listed; the others stay. Switches of that age go in any case.
+when a session switches it on or takes its first answer, once each answer in them is listed; the others stay. What a session
+said of the switch stays for SWITCH days: without it, the variable would answer in a session that said `off`.
 
 It cannot know what the user answered in person before, so it tells Claude that such an answer wins (on 2026-12-25 it had
 replaced two of them in a design run).
 
-Exit 0 always for answer; for the others 0, or 2 with one line on stderr. Python standard library only, 3.9 on.
+Exit 0 always for answer and level; for the others 0, or 2 with one line on stderr. Python standard library only, 3.9 on.
 """
 
 from __future__ import annotations
@@ -48,6 +56,8 @@ if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" 
         pass  # the script runs as it is
 
 RECOMMENDED = re.compile(r"\(Recommended\b")
+VARIABLE = "WORKFLOWS_ANSWER_RECOMMENDED"
+WORDS = {"on": "on", "threats": "threats", "off": "off", "": "off", "1": "on", "true": "on", "yes": "on", "0": "off", "false": "off", "no": "off"}  # the others as in run-flags
 # Recommended options that stay with the user, by how the label opens: approving a plan, starting the next Epic, ending the
 # run, whatever throws away, hides, replaces or hands out work, what says that a person did or found something, a
 # customer's answers, which a person confirms before they are frozen (/brd-reconcile), a review's verdict set aside or answered by a
@@ -55,19 +65,28 @@ RECOMMENDED = re.compile(r"\(Recommended\b")
 # offer's hours and the profile behind them, our answer to a customer, an Epic's answer to what another Epic asks of it
 # (workflows-core:epic-requests), whether a decision of an ARD changes, and what confirms a summary of the run's own work, however a run words it:
 # every *Confirm…* but the two that TAKEN weighs.
-# Anywhere in it: a text to give, something the user does, an acceptance recorded in the user's name, a large download, and a
-# marker that says it reverses an answer the user gave (workflows-core:ard-resolution, "A departure is a person's choice").
+# Anywhere: a text to give (TEXT), which can stand behind the mark too. Anywhere before the mark: something the user does, an
+# acceptance recorded in the user's name, a large download. None of the three is read in the mark's reason, whose words are the run's own: `it downloads any address` holds nothing
+# back, and `[[KEY]]'s design answers it so` takes nothing. In the mark alone (MARKED), at each level: that it reverses an answer
+# the user gave (workflows-core:ard-resolution, "A departure is a person's choice"), or that the agent which checked a threat
+# does not bear it out (dev-workflows' design-threat-review, part 10). At `on` alone (THREATS): whose a threat is, that it is
+# none, that nothing of it is left, and a risk accepted, each of them whole: what would ask for a text next says "for the
+# reason above" where the question gives that text.
 # LEFT holds those that only their own words tell: worded anew, one drops out in silence, so the self-test looks for each in
 # the family's commands, and for a new label with a word of WEIGHTY that stands neither here nor in TAKEN.
-LEFT = ("Accept all as recommended", "Accept it", "Accept it with a change", "All correct (Recommended", "Both have", "Carry it", "Change the decision", "Change this design as proposed", "Confirm the answer", "Depart from it", "Fix it as drafted", "It belongs here", "Keep it — the sibling", "Keep this design", "Not a threat", "Not this design's", "Proceed as if the verdict", "Proceed — no BLOCKER", "Refuse it", "Replace it", "Same requirement as",
+LEFT = ("Accept all as recommended", "Accept it", "Accept it with a change", "All correct (Recommended", "Both have", "Carry it", "Change the decision", "Change this design as proposed", "Confirm the answer", "Depart from it", "Fix it as drafted", "It belongs here", "Keep it — the sibling", "Keep this design", "Not a threat", "No rest", "Not this design's", "Proceed as if the verdict", "Proceed — no BLOCKER", "Refuse it", "Replace it", "Same requirement as",
         "Take the correction", "Take the list as it stands", "Use it as shown", "Use these hours", "The decision stands")
 # In the question's own text: /brd-interview closes each question of the team's with it, since its options' words are new each time.
 TEAMS = "Your answer is recorded as the team's decision."
+TEXT = r"you'll (?:be prompted|pick)"
+MARKED = re.compile(r"\b(?:reverses your answer|the check does not bear)\b", re.I)
+THREATS = re.compile(r"^(?:(?:Accept the risk, for the reason above|Not a threat|Not this design's, for the reason above|Return (?:it|them) to the architect, for the reason above|No rest)\b"
+                     r"|\[\[[^]]+\]\](?:'s design answers it| has (?:it|them))\b|Take (?:it|them) as \[\[)", re.I)
 USERS_OWN = re.compile(
     r"^(?:Approve|Next Epic|Stop|Cancel|Stash|Delete|Discard|Remove|Revert|Restore|Clean|Override|Merge|Start (?:fresh|again)|Archive|Ship|It is|They|Accept the risk"
     r"|Confirm(?! (?:these components|this set)\b)|" + "|".join(map(re.escape, LEFT)) + r")\b"
-    r"|you'll (?:be prompted|pick)|\bI'll\b|\bI accepted\b|\bdownloads\b|\(Recommended\b[^)]*\breverses your answer\b"
-    r"|'s design answers it\b|^\[\[[^]]+\]\] has (?:it|them)\b|\bto the architect\b|^Take them as\b", re.I)  # whose a threat is
+    r"|\bI'll\b|\bI accepted\b|\bdownloads\b|\bto the architect\b|" + TEXT + "|" + THREATS.pattern, re.I)
+TEXT = re.compile(TEXT, re.I)
 WEIGHTY = re.compile(r"\b(?:risks?|verdict|BLOCKERs?|customer|accept\w*|approv\w*|confirm\w*|dismiss\w*|drop\w*|overrid\w*|replac\w*|supersed\w*|delet\w*|discard\w*"
                      r"|remov\w*|withdraw\w*|revert\w*|reject\w*|refus\w*|publish\w*|send\w*|corrections?|hours|rates?|price\w*)\b", re.I)
 TAKEN = ("A changed decision", "Accept all proposed locations", "Accept proposed space mapping", "Accept revised classification",
@@ -77,7 +96,8 @@ TAKEN = ("A changed decision", "Accept all proposed locations", "Accept proposed
 SESSION = re.compile(r"[A-Za-z0-9-]{8,64}")
 LISTED = re.compile(r"<!-- listed: the first ([0-9]+), in .* -->")  # a line of the notes, which no answer's lines can be
 LIMIT = 2
-KEEP = 30
+KEEP = 30  # days: the notes of a session, once a list holds them
+SWITCH = 365  # days: what a session said of the switch, since without it the variable would answer in its place
 
 
 def folder(home):
@@ -85,22 +105,43 @@ def folder(home):
 
 
 def files(home, session):
-    """(the switch, the notes) of a session, or None for an id that is none."""
+    """(the switch, the notes, what says that it is off) of a session, or None for an id that is none."""
     if not isinstance(session, str) or not SESSION.fullmatch(session):
         return None
-    return tuple(os.path.join(folder(home), session + end) for end in (".on", ".md"))
+    return tuple(os.path.join(folder(home), session + end) for end in (".on", ".md", ".off"))
 
 
 def line(text):
     return " ".join(text.split())
 
 
-def choose(questions):
+def level(home, session, value):
+    """(on, threats or off; what sets it: command, variable or ""; a line on the variable's value where that is none)."""
+    held = files(home, session)
+    if held and os.path.exists(held[2]):
+        return "off", "command", ""
+    if held and os.path.exists(held[0]):
+        return "threats" if noted(held[0]).strip() == "threats" else "on", "command", ""
+    given = (value or "").strip(" \t\r\n\"'").lower()  # an environment file can keep the quotes round a value
+    word = WORDS.get(given, "off")
+    return word, "variable" if word != "off" else "", "" if given in WORDS else (
+        "%s holds `%s`, which is none of on, threats and off: it counts as off, and every question is asked." % (VARIABLE, line(value)[:40]))
+
+
+def theirs(label, threats):
+    """Whether a recommended option stays with the user."""
+    label = label.replace("\u2019", "'")
+    mark = RECOMMENDED.search(label)
+    head, reason = (label[:mark.end()], label[mark.end():]) if mark else (label, "")
+    return bool(TEXT.search(label) or MARKED.search(reason) or USERS_OWN.search(head) and not (threats and THREATS.search(head)))
+
+
+def choose(questions, threats=False):
     """The answers by question, or None where the user has to be asked."""
     answers = {}
     for q in questions:
         labels = [o["label"] for o in q["options"] if RECOMMENDED.search(o["label"])]
-        if len(labels) != 1 or q.get("multiSelect") or TEAMS.rstrip(".").lower() in line(q["question"].replace("\u2019", "'")).lower() or USERS_OWN.search(labels[0].replace("\u2019", "'")) or q["question"] in answers:
+        if len(labels) != 1 or q.get("multiSelect") or TEAMS.rstrip(".").lower() in line(q["question"].replace("\u2019", "'")).lower() or theirs(labels[0], threats) or q["question"] in answers:
             return None
         answers[q["question"]] = labels[0]
     return answers or None
@@ -139,7 +180,7 @@ def noting(home):
 def listing(session, entries, by):
     """The text of a list of <entries>, answers of <session>; <by>: the run that lists them, and when."""
     return ("# Answers taken automatically\n\n"
-            "The user had switched on `/workflows-core:answer-recommended` in this session. It took the option marked `(Recommended)` for "
+            "`/workflows-core:answer-recommended` was on in this session, switched on by the user or by `" + VARIABLE + "`. It took the option marked `(Recommended)` for "
             "each question below: the user did not answer them in person. The list holds the answers of the session that no earlier "
             "list holds. The times are those of the machine it ran on.\n\n"
             "- Session: %s\n- Listed by: %s\n- Answers: %d\n\n%s\n" % (session, by, len(entries), "\n".join(entries)))
@@ -151,18 +192,37 @@ def listed(home, session, count, where):
         fh.write("<!-- listed: the first %d, in %s -->\n" % (count, line(where)))
 
 
-def answer(call, home):
-    """The hook's answer to one tool call, or None."""
-    if call.get("tool_name") != "AskUserQuestion":
-        return None
+def clear(home, session):
+    """Removes the notes of other sessions that are older than KEEP days, once each answer in them is listed, and their switches after SWITCH days."""
+    for name in os.listdir(folder(home)):  # its own files alone
+        path = os.path.join(folder(home), name)
+        stem, end = os.path.splitext(name)
+        if end in (".on", ".off", ".md") and SESSION.fullmatch(stem) and stem != session and time.time() - os.path.getmtime(path) > (KEEP if end == ".md" else SWITCH) * 86400:
+            if end != ".md" or not waiting(home, stem)[1]:
+                os.remove(path)
+
+
+def answer(call, home, value=None):
+    """The hook's answer to one tool call, or None; <value>: the environment's VARIABLE."""
     held = files(home, call.get("session_id"))
-    if not held or not os.path.exists(held[0]):
+    if call.get("tool_name") != "AskUserQuestion" or not held:
+        return None
+    word, _, wrong = level(home, call["session_id"], value)
+    if wrong:
+        return {"systemMessage": "answer-recommended: " + wrong}
+    if word == "off":
         return None
     asked = call["tool_input"]
-    answers = choose(asked["questions"])
+    answers = choose(asked["questions"], word == "threats")
     if not answers:
         return None
+    os.makedirs(folder(home), exist_ok=True)
     before = noted(held[1])
+    if not before:
+        try:
+            clear(home, call["session_id"])
+        except OSError:
+            pass  # what is old goes another time
     entries = ["%s\n  - **%s**\n" % (line(q), label) for q, label in answers.items()]
     if any(before.count("] " + e) >= LIMIT for e in entries):
         return None
@@ -176,7 +236,7 @@ def answer(call, home):
             "permissionDecision": "allow",
             "updatedInput": {**asked, "answers": answers},
             "additionalContext": "These answers were given by the answer-recommended hook, not by the user in person: it takes "
-                                 "the recommended option. The user switched it on for this session. Go on with them. Where a "
+                                 "the recommended option. It is switched on for this session. Go on with them. Where a "
                                  "file of the run records a decision that rests on one of them, a session file above all, "
                                  "write (auto) behind the decision, and say once in that file what the mark means: the "
                                  "recommended option was taken automatically, and the user did not answer in person. Write "
@@ -191,31 +251,35 @@ def answer(call, home):
         }}
 
 
-def switch(verb, session, home):
-    """What on, off or status did, in one line; ValueError where it could do nothing."""
+def switch(verb, session, home, value=None):
+    """What on, threats, off or status did, in one line; ValueError where it could do nothing."""
     held = files(home, session)
-    if not held:
+    if not held and not (verb == "status" and value):
         raise ValueError("this Claude Code tells its commands no session id (CLAUDE_CODE_SESSION_ID), so there is nothing to switch: update Claude Code")
-    if verb == "on":
+    if verb != "status":
         os.makedirs(folder(home), exist_ok=True)
-        for name in os.listdir(folder(home)):  # its own files alone
-            path = os.path.join(folder(home), name)
-            stem, end = os.path.splitext(name)
-            if end in (".on", ".md") and SESSION.fullmatch(stem) and stem != session and time.time() - os.path.getmtime(path) > KEEP * 86400:
-                if end == ".on" or not waiting(home, stem)[1]:
-                    os.remove(path)
-        with open(held[0], "a"):
-            pass
-    elif verb == "off" and os.path.exists(held[0]):
-        os.remove(held[0])
-    n = len(re.findall(r"(?m)^- \[", noted(held[1])))
-    return "answer-recommended is %s in this session. Answers taken so far: %d%s" % (
-        "ON" if os.path.exists(held[0]) else "OFF", n, ", listed in %s" % held[1].replace(home, "~", 1) if n else "")
+        clear(home, session)
+        with open(held[2 if verb == "off" else 0], "w", encoding="utf-8") as fh:
+            fh.write(verb + "\n")
+        for path in (held[0],) if verb == "off" else (held[2],):
+            if os.path.exists(path):
+                os.remove(path)
+    word, by, wrong = level(home, session, value)
+    n = len(re.findall(r"(?m)^- \[", noted(held[1]))) if held else 0
+    if by == "variable":
+        by = ", by %s" % VARIABLE
+    elif word == "off" and by and level(home, None, value)[0] != "off":
+        by = ", whatever %s says" % VARIABLE
+    else:
+        by = ""
+    return "answer-recommended is %s in this session%s%s.%s Answers taken so far: %d%s" % (
+        "OFF" if word == "off" else "ON", ", threats too" if word == "threats" else "", by, " " + wrong if wrong else "",
+        n, ", listed in %s" % held[1].replace(home, "~", 1) if n else "")
 
 
 def marked(plugins):
     """Each label marked as recommended in a list of options that a command, a reference, a skill or a script of the family holds, with a file that holds it."""
-    label = re.compile(r'(?<=[\[ ])"((?:[^"\\\n]|\\.)*?(?:\(Recommended\b|<recommended>)(?:[^"\\\n]|\\.)*)"(?=[,\]])')
+    label = re.compile(r'(?<=[\[ ])"((?:[^"\\\n]|\\.)*?(?:\(Recommended\b|<recommended>|<how>)(?:[^"\\\n]|\\.)*)"(?=[,\]])')
     found = {}
     for plugin in sorted(os.listdir(plugins)):
         for part in ("commands", "references", "skills", "scripts"):
@@ -242,20 +306,20 @@ def selftest():
     with tempfile.TemporaryDirectory() as tmp:
         homes = [0]
 
-        def home(on=(ONE,)):
+        def home(on=(ONE,), verb="on"):
             homes[0] += 1
             path = os.path.join(tmp, str(homes[0]))
             os.mkdir(path)
             for s in on:
-                switch("on", s, path)
+                switch(verb, s, path)
             return path
 
         def call(questions, session=ONE, tool="AskUserQuestion"):
             return {"session_id": session, "tool_name": tool, "tool_input": {"questions": questions}}
 
-        def taken(*questions, where=None, **kw):
-            said = answer(call(list(questions), **kw), where or home())
-            return said and said["hookSpecificOutput"]["updatedInput"]["answers"]
+        def taken(*questions, where=None, value=None, **kw):
+            said = answer(call(list(questions), **kw), where or home(), value)
+            return said and said.get("hookSpecificOutput", {}).get("updatedInput", {}).get("answers")
 
         plain = q("Q?", "A", "B (Recommended)")
         out = answer(call([plain]), home())
@@ -277,14 +341,60 @@ def selftest():
         said = switch("status", TWO, where)
         check("status counts and names the notes", said == "answer-recommended is ON in this session. Answers taken so far: 1, listed in ~/.claude/dev-workflows/answer-recommended/%s.md" % TWO, said)
         check("on twice is on", switch("on", TWO, where) == said and switch("off", ONE, where).startswith("answer-recommended is OFF"))
-        old = [os.path.join(folder(where), name) for name in ("33333333-cccc.md", "44444444-dddd.md", "44444444-dddd.on", "55555555-eeee.md", "mine.txt")]
+        old = [os.path.join(folder(where), name) for name in ("33333333-cccc.md", "44444444-dddd.md", "44444444-dddd.on", "55555555-eeee.md", "mine.txt", "66666666-ffff.off")]
         for path, text in zip(old, ("- [2026-12-25 01:27] Q?\n  - **A (Recommended)**\n<!-- listed: the first 1, in a.md -->\n",
-                                    "- [2026-12-25 01:27] Q?\n  - **A (Recommended)**\n", "", "", "")):
+                                    "- [2026-12-25 01:27] Q?\n  - **A (Recommended)**\n", "", "", "", "")):
             with open(path, "w") as fh:
                 fh.write(text)
-            os.utime(path, (1, 1))
+            os.utime(path, (time.time() - (KEEP + 1) * 86400,) * 2)
         switch("on", TWO, where)
-        check("old notes go once a list holds each answer, an old switch goes, and nothing that is not its own", [os.path.exists(p) for p in old] == [False, True, False, False, True], os.listdir(folder(where)))
+        check("old notes go once a list holds each answer, and nothing that is not its own", [os.path.exists(p) for p in old] == [False, True, True, False, True, True], os.listdir(folder(where)))
+        for path in old[2:3] + old[5:]:
+            os.utime(path, (time.time() - (SWITCH - 1) * 86400,) * 2)
+        switch("on", TWO, where)
+        check("a switch outlives the notes: without it the variable would answer a session that said off", [os.path.exists(p) for p in old[2:3] + old[5:]] == [True, True])
+        for path in old[2:3] + old[5:]:
+            os.utime(path, (time.time() - (SWITCH + 1) * 86400,) * 2)
+        switch("on", TWO, where)
+        check("until nobody can come back to that session", [os.path.exists(p) for p in old[2:3] + old[5:]] == [False, False])
+
+        # the levels, and the variable that sets one where the session said nothing
+        away = q("T?", "Return it to the architect, for the reason above (Recommended — the check says so too)", "Answer it")
+        for value, want in ((None, "off"), ("", "off"), (" ", "off"), ("off", "off"), ("0", "off"), ("false", "off"), ("no", "off"), ("on", "on"), (" On ", "on"), ("1", "on"), ("true", "on"), ("YES", "on"), ("threats", "threats"), ("Threats", "threats"), ("\"threats\"", "threats"), ("'on'", "on")):
+            got = level(home(on=()), ONE, value)
+            check("the variable alone: %r" % (value,), got == (want, "variable" if want != "off" else "", ""), got)
+        check("its answers", [bool(taken(x, where=home(on=()), value=v)) for v in ("on", "threats", "off", None) for x in (plain, away)] == [True, False, True, True, False, False, False, False])
+        for value in ("thraets", "always", "on threats", "o'n\nx"):
+            got = level(home(on=()), ONE, value)
+            check("a value that is none is off, and is named in one line: %r" % value, got[:2] == ("off", "") and got[2].startswith("WORKFLOWS_ANSWER_RECOMMENDED holds ") and "\n" not in got[2] and "on, threats" in got[2], got)
+            said = answer(call([plain]), home(on=()), value)
+            check("the hook says so and answers nothing: %r" % value, said == {"systemMessage": "answer-recommended: " + got[2]}, said)
+            check("a session that said something itself does not hear of it: %r" % value, taken(plain, value=value) and answer(call([plain]), home(verb="off"), value) is None)
+        check("another tool's call hears nothing", answer(call([plain], tool="Bash"), home(on=()), "x") is None)
+        for verb in ("on", "threats", "off"):
+            for value in (None, "on", "threats", "off"):
+                got = level(home(verb=verb), ONE, value)
+                check("the session's own word wins: %s against %r" % (verb, value), got == (verb, "command", ""), got)
+        where = home(verb="threats")
+        check("on after threats is on alone", switch("on", ONE, where) and level(where, ONE, "threats") == ("on", "command", ""))
+        with open(files(where, ONE)[0], "w"):
+            pass
+        check("a switch of an older release, an empty file, is on", level(where, ONE, None) == ("on", "command", ""), level(where, ONE, None))
+        for verb, value, want in (("on", None, "is ON in this session."), ("threats", None, "is ON in this session, threats too."), ("off", None, "is OFF in this session."),
+                                  ("off", "threats", "is OFF in this session, whatever WORKFLOWS_ANSWER_RECOMMENDED says."), ("on", "threats", "is ON in this session."), ("status", "threats", "is ON in this session, threats too, by WORKFLOWS_ANSWER_RECOMMENDED."),
+                                  ("status", "1", "is ON in this session, by WORKFLOWS_ANSWER_RECOMMENDED."), ("status", None, "is OFF in this session."), ("status", "of", "is OFF in this session. WORKFLOWS_ANSWER_RECOMMENDED holds `of`, ")):
+            said = switch(verb, ONE, home(on=()), value)
+            check("%s says it, with the variable at %r" % (verb, value), said.startswith("answer-recommended " + want) and "Answers taken so far: 0" in said, said)
+        said = switch("status", None, home(on=()), "on")
+        check("the variable needs no session id to be told", said.startswith("answer-recommended is ON in this session, by WORKFLOWS_ANSWER_RECOMMENDED."), said)
+        where = home(on=())
+        taken(plain, where=where, value="on")
+        check("the variable alone notes its answers too", noting(where) == [ONE] and not os.path.exists(files(where, ONE)[0]), os.listdir(where))
+        gone = os.path.join(folder(where), "77777777-abcd.on")
+        open(gone, "w").close()
+        os.utime(gone, (1, 1))
+        taken(plain, where=where, value="on", session=TWO)
+        check("and its first answer in a session clears what is old, which nobody's *on* would", not os.path.exists(gone), os.listdir(folder(where)))
 
         # what is left to the user
         for name, questions in (("no recommendation", [q("Q?", "A", "B")]), ("two of them", [q("Q?", "A (Recommended)", "B (Recommended)")]), ("several choices", [q("Q?", "A (Recommended)", "B", multi=True)]),
@@ -312,6 +422,31 @@ def selftest():
         for label in ("Keep the Rule (Recommended — reverses your answer: the Rule covers this case)", "Keep the Rule (Recommended \u2014 Reverses your answer of 2026-01-02)", "Depart from it — recorded for the architect (you'll be prompted for why) (Recommended — the Rule does not know this case)", "Depart from it for the reason above — recorded for the architect (Recommended — the Rule does not know this case)"):
             check("what reverses an answer of the user is left to the user: " + label, taken(q("Q?", label, "Other way")) is None)
         check("a marker's reason that only speaks of an answer", taken(q("Q?", "Keep it (Recommended — as your answer says)", "B")) == {"Q?": "Keep it (Recommended — as your answer says)"})
+        # whose a threat is, and what becomes of it: the user's, save where threats are switched on too
+        away = ("Not a threat — drop it (Recommended)", "Not a threat — drop it (Recommended — [AD#3] stops it)", "Not a threat — withdraw it, for the reason above (Recommended — the decision ended it)",
+                "Not this design's, for the reason above (Recommended — [[ACME-1-03]] builds it)", "Not this design\u2019s, for the reason above (Recommended)", "[[ACME-1-03]] has it (Recommended — its own review puts it again)",
+                "[[ACME-1-03]] has them (Recommended)", "[[ACME-1-03]]'s design answers it (Recommended)", "[[ACME-1-03]]\u2019s design answers it (Recommended)", "Take them as [[ACME-1-03]]'s (Recommended)", "Take it as [[ACME-1-03]]'s (Recommended)",
+                "Return it to the architect, for the reason above (Recommended)", "Return them to the architect, for the reason above (Recommended — the check says so too)",
+                "Accept the risk, for the reason above — in your name, review in 90 days (Recommended — the PRD takes it on purpose)", "No rest — the decisions answer the whole threat (Recommended)")
+        for label in away:
+            check("a threat's answer is the user's: " + label, taken(q("Q?", label, "Other way")) is None)
+            check("and is taken with threats switched on: " + label, taken(q("Q?", label, "Other way"), where=home(verb="threats")) == {"Q?": label})
+        for label in ("Not this design's (Recommended)", "Return it to the architect (Recommended)", "Return it to the architect (you'll be prompted for the reason) (Recommended)", "Accept the risk (Recommended)",
+                      "Accept the risk (you'll be prompted for the owner) (Recommended)", "Accept the risk, for the reason above (you'll be prompted for the owner) (Recommended)", "Not a threat — withdraw it (you'll be prompted for the reason) (Recommended)",
+                      "[[ACME-1-03]] has it (Recommended — the check does not bear it out: its review puts it again)", "Return it to the architect, for the reason above (Recommended — The check does not bear it out: no design can answer it)",
+                      "Answer it in this design, by a Rule it has to keep (Recommended — the check does not bear it out: it is built here)", "Not a threat — drop it (Recommended — reverses your answer: [AD#3] stops it)",
+                      "Approve & continue (Recommended)", "Stop here — a later run goes on from this point (Recommended)", "Accept it (Recommended)", "Refuse it (Recommended)", "Confirm — write it (Recommended)", "Override and accept the finding (Recommended)"):
+            check("the user's with threats too: " + label, taken(q("Q?", label, "Other way"), where=home(verb="threats")) is None)
+        because = " (Recommended — [[ACME-1-03]]'s design answers it so: not a threat, nothing to give to the architect, and it downloads what I accepted)"
+        for opens in LEFT + ("Approve & continue", "Stop here", "Confirm — write it", "Override and accept the finding"):
+            if not THREATS.search(opens):
+                check("a mark's reason takes nothing from the user: " + opens, [taken(q("Q?", opens + because, "Other way"), where=home(verb=v)) for v in ("on", "threats")] == [None, None])
+        for opens in ("Answer it in this design, by a Rule it has to keep", "Defer to design", "B"):
+            check("and keeps nothing back: " + opens, all(taken(q("Q?", opens + because, "Other way"), where=home(verb=v)) for v in ("on", "threats")))
+        check("a text asked for behind the mark is one all the same", taken(q("Q?", "B (Recommended) (you'll be prompted for it)", "A")) is None)
+        check("and so is a decision of the team", taken(q("Who? " + TEAMS, "Not a threat (Recommended)", "B"), where=home(verb="threats")) is None)
+        for label in ("Answer it in this design, by a Rule it has to keep (Recommended)", "Record an [AD#N] for it (Recommended)", "Defer to design (Recommended — the store is chosen there)", "It does not arise here (Recommended)", "B (Recommended)"):
+            check("taken at either level: " + label, all(taken(q("Q?", label, "Other way"), where=home(verb=v)) for v in ("on", "threats")))
         for text in ("Q3/25 Who approves? " + TEAMS, "Who approves?\nYour answer is recorded as the team\u2019s\ndecision.", "Who approves? (**your answer is recorded as the team's decision**)"):
             check("a decision of the team is left to the user", taken(q(text, "The planner (Recommended — the code asks nobody)", "The driver")) is None)
         for label in ("All correct as listed (Recommended)", "Write it on Fable (Recommended)", "Re-review the edited <artifact> once (Recommended)", "Apply them (Recommended)", "Branch + commit + push + open PR to main (Recommended)", "Resume — skip settled stages (Recommended)", "Defer to design (Recommended)",
@@ -364,15 +499,27 @@ def selftest():
         # the hook and the command's calls, as Claude Code runs them
         plugin = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         where = home(on=())
-        env = dict(os.environ, HOME=where, CLAUDE_PLUGIN_ROOT=plugin, CLAUDE_CODE_SESSION_ID=ONE)
+        env = dict({k: v for k, v in os.environ.items() if k != VARIABLE}, HOME=where, CLAUDE_PLUGIN_ROOT=plugin, CLAUDE_CODE_SESSION_ID=ONE)
 
-        def hook(given):
-            return subprocess.run(["bash", os.path.join(plugin, "hooks", "answer-recommended.sh")], input=given.encode(), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        def hook(given, **more):
+            return subprocess.run(["bash", os.path.join(plugin, "hooks", "answer-recommended.sh")], input=given.encode(), env=dict(env, **more), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
         def script(*args, **more):
             return subprocess.run([sys.executable, os.path.abspath(__file__), *args], env=dict(env, **more), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         r = hook(json.dumps(call([plain])))
         check("the hook is silent until it is switched on", (r.returncode, r.stdout, r.stderr) == (0, b"", b""), r)
+        r = hook(json.dumps(call([plain])), **{VARIABLE: "on"})
+        check("the hook reads the variable", r.returncode == 0 and json.loads(r.stdout)["hookSpecificOutput"]["updatedInput"]["answers"] == {"Q?": "B (Recommended)"}, r)
+        os.remove(files(where, ONE)[1])
+        for more, want in (({}, "off"), ({VARIABLE: "threats"}, "threats"), ({VARIABLE: "on", "CLAUDE_CODE_SESSION_ID": ""}, "on")):
+            r = script("level", **more)
+            check("level, for a run: %r" % more, (r.returncode, r.stdout.decode(), r.stderr) == (0, want + "\n", b""), r)
+        r = script("level", **{VARIABLE: "x"})
+        check("level names a value that is none beside it", (r.returncode, r.stdout) == (0, b"off\n") and r.stderr.startswith(b"answer-recommended: WORKFLOWS_ANSWER_RECOMMENDED holds `x`") and r.stderr.count(b"\n") == 1, r)
+        r = script("threats")
+        check("the command's call for threats", r.returncode == 0 and r.stdout.decode() == "answer-recommended is ON in this session, threats too. Answers taken so far: 0\n" and script("level").stdout == b"threats\n", r)
+        r = script("off", **{VARIABLE: "threats"})
+        check("off wins over the variable", r.returncode == 0 and script("level", **{VARIABLE: "threats"}).stdout == b"off\n", r)
         r = script("on")
         check("the command's call", r.returncode == 0 and r.stdout.decode() == "answer-recommended is ON in this session. Answers taken so far: 0\n", r)
         r = hook(json.dumps(call([plain])))
@@ -394,19 +541,30 @@ def main(argv):
     home = os.path.expanduser("~")
     if argv == ["--selftest"]:
         return selftest()
+    value = os.environ.get(VARIABLE)
     if argv == ["answer"]:
         try:
-            said = answer(json.load(sys.stdin), home)
+            said = answer(json.load(sys.stdin), home, value)
         except Exception:  # never stand in the way of a question: with no output it is asked as usual
             said = None
         if said:
             print(json.dumps(said))
         return 0
-    if len(argv) != 1 or argv[0] not in ("on", "off", "status"):
-        print("answer-recommended: usage: answer-recommended.py on | off | status | answer | --selftest", file=sys.stderr)
+    session = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    if argv == ["level"]:
+        try:
+            word, _, wrong = level(home, session, value)
+        except OSError:
+            word, wrong = "off", ""  # a switch that cannot be read takes nothing
+        print(word)
+        if wrong:
+            print("answer-recommended: " + wrong, file=sys.stderr)
+        return 0
+    if len(argv) != 1 or argv[0] not in ("on", "threats", "off", "status"):
+        print("answer-recommended: usage: answer-recommended.py on | threats | off | status | level | answer | --selftest", file=sys.stderr)
         return 2
     try:
-        print(switch(argv[0], os.environ.get("CLAUDE_CODE_SESSION_ID"), home))
+        print(switch(argv[0], session, home, value))
     except (OSError, ValueError) as e:
         print("answer-recommended: nothing was switched: %s" % (e.strerror if isinstance(e, OSError) and e.strerror else e), file=sys.stderr)
         return 2

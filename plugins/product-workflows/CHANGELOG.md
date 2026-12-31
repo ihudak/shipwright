@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.148.0] — 2026-12-30
+
+**`/create-ard`'s threat model marks what it would answer, so that it can be taken for you.** Nothing breaks beside an older plugin of the family; `/workflows-core:answer-recommended threats` needs `workflows-core` 1.211.0. No session was run with the new texts.
+
+### Changed
+
+- **A question on a threat states no view without marking it**, for a new threat as for a stale one. The recommended option gives its reason in the question.
+- **A recommended *Accept the risk* names you as the owner**, by your `git config user.name`, with the reason and a review in 90 days. Where it was taken automatically, one question before the model is written has you confirm each such risk.
+- With the recommended answers switched on, the run no longer asks for threats of your own, drafts the reasons for `## Not considered`, and opens the play-back with every threat's answer that was taken automatically.
+
 ## [3.147.1] — 2026-12-30
 
 ### Fixed

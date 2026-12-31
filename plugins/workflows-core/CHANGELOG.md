@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.211.0] — 2026-12-30
+
+**The recommended answers can be switched on by a variable, and for threats too.** The level `threats` works in full with `dev-workflows` 4.105.0 and `product-workflows` 3.148.0; beside older ones it takes fewer answers. The script was run; no session was run with the new texts.
+
+### Added
+
+- **`WORKFLOWS_ANSWER_RECOMMENDED`** set to `on` or `threats` switches the recommended answers on in every session of a container or a project. What you type in a session wins over it, `off` too. A value that is none counts as off, and a line says so. [Its page](docs/reference/environment.md#workflows_answer_recommended) says where to set it, and why not in your shell's profile.
+- **`/workflows-core:answer-recommended threats`** also takes a recommended answer that drops a threat, gives it to another Epic or to the architect, or accepts its risk in your name. Where the agent that checked a threat does not bear the recommendation out, the question still comes to you.
+- `status` says at which level it is on, and by what.
+
+### Changed
+
+- **With the recommended answers on, a run asks no longer for threats of your own** after the last one. All ten runs that asked got the same answer. It says where you can still add one.
+- **`threat-checker` asks only who builds a thing where that is what a run claims.** It had also asked whether that Epic's document answers the attack, which its own design does later, so four threats of one design came back to a person with *return it to the architect*.
+- The notes of a session that never typed the command are cleared after 30 days too.
+
 ## [1.210.1] — 2026-12-30
 
 ### Changed
