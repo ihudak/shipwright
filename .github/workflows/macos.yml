@@ -39,7 +39,7 @@ jobs:
   selftests:
     name: self-tests
     runs-on: macos-latest
-    timeout-minutes: 180  # whole runs took 116 to 119, about 90 of them specs-git.py, and one was cut off at 120
+    timeout-minutes: 180  # whole runs took 114 to 126 between 2026-12-28 and 2026-12-31, 81 to 85 of them specs-git.py
     steps:
       - uses: actions/checkout@v4
         with:
@@ -62,5 +62,7 @@ jobs:
       - name: Run the programs of the texts that ask where a path lies
         run: python3 scripts/selftests/text_paths_selftest.py
 
+      # Each test may take 150 minutes, below the job's own 180, so a test that hangs is still stopped and named. The
+      # runner's own 90 left specs-git.py no room on a slow day, and cut it off in two runs by 2026-12-31.
       - name: Run the self-tests
-        run: python3 scripts/selftests/run-shipped.py
+        run: python3 scripts/selftests/run-shipped.py --timeout 9000
