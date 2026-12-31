@@ -53,7 +53,7 @@ The **shared, team-visible repository for the AI-authored documents** — the Pr
 
 ### `REPOS_PATH`
 
-Where your code clones live — one directory, or a colon-separated list of them. It has a sensible built-in default, so most readers never need to set it at all; see [Environment](reference/environment.md) for the exact value and resolution order. `/design` builds a slug→clone map from the top-level directories under `$REPOS_PATH` and matches each confirmed repo on its `git remote get-url origin` slug, **never on its directory name**, so a clone renamed on disk is still found as long as its `origin` remote is intact; `/implement`, `/upgrade`, and [`/vuln`](commands/vuln.md) work directly in the code repository they are run against.
+Where your code clones live — one directory, or a colon-separated list of them. It has a sensible built-in default, so most readers never need to set it at all; see [Environment](reference/environment.md) for the exact value and resolution order. `/design` builds a slug→clone map from the top-level directories under `$REPOS_PATH` and matches each confirmed repo on its `git remote get-url origin` slug, **never on its directory name**, so a clone renamed on disk is still found as long as its `origin` remote is intact; `/implement`, `/upgrade`, and [`/vuln`](commands/vuln.md) work directly in the code repository they are run against. On an Epic, `/implement` also looks into the clones there, to see whether the code it builds on is merged.
 
 ### `DOCS_PATH`
 

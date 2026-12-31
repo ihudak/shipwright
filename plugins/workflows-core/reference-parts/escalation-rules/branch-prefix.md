@@ -202,11 +202,11 @@ question with one plausible answer.
 
 - **Their own words**: what they typed or picked, and a text they handed over as their answers; no other document (what one settles of the artifact is the grill's own rule), no agent's report, no answer a hook gave, no earlier session's file, save what the command says a resumed run takes up. Of two, the later counts, and one given for one Epic or one handoff is none for the next unless it says so.
 - **They settle it** where they speak of this very point and leave only one of its answers. A wish in general words (*keep it simple*) settles nothing and only speaks for a recommendation. An instruction on a kind of question answers each of that kind.
-- **Asked all the same**: the gate at which a summary is confirmed; what the words could not know and might change them; a `BLOCKER` left standing or a risk accepted; a departure from an `[AD#N]` Rule; a push, a pull request or a move of the checkout they do not name (*finish it by yourself* names none, and *commit only* is an end of its own); what looks like a secret; anything thrown away; and a question of which the command says what it does where nobody can answer it (*Whether a question can be put to a person*).
+- **Asked all the same**: the gate at which a summary is confirmed; what the words could not know and might change them; a `BLOCKER` left standing or a risk accepted; a departure from an `[AD#N]` Rule; a push, a pull request or a move of the checkout they do not name (*finish it by yourself* names none, and *commit only* is an end of its own); what looks like a secret; anything thrown away; and a question of which the command says that no typed word answers it.
 
 ## Whether a question can be put to a person
 
-A run can ask where the tool `AskUserQuestion` is among its tools, or where it is an agent whose brief says that its session passes questions on and has a person. A run without either, as one started with `claude -p`, cannot. Words behind the key are no answer to a question that was not put. What a command does then, and what it does where a question comes back without an answer, the command says.
+A run can ask where the tool `AskUserQuestion` is among its tools, or where it is an agent whose brief says that its session passes questions on and has a person. A run without either, as one started with `claude -p`, cannot. What the user typed behind the key still answers a question that *An answer the user has already given is not asked for again* lets it answer, and no other. What a command does then, and what it does where a question comes back without an answer, the command says.
 
 ## Branch prefix undetected
 

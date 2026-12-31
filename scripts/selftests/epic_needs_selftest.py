@@ -850,7 +850,7 @@ def group_code_behind(tmp):
     for n in numbers:
         files.update(design(n, "One"))
     repo.here(files, push=True)
-    Repo.now[0] += 86400
+    Repo.now[0] += 5 * 86400
     entries = {n: [] for n in numbers}
 
     def written(n, branch="main", also=None, **how):
@@ -1140,6 +1140,134 @@ def group_reverts_on_the_way(tmp):
         same(lands(repo, one), back, "merged by %s and taken back on the default branch, which a `git pull` on it has put on the second parent of a merge" % what)
 
 
+def group_little_is_left(tmp):
+    """What the merged test says where the branch is gone, or where git cannot compare: it finds the merged head by what the clone still has, and says neither yes nor no to what nothing shows."""
+    yes, no = ("yes", []), ("no", [])
+    open_ = lambda case, cause="": ("open", [(case, cause)])
+    colleague = lambda repo: repo.there({"log.txt": "said\n"}, message="[ACME-7-01] Announce it in the log")
+
+    for what, title in (("with the key in its title", KEYED + " (#3)"), ("with a title of its own", "Save alerts (#3)")):
+        repo = shop_of(tmp)
+        one = built(repo)
+        repo.there({"alert.txt": "after the review\n"}, "feat/a")
+        repo.git("fetch", "-q", "origin")
+        repo.squash("feat/a", title)
+        repo.drop("feat/a")
+        repo.git("branch", "-q", "-D", "feat/a")
+        same((lands(repo, one), lands(repo, one, fetching=False)), (yes, yes), "changed in its review, squashed %s, and its branch deleted there and here" % what)
+        repo.git("update-ref", "-d", ORIGIN + "feat/a")
+        same(lands(repo, one), open_("no clone", "tip"), "and with nothing left of it here but the commit before the review, squashed " + what)
+
+    repo = shop_of(tmp)
+    one = built(repo)
+    repo.there({"alert.txt": None, "bell.txt": "after the review\n"}, "feat/a")
+    repo.git("fetch", "-q", "origin")
+    repo.squash("feat/a", "Save alerts (#3)")
+    repo.drop("feat/a")
+    same(lands(repo, one), yes, "its file got another name in the review, and the branch here stands behind what was merged")
+
+    repo = shop_of(tmp)
+    one = built(repo)
+    repo.drop("feat/a")
+    repo.there({"list.txt": "four\n"}, message="chore: go on")
+    same(lands(repo, one), no, "deleted on the server and never merged, its branch still here")
+
+    repo = shop_of(tmp)
+    one = built(repo)
+    for n in range(3):
+        colleague(repo) if n == 1 else repo.there({"page-%d.txt" % n: "1\n"}, message="feat: page %d" % n)
+    short = repo.shallow("asked", 2)
+    repo.git("fetch", "-q", "--depth", "2", "origin", "feat/a:" + ORIGIN + "feat/a", where=short.root)
+    same((lands(repo, one), lands(short, one)), (no, open_("no clone", "shallow")), "an open pull request, and a colleague's commit that names the key: a whole history says no, a shortened one nothing")
+
+    repo = shop_of(tmp)
+    one = built(repo)
+    repo.revert(repo.squash("feat/a", KEYED + " (#7)"))
+    repo.drop("feat/a")
+    same(lands(repo.shallow("reverted", 1), one), open_("no clone", "shallow"), "a shortened history whose one commit is the revert, which repeats the key")
+
+    repo = shop_of(tmp)
+    one = built(repo, files={"list.txt": "one\ntwo\nthree\nfour\n"})
+    repo.there({"list.txt": "zero\none\ntwo\nthree\n"}, message="[ACME-7-01] Announce it in the list")
+    repo.git("config", "uploadpack.allowFilter", "true", where=repo.server)
+    part = os.path.join(repo.box, "part", repo.name)
+    repo.git("clone", "-q", "--filter=blob:none", "file://" + repo.server, part, where=repo.box)
+    check(lands(types.SimpleNamespace(root=part), one) in (no, open_("no clone", "compared")), "an open pull request in a clone that lacks the texts of its branch, and a colleague's commit that names the key: never merged")
+
+    # a squash repeats the messages of its branch, and a later change to the same line leaves nothing else to go by
+    repo = shop_of(tmp)
+    chore = repo.there({"list.txt": "four\n"}, message="chore: another list")
+    repo.catch_up()
+    one = built(repo)
+    back = 'Revert "chore: another list"\n\nThis reverts commit %s.' % chore
+    repo.there({"list.txt": "one\ntwo\nthree\n"}, "feat/a", message=back)
+    repo.squash("feat/a", KEYED + " (#3)\n\n* " + back)
+    repo.there({"alert.txt": "later\n"}, message="feat: go on")
+    same(lands(repo, one), yes, "the squash that brought the work also takes back a commit that is not the Epic's")
+
+    repo = shop_of(tmp)
+    one = built(repo)
+    undone = repo.revert(repo.squash("feat/a", KEYED + " (#3)"))
+    again = built(repo, "feat/b", {"alert.txt": "b\n"})
+    repo.squash("feat/b", 'Reapply "%s" (#9)\n\nThis reverts commit %s.' % (KEYED, undone))
+    repo.there({"alert.txt": "later\n"}, message="feat: go on")
+    same(lands(repo, one, again), yes, "built again after a revert, and merged by a squash that takes the revert back")
+
+    repo = shop_of(tmp)
+    one = built(repo)
+    repo.squash("feat/a", KEYED + " (#3)")
+    repo.drop("feat/a")
+    repo.git("branch", "-q", "-D", "feat/a")
+    Repo.now[0] += 5 * 86400
+    later = entry("abcdef1", Repo.now[0])
+    same((lands(repo, one), lands(repo, one, later)), (yes, open_("no clone", "neither")), "a later build under the same branch name, of which nothing is here: what the first one left says nothing of it")
+
+    repo = shop_of(tmp)
+    one = built(repo)
+    repo.there({"alert.txt": "mine\n"}, message="[ACME-7-01] Another start")
+    repo.drop("feat/a")
+    same(lands(repo, one), yes, "the branch here alone, which conflicts with a commit that names the key: that one counts, as in section 5 of implementation-format")
+    repo.git("branch", "-q", "-D", "feat/a")
+    same(lands(repo, one), open_("no clone", "tip"), "and where only what was fetched last conflicts, nothing shows whether it was merged")
+
+    repo = shop_of(tmp)
+    one = built(repo)
+    repo._far()
+    for call in (("checkout", "-q", "--orphan", "fresh"), ("commit", "-q", "-m", "chore: a new history"), ("push", "-q", "--force", "origin", "HEAD:refs/heads/main")):
+        repo.git(*call, where=repo.far)
+    same(lands(repo, one), open_("no clone", "compared"), "a default branch with a history of its own, with which git compares nothing")
+
+    repo = shop_of(tmp)
+    one = built(repo, files={"list.txt": "one\ntwo\nthree\nfour\n"})
+    repo.squash("feat/a", KEYED + " (#3)")
+    repo.there({"list.txt": "one\ntwo\nthree\nfour\nfive\n"}, "feat/a")
+    repo.there({"list.txt": "zero\none\n"}, message="feat: go on")
+    repo.git("config", "uploadpack.allowFilter", "true", where=repo.server)
+    part = os.path.join(repo.box, "part", repo.name)
+    repo.git("clone", "-q", "--filter=blob:none", "file://" + repo.server, part, where=repo.box)
+    repo.git("show", ORIGIN + "feat/a:list.txt", where=part)
+    check(lands(types.SimpleNamespace(root=part), one) in (yes, open_("no clone", "compared")), "merged, its branch gone on since, in a clone that lacks the texts of what was merged: never a certain no")
+
+
+def group_two_clones(tmp):
+    """Of several clones of one repository, the one that holds the recorded work is read, then a clone before a worktree, then by their names."""
+    repo = shop_of(tmp, "shop")
+    beside = lambda name: os.path.join(repo.box, name)
+    os.rename(repo.root, beside("shop-work"))
+    repo.root = beside("shop-work")
+    for name in ("shop", "shop-x"):
+        repo.git("clone", "-q", repo.server, beside(name), where=repo.box)
+    read = lambda *entries: clones([repo.box, repo.box + os.sep], {"shop": read_blocks(record_text(*entries)) if entries else []})
+    same(read(), {"shop": beside("shop")}, "no work is recorded: the one that is named as the repository")
+    one = built(repo, push=False)
+    same(read(one), {"shop": beside("shop-work")}, "work that was never pushed: the clone that has it on its branch")
+    repo.git("branch", "-q", "feat/a", where=beside("shop"))
+    same(read(one), {"shop": beside("shop-work")}, "a branch of that name without the commit counts less")
+    os.rename(beside("shop"), os.path.join(tmp, "away"))
+    repo.git("worktree", "add", "-q", "--detach", beside("shop-z"))
+    same(read(), {"shop": beside("shop-x")}, "a clone before a worktree, and of the clones the last by its name")
+
+
 def group_other_reverts(tmp):
     """Reverts that have nothing to do with the work of an Epic cost no content test, and one of the work itself, under a title of its own, is found all the same."""
     def looked(repo, one):
@@ -1180,6 +1308,7 @@ def group_repositories(tmp):
     facts, _, history = seen(specs)
     read_code(facts, history, [box], Clock())
     none = ("open", [("no clone", "none")])
+    same(read_repos(design_text("01", repos="api (modules a (x, y), b), acme/web and `shop`")), ["api", "web", "shop"], "what stands in brackets is no repository, and of a path the last part is one")
     same([(code.name, told(code.merged), code.fetched) for code in facts.epics["ACME-7-01"].repos],
          [("bookstore", ("no", []), True), ("bookstore-app", none, None), ("..", none, None), ("../outside", none, None), (outside.root, none, None), ("bookstore-deploy", ("no", []), None)],
          "one that is not merged, one that no clone has, names that are paths, and one that the design alone names")
@@ -1377,7 +1506,7 @@ def group_every_case(tmp):
         ("no clone", some_facts(coded("01", merged_=open_code("no clone", "none"))), "whether the code of ACME-7-01 is merged", ["01"], {"do": TO_CLONE, "name": {"quoted": app}}),
         ("not fetched", some_facts(coded("01", merged_=open_code("not fetched"))), "whether the code of ACME-7-01 is merged", ["01"], {"do": TO_FETCH, "name": {"quoted": app}}),
         ("no Epic", some_facts(covered, requirements=E.inventory(prd_text((31, "The list stops."))), documents=some_facts().documents), "which Epic [AC#31] belongs to", [], None),
-        ("not read", some_facts(specified("02", documents={"design": a_document("design", text=None, unread=R.LINK, path=at("02", DESIGN), behind=Tri("open", (link,)))})), "what rests on this file, such as whether the design of ACME-7-02 is behind", ["02"], None),
+        ("not read", some_facts(specified("02", documents={"design": a_document("design", text=None, unread=R.LINK, path=at("02", DESIGN), behind=Tri("open", (link,)))})), "what rests on a file of the specs that is not read, such as whether the design of ACME-7-02 is behind", ["02"], None),
         ("branches left out", some_facts(one, left_out=4), "what 4 more open branches hold", ["01"], None),
         ("taken back", some_facts(coded("01", merged_=open_code("taken back"))), "whether the code of ACME-7-01 is merged", ["01"], {"do": TO_BUILD, "name": None}))
     for case, facts, about, epics, step in rows:
@@ -1397,7 +1526,7 @@ def group_every_case(tmp):
     same(says(five("[[ACME-7-01]] \u2014 saves the alerts; this Epic does not wait for [[ACME-7-01]].", "The list of alerts, which [[ACME-7-01]] saves"), one), [], "AC07/TC19: another line has the answer")
     same(says(five("[[ACME-7-01]], [[ACME-7-02]] \u2014 the alerts; this Epic does not wait for [[ACME-7-02]]."), one, an_epic("02")), [("denied", "01", ["05"])], "AC07/TC21: only some of the keys are named again")
     steps = {cause: point.step for case, cause in MERGED_OR_NOT if case == "no clone" for point in points(some_facts(coded("01", merged_=open_code(case, cause))))}
-    same(steps, {cause: {"do": sentence, "name": {"quoted": app}} for cause, sentence in (("none", TO_CLONE), ("default", TO_ASK), ("shallow", TO_DEEPEN), ("neither", TO_LOOK), ("unreadable", TO_CLONE))}, "each cause for which a clone does not show the code has its step")
+    same(steps, {cause: {"do": sentence, "name": {"quoted": app}} for cause, sentence in (("none", TO_CLONE), ("default", TO_ASK), ("shallow", TO_DEEPEN), ("neither", TO_LOOK), ("tip", TO_LOOK), ("compared", TO_LOOK), ("unreadable", TO_CLONE))}, "each cause for which a clone does not show the code has its step")
     unread = [point for point in points(some_facts(one, left_out=4, unlisted=1)) if point.case == "branches left out"]
     same(sorted((point.about, point.cause) for point in unread),
          [("what 4 more open branches hold", "More open branches change the folder of the PRD than the %d that are read." % BRANCHES), ("what one open branch holds", "Git cannot list the folder of the PRD, or that of an Epic in it, on this branch.")],
@@ -1923,7 +2052,7 @@ def merge_step(branch, repo=None):
 # ---- the groups ------------------------------------------------------------------------------------------------------------------------
 
 GROUPS =(group_texts, group_lines, group_call, group_end_of_the_time, group_fetch, group_open_branches, group_this_clone, group_notes_and_changes, group_moved, group_heirs, group_behind, group_code_behind,
-          group_where_code_stands, group_reverts_on_the_way, group_other_reverts, group_repositories, group_three_values, group_waiting, group_every_answer, group_needs, group_every_case, group_steps, group_beside, group_cuts, group_whole,
+          group_where_code_stands, group_reverts_on_the_way, group_other_reverts, group_little_is_left, group_two_clones, group_repositories, group_three_values, group_waiting, group_every_answer, group_needs, group_every_case, group_steps, group_beside, group_cuts, group_whole,
           group_plain, group_branch_limit, group_guards)
 AT_MOST = 4  # groups side by side: each runs git by the hundred
 CASE_FILES = ("epic_needs_cases_u01.py", "epic_needs_cases_u02.py", "epic_needs_cases_u04_u05.py")

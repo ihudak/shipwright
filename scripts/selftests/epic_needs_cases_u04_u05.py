@@ -324,7 +324,7 @@ def group_u45_cannot_be_read(tmp):
         made.specs.there({at(n, file): body})
         answer = answer_of(made)
         same([held for held in u45_points(answer, document) if held[0] == "not read"],
-             [("not read", "what rests on this file, such as whether the %s of ACME-7-03 is behind" % document, {"quoted": at(n, file)})], "U05/AC07/" + what)
+             [("not read", "what rests on a file of the specs that is not read, such as whether the %s of ACME-7-03 is behind" % document, {"quoted": at(n, file)})], "U05/AC07/" + what)
         same(epic_of(answer, n)["documents"][document]["behind"], "open", "U05/AC07/" + what + ", so whether it is behind is open")
 
 

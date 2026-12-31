@@ -113,15 +113,17 @@ A document or code that is behind changes nothing about whether an Epic is [done
 
 ## When code counts as merged
 
-The implementation record names, for each repository, the branch and the commit of the work. The latest entry for a repository counts, and one of these has to hold, by the same test that `/dev-workflows:conformance` uses:
+The implementation record names, for each repository, the branch and the commit of the work. The latest entry for a repository counts, and one of these has to hold, by the test that `/dev-workflows:conformance` uses:
 
 - The recorded commit is on the default branch of the code repository.
 - A later commit there has the key of the Epic in square brackets in its title, and holds the work. The title alone is enough only where nothing is left to compare it with: the clone holds neither the recorded commit nor its branch, or a branch that the server has deleted since its push and that conflicts by now.
 - The work is there under another title, as after a squash whose title somebody changed.
 
-Whether a commit holds the work is compared with git 2.38 or newer. An older git cannot compare it, so there a title with the key is enough.
+Whether a commit holds the work is compared with git 2.38 or newer. An older git cannot compare it, so there a title with the key is enough. A clone can also lack a part of what git needs for it, as one with a shortened history does. Where such a clone still holds the recorded commit or the branch, a title alone is not enough, and it is [not decided](#what-is-not-decided) whether the code is merged; `/dev-workflows:conformance` goes by the title there.
 
-So a commit that mentions the key does not count as the merge where the clone shows that the work is not there. Where a later commit takes the code back, it is [not decided](#what-is-not-decided) whether the code is merged. What was taken back on the Epic's own branch before its merge does not count for that, save where the branch was merged by a fast-forward: nothing shows then where the branch ended, so it stays not decided. In a repository that only the design names, there is no code yet.
+So a commit that mentions the key does not count as the merge where the clone shows that the work is not there. Where a later commit takes the code back, it is [not decided](#what-is-not-decided) whether the code is merged. That is looked for by the recorded commit, its merge, and the commit by which the work counts: a revert of another commit of the same branch is not noticed. What was taken back on the Epic's own branch before its merge does not count for that, save where the branch was merged by a fast-forward: nothing shows then where the branch ended, so it stays not decided. In a repository that only the design names, there is no code yet.
+
+Where several clones of one repository stand side by side, one of them is read for all Epics: the one that has the most recorded commits on their own branches, those first that were never pushed; then the one with the most of those branches; then a clone before a worktree.
 
 ## Documents that are not merged yet
 
@@ -160,9 +162,11 @@ Where the program cannot tell something for certain, it says so, with the cause 
 | A line opens with the key of its own Epic | What the Epic waits for by this key | `/product-workflows:epics` with the key of the Epic |
 | Epics name each other in a ring, and something else that is not decided leaves open whether each waits for the code of the others | Whether they form a circle | What settles that other point |
 | The repository of the code has no clone here, or one that cannot be read | Whether the code is merged | To clone the repository |
-| The history of its clone is cut short and does not hold the code | Whether the code is merged | To fetch the whole history |
+| The history of its clone is cut short and does not show whether the code is merged | Whether the code is merged | To fetch the whole history |
 | Its clone does not say which branch is the default one | Whether the code is merged | To have the clone ask its server for the default branch |
 | Its clone holds neither the recorded commit nor its branch, and no title on the default branch names the key | Whether the code is merged | To look on the server whether this code was merged |
+| What its clone still holds of the code does not show it: the recorded commit without its branch, or what was fetched last of a branch that the server has deleted | Whether the code is merged | To look on the server whether this code was merged |
+| Git cannot compare the code with the default branch, as where the clone lacks a part of it | Whether the code is merged | To look on the server whether this code was merged |
 | The repository of the code could not be fetched, and what was fetched last does not hold the code | Whether the code is merged | To fetch it |
 | No merged `epic.md` covers a requirement of the PRD | To which Epic it belongs | `/product-workflows:epics` with the key of the Epic for which an earlier plan meant it, or the merge of a finished `epic.md` that covers it; without either, your decision |
 | Something cannot be read: a document that is a symbolic link or in a submodule, larger than 4 MiB or no text in UTF-8, or a version that the clone lacks | What rests on it | For a version, to fetch the whole history of the specs repository |

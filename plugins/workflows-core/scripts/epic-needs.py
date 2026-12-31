@@ -39,8 +39,10 @@ PRD's where it is the PRD's own and one number more, and, whatever it looks like
 
 What is behind, lineage.py's check says, with the answers in `accepted:` that the default branch holds (read_behind). Whether code is behind goes
 by the history of the design on the default branch, against the implementation record (code_behind). Whether code is merged goes by the merged test
-of implementation-format section 5, save that a commit which takes the work back leaves it open (merged): one that came after the work had reached the
-default branch, and not one that an Epic's own branch brought along with it. After a fast-forward nothing shows which one it was, so there it is open.
+of implementation-format section 5, but for three things that leave it open (merged). A commit which takes the work back: one that came after the work had
+reached the default branch, and not one that an Epic's own branch brought along with it. After a fast-forward nothing shows which one it was, so there it
+is open. A clone in which git could compare nothing, where section 5 goes by the title. And one whose rest of the branch does not show what was merged. It
+also reads what was fetched last of a branch that the server has deleted, which /dev-workflows:conformance removes.
 
 What changes. A fetch moves refs under refs/remotes/origin/ and nothing else: no hook runs, no submodule is entered, no tag is taken, no ref is
 removed, and git's own maintenance does not start. The specs are fetched first, then the clones of the code, AT_ONCE side by side: each for FETCH
@@ -48,9 +50,9 @@ seconds at most and all within FETCH_CODE. A clone that could not be fetched is 
 that fetch; whether code is merged stays open there, unless the last state holds it. Every other read of git is git-read.py's inert one. No
 document, no local branch and no checkout changes.
 
-What follows from what is read (Rules). A fact is yes, no, or open with the points that keep it open, and a point bears on an answer only where the answer can
-differ in it. The lines under `## Dependencies` lead from an Epic to others, for sure or perhaps (dependency_lines.py); a key that another Epic took over
-stands for that one. The walk from an Epic goes along them and stops at each Epic that is built and merged in every repository that its record or its design
+What follows from what is read (Rules). A fact is yes, no, or open with the points that keep it open, and a point bears on an answer where the answer can
+differ in it; where Epics wait for each other in a circle, one can be named that changes nothing. The lines under `## Dependencies` lead from an
+Epic to others, for sure or perhaps (dependency_lines.py); a key that another Epic took over stands for that one. The walk from an Epic goes along them and stops at each Epic that is built and merged in every repository that its record or its design
 names. A first design waits for each Epic that is reached so and has no finished design, building for each whose code is not merged; one with
 `code: none` is walked through and never waited for. A command that would write a document of which a finished version waits is not needed. While an open
 branch holds an epic.md that is not finished, that branch stands in the place of each /product-workflows:epics command with its key. In a plain folder
@@ -575,23 +577,31 @@ def default_ref(root):
 
 
 def clones(places, wanted):
-    """{name: folder} of the <wanted> repositories among the clones that stand in the folders <places>, each a folder with a .git of its own. A name
+    """{name: folder} of the repositories <wanted>, {name: its entries that count}, among the clones that stand in the folders <places>, each a folder with a .git of its own. A name
     out of a document is only compared here, whole, with those of the clones: no path is made of it, and one that no clone has leads nowhere."""
-    out = {}
+    found, met = {}, set()
     for place in places:
         try:
-            names = sorted(os.listdir(place), key=lambda name: (name not in wanted, name))
+            names = sorted(os.listdir(place))
         except OSError:
             continue
         for there in names:
             folder = os.path.join(place, there)
-            if set(out) >= set(wanted):
-                return out
-            if os.path.exists(os.path.join(folder, ".git")):
+            if os.path.exists(os.path.join(folder, ".git")) and os.path.realpath(folder) not in met:
                 name = slug((git(folder, "config", "--get", "remote.origin.url") or "").strip()) or there
                 if name in wanted:
-                    out.setdefault(name, folder)
-    return out
+                    met.add(os.path.realpath(folder))
+                    found.setdefault(name, []).append(folder)
+    return {name: folders[0] if len(folders) == 1 else max(folders, key=lambda folder: _fits(folder, name, wanted[name])) for name, folders in found.items()}
+
+
+def _fits(folder, name, blocks):
+    """How well one of several clones of the repository <name> serves, by the steps 2 to 6 of `workflows-core:components` section 1: how many of its <blocks> have their recorded commit on their
+    own branch there, those first that were never pushed, since they stand nowhere else; how many have the branch; a clone before a worktree; then the names."""
+    own = [block for block in blocks if block.branch and git(folder, "rev-parse", "--verify", "--quiet", "refs/heads/%s^{commit}" % block.branch)]
+    held = [block for block in own if block.commit and git(folder, "merge-base", "--is-ancestor", block.commit, "refs/heads/" + block.branch) is not None]
+    there = os.path.basename(folder)
+    return sum(not block.pushed for block in held), len(held), len(own), os.path.isdir(os.path.join(folder, ".git")), there.endswith("-repo"), there.endswith(("_repo", "_fast")), there == name, there
 
 
 # ---- a document's text ----------------------------------------------------------------------------------------------------------------
@@ -1159,10 +1169,18 @@ def _order(block):
     return _seconds(block.day + "T00:00:00Z") - 14 * 3600, block.place
 
 
+def _unbracketed(text):
+    """A text without what stands in round brackets, brackets within them included."""
+    while text != (less := re.sub(r"\([^()]*\)", " ", text)):
+        text = less
+    return text
+
+
 def read_repos(design):
-    """The repositories that the line `Repos` in the header of a design names: between commas and *and*, each as far as letters, digits, `.`, `_` and `-` go."""
+    """The repositories that the line `Repos` in the header of a design names: between commas and *and*, what stands in brackets left out, each as far as letters, digits, `.`, `_` and `-` go, and of
+    a path, as `<owner>/<name>` is one, its last part."""
     line = re.search(r"(?m)^- \*\*Repos\*\*:(.*)$", design)
-    names = [re.match(r"[\s`*\[]*([A-Za-z0-9._-]+)", part) for part in re.split(r",(?:\s*and\s)?|\sand\s", line[1])] if line else []
+    names = [re.match(r"[\s`*\[]*(?:[A-Za-z0-9._-]+/)*([A-Za-z0-9._-]+)", part) for part in re.split(r",(?:\s*and\s)?|\sand\s", _unbracketed(line[1]))] if line else []
     return [name for name in dict.fromkeys(m[1] for m in names if m) if name.lower() != "none"]
 
 
@@ -1525,8 +1543,8 @@ class _Merge:
         return len(made.parents) < 2 and made.at >= self.clone.since(block) and bool(self._title.search(made.subject))
 
     def walk(self, block):
-        """([the commits by which the work of an entry is compared, in their order], the tip of its branch or None, whether that is the own commit of a branch here
-        that the server has no more)."""
+        """([the commits by which the work of an entry is compared, in their order], the tip of its branch or None, what that tip is where the server has the branch no more: `own`, the commit of the
+        branch here, or `left`, what was fetched of it last; else None)."""
         if block not in self._walks:
             self._walks[block] = self._walk(block)
         return self._walks[block]
@@ -1534,11 +1552,14 @@ class _Merge:
     def _walk(self, block):
         clone, (commit, _) = self.clone, self.clone.recorded(block.commit)
         own = clone.names("refs/heads/" + block.branch) if block.branch else None
-        there = clone.names(ORIGIN + block.branch) if block.branch and (self.heads is None or block.branch in self.heads) else None  # one that the server has no more counts as gone
+        there = clone.names(ORIGIN + block.branch) if block.branch else None  # also where the server has deleted it since: it can be the last that shows what was merged
+        gone = not there or self.heads is not None and block.branch not in self.heads
+        earlier = [other for other in self.blocks if other.branch == block.branch and _order(other) < _order(block)]
+        if there and gone and earlier and not (commit and clone.leads_to(commit, there)):
+            there = None  # an earlier build can have left it under the same name
         tip = there if there and (not own or clone.leads_to(own, there)) else own
         if not tip:
-            return [commit] if commit else [], None, False
-        earlier = [other for other in self.blocks if other.branch == block.branch and _order(other) < _order(block)]
+            return [commit] if commit else [], None, None
         first = clone.recorded(min(earlier, key=_order).commit)[0] if earlier else None
         if first and clone.leads_to(first, tip) and clone.leads_to(first, self.ref) is False:
             floor = first
@@ -1548,7 +1569,7 @@ class _Merge:
         if floor:
             fork = clone.forked(self.ref, tip)
             out = (clone.out("rev-list", "--first-parent", "--max-count=20", tip, "^" + floor, *(["^" + fork] if fork else [])) or "").split() + [floor]
-        return list(dict.fromkeys([*out, *([commit] if commit else [])])), tip, tip == own and not there
+        return list(dict.fromkeys([*out, *([commit] if commit else [])])), tip, ("own" if tip == own else "left") if gone else None
 
     def tried(self, block, *onto, works=None):
         """What the commits of an entry's walk, or those of <works> alone, add to each commit of <onto>, up to the first that adds nothing; empty where nothing can be compared."""
@@ -1562,8 +1583,12 @@ class _Merge:
 
     def subject_alone(self, block, how):
         """Whether the key in a subject is enough: nothing was left to compare, or only a branch here that the server has deleted since its push and that
-        conflicts, which can show nothing else."""
-        return not how or "none" in how or "conflict" in how and block.pushed and self.walk(block)[2]
+        conflicts, which can show nothing else. Where git compared nothing though both were there, it is not (blind)."""
+        return not how or "none" not in how and "conflict" in how and block.pushed and self.walk(block)[2] == "own"
+
+    def blind(self, block, named):
+        """Whether git could not compare what is left of an entry's work with the default branch, or with the commit <named>, as in a clone that lacks what lies between them."""
+        return "none" in (self.tried(block, named.id, self.ref) if named else self.tried(block, self.ref, works=self.walk(block)[0][:1]))
 
     def came(self, block, behind=None):
         """Whether the work of an entry is on the default branch, by one of the three legs; with <behind>, a commit there, whether it came after that one."""
@@ -1574,7 +1599,7 @@ class _Merge:
         named = next((made for made in self.log if self.names_the_key(made, block) and later(made.id)), None)
         if named:
             how = self.tried(block, named.id, self.ref)
-            if "nothing" in how or self.subject_alone(block, how):
+            if "nothing" in how or self.subject_alone(block, how) and not self.takes_from_it(named):
                 return True
         return bool(tip) and clone.can_compare() and clone.adds(self.ref, tip) == "nothing" and (behind is None or clone.adds(behind, tip) in ("work", "conflict"))
 
@@ -1654,7 +1679,7 @@ class _Merge:
         how = self.tried(block, made.id, works=works)
         if "nothing" in how:
             return not made.parents or "nothing" not in self.tried(block, made.parents[0], works=works)
-        return self.names_the_key(made, block) and self.subject_alone(block, how) and not self._takes_from_it(made)
+        return self.names_the_key(made, block) and self.subject_alone(block, how) and not self.takes_from_it(made)
 
     def _with_work(self, block):
         """The commits of an entry's walk, less each that holds none of the work, as one that takes it back on the branch does: that adds nothing to whatever it is compared with. It leaves all as it stood before
@@ -1664,10 +1689,15 @@ class _Merge:
         bare = lambda onto, work: onto not in (None, work) and self.clone.adds(onto, work) == "nothing"
         return [work for work in works if not bare(before, work) and not bare(self.clone.forked(self.ref, work), work)]
 
-    def _takes_from_it(self, made):
-        """Whether a commit says that it takes back what the default branch holds. A squash can name one that never came there from the branch that it was made of."""
-        named = (self.clone.recorded(said)[0] for said in _TAKES_BACK.findall(made.message))
-        return _BY_SUBJECT.fullmatch(made.subject) is not None or any(commit and self.clone.leads_to(commit, self.ref) for commit in named)
+    def takes_from_it(self, made):
+        """Whether a commit says that it takes back work of the Epic which the default branch holds, and is none that takes such a commit back in turn. A squash can also name one that never came there from
+        the branch that it was made of, or one that is another's work."""
+        said = _BY_SUBJECT.fullmatch(made.subject)
+        if said:
+            return said[1] == "Revert" and not _BY_SUBJECT.fullmatch(said[2])
+        ours = lambda commit: commit in self.recorded or commit in self.made and self._title.search(self.made[commit].subject) and not _BY_SUBJECT.fullmatch(self.made[commit].subject)
+        named = (self.clone.recorded(told)[0] for told in _TAKES_BACK.findall(made.message))
+        return any(commit and ours(commit) and self.clone.leads_to(commit, self.ref) for commit in named)
 
 
 def merged(clone, ref, block, blocks, key, heads):
@@ -1685,14 +1715,19 @@ def merged(clone, ref, block, blocks, key, heads):
         return point("taken back")
     if test.came(block):
         return YES
-    named = any(test.names_the_key(made, block) for made in test.log)
+    named = next((made for made in test.log if test.names_the_key(made, block) and not test.takes_from_it(made)), None)
+    works, tip, gone = test.walk(block)
     if clone.fetched is False:
         return point("not fetched")
-    if clone.shallow() and not named:
+    if clone.shallow() and (not named or test.blind(block, named)):
         return point("no clone", "shallow")
-    if not test.walk(block)[0] and not named:
+    if not works:
         return point("no clone", "neither")
-    return NO
+    if test.blind(block, named):
+        return point("no clone", "compared")
+    # nothing shows what was merged: the branch is gone, or what was fetched of it last conflicts with a commit that names the key
+    lost = not tip or gone == "left" and named and "conflict" in test.tried(block, named.id, at)
+    return point("no clone", "tip") if lost else NO
 
 
 def read_code(facts, history, places, clock, fetching=True):
@@ -1705,7 +1740,7 @@ def read_code(facts, history, places, clock, fetching=True):
         for block in sorted(epic.blocks, key=_order):
             latest[epic.key, block.repo] = block
     names = sorted({name for _, name in latest if name})
-    where = clones(places, names) if names else {}
+    where = clones(places, {name: [block for (_, of), block in latest.items() if of == name] for name in names}) if names else {}
     refs = {name: default_ref(root) for name, root in where.items()}
     got = {}
     if fetching:
@@ -1767,8 +1802,10 @@ TO_REVISE = "Revise each of these documents with the command that writes it"
 MERGED_OR_NOT = {
     ("no clone", "none"): "There is no clone of its repository here.",
     ("no clone", "default"): "The clone of its repository does not say which branch is the default one.",
-    ("no clone", "shallow"): "The clone of its repository has a shortened history, which does not hold the recorded code.",
+    ("no clone", "shallow"): "The clone of its repository has a shortened history, which does not show whether the code is merged.",
     ("no clone", "neither"): "The clone of its repository holds neither the recorded commit nor its branch, and no commit on the default branch names the key in its title.",
+    ("no clone", "tip"): "What the clone of its repository still holds of this code does not show whether it was merged.",
+    ("no clone", "compared"): "Git cannot compare this code with the default branch in the clone of its repository, as where the clone lacks a part of it, or the two share no history.",
     ("no clone", "unreadable"): "The clone of its repository cannot be read.",
     ("not fetched", ""): "Its repository could not be fetched, and what was fetched last does not hold the code.",
     ("taken back", ""): "A later commit on the default branch says that it takes the code back. Nothing since then takes that back, and no later build of the Epic was merged after it."}
@@ -2669,7 +2706,7 @@ class Rules:
     def _step_for_code(self, point):
         if point.case == "taken back":
             return _do(TO_BUILD)
-        sentence = TO_FETCH if point.case == "not fetched" else {"none": TO_CLONE, "unreadable": TO_CLONE, "default": TO_ASK, "neither": TO_LOOK}.get(point.cause, TO_DEEPEN)
+        sentence = TO_FETCH if point.case == "not fetched" else {"none": TO_CLONE, "unreadable": TO_CLONE, "default": TO_ASK, "neither": TO_LOOK, "tip": TO_LOOK, "compared": TO_LOOK}.get(point.cause, TO_DEEPEN)
         return _do(sentence, _repo(point.repo or ""))
 
     def _told_of_document(self, point, owners):
@@ -2684,7 +2721,7 @@ class Rules:
         above = self._names(point.of, point.key) if point.of else "a document above it"
         if point.case == "not read" and point.path:
             rests = {"record": "whether %s is built" % keys, "epic.md": "for whom %s waits" % keys, "prd": "which requirements have no Epic", "_coverage.md": "which Epic an earlier plan gave a requirement to"}
-            what = "what rests on this file, such as %s" % ("whether a revision of %s waits" % whose if point.cause == "copy" else rests.get(point.document, behind))
+            what = "what rests on a file of the specs that is not read, such as %s" % ("whether a revision of %s waits" % whose if point.cause == "copy" else rests.get(point.document, behind))
             why = "it holds no table that can be read" if point.cause == "table" else point.why or R.UNREAD
             return what, "This file is not read: %s." % why, "W" + what[1:] + "?", None
         if point.case == "not read":

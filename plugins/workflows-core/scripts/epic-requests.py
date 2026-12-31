@@ -89,7 +89,7 @@ BRANCHES = 100               # open branches whose documents are read
 LARGEST = 4 * 1024 * 1024    # bytes of a document that is read
 KINDS = ("design", "spec", "epics")  # the prefixes of the branches that carry an Epic's documents
 BREAKS = 20                  # objects at which one read of many may break off before the rest of them counts as not read
-STATES_SHOWN = False         # whether another program may show the states that work_out() gives: [[SHIP-4-05]] turns it on
+STATES_SHOWN = False         # whether another program may show the states that work_out() gives: a later release turns it on
 
 # Why a document was not read, each the end of a sentence that names it.
 LINK = "it is a symbolic link"

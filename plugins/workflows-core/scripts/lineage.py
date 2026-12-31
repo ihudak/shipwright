@@ -349,6 +349,7 @@ def _said(kind, text):
     return {**out, **_front(kind, text)}
 
 
+@functools.lru_cache(maxsize=1024)  # one check compares the same long documents hundreds of times; no caller changes what it is given
 def _lines_of(kind, text, waits=True):
     """({item key: (its lines, or WITHDRAWN, and then the line that marks it)}, item key -> the story it stands under, and the
     altitudes and the quiet items of _items). The lines in which two Epics speak with each other are in none of them (blanked), nor, where
