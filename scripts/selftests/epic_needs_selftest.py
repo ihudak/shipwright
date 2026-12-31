@@ -764,6 +764,14 @@ def group_notes_and_changes(tmp):
     facts, _, _ = seen(repo)
     linked = facts.epics["ACME-7-22"].documents["epic.md"], facts.epics["ACME-7-01"].documents["design"]
     same([(document.state, document.text, document.unread, document.path) for document in linked], [("merged", None, R.LINK, PRD_DIR + "/EPIC-ACME-7-22-x"), ("merged", None, R.LINK, at("01", DESIGN))], "a link is not read, and is named by its own path")
+    module = PRD_DIR + "/EPIC-ACME-7-23-x"
+    repo.on_main(("update-index", "--add", "--cacheinfo", "160000,%s,%s" % (repo.git("rev-parse", "HEAD"), module)), ("commit", "-q", "-m", "docs: a submodule"))
+    repo.on_main(("switch", "-q", "-c", "epics/ACME-7-24"), ("update-index", "--add", "--cacheinfo", "160000,%s,%s" % (repo.git("rev-parse", "HEAD"), module.replace("23", "24"))),
+                 ("commit", "-q", "-m", "docs: another"), ("push", "-q", "origin", "epics/ACME-7-24"), ("switch", "-q", "main"))
+    epics = seen(repo)[0].epics
+    there = epics["ACME-7-23"].documents["epic.md"]
+    same(((there.state, there.unread, there.path), [(copy.branch, copy.kind, copy.why) for copy in epics["ACME-7-24"].documents["epic.md"].copies]), (("merged", MODULE, module), [("epics/ACME-7-24", "not read", MODULE)]),
+         "a submodule in the place of an Epic's folder, merged and on a branch, is not read, and is not called a link")
     same(("ACME-7-21" in facts.epics, [(note.why, note.names) for note in facts.notes]), (False, [(TWICE % "ACME-7-21", (os.path.dirname(at("21")), PRD_DIR + "/EPIC-ACME-7-21-y"))]), "two folders with one key")
 
 
@@ -1010,6 +1018,87 @@ def group_where_code_stands(tmp):
 
     repo = shop_of(tmp)
     same(lands(repo, entry(day="0001-01-01", branch="feat/gone")), open_("no clone", "neither"), "an entry under the first day that there is, whose commit the clone lacks")
+
+
+def group_reverts_on_the_way(tmp):
+    """What was taken back on the Epic's own branch, before its merge, takes nothing from the default branch, whichever way the branch is merged; what was taken back there counts, also once that branch has
+    another name, or another line of first parents."""
+    yes, back = ("yes", []), ("open", [("taken back", "")])
+
+    def reworked(repo, branch="feat/a", words="b", files=None):
+        """(the entry of a build, the message of its revert) of a branch on which somebody has taken the recorded commit back in review, and written it anew."""
+        one = built(repo, branch, files)
+        commit = repo.git("rev-parse", "refs/heads/" + branch)
+        undone = 'Revert "%s"\n\nThis reverts commit %s.' % (KEYED, commit)
+        repo.there({"alert.txt": None if files is None else "a\n"}, branch, message=undone)
+        repo.there({"alert.txt": words + "\n"}, branch, message="fix: the alert, by another way")
+        return one, undone
+    listed = lambda undone, n: "%s (#%d)\n\n* %s\n\n* %s\n\n* fix: the alert, by another way" % (KEYED, n, KEYED, undone)  # as a server lists the messages of a branch
+
+    repo = shop_of(tmp)
+    one, _ = reworked(repo)
+    merge = repo.merge("feat/a")
+    same(lands(repo, one), yes, "AC31: taken back and written anew on the branch, and merged with a merge commit")
+    repo.revert(merge, "-m", "1")
+    same(lands(repo, one), back, "and the merge taken back on the default branch")
+
+    repo = shop_of(tmp)
+    one, undone = reworked(repo)
+    squash = repo.squash("feat/a", listed(undone, 7))
+    same(lands(repo, one), yes, "AC31: the same, merged with a squash whose message names the commit that was taken back")
+    repo.there({"alert.txt": "b, and more\n"}, message="feat: more of it")
+    same(lands(repo, one), yes, "also where the default branch has changed the same lines since")
+    repo.drop("feat/a")
+    same(lands(repo, one), yes, "and where the server has deleted the branch, of which this clone holds the recorded commit alone")
+    repo.on_main(("revert", "--no-edit", "HEAD"))
+    repo.revert(squash)
+    same(lands(repo, one), back, "and the squash taken back on the default branch")
+
+    repo = shop_of(tmp)
+    one = built(repo)
+    first = repo.squash("feat/a", KEYED + " (#7)")
+    repo.catch_up()
+    again, undone = reworked(repo, "feat/b", "c", {"alert.txt": "b\n"})
+    second = repo.squash("feat/b", listed("%s\n\nThis reverts commit %s." % (undone, first), 9))
+    same(lands(repo, one, again), yes, "a second pull request that takes the first one back and brings the work anew, in one squash")
+    repo.revert(second)
+    same(lands(repo, one, again), back, "that squash taken back, which leaves the older work there")
+
+    repo = shop_of(tmp)
+    one, _ = reworked(repo)
+    repo.there({"list.txt": "four\n"}, message="chore: go on")
+    repo.on_main(("cherry-pick", *("origin/feat/a~%d" % n for n in (2, 1, 0))))
+    same(lands(repo, one), yes, "AC31: the same, merged with a rebase, which puts the revert on the default branch too")
+    repo.revert("HEAD")
+    same(lands(repo, one), back, "and the last commit of it taken back on the default branch")
+
+    for what, after in (("before", False), ("after", True)):
+        repo = shop_of(tmp)
+        one, _ = reworked(repo)
+        merge = repo.merge("feat/a")
+        if not after:
+            repo.revert(merge, "-m", "1")
+        repo.git("branch", "-m", "main", "trunk", where=repo.server)
+        if after:
+            repo._far()
+            repo.git("switch", "-q", "--no-track", "-C", "trunk", "origin/trunk", where=repo.far)
+            Repo.now[0] += 60
+            repo.git("revert", "--no-edit", "-m", "1", merge, where=repo.far)
+            repo.git("push", "-q", "origin", "trunk", where=repo.far)
+        repo.git("fetch", "-q", "--prune", "origin")
+        repo.git("symbolic-ref", ORIGIN + "HEAD", ORIGIN + "trunk")
+        same((default_ref(repo.root), lands(repo, one)), (ORIGIN + "trunk", back), "taken back on the default branch %s it was renamed" % what)
+
+    for what, lands_by in (("a merge commit", lambda repo: (repo.merge("feat/a"), "-m", "1")), ("a squash", lambda repo: (repo.squash("feat/a", KEYED + " (#7)"),))):
+        repo = shop_of(tmp)
+        one, old = built(repo), repo.git("rev-parse", "main")
+        repo.revert(*lands_by(repo))
+        Repo.now[0] += 60
+        repo.git("switch", "-q", "-C", "main", old, where=repo.far)
+        repo.commit({"other.txt": "x\n"}, "chore: not pushed yet", repo.far)
+        repo.git("merge", "-q", "--no-ff", "-m", "Merge branch 'main' of the server", "origin/main", where=repo.far)
+        repo.git("push", "-q", "origin", "main", where=repo.far)
+        same(lands(repo, one), back, "merged by %s and taken back on the default branch, which a `git pull` on it has put on the second parent of a merge" % what)
 
 
 def group_other_reverts(tmp):
@@ -1512,7 +1601,15 @@ def group_whole(tmp):
     os.rename(specs.server, specs.server + "-away")
     got = stopped(lambda: load(specs.root, box, prd="ACME-99"))
     check(isinstance(got, tuple) and got[0] == "NOT_FOUND" and "ACME-99" in got[1] and re.search("fetched last at [0-9]{4}-", got[1]), "a stop says when the specs were fetched last", got)
-    same(load(specs.root, box, prd="ACME-7").answer()["notes"][0]["repo"], "specs", "and an answer says so above all else")
+    reading = load(specs.root, box, prd="ACME-7")
+    same(reading.answer()["notes"][0]["repo"], "specs", "and an answer says so above all else")
+    reading.left = lambda: 0
+
+    def later():
+        with reading.in_time():
+            return reading.answer()
+    got = stopped(later)
+    check(isinstance(got, tuple) and got[0] == "NO_ANSWER" and re.search("fetched last at [0-9]{4}-", got[1]), "U01/AC20: where the time ends behind the reading, the stop says it too", got)
 
 
 def group_plain(tmp):
@@ -1787,7 +1884,7 @@ def merge_step(branch, repo=None):
 # ---- the groups ------------------------------------------------------------------------------------------------------------------------
 
 GROUPS =(group_texts, group_lines, group_call, group_end_of_the_time, group_fetch, group_open_branches, group_this_clone, group_notes_and_changes, group_moved, group_heirs, group_behind, group_code_behind,
-          group_where_code_stands, group_other_reverts, group_repositories, group_three_values, group_waiting, group_every_answer, group_needs, group_every_case, group_steps, group_beside, group_cuts, group_whole,
+          group_where_code_stands, group_reverts_on_the_way, group_other_reverts, group_repositories, group_three_values, group_waiting, group_every_answer, group_needs, group_every_case, group_steps, group_beside, group_cuts, group_whole,
           group_plain, group_branch_limit, group_guards)
 AT_MOST = 4  # groups side by side: each runs git by the hundred
 CASE_FILES = ("epic_needs_cases_u01.py", "epic_needs_cases_u02.py", "epic_needs_cases_u04_u05.py")

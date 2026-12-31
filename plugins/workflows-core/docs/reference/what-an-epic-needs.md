@@ -46,7 +46,7 @@ The next step of an Epic is the first of these that applies and that can be made
 1. **The handoff of a finished document that only your clone holds**, which means its branch, its push and its pull request, by the command that offers it. For an `epic.md` that is `/product-workflows:epics` with the key of the PRD, since a run on the key of the Epic plans it anew. For a specification it is `/product-workflows:specify`, also where `/product-workflows:update-spec` revised one that is merged, since that command starts nothing while such a change waits. An implementation record has no such command: a run commits and pushes it at its end, and where that did not get through, the step is to commit and push it yourself.
 2. **The merge of the branch on which a finished document waits.** Of several such branches it is the one that was changed last.
 3. **What brings a document up to date on which a needed command builds.** Where the document above that one is behind as well, that one comes first, and so on to the topmost.
-4. **The first command that the Epic needs**, in the order of the table above. Where it would need `/product-workflows:epics` and an open branch holds an unfinished `epic.md` of it, that branch takes the place of the command.
+4. **The first command that the Epic needs**, in the order of the table above. Where it would need `/product-workflows:epics`, or has no other `epic.md`, and an open branch holds an unfinished one, that branch takes the place of the command.
 5. `/dev-workflows:design`, where the merged design of an Epic that is not built has an open question.
 6. **What brings an ARD of the Epic itself up to date.**
 7. **For an Epic that is built**, `/dev-workflows:conformance`, where the code was not checked since its last change, and otherwise the merge of the code.
@@ -83,10 +83,11 @@ So an Epic that needs the code of two others, and that names a third one only be
 - **The keys stand in double brackets or bare**, joined by commas, by *and* or by both. *Not waited for:* counts in capital and in small letters.
 - **One line that waits is enough**: an Epic for which one line has it wait is waited for, whatever another line says.
 - **A line in a hidden comment or a code block says nothing**, and neither does the key of an Epic of another PRD.
+- **An Epic can have a key that does not go on from the PRD's**, such as `SHOP-12` in the PRD `ACME-7`. A line that names it counts like any other.
 - **An Epic that waits for no other one** says `- No other Epic of this PRD.`, or has no line that names one.
 - **Every other line that names an Epic of the PRD leaves something open.** The table under [What is not decided](#what-is-not-decided) says what. Nobody guesses it: `/product-workflows:epics`, run on that Epic, asks you and writes your answer in one of the first two forms.
 
-`/product-workflows:epics` writes these lines, and so can you. For an Epic that is merged, they count from the default branch alone. A change to them makes no document of the Epic out of date, and [`/epic-report`](../commands/epic-report.md) shows which ones have changed since the specification or the design was built.
+`/product-workflows:epics` writes these lines, and so can you. For an Epic that is merged, they count from the default branch alone. A change to them makes no document of the Epic out of date, save where a line names only Epics whose keys do not go on from the PRD's, or stands in the `epic.md` of such an Epic. [`/epic-report`](../commands/epic-report.md) shows which ones have changed since the specification or the design was built.
 
 ### What a design and what building waits for
 
@@ -104,7 +105,7 @@ An Epic without code is passed through: nobody waits for it, and what it waits f
 
 ## When a document or code is behind
 
-**A document is behind** where something has changed, in a document from which it was built, that concerns it. Its head records from which versions it was built. A change in another document of the same Epic always concerns it. One further up that bears on other Epics alone does not, and one that you have accepted in an earlier run counts no more, once that answer is merged. Which changes are left out of the comparison, the lines about waiting among them, is in the entry on `document-lineage.md` of [References](references.md#git-handoff-and-the-next-step).
+**A document is behind** where something has changed, in a document from which it was built, that concerns it. Its head records from which versions it was built. A change in another document of the same Epic always concerns it. One further up that bears on other Epics alone does not, and one that you have accepted in an earlier run counts no more, once that answer is merged. An answer about a version that the default branch never came to counts for nothing, and the report names it. Which changes are left out of the comparison, the lines about waiting among them, is in the entry on `document-lineage.md` of [References](references.md#git-handoff-and-the-next-step).
 
 **Code is behind** where the design has changed on the default branch since `/dev-workflows:implement` last recorded its work. What was merged together with that record is a part of the work and no change. Where a later `/dev-workflows:fix` has recorded its work, or where nothing shows which of the two came first, a check by `/dev-workflows:conformance` that followed decides: the code is not behind where it found nothing missing and nothing contradicted.
 
@@ -120,7 +121,7 @@ The implementation record names, for each repository, the branch and the commit 
 
 Whether a commit holds the work is compared with git 2.38 or newer. An older git cannot compare it, so there a title with the key is enough.
 
-So a commit that mentions the key does not count as the merge where the clone shows that the work is not there. Where a later commit takes the code back, it is [not decided](#what-is-not-decided) whether the code is merged. In a repository that only the design names, there is no code yet.
+So a commit that mentions the key does not count as the merge where the clone shows that the work is not there. Where a later commit takes the code back, it is [not decided](#what-is-not-decided) whether the code is merged. What was taken back on the Epic's own branch before its merge does not count for that. In a repository that only the design names, there is no code yet.
 
 ## Documents that are not merged yet
 
@@ -130,9 +131,13 @@ Of a document that the default branch does not hold, a finished version counts a
 |---|---|
 | A finished document on an open branch | It waits for its merge, which is the next step. |
 | A finished document in your clone alone | It waits for its handoff, which is the next step. |
-| An unfinished one | It is what a run left behind, and counts as not written. The command that began it goes on with it. An unfinished `epic.md` on an open branch has to be merged or settled first, where its Epic needs `/product-workflows:epics` or has no other `epic.md`. |
-| Your own change to an `epic.md` | Your clone alone holds it, and it is not finished, or the default branch has changed the file since, or an open branch holds another version. No command hands it off, and the report says what you can do. |
+| An unfinished one | It is what a run left behind, and counts as not written. The command that began it goes on with it. |
+| Your own change to an `epic.md` | The report names no command for it, and says what you can do. |
 | Notes alone | Review notes, open questions that were added, the lines of a request: no new version of the document. They hold nothing up, and the report names the branch that has to be merged. |
+
+**An unfinished `epic.md` on an open branch** has to be merged or settled first, where its Epic needs `/product-workflows:epics` or has no other `epic.md`.
+
+**Your own change to an `epic.md`** is one that your clone alone holds and that is not finished, or whose file the default branch has changed since, or of which an open branch holds another version. A run of `/product-workflows:epics` with the key of the PRD offers to hand such a file off all the same. Where the default branch has changed the file since, that would take the merged change out again, so leave the Epic out there by typing its key.
 
 **What is finished.** An `epic.md` is finished where its head holds a line `finished:` that fits its text, where its text differs from the merged one by saved answers alone, and once it is merged, with that line or without. `/product-workflows:epics` writes the line right before it hands the file off. Never write or change it by hand: it is a fingerprint of the text, so that a later change shows. Notes, ticks and saved answers leave it fitting. Every other document is finished unless its head says `unfinished: true`. An `epic.md` that a release without this line wrote counts as unfinished until it is merged, or until `/product-workflows:epics` has worked on it again.
 
@@ -160,7 +165,7 @@ Where the program cannot tell something for certain, it says so, with the cause 
 | Its clone holds neither the recorded commit nor its branch, and no title on the default branch names the key | Whether the code is merged | To look on the server whether this code was merged |
 | The repository of the code could not be fetched, and what was fetched last does not hold the code | Whether the code is merged | To fetch it |
 | No merged `epic.md` covers a requirement of the PRD | To which Epic it belongs | `/product-workflows:epics` with the key of the Epic for which an earlier plan meant it, or the merge of a finished `epic.md` that covers it; without either, your decision |
-| Something cannot be read: a document that is a symbolic link, larger than 4 MiB or no text in UTF-8, or a version that the clone lacks | What rests on it | For a version, to fetch the whole history of the specs repository |
+| Something cannot be read: a document that is a symbolic link or in a submodule, larger than 4 MiB or no text in UTF-8, or a version that the clone lacks | What rests on it | For a version, to fetch the whole history of the specs repository |
 | More than 1,000 open branches change the folder of the PRD, or Git cannot list what some of them hold there | What those hold that are not read. No Epic counts as ready | No command. Those named after an Epic of the PRD are read first, then the newest |
 | A later commit on the default branch says that it takes the code of the Epic back, and nothing since has brought it in again | Whether the code is merged | To build the Epic again, or to take the revert back |
 
@@ -179,7 +184,9 @@ What stands in the folder counts as merged there. There are no branches and no e
 | Every list of [`/epic-report`](../commands/epic-report.md) | These rules. |
 | The question that `/dev-workflows:implement` asks about missing code before it changes anything | These rules. |
 | What each Epic waits for, the order and the circles in the plan and in the review of `/product-workflows:epics` | These rules, with the `epic.md` files of your checkout taken as if they were merged. |
-| The list from which `/product-workflows:specify`, `/dev-workflows:design`, `/dev-workflows:implement` and `/dev-workflows:fix` have you pick an Epic of a PRD | Which documents are there, by a rule of each command: every Epic, those with a merged specification, those with a merged specification and design, and those with an implementation record. It does not look at what is behind, nor for whom an Epic waits, so it can offer one that is not ready. |
+| The list from which `/product-workflows:specify`, `/dev-workflows:design`, `/dev-workflows:implement` and `/dev-workflows:fix` have you pick an Epic of a PRD | Which documents are there, by a rule of each command (below). |
 | The Epics of which a run of `/product-workflows:epics` on a PRD says that they have to be worked on again | Whether they name a requirement or a decision that was replaced or withdrawn, by a rule of that command. |
 | What a command checks before it starts on one Epic, and what `/dev-workflows:ready` finds | The rules of these commands. |
 | The next step that `/dev-workflows:implement`, `/dev-workflows:conformance` and `/security-workflows:scan` print for the other Epics, and the one that `/workflows-core:after-merge` prints | Which Epics are built and not merged, which checks have run, the open resume pointers and the landing order in the ARD, by a rule of these commands. |
+
+The list from which you pick an Epic holds, for `/product-workflows:specify`, every Epic; for `/dev-workflows:design`, those with a merged specification; for `/dev-workflows:implement`, those with a merged specification and design; and for `/dev-workflows:fix`, those with an implementation record. It does not look at what is behind, nor for whom an Epic waits, so it can offer one that is not ready.

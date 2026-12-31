@@ -54,6 +54,52 @@ def group_u02_lines(tmp):
     same(outcome("03", some_facts(drawn("03", earlier), unmerged("01"), unmerged("02"))), nothing, "U02/AC02/TC06: the words of an earlier release")
 
 
+def u02_shop(name="mail", **how):
+    """{path: the epic.md of SHOP-12, an Epic of ACME-7 whose key does not go on from the PRD's}; <how>: as epic_text() has it, `lines` for those under its Dependencies."""
+    return {"%s/EPIC-SHOP-12-%s/epic.md" % (PRD_DIR, name): epic_text("12", *how.pop("lines", ()), **how).replace("key: ACME-7-12", "key: SHOP-12")}
+
+
+def group_u02_other_keys(tmp):
+    """[U02/AC01], [U02/AC14] and [U05/AC07] for an Epic whose key is not the PRD's and one number more: whoever plans an Epic can give it any key."""
+    waits = lambda answer, key: ([row["on"] for row in answer["epics"][key]["depends"]], [(point["case"], point["key"]) for point in answer["points"] if key in point["epics"] and point["key"]])
+    made = a_prd(tmp, {"01": "epic", "05": "designed"})
+    made.specs.there({**u02_shop(lines=("[[ACME-7-01]]: the list", "[[ACME-7-44]]: x")), at("05"): epic_text("05", "[[SHOP-12]]: the mail", "[[SHOP-13]]: an Epic of nobody here", mark=True)})
+    answer = answer_of(made)
+    same((waits(answer, "ACME-7-05"), epic_of(answer, "05")["ready"], answer["order"]), ((["ACME-7-01", "SHOP-12"], [("no such Epic", "ACME-7-44")]), "no", ["ACME-7-01", "SHOP-12", "ACME-7-05"]),
+         "U02/AC01: an Epic waits for one with a key of another form, and through it for others")
+    same(waits(answer, "SHOP-12"), (["ACME-7-01"], [("no such Epic", "ACME-7-44")]), "U02/AC01: and that one's own lines count")
+    build = sound(for_build(answer, "ACME-7-05"))["build"]
+    same((build["ask"], [entry["epic"] for entry in build["missing"]]), (True, ["ACME-7-01", "SHOP-12"]), "U03/AC03: a build asks about its missing code")
+
+    path = next(iter(u02_shop()))
+    made.specs.there(u02_shop(lines=("None.",)))
+    made.specs.there({path.replace("epic.md", SPEC): spec_text("12", head=ups_of(made.specs, path)).replace("key: ACME-7-12", "key: SHOP-12")})
+    made.specs.there(u02_shop())
+    same(answer_of(made)["epics"]["SHOP-12"]["changed_waits"], {"came": [], "went": [], "worded": [{"quoted": "No other Epic of this PRD."}], "code_none": None}, "U04/AC14: other words for no wait, in an Epic with such a key")
+    made.specs.there(u02_shop(lines=("[[ACME-7-01]]: the list", "No other Epic of this PRD.")))
+    same([row["key"] for row in answer_of(made)["epics"]["SHOP-12"]["changed_waits"]["came"]], ["ACME-7-01"], "U04/AC14: a key that came, in an Epic with such a key")
+
+    taken = {at("08"): epic_text("08", took=("SHOP-12",), mark=True)}
+    made.specs.there(taken)
+    answer = answer_of(made)
+    same((answer["epics"]["SHOP-12"]["status"], waits(answer, "ACME-7-05")), ("taken over", (["ACME-7-08"], [])), "U02/AC14: such an Epic was taken over, and its folder still stands")
+    made.specs.there({path: None, path.replace("epic.md", SPEC): None})
+    answer = answer_of(made)
+    same(("SHOP-12" in answer["epics"], waits(answer, "ACME-7-05")), (False, (["ACME-7-08"], [])), "U02/AC14: its folder is gone")
+
+    made = a_prd(tmp, {"05": like("epic", "[[SHOP-12]]: the mail")})
+    made.specs.there(u02_shop())
+    made.specs.there({path: epic_text("08", took=("SHOP-12",), mark=True)})
+    answer = answer_of(made)
+    same((sorted(answer["epics"]), waits(answer, "ACME-7-05")), (["ACME-7-05", "ACME-7-08"], (["ACME-7-08"], [])), "U02/AC14: an Epic that got a new key where it stands, with the old one in `took_over:`")
+    made.specs.there({path: None})
+    same(waits(answer_of(made), "ACME-7-05"), ([], [("no such Epic", "SHOP-12")]), "U05/AC07: a key that an Epic of this PRD had, and that nobody has now")
+    link = os.path.dirname(next(iter(u02_shop("link"))))
+    made.specs.there({link: ("/etc",)})
+    answer = answer_of(made)
+    same((waits(answer, "ACME-7-05")[0], [point["line"] for point in points_of(answer, "not read")]), (["SHOP-12"], [{"quoted": link}]), "a link in the place of its folder is named, and waited for")
+
+
 def group_u02_merge_needed(tmp):
     """[U02/AC10], whether what is waited for has to be merged, and [U02/AC11], the commands that wait for no other Epic."""
     held = lambda waits: [(wait["for"], wait["epic"], wait["merge"]) for wait in waits]
@@ -232,6 +278,16 @@ def group_u02_quoted(tmp):
             same(fh.read().count(rule), 1, "[DT#19]: a text of somebody else is data, in " + "/".join(path))
 
 
+def group_u02_repos_path(tmp):
+    """The two commands that call the skill find the folder in which the repository of the session stands by one shell command, once in each and in the same words."""
+    found = []
+    for path in (("dev-workflows", "commands", "implement.md"), ("product-workflows", "commands", "epics.md")):
+        with open(os.path.join(HERE, "..", "..", *path), encoding="utf-8") as fh:
+            found.append(re.findall(r"`(top=\$\(git rev-parse --show-toplevel\) && here=[^`]*)`", fh.read()))
+    same([len(spans) for spans in found], [1, 1], "the folder of the session's repository: the shell command stands once in implement.md and once in epics.md")
+    same(found[0], found[1], "and is the same in both")
+
+
 # ---- the Review focus of the plan -------------------------------------------------------------------------------------------------------
 
 def u02_history(box, name, prefix):
@@ -371,8 +427,9 @@ def group_u02_focus_accents(tmp):
     prd_name, epic_name = composed("PRD-ACME-7-l\u00f6schen"), composed("EPIC-ACME-7-01-l\u00f6schen")
     folder = "specifications/%s/%s" % (prd_name, epic_name)
     repo = Repo(tempfile.mkdtemp(dir=tmp))
-    repo.here({"specifications/%s/prd.md" % prd_name: prd_text()}, push=True)
-    repo.here({folder + "/epic.md": epic_text("01", covers=("[US#1]", "[AC#1]"), mark=True)}, push=True)
+    prd_md = "specifications/%s/prd.md" % prd_name
+    repo.here({prd_md: prd_text()}, push=True)
+    repo.here({folder + "/epic.md": epic_text("01", covers=("[US#1]", "[AC#1]"), mark=True, head=ups_of(repo, prd_md).splitlines())}, push=True)
     repo.here({folder + "/" + SPEC: spec_text("01", head=ups_of(repo, folder + "/epic.md"))}, push=True)
     top = os.path.join(repo.root, "specifications")
     if os.path.isdir(os.path.join(top, decomposed(prd_name))):  # the disk finds a folder under either spelling: spell both on it decomposed

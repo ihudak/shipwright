@@ -15,8 +15,8 @@
 # status/log, no directory listing — now ships from product-workflows's own
 # preload-context.sh, carried across intact rather than re-derived.
 #
-# emit_specs_context surfaces $SPECS_PATH; /implement itself resolves no $REPOS_PATH, so it is not shown.
-# On an Epic, the program behind its question about missing code reads that variable.
+# emit_specs_context surfaces $SPECS_PATH and not $REPOS_PATH, which /implement reads for one thing
+# alone, its question about missing code on an Epic.
 #
 # Two sibling plugins each ship a hook of this name, matching only their own
 # commands: docs-workflows covers /document and /release-notes;

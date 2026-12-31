@@ -1922,6 +1922,32 @@ def install_step(check, text, plugin):
             n for n in os.listdir(tmp) if n.startswith("dw-impl-tracked-")])
 
 
+def clone_places(check, text):
+    """The command implement.md has a run make before its question about missing code, taken out of its text and run: it prints
+    the value and the folder that holds this repository where the value does not list that folder, and nothing where it does."""
+    calls = [c for c in re.findall(r"`([^`]*)`", text) if "--show-toplevel" in c and "REPOS_PATH:-/workspace" in c]
+    check("implement.md holds the one command on where the clones are", len(calls) == 1)
+    if len(calls) != 1:
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        here = os.path.join(os.path.realpath(tmp), "it's here")
+        inside = os.path.join(here, "shop", "src")
+        os.makedirs(inside)
+        env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+        env.pop("REPOS_PATH", None)
+        subprocess.run(["git", "init", "-q", os.path.join(here, "shop")], env=env, check=True, capture_output=True)
+        for name, value, want in (
+                ("the one folder listed", here, []),
+                ("listed between two others", "/a:%s:/b" % here, []),
+                ("not listed", "/a:/b", ["/a:/b", here]),
+                ("a longer path that opens the same", here + "/shop", [here + "/shop", here]),
+                ("REPOS_PATH empty", "", ["/workspace", here]),
+                ("REPOS_PATH unset", None, ["/workspace", here])):
+            got = subprocess.run(["bash", "-c", calls[0]], cwd=inside, env=env if value is None else dict(env, REPOS_PATH=value),
+                                 capture_output=True, text=True)
+            check("where the clones are, %s: %s" % (name, got.stdout or got.stderr), got.returncode == 0 and got.stdout.splitlines() == want)
+
+
 def selftest():
     import io
     failures = []
@@ -1966,6 +1992,7 @@ def selftest():
                             open(impl, encoding="utf-8").read())
         check("implement.md quotes KEYS exactly", quoted == [KEYS_LINE])
         install_step(check, open(impl, encoding="utf-8").read(), os.path.dirname(os.path.dirname(me)))
+        clone_places(check, open(impl, encoding="utf-8").read())
 
     with tempfile.TemporaryDirectory() as tmp:
         repo = os.path.join(tmp, "r [x] q")

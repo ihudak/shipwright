@@ -17,9 +17,10 @@ a field that holds nothing is left out; false, `no` and 0 are something.
   prd, for: the key and the word of the call. me: Q, the person whom git knows in the specs. default_branch: Q, that of the specs.
   notes: [{repo: `specs` or Q, why, last_fetch, names: [Q]}], those of the program first.
   counts: {epics, done, can_start} of the Epics that the report is for, those that another one took over left out.
-  above: [{document: `ard` or `specification` of the PRD, behind_of: [{of, document}], step, epics, accepted: [{of, document, in, by}], copies: [Copy]}]: each that is behind, once. epics: those of the report
-    whose next step brings it up to date, where they are several. It stands in the row alone where it is the next step of one of them. accepted: the answers by which alone it is not behind; one that has
-    any stands here for them. copies: its versions beside the default branch's; of one that is not behind, those with notes alone.
+  above: [{document: `ard` or `specification` of the PRD, behind_of: [{of, document}], step, epics, accepted: [{of, document, in, by}], copies: [Copy], notes: [a sentence]}]: each that is behind, once. epics:
+    those of the report whose next step brings it up to date, where they are several. It stands in the row alone where it is the next step of one of them. accepted: the answers by which alone it is not
+    behind; notes: the answers about it that count for nothing; one that has any of either stands here for them. copies: its versions beside the default branch's; of one that is not behind, those with notes
+    alone.
   shared, circles: the program's, for the Epics of the report.
   start, wait, built: [a row], in the program's order: the Epics whose next step is a command for them, the others, and those that are built, each as long as it is not settled; and in `built`
     each that is done and has open follow-ups. A row: {
@@ -260,7 +261,7 @@ def left_out(reading, notes):
 
 def above_the_lists(answer, prd):
     """What stands above the lists: each document of the PRD that is behind and whose next version is the next step of several Epics of the report, or of none; the answers by which alone one is not
-    behind; and the notes on one that are not merged."""
+    behind, and those about one that count for nothing; and the notes on one that are not merged."""
     out, once = [], {entry["document"]: entry for entry in answer["once"] if entry["of"] == prd}
     alone = {wait["document"] for epic in answer["epics"].values() if epic["asked"] and epic.get("next") for wait in epic["waits"] if wait["epic"] == prd}
     for name, doc in answer["above"].items():
@@ -270,7 +271,7 @@ def above_the_lists(answer, prd):
         elif doc["behind"] == "yes" and name not in alone:
             entry = {"behind_of": doc["behind_of"], "step": doc["step"]}
         copies = doc["copies"] if entry else [copy for copy in doc["copies"] if copy["is"] == "notes"]
-        out += [{"document": name, **entry, "accepted": doc["accepted"], "copies": copies}] if entry or copies or doc["accepted"] else []
+        out += [{"document": name, **entry, "accepted": doc["accepted"], "copies": copies, "notes": doc["notes"]}] if entry or copies or doc["accepted"] or doc["notes"] else []
     return out
 
 
@@ -370,7 +371,7 @@ def collect(specs, repos, key, who, fetching=True):
     if not os.path.isdir(specs) or not N.R._under_git(specs):  # the program reads a plain folder too, in which nothing says whose an Epic is or what is merged
         raise Stop("NO_SPECS", "SPECS_PATH names no git repository: %s." % said(specs))
     reading = N.load(specs, repos, prd=key, fetching=fetching)
-    with N.in_time(reading.left()):
+    with reading.in_time():
         return report(reading, who)
 
 
@@ -405,7 +406,7 @@ def selftest():
         as_who = {"GIT_AUTHOR_NAME": who[0], "GIT_AUTHOR_EMAIL": who[1], "GIT_COMMITTER_NAME": who[0], "GIT_COMMITTER_EMAIL": who[1], "GIT_AUTHOR_DATE": at, "GIT_COMMITTER_DATE": at}
         return subprocess.run(["git", "-C", root, *args], check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=dict(env, **as_who)).stdout.decode().strip()
 
-    def repository(path, name="Ana Ruiz", address="ana@example.invalid"):
+    def a_clone(path, name="Ana Ruiz", address="ana@example.invalid"):
         """A clone with an origin of its own beside it."""
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", path + ".git"], check=True, env=env)
         subprocess.run(["git", "init", "-q", "-b", "main", path], check=True, env=env)
@@ -518,8 +519,8 @@ def selftest():
             yield from parts(one)
 
     def added(o, specs):
-        """Each step, reason, wait and command of a report that the program's own answer does not hold."""
-        held = set(parts(lean(N.load(specs, "", prd="ACME-1", fetching=False).answer())))
+        """Each step, reason, wait and command of a report that the program's own answer does not hold, read with a fetch as the report was."""
+        held = set(parts(lean(N.load(specs, "", prd="ACME-1").answer())))
         said_ = []
         for one in [*rows(o).values(), *o["unowned"], *o["above"]]:
             said_ += [one.get("next"), one.get("then"), one.get("step"), *one.get("waits", ()), *one.get("implement_waits", ()), *(late["step"] for late in one.get("behind", ()) if "step" in late)]
@@ -531,7 +532,7 @@ def selftest():
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp = os.path.realpath(tmp)
-        place = lambda name: repository(os.path.join(tmp, name))
+        place = lambda name: a_clone(os.path.join(tmp, name))
         code, specs = place("shop"), place("specs")
         run(code, "config", "remote.origin.url", os.path.join(tmp, "shop-api.git"))
         os.rename(code + ".git", os.path.join(tmp, "shop-api.git"))
@@ -631,6 +632,12 @@ def selftest():
         same((o["notes"][0]["repo"], o["notes"][0]["why"], o["notes"][0].get("last_fetch")), ("specs", N.NOT_FETCHED, N._stamp(old)), "origin away: said ahead of all else, with the time of the last fetch")
         check(stop.startswith("EPIC_REPORT_NOT_FOUND: No PRD ACME-7 was found") and "fetched last at %s." % N._stamp(old) in stop and "\n" not in stop,
               "U01/AC20/TC04: not found and not fetched: one line, with the time of the last fetch three days ago", stop)
+        kept, N.Reading.left = N.Reading.left, lambda self: 0
+        try:
+            stop = ask(specs=specs)
+        finally:
+            N.Reading.left = kept
+        check(stop.startswith("EPIC_REPORT_NO_ANSWER: ") and stop.endswith("fetched last at %s." % N._stamp(old)), "U01/AC20: the same where the time ends in the report's own work", stop)
         os.rename(os.path.join(tmp, "away.git"), specs + ".git")
 
         # the stops
@@ -695,6 +702,35 @@ def selftest():
         same([ask(who, specs=root)["shared"] for who in ("bea", "ana")], [[{**runs("/product-workflows:epics", key("02"), key("03")), "epics": [key("02"), key("03")]}], []],
              "U01/AC30/TC02: for a person their own Epics alone, and none for one Epic")
         same(added(o, root), [], "U01/AC15/TC01: and the one command stands in the program's answer")
+
+        # an answer about a document of the PRD that names a version which never was
+        root, _, change = moved("answer", True)
+        ups = [source(root, HOME + name) for name in ("prd.md", "ard.md")]
+        commit(root, {HOME + "specification.md": "---\nkind: specification\nkey: ACME-1\n%saccepted:\n  - path: %sprd.md\n    blob: %s\n---\n\n# Specification\n\n## Scope\n\n- One cart\n" % (sources(*ups), HOME, "e" * 40)})
+        change()
+        void = "An answer in its specification accepts a version of the PRD for its ARD that the default branch did not come to after the one from which that was built, so it counts for nothing."
+        same([[(entry["document"], "step" in entry, entry.get("notes")) for entry in ask(who, specs=root)["above"]] for who in ("team", "ana")],
+             [[("ard", True, [void]), ("specification", True, None)], [("ard", False, [void]), ("specification", True, None)]],
+             "[DT#11]: an answer for the ARD of the PRD that counts for nothing is named above the lists, also where the row of one Epic has the step")
+
+        # specs in a folder of a larger repository, with two folders that have one key; and a clone without an origin
+        root = place("large")
+        under = lambda files: {"docs/" + path: text for path, text in files.items()}
+        commit(root, under({HOME + "prd.md": prd(), HOME + "drafts/epic.md": "# No key\n", folder("01") + "epic.md": epic("01"), folder("01") + "follow-ups.md": "- [ ] One more\n",
+                            folder("02") + "epic.md": epic("02"), HOME + "EPIC-ACME-1-02-y/epic.md": epic("02")}))
+        commit(root, under({folder("01") + "specification.md": spec("01")}), who=BEA2)
+        o = ask(specs=os.path.join(root, "docs"))
+        same([(one["key"], one["owner"], one["owner_from"], one["follow_ups"]) for one in rows(o).values()], [(key("01"), Q("Bea Holm"), "who wrote its documents", {"open": 1, "first": [Q("One more")]})],
+             "specs in a folder of a larger repository: who wrote an Epic's documents, and its follow-ups")
+        same(o["notes"], [{"repo": "specs", "why": N.TWICE % key("02"), "names": [Q("docs/" + folder("02")[:-1]), Q("docs/" + HOME + "EPIC-ACME-1-02-y")]}, {"repo": "specs", "why": LEFT_OUT, "names": [Q("docs/" + HOME + "drafts")]}],
+             "two folders with one key are named once, as that, and only the folder without a key as left out")
+        root = place("alone")
+        run(root, "config", "--remove-section", "remote.origin")
+        commit(root, {HOME + "prd.md": prd(), folder("01") + "epic.md": epic("01")}, push=None)
+        commit(root, {folder("01") + "specification.md": spec("01")}, push=None, who=BEA2)
+        o = ask(specs=root)
+        same((o["default_branch"], [(one["key"], one["owner"], one["owner_from"]) for one in rows(o).values()], o["notes"]), (Q("main"), [(key("01"), Q("Bea Holm"), "who wrote its documents")], []),
+             "a clone without an origin: its own default branch, and who wrote the documents there")
 
         # what stands below the lists, and a done Epic that has something left
         root = place("done")

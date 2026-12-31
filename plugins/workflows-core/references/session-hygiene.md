@@ -528,7 +528,7 @@ file's `run_environment` key, never as a section, by Phase 1.4's `init`, from th
 handed, when it creates that file — a fresh run's first write into it, or the file a *Start fresh*
 answer leads to. Each is resolved as **Record**'s template resolves it — `specs_origin` through `workflows-core`'s `origin-url` skill, which makes **Record**'s call — so `specs_path` reads
 `unset` and `specs_origin` `none` where `$SPECS_PATH` is unset or empty, as on a direct run with no
-specs tree, and `repos_path` always reads `unresolved`, since `/implement` resolves no `$REPOS_PATH`
+specs tree, and `repos_path` always reads `unresolved`, since `/implement` records no `$REPOS_PATH`
 — so that member is never compared. **Its `specs_path` is written and compared whole**, as `realpath` prints it, and the home
 folder's program runs on neither side: the file is never committed, so no other machine reads it. On a resume, wherever this section reads the
 `## Run environment` section, `/implement` reads that key, off the file as its Phase 0 `peek`

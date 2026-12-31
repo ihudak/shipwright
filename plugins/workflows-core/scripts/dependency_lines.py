@@ -4,13 +4,15 @@ blanked in a text.
 TABLE holds the four forms of such a line. This file alone knows them; it has no command line and is loaded by path. It opens no document, starts
 no program and knows no Git: a text goes in, and what stands in it comes out.
 
-  read(text, key)  each line of the section that names an Epic of the PRD, as a Line; <key> is that of the Epic whose text it is
+  read(text, key, prd, epics)  each line of the section that names an Epic of the PRD, as a Line; <key> is that of the Epic whose text it is
   build(kind, keys, text)  one line of the first or the second form, as a run writes it
   left_out(text)  the list items of the section that say for whom the Epic waits, or that it waits for nobody
   blank(text)  the text without those items, for whoever compares two versions of it
 
-An Epic of the PRD is told by the form of its key alone, the key of the PRD and one number more, whole and never as a part of a longer one: which
-Epics there are, this file does not know. read() has the PRD's key from <key>, left_out() and blank() have it from the text's own head.
+An Epic of the PRD is told by the form of its key, the key of the PRD and one number more, whole and never as a part of a longer one: which Epics there
+are, this file does not know. An Epic can have a key of another form, such as SHOP-12 in the PRD ACME-7, so read() takes the keys that its caller knows
+as <epics> and counts each of them too; <prd> is the PRD's key, which it has from <key> where nobody gives it. left_out() and blank() have it from the
+text's own head and go by the form alone: a line about an Epic with another key stays in the text, so a change of it counts like any other.
 
 A line is a list item with the lines that go on with it, at any depth: one set in beneath another is a line of its own. A box in front of it says
 nothing. Which lines belong to an item follows fixed_lines.py, and so does what is no text: frontmatter, code, and hidden comments. The nine
@@ -131,10 +133,13 @@ def _lines(text):
 
 # ---- the keys
 
-def _of_the_prd(key):
-    """The pattern of a key of the PRD that the Epic <key> belongs to, or None where <key> is no key of an Epic of a PRD."""
-    prd = key.rpartition("-")[0] if re.fullmatch(_KEY, key) else ""
-    return re.compile(_WHOLE % (re.escape(prd) + "-[0-9]+")) if re.fullmatch(_KEY, prd) else None
+def _of_the_prd(key, prd=None, epics=()):
+    """The pattern of a key that counts as one of an Epic of the PRD that the Epic <key> belongs to: each that has the form, and each of <epics>, those that the caller knows. <prd>: the key of that PRD;
+    without it, <key> less its last number. None where <key> is no key of an Epic of a PRD, and the caller knows none."""
+    prd = prd or (key.rpartition("-")[0] if re.fullmatch(_KEY, key) else "")
+    forms = [re.escape(prd) + "-[0-9]+"] if re.fullmatch(_KEY, prd) else []
+    forms += [re.escape(known) for known in sorted(epics) if re.fullmatch(_KEY, known)]
+    return re.compile(_WHOLE % ("(?:%s)" % "|".join(forms))) if forms else None
 
 
 def _own_key(text):
@@ -146,16 +151,16 @@ def _own_key(text):
 
 # ---- reading
 
-def read(text, key):
-    """[Line] of the epic.md <text> of the Epic <key>, in its order."""
-    prd, out = _of_the_prd(key), []
-    for what, first, last, said in _lines(text) if prd else ():
+def read(text, key, prd=None, epics=()):
+    """[Line] of the epic.md <text> of the Epic <key>, in its order. <prd>, <epics>: the PRD's key, and the keys of its Epics, as the caller knows them."""
+    counted, out = _of_the_prd(key, prd, epics), []
+    for what, first, last, said in _lines(text) if counted else ():
         opens = keys = None
         if what == "item":
             opens = _NOT_WAITED.match(said)
             keys = _KEYS.match(said, opens.end() if opens else 0)
         behind = said[(keys or opens).end():] if keys or opens else said
-        opening, named = (tuple(dict.fromkeys(prd.findall(words))) for words in (keys[0] if keys else "", behind))
+        opening, named = (tuple(dict.fromkeys(counted.findall(words))) for words in (keys[0] if keys else "", behind))
         if not opening and not named:
             continue
         if opens:

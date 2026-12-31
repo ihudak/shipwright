@@ -176,7 +176,8 @@ array carries every option.
   gate stops with `DESIGN_NO_SPEC` neither the default branch nor a branch this plugin hands off carries the Epic's `specification.md` (none written,
   or written and never handed off), and with `require-on-main`'s stop naming the branch or pull
   request where a plugin branch carries it.
-- `/product-workflows:epics <PRD>` → `/product-workflows:specify <EPIC>` (per Epic), or, for an Epic whose
+- `/product-workflows:epics <PRD>` → `/product-workflows:specify <EPIC>` (per Epic, save one whose `epic.md`
+  says `code: none`, which needs no specification, design or build and gets no command), or, for an Epic whose
   `specification.md` the default branch holds, as after a refine, `/product-workflows:update-spec <EPIC>`
   (*A specification that is there is revised*, in the offer contract); optional PA → `/product-workflows:create-ard <EPIC>`.
   Both stop on the PRD folder until its `prd.md` is on the default branch, wherever the specs tree

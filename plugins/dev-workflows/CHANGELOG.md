@@ -17,7 +17,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 - **A question about missing code, on each run on an Epic.** The lines under `## Dependencies` of an `epic.md` say for which Epics it waits. Before it changes anything, the run looks whether the code of each of them is merged, and, behind one whose code is not, of those for which that one waits. One question then names each Epic whose code is not, with how far it is, its repository, its branch and what brings its code on; each Epic without code, since no repository shows whether its work is done; and each thing that is not decided, with what settles it. Where nothing is missing, the run says nothing about it.
 - ***Stop* leaves your repository as it is**, and prints what brings each of these on, and the command that starts this run again. It is recommended where code is missing or something is not decided.
-- ***Go on* builds the Epic all the same, and says so**: `Built without the code of ACME-7-02`, in the final report and under *Merge danger* in the pull request, or, on a pull request that is open already, in a comment. The pull request names the other Epic there by its key alone, without its title, its branch or its repository, since not everybody who reads it may read the specs.
+- ***Go on* builds the Epic all the same, and says so**: `Built without the code of ACME-7-02`, in the final report and under *Merge danger* in the pull request, or, on a pull request that is open already, in a comment, which the question before the push announces. The pull request names the other Epic there by its key alone, without its title, its branch or its repository, since not everybody who reads it may read the specs.
 
 ### Changed
 

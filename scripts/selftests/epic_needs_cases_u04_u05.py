@@ -125,8 +125,13 @@ def group_u45_accepted_for_the_prd(tmp):
     same(answer_of(made)["above"]["ard"]["behind"], "yes", "U04/AC06/TC04: an answer in the ARD's own head does not count for the ARD")
     made.specs.there({u45_PRD_SPEC: spec(built_from + accepted)})
     ard = answer_of(made)["above"]["ard"]
-    same((ard["behind"], [(held["of"], held["document"], held["in"]) for held in ard["accepted"]]), ("no", [("ACME-7", "prd", "specification")]),
+    same((ard["behind"], [(held["of"], held["document"], held["in"]) for held in ard["accepted"]], ard["notes"]), ("no", [("ACME-7", "prd", "specification")], []),
          "U04/AC06/TC04: the version of the PRD was accepted for the ARD of the PRD, in the specification built on it")
+    made.specs.there({u45_PRD_SPEC: spec(built_from + u45_accepts(u45_PRD, "e" * 40))})
+    above = answer_of(made)["above"]
+    same((above["ard"]["behind"], above["ard"]["notes"], above["specification"]["notes"]),
+         ("yes", ["An answer in its specification accepts a version of the PRD for its ARD that the default branch did not come to after the one from which that was built, so it counts for nothing."], []),
+         "[DT#11]: an answer for the ARD of the PRD that names a version which never was counts for nothing, and is named there")
 
 
 # ---- [U04/AC05], [AC10] and [AC11] -----------------------------------------------------------------------------------------------------

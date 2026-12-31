@@ -34,11 +34,13 @@ branch: it is nothing where the default branch has held its text since, notes as
 epic.md that this clone alone holds is a change of the user where it is not finished, where the default branch has changed the file since, or where
 an open branch holds another version. A branch of this clone counts for nothing where the server holds its last commit, and where the server has
 deleted the branch and the default branch has changed the document since (_Copies). An Epic is each folder of the PRD that has a key and an epic.md
-of its own by these rules; two folders with one key are none, and one that a merged epic.md names in `took_over:` leaves (heirs).
+of its own by these rules; two folders with one key are none, and one that a merged epic.md names in `took_over:` leaves (heirs). A key is one of the
+PRD's where it is the PRD's own and one number more, and, whatever it looks like, where a folder of the PRD has or had it, or `took_over:` names it.
 
 What is behind, lineage.py's check says, with the answers in `accepted:` that the default branch holds (read_behind). Whether code is behind goes
 by the history of the design on the default branch, against the implementation record (code_behind). Whether code is merged goes by the merged test
-of implementation-format section 5, save that a commit which takes the work back leaves it open (merged).
+of implementation-format section 5, save that a commit which takes the work back leaves it open (merged): one that came after the work had reached the
+default branch, and not one that an Epic's own branch brought along with it.
 
 What changes. A fetch moves refs under refs/remotes/origin/ and nothing else: no hook runs, no submodule is entered, no tag is taken, no ref is
 removed, and git's own maintenance does not start. The specs are fetched first, then the clones of the code, AT_ONCE side by side: each for FETCH
@@ -77,7 +79,7 @@ is named, since an Epic can have several.
   order: [KEY]; circles: [{epics, lines: [{epic, at, keys, line: Q}], opens: [Step]}].
   points: [{id, case: one of CASES, key: that a line leaves open, claimed_by, epics, about, cause, line: Q or null, document, repo, question, step, bears: of
     BEARS, because: the points that alone keep this one open}]. The first of `epics` is the one that it is about.
-  above: {ard: Doc, specification: Doc} of the PRD; shared: one command for all the Epics asked about whose next step is /product-workflows:epics; once: [{of,
+  above: {ard: Doc, specification: Doc} of the PRD, each with notes: a sentence on each answer about it that counts for nothing; shared: one command for all the Epics asked about whose next step is /product-workflows:epics; once: [{of,
     document, step, epics}], what brings a document up to date and is the next step of several of them.
   without_epic: {requirements: [{id, text: Q, planned_for, covered_by, step}], partly: [{id, text, planned_for, step}], metrics: [id]}.
 With --for build it holds v, read, notes and build: {epic, ask: whether there is anything to ask, recommend_stop, missing: [{epic, title, far, repos: [{name,
@@ -447,6 +449,7 @@ class Facts:
     ref: str | None = None      # the default branch of the specs, None in a plain folder
     commit: str | None = None   # and its commit
     unlisted: int = 0           # open branches of which git cannot list what they hold of the PRD
+    keys: frozenset = frozenset()   # every key by which a line can name an Epic of the PRD, whatever it looks like: that of each folder which is or was an Epic's here, and each that was taken over
 
 
 # ---- fetching -------------------------------------------------------------------------------------------------------------------------
@@ -598,6 +601,7 @@ ABOVE = ("ard.md", "specification.md")  # the documents of the PRD that an Epic 
 TWICE = "Two folders have the key %s, so neither of them is an Epic here."
 NO_REQUIREMENT = "The PRD states no live requirement."
 LINKED = "The PRD's folder in the checkout lies behind a symbolic link, so nothing was read there."
+MODULE = "it is a submodule, which is another repository's"
 UNREADABLE_COVERS = "The `## Covers` of %s cannot be read, so it counts as covering nothing."
 # What the user can do with an epic.md that is a change of theirs.
 UNFINISHED = "It is not finished: finish it, or take it back."
@@ -613,7 +617,7 @@ def _called(file):
 def _read(specs, handle):
     """(the text of a document, None), its line ends those of Unix and no byte order mark in front, or (None, why it was not read)."""
     text, why = specs.text(handle)
-    return None if text is None else text.removeprefix("\ufeff").replace("\r\n", "\n"), why
+    return None if text is None else text.removeprefix("\ufeff").replace("\r\n", "\n"), MODULE if why and handle[0] == "other" else why  # git holds nothing else that is neither a file nor a link
 
 
 def _head(text):
@@ -773,11 +777,11 @@ class _Copies:
         self.merged.update(self._one_of_each(specs.merged))
         self.merged.update({(self.prd, file): ("%s/%s" % (specs.prd[1], file), handle) for file, handle in specs.whole.documents.items()})
         linked_there = self._linked([specs.commit])[specs.commit] if specs.git else linked
-        for key, path in linked_there.items():
-            self.merged.setdefault((key, "epic.md"), (path, ("link", path)))
+        for key, held in linked_there.items():
+            self.merged.setdefault((key, "epic.md"), held)
         if drafts:
             self.instead = {at: held for at, held in self._one_of_each(here).items() if at[1] == "epic.md"}
-            self.instead.update({(key, "epic.md"): (path, ("link", path)) for key, path in linked.items() if (key, "epic.md") not in self.instead})
+            self.instead.update({(key, "epic.md"): held for key, held in linked.items() if (key, "epic.md") not in self.instead})
         specs.load([handle for (_, file), (_, handle) in (*self.merged.items(), *self.instead.items()) if _called(file) or file in ("prd.md", "_coverage.md")])  # in one call of git
         if specs.git:
             self._look(here, linked, linked_there, drafts)
@@ -809,13 +813,13 @@ class _Copies:
         return out
 
     def _is_linked(self, path):
-        """The key of an Epic of this PRD that the name of a folder holds, or None."""
+        """The key of an Epic of this PRD that the name of a folder holds, or None. Without the prefix, only a key that goes on from the PRD's shows that it is an Epic's."""
         key = R._by_name(path, self.prd, True)
-        return key if key and self.specs.of_prd(key) else None
+        return key if key and (R._is_epic(path) or self.specs.of_prd(key)) else None
 
     def _linked(self, commits):
-        """{commit: {key: path}} of the links, and the folders of other repositories, that stand right in the PRD's folder under the name of an Epic: Specs
-        passes over them without a word."""
+        """{commit: {key: (path, handle)}} of the links, and the folders of other repositories, that stand right in the PRD's folder under the name of an Epic: Specs
+        passes over them without a word. A handle holds the path here, and what it is, so that it is not read for the right reason."""
         out, asked = {commit: {} for commit in commits}, [(commit, parent) for commit in commits for parent in self.specs.parents]
         trees = [row[0] if row and row[1] == "tree" else None for row in self.specs._sizes(["%s:%s" % pair for pair in asked])]
         rows = self.specs._trees(tree for tree in trees if tree)
@@ -823,7 +827,8 @@ class _Copies:
             for mode, name, _ in rows.get(tree, ()):
                 key = self._is_linked("%s/%s" % (parent, name)) if mode in ("120000", "160000") else None
                 if key:
-                    out[commit].setdefault(key, "%s/%s" % (parent, name))
+                    path = "%s/%s" % (parent, name)
+                    out[commit].setdefault(key, (path, ("link" if mode == "120000" else "other", path)))
         return out
 
     def _linked_here(self):
@@ -831,9 +836,10 @@ class _Copies:
         out, parent = {}, self.specs.parents[0]
         with contextlib.suppress(OSError), os.scandir(os.path.join(self.specs.top, *parent.split("/"))) as entries:
             for entry in entries:
-                key = self._is_linked("%s/%s" % (parent, entry.name)) if entry.is_symlink() else None
+                path = "%s/%s" % (parent, entry.name)
+                key = self._is_linked(path) if entry.is_symlink() else None
                 if key:
-                    out.setdefault(key, "%s/%s" % (parent, entry.name))
+                    out.setdefault(key, (path, ("link", path)))
         return out
 
     def _at(self, commit):
@@ -921,9 +927,9 @@ class _Copies:
         for side in sides:
             for (key, file), places in side.held.items():
                 self._file(side, key, file, places, then.get((side.base, key, file)))
-            for key, path in linked[side.commit].items():
+            for key, (path, handle) in linked[side.commit].items():
                 if key not in linked_there and key not in linked.get(side.base, ()):
-                    self._add(side, key, "epic.md", path, None, "not read", R.LINK)
+                    self._add(side, key, "epic.md", path, None, "not read", _read(specs, handle)[1])
         if self.shut:
             return
         # The checkout is a branch that left at the commit it stands on: what is committed there is that branch's.
@@ -935,9 +941,9 @@ class _Copies:
         for (key, file), places in side.held.items():
             if not (drafts and file == "epic.md"):
                 self._file(side, key, file, places, at_head.get((key, file)))
-        for key, path in linked_here.items() if not drafts else ():
+        for key, (path, handle) in linked_here.items() if not drafts else ():
             if key not in linked_there and key not in linked.get(head, ()):
-                self._add(side, key, "epic.md", path, None, "not read", R.LINK)
+                self._add(side, key, "epic.md", path, None, "not read", _read(specs, handle)[1])
 
     def _load(self, pairs):
         """Reads each copy among <pairs>, ([(path, handle)], what stood there where its side left), that is another one than that, in one call of git."""
@@ -1031,7 +1037,11 @@ def read_epics(specs, history, heads=None, drafts=False, clock=None):
     own = lambda key: any(copy.kind in ("waits", "not handed off", "change of the user", "unfinished", "not read") for copy in copies.found.get((key, "epic.md"), ()))
     keys = {key for key, file in (*copies.merged, *copies.instead) if file == "epic.md"} | {key for key, file in copies.found if file == "epic.md" and own(key)}
     epics = {key: _one_epic(specs, copies, key) for key in sorted(keys - {prd} - copies.twice, key=S.natural)}
-    _through_those_gone(specs, epics)
+    once = {*specs.gone, *_through_those_gone(specs, epics)}
+    known = {key for key, _ in (*copies.merged, *copies.instead, *copies.found)} | copies.twice | once | {old for epic in epics.values() for old in epic.took_over}
+    known = frozenset(known - {prd})
+    for key, epic in epics.items():  # last, since a line can name an Epic by any key that one has or had
+        epic.lines = D.read(epic.documents["epic.md"].text or "", key, prd, known)
     documents = {name: copies.document(prd, file, specs.prd[1]) for name, file in (("ard", "ard.md"), ("specification", "specification.md"), ("prd", "prd.md"))}
     notes, requirements, there = list(dict.fromkeys(copies.notes)), None, documents["specification"]
     if documents["prd"].text is not None:
@@ -1040,7 +1050,7 @@ def read_epics(specs, history, heads=None, drafts=False, clock=None):
         except E.NotRun:
             notes.append(Note("specs", NO_REQUIREMENT))
     return Facts(prd, not specs.git, drafts, epics, documents, notes, len(set(specs.left_out).difference(specs.unlisted)), requirements, copies.document(prd, "_coverage.md", specs.prd[1]), [],
-                 unlisted=len(set(specs.unlisted)))
+                 unlisted=len(set(specs.unlisted)), keys=known)
 
 
 def _one_epic(specs, copies, key):
@@ -1056,16 +1066,20 @@ def _one_epic(specs, copies, key):
     blocks = read_blocks(record.text or "")
     return OneEpic(key, folder, title[0] if title else "", dict({name: head.get(name) or None for name in ("target", "assignee", "workitem_key")}, goal=E._section(shown or "", "Goal").strip() or None),
                    {"epic.md": epic, "ard": [read(file) for file in copies.files(key) if _called(file) == "ard"], "specification": read("specification.md"), "design": design, "record": record},
-                   D.read(counts, key) if counts else [], counts is not None and head.get("code") == "none",
-                   tuple(old for old in S.took_over(counts) if old != key and specs.of_prd(old)) if counts and epic.state == "merged" else (),
+                   [], counts is not None and head.get("code") == "none", _taken(counts, key, specs.prd[0]) if counts and epic.state == "merged" else (),
                    blocks, [Code(name, None, None, None, NO, NO, None) for name in dict.fromkeys([*(block.repo for block in blocks), *read_repos(design.text or "")])],
                    read_check(_read(specs, check[1])[0], key) if check else None, copies.changed.get(key, []))
 
 
+def _taken(text, *less):
+    """The keys that an epic.md says its Epic took over, whatever they look like, save <less>: its own, and that of the PRD."""
+    return tuple(old for old in S.took_over(text) if R.is_key(old) and old not in less)
+
+
 def _through_those_gone(specs, epics):
-    """An Epic that took over one whose folder is gone has what that one had taken over too, by its last epic.md, where no Epic that is there claims it."""
+    """An Epic that took over one whose folder is gone has what that one had taken over too, by its last epic.md, where no Epic that is there claims it. Returns every key that those which are gone had taken over."""
     claimed = {old for epic in epics.values() for old in epic.took_over}
-    claims = {key: [old for folder in folders if "epic.md" in folder.documents for old in S.took_over(_read(specs, folder.documents["epic.md"])[0] or "") if specs.of_prd(old)]
+    claims = {key: [old for folder in folders if "epic.md" in folder.documents for old in _taken(_read(specs, folder.documents["epic.md"])[0] or "", key, specs.prd[0])]
               for key, folders in specs.gone.items() if key not in epics}
     for epic in epics.values():
         todo, out = list(epic.took_over), list(epic.took_over)
@@ -1074,6 +1088,7 @@ def _through_those_gone(specs, epics):
             todo += more
             out += more
         epic.took_over = tuple(out)
+    return {old for claimed in claims.values() for old in claimed}
 
 
 Heir = collections.namedtuple("Heir", "by leaves at claimed")
@@ -1496,7 +1511,7 @@ class _Merge:
         while self.before in self.made:
             self.line.append(self.before)
             self.before = next(iter(self.made[self.before].parents), None)
-        self._brought = None
+        self._brought = {}
 
     def names_the_key(self, made, block):
         """Whether a commit has the key in its subject, is no merge, and is no older than the entry."""
@@ -1528,10 +1543,10 @@ class _Merge:
             out = (clone.out("rev-list", "--first-parent", "--max-count=20", tip, "^" + floor, *("^" + at for at in fork[:1])) or "").split() + [floor]
         return list(dict.fromkeys([*out, *([commit] if commit else [])])), tip, tip == own and not there
 
-    def tried(self, block, *onto):
-        """What the commits of an entry's walk add to each commit of <onto>, up to the first that adds nothing; empty where nothing can be compared."""
+    def tried(self, block, *onto, works=None):
+        """What the commits of an entry's walk, or those of <works> alone, add to each commit of <onto>, up to the first that adds nothing; empty where nothing can be compared."""
         out = []
-        for work in self.walk(block)[0] if self.clone.can_compare() else ():
+        for work in (self.walk(block)[0] if works is None else works) if self.clone.can_compare() else ():
             for commit in onto:
                 out.append(self.clone.adds(commit, work))
                 if out[-1] == "nothing":
@@ -1559,14 +1574,24 @@ class _Merge:
     # ---- what takes the work back
 
     def taken_back(self):
-        """The newest commit of the default branch that says it takes work of the Epic back, and that no later one takes back in turn; None without one."""
+        """The newest commit of the default branch that says it takes work of the Epic back, where that had come there before it, and that no later one takes back in turn; None without one."""
         undone, found = set(), None
         for n, made in enumerate(self.log):  # the newest first, so whether one counts is known when it is met
             takes = self.takes(n, made) if made.id not in undone else ()
             undone.update(takes)
-            if found is None and any(map(self.is_ours, takes)):
+            if found is None and any(self._takes_ours(n, made, commit) for commit in takes):
                 found = made
         return found
+
+    def _takes_ours(self, n, made, commit):
+        """Whether the default branch lost work of the Epic by the <n>th commit of the log, which takes <commit> back. It lost none where that one came no sooner, and none by a commit with which the same
+        work, or a later entry's, came: a squash can list in its message what was taken back on the branch. Where <commit> never came there itself, the work can also have come behind it: a rebase puts each
+        commit of the branch there anew, the one that takes another back among them."""
+        entries = self._entries_of(commit)
+        if not entries or self._came_along(made, commit):
+            return False
+        came = [made, *(reversed(self.log[:n]) if self._brought_by(commit) is None else ())]  # the oldest first: it is near, where there is one
+        return not any(self._is_how_it_came(one, block) for one in came for block in self.blocks if _order(block) >= max(map(_order, entries)))
 
     def takes(self, n, made):
         """The commits that the <n>th of the log says it takes back: by their ids in its message, else the newest before it whose subject it repeats."""
@@ -1577,20 +1602,33 @@ class _Merge:
             found = [older.id for older in self.log[n + 1:] if _NUMBER.sub("", older.subject) == words][:1]
         return found
 
-    def is_ours(self, commit):
-        """Whether what is taken back with a commit is work of the Epic: a commit that an entry records, the merge that brought one, or a commit by which the work
-        of an entry came."""
-        if self._brought is None:
-            self._brought = {self._brought_by(at) for at in self.recorded}
-        return commit in self.recorded or commit in self._brought or commit in self.made and any(self._is_how_it_came(self.made[commit], block) for block in self.blocks)
+    def _entries_of(self, commit):
+        """The entries whose work is taken back with a commit: it is the one that they record, the merge that brought that one, or a commit by which their work came."""
+        recorded = {block: self.clone.recorded(block.commit)[0] for block in self.blocks}
+        found = [block for block, own in recorded.items() if own and commit in (own, self._brought_by(own))]
+        return found or [block for block in self.blocks if commit in self.made and self._is_how_it_came(self.made[commit], block)]
 
     def _brought_by(self, commit):
         """The commit of the default branch's own line, its first parents, with which it got <commit>; None where it has not got it."""
-        hold = {commit}
-        for made in reversed(self.log):  # what a commit goes on from stands before it here
-            if hold.intersection(made.parents):
-                hold.add(made.id)
-        return next((at for at in reversed(self.line) if at in hold), None)
+        if commit not in self._brought:
+            hold = {commit}
+            for made in reversed(self.log):  # what a commit goes on from stands before it here
+                if hold.intersection(made.parents):
+                    hold.add(made.id)
+            self._brought[commit] = next((at for at in reversed(self.line) if at in hold), None)
+        return self._brought[commit]
+
+    def _came_along(self, made, commit):
+        """Whether the default branch got <commit> no sooner than the commit <made>, which takes it back: one merge brought both, from the Epic's own branch. A merge can also bring what the default branch
+        itself was before, as a `git pull` on it does: there <commit> had come to the line of <made> by a merge, or no entry records it, as with a squash, and what took it back took it from the default
+        branch."""
+        had, got = self._brought_by(commit), self._brought_by(made.id)
+        if None in (had, got) or had != got:
+            return None not in (had, got) and self.line.index(had) < self.line.index(got)
+        at = made.id
+        while at in self.made and at != commit:
+            at = next(iter(self.made[at].parents), None)
+        return got == made.id or at == commit and commit in self.recorded
 
     def _is_elsewhere(self, made, block):
         """Whether git says for certain that a commit changes none of the paths which the work of an entry changes, so that the work did not come with it. That rules
@@ -1602,13 +1640,25 @@ class _Merge:
 
     def _is_how_it_came(self, made, block):
         """Whether a commit holds the work of an entry while its first parent does not; with nothing left to compare, whether its subject has the key and it
-        takes nothing back itself, since such a commit repeats the subject, key and all."""
+        takes nothing back from the default branch itself, since such a commit repeats the subject, key and all."""
         if not self.names_the_key(made, block) and self._is_elsewhere(made, block):
             return False
-        how = self.tried(block, made.id)
+        works = self._with_work(block)
+        how = self.tried(block, made.id, works=works)
         if "nothing" in how:
-            return not made.parents or "nothing" not in self.tried(block, made.parents[0])
-        return self.names_the_key(made, block) and self.subject_alone(block, how) and not (_BY_SUBJECT.fullmatch(made.subject) or _TAKES_BACK.search(made.message))
+            return not made.parents or "nothing" not in self.tried(block, made.parents[0], works=works)
+        return self.names_the_key(made, block) and self.subject_alone(block, how) and not self._takes_from_it(made)
+
+    def _with_work(self, block):
+        """The commits of an entry's walk, less each that leaves all as it stood before the first of them, as one that takes the work back on the branch does: that adds nothing to whatever it is compared with."""
+        works = self.walk(block)[0]
+        before = self.clone.names(works[-1] + "^") if works else None
+        return [work for work in works if not before or self.clone.adds(before, work) != "nothing"]
+
+    def _takes_from_it(self, made):
+        """Whether a commit says that it takes back what the default branch holds. A squash can name one that never came there from the branch that it was made of."""
+        named = (self.clone.recorded(said)[0] for said in _TAKES_BACK.findall(made.message))
+        return _BY_SUBJECT.fullmatch(made.subject) is not None or any(commit and self.clone.leads_to(commit, self.ref) for commit in named)
 
 
 def merged(clone, ref, block, blocks, key, heads):
@@ -2715,10 +2765,10 @@ class Rules:
         if epic.documents["record"].text is not None and not epic.blocks:
             out.append("Its implementation record holds no entry, so it does not count as built.")
         for of in self.own(key):
-            out += self._void(of)
+            out += self.void(of)
         return list(dict.fromkeys(out))
 
-    def _void(self, of):
+    def void(self, of):
         """[a sentence] on each answer that counts for nothing: it names a version that the default branch did not come to after the one from which the document was built. An answer on that very one is left out:
         it was given before the document was built anew, and hides nothing."""
         document, built = self.at(of), set()
@@ -2741,7 +2791,7 @@ class Rules:
         if not new and not lost and code[0] == code[1]:
             return None
         waited = []  # of the version before and of this one: ({an Epic: the words of the line by which it is waited for}, the Epics of which that is open, {an Epic: the words of a line that names it})
-        for lines in (D.read(old, key), epic.lines):
+        for lines in (_lines(self.facts, old, key), epic.lines):
             edges, _, named = self.read_lines(key, lines)
             sure = {edge.to: edge.line.text for edge in reversed(edges) if not edge.points}
             names = {to: line.text for line in reversed(lines) for one in (*line.opening, *line.further) for to in self._meant(one)}
@@ -2749,8 +2799,8 @@ class Rules:
         (had, unsure, _), (has, open_, names) = waited
         came = [(to, has[to]) for to in self._sorted(set(has).difference(had, unsure))]
         went = [(to, names.get(to, had[to])) for to in self._sorted(set(had).difference(has, open_))]
-        told, keys = {line for _, line in (*came, *went)}, D._of_the_prd(key)
-        about = lambda said: set(keys.findall(said))
+        told, counted = {line for _, line in (*came, *went)}, D._of_the_prd(key, self.facts.prd, self.facts.keys)
+        about = lambda said: set(counted.findall(said))
         shown = [said for said in new if said not in told]
         for said in lost:  # one that was only worded anew is there already as it stands now
             again = [other for other in new if about(other) & about(said) or not about(other) and not about(said)]
@@ -2758,10 +2808,15 @@ class Rules:
         return {"came": came, "went": went, "worded": shown, "code_none": None if code[0] == code[1] else "came" if code[1] else "went"}
 
 
+def _lines(facts, text, key):
+    """What dependency_lines.py reads in a version of the epic.md of the Epic <key>."""
+    return D.read(text, key, facts.prd, facts.keys)
+
+
 def _revised(facts, held):
     """<facts> as they would be were a revision of an epic.md merged, <held> being its Epic and the copy, as far as the lines about waiting go."""
     key, copy = held
-    epic = dataclasses.replace(facts.epics[key], lines=D.read(copy.text, key), no_code=_head(copy.text).get("code") == "none")
+    epic = dataclasses.replace(facts.epics[key], lines=_lines(facts, copy.text, key), no_code=_head(copy.text).get("code") == "none")
     return dataclasses.replace(facts, epics={**facts.epics, key: epic})
 
 
@@ -2868,7 +2923,7 @@ def whole(facts, asked=None):
         "order": [key for key in rules.order() if key in there],
         "circles": [{"epics": list(ring), "lines": shown.lines(rules.closing(ring)), "opens": rules.opens(ring)} for ring in rules.circles() if there.intersection(ring)],
         "points": [shown.point(point, there) for point in rules.points() if not point.epics or there.intersection(point.epics)],
-        "above": {of.document: shown.document(of) for of in rules.prds()},
+        "above": {of.document: {**shown.document(of), "notes": rules.void(of)} for of in rules.prds()},
         "shared": [{**command(_EPICS, epics_too), "epics": epics_too}] if len(epics_too) > 1 else [],
         "once": [{**shown.named(of), "step": nexts[keys[0]].step, "epics": keys} for of, keys in once.items() if len(keys) > 1],
         "without_epic": {"requirements": rest.requirements, "partly": rest.partly, "metrics": rest.metrics}})
@@ -3057,12 +3112,18 @@ def read_before(facts, specs):
 def load(specs, repos, prd=None, epics=(), folder=None, drafts=False, fetching=True):
     """The Reading of a PRD, by its key or by those of some of its Epics; the parameters are the flags of the call `answer`. A Stop says why there is none."""
     clock, late = Clock(), []  # late: the note on the specs, where they could not be fetched
+    with _with_last_fetch(late), in_time(clock.left()):
+        return _load(clock, late, specs, repos, prd, tuple(epics), folder, drafts, fetching)
+
+
+@contextlib.contextmanager
+def _with_last_fetch(late):
+    """A Stop out of what runs in it says too when the specs were fetched last, where <late> holds the note that they could not be fetched now. One of the caller's own stays as it is."""
     try:
-        with in_time(clock.left()):
-            return _load(clock, late, specs, repos, prd, tuple(epics), folder, drafts, fetching)
+        yield
     except (Stop, R.Stop) as why:
         said = str(why)
-        if late:
+        if late and (why.why is None or why.why in WHYS):
             said += "; the specs could not be fetched now, and %s" % ("were fetched last at " + late[0].last_fetch if late[0].last_fetch else "nobody can tell when they were fetched last")
         raise Stop(why.why or "UNREADABLE", said)
 
@@ -3100,15 +3161,15 @@ def _load(clock, late, specs, repos, prd, epics, folder, drafts, fetching):
     read_before(facts, held)
     if R.STATES_SHOWN:
         facts.requests = R.work_out(held).requests
-    return Reading(facts, held, clock, list(epics) or None)
+    return Reading(facts, held, clock, list(epics) or None, late)
 
 
 class Reading:
     """What was read of a PRD, and the answer to it. Beside the answer it gives epic-report.py what that one needs for its own: each text in it is somebody else's as it stands in the repository, to be cleaned and cut (quoted)
     before it is written anywhere."""
 
-    def __init__(self, facts, specs, clock, asked=None):
-        self._rules, self._specs, self._clock, self._asked = Rules(facts), specs, clock, asked
+    def __init__(self, facts, specs, clock, asked=None, late=()):
+        self._rules, self._specs, self._clock, self._asked, self._late = Rules(facts), specs, clock, asked, late
         # the top of the specs; the default branch, None in a plain folder; its commit; the PRD's folder, from the top
         self.place = {"root": specs.top, "ref": specs.ref, "commit": specs.commit, "folder": specs.prd[1]}
         # {each Epic, those that only a branch or this clone holds among them: what its epic.md says, and who has changed a document of it on an open branch}
@@ -3130,6 +3191,12 @@ class Reading:
     def left(self):
         """The seconds that are left of WHOLE."""
         return self._clock.left()
+
+    @contextlib.contextmanager
+    def in_time(self):
+        """Ends what runs in it, which goes on from this reading, once these seconds are over. The Stop is like one of load()."""
+        with _with_last_fetch(self._late), in_time(self.left()):
+            yield
 
 
 # ---- the call -------------------------------------------------------------------------------------------------------------------------
@@ -3206,7 +3273,7 @@ def main(argv):
     try:
         flags = arguments(argv)
         reading = load(flags.specs, flags.repos, flags.prd, flags.epics, flags.folder, flags.drafts, flags.fetching)
-        with in_time(reading.left()):
+        with reading.in_time():
             answer = reading.answer()
             if flags.purpose:
                 answer = for_build(answer, flags.epics[0]) if flags.purpose == "build" else for_review(answer, flags.epics)
