@@ -44,7 +44,7 @@ The **shared, team-visible store for the AI-authored documents** and for every r
 
 ### `REPOS_PATH`
 
-Where your code clones live — one directory, or a colon-separated list of them. It has a sensible built-in default, so most readers never need to set it. The command resolves a repository under it and hands `code-scanner` the repository's absolute path — no agent reads `REPOS_PATH` itself.
+Where your code clones live — one directory, or a colon-separated list of them. It has a sensible built-in default, so most readers never need to set it. The command resolves a repository under it and hands `code-scanner` the repository's absolute path — no agent reads `REPOS_PATH` itself. The clones there also show whether the code of an Epic is merged: [`/epic-report`](commands/epic-report.md) goes by them, and so does `/dev-workflows:implement` before it builds on the code of another Epic. Beside the specs repository they are found too, and `/dev-workflows:implement` and `/product-workflows:epics` also look in the folder that holds the repository the session stands in. Where a repository in which an Epic was built has no clone in any of these places, that stays [not decided](reference/what-an-epic-needs.md#what-is-not-decided).
 
 ### `DOCS_PATH`
 
@@ -128,6 +128,6 @@ Four of them are how you tell the plugin family it got something wrong: [`/feedb
 
 The seventh, [`/after-merge`](commands/after-merge.md), is for each time you have merged the pull requests a run opened. It checks that they really merged, brings each repository back to its default branch, deletes the merged branches on your machine, and names the next command. A run that pushes a branch for you to merge prints `After you merge, run /workflows-core:after-merge.` as a reminder.
 
-The last two help with a PRD that has many Epics. [`/epic-report`](commands/epic-report.md) shows where each Epic stands, whose it is, and which command comes next. [`/answer-recommended`](commands/answer-recommended.md) has the session take the recommended answers by itself, so that a long command such as `/specify` or `/design` interrupts you less. It is off until you type it, or set [`WORKFLOWS_ANSWER_RECOMMENDED`](#workflows_answer_recommended).
+The last two help with a PRD that has many Epics. [`/epic-report`](commands/epic-report.md) shows where each Epic stands, whose it is, what it waits for, and which step comes next, by the rules on [What an Epic needs](reference/what-an-epic-needs.md). [`/answer-recommended`](commands/answer-recommended.md) has the session take the recommended answers by itself, so that a long command such as `/specify` or `/design` interrupts you less. It is off until you type it, or set [`WORKFLOWS_ANSWER_RECOMMENDED`](#workflows_answer_recommended).
 
 See the [documentation index](README.md) for everything else, including the [Workflow overview](workflow.md).

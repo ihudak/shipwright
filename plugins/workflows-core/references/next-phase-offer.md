@@ -437,7 +437,8 @@ array carries every option.
   gate stops with `DESIGN_NO_SPEC` neither the default branch nor a branch this plugin hands off carries the Epic's `specification.md` (none written,
   or written and never handed off), and with `require-on-main`'s stop naming the branch or pull
   request where a plugin branch carries it.
-- `/product-workflows:epics <PRD>` → `/product-workflows:specify <EPIC>` (per Epic), or, for an Epic whose
+- `/product-workflows:epics <PRD>` → `/product-workflows:specify <EPIC>` (per Epic, save one whose `epic.md`
+  says `code: none`, which needs no specification, design or build and gets no command), or, for an Epic whose
   `specification.md` the default branch holds, as after a refine, `/product-workflows:update-spec <EPIC>`
   (*A specification that is there is revised*, in the offer contract); optional PA → `/product-workflows:create-ard <EPIC>`.
   Both stop on the PRD folder until its `prd.md` is on the default branch, wherever the specs tree
@@ -594,7 +595,7 @@ Nothing follows any other. No record holds a unit's id, so print `<unit-id>` as 
 
 `/dev-workflows:vuln`, `/dev-workflows:upgrade`, `/workflows-core:feedback`, `/workflows-core:prompt*`, `/docs-workflows:docs-profile`, `/workflows-core:statusline`, `/workflows-core:frames`, `/workflows-core:after-merge`, `/workflows-core:epic-report`, `/workflows-core:answer-recommended`, and the reviewer
 commands are NOT part of the linear PRD→docs pipeline and carry no next-phase offer of their own — `/workflows-core:after-merge` prints the one
-that follows the work it found merged, by *After the merge*, and `/workflows-core:epic-report` names the next command of each Epic, which its script finds. `/workflows-core:frames`
+that follows the work it found merged, by *After the merge*, and `/workflows-core:epic-report` names the next step of each Epic, which its script finds. `/workflows-core:frames`
 repairs a folder's frame-set indexes and advances no phase; it makes the `phase-handoff.md` §4.3 handoff offer its
 deliverables require and no next-phase offer at all, so no `<merge-clause>` arises — nothing runs
 `require-on-main` on a frame-set index.

@@ -37,7 +37,7 @@ branch has held since then, its present one included, holds that change: merging
 and no such merge made it of the version before.
 So one that merged is passed over however it merged -- a squash, a rebase, another branch's pull request -- and whatever was
 written over it since; one whose conflict a person settled by hand is not. A note other commands write into a document is no
-version of it, save for a --base: which lines are notes is read out of lineage-kinds.json, as lineage.py reads it (_plain). A
+version of it, save for a --base: which lines are notes is read out of lineage-kinds.json by lineage.py, whose plain() leaves them out. A
 document's frontmatter counts whole, its lineage record included. A document is followed where its folder was renamed, over
 the renames git sees and by the document's own key:, never over a copy.
 
@@ -156,8 +156,8 @@ LOCAL, ORIGIN = "refs/heads/", "refs/remotes/origin/"
 SETTINGS = ("-c", "core.quotePath=false", "-c", "core.precomposeunicode=false", "-c", "log.follow=false", "-c", "log.diffMerges=separate",
             "-c", "diff.autoRefreshIndex=false")  # else a diff of the working tree writes the index, whatever GIT_OPTIONAL_LOCKS says
 
-# The keys of a row of lineage-kinds.json that _plain reads, and each other one with the reason it does not. The self-test
-# fails on a key in neither, so that a new one is decided on here.
+# The keys of a row of lineage-kinds.json that lineage.py's plain() reads, by which two versions are compared here, and each other one
+# with the reason it does not. The self-test fails on a key in neither, so that a new one is decided on here.
 ROW_READ = ("match", "notes", "ignore_lines", "fixed_lines", "ticks", "ignore_links",
             "items", "drop_sections", "section_altitude")  # these three alone to end a code block where lineage.py ends it
 ROW_NOT_READ = {
@@ -169,6 +169,7 @@ ROW_NOT_READ = {
     "skip_items_in": "it leaves out findings, which no command looks for here",
     "item_quiet": "which downstream a change asks nothing of is lineage.py's to say, once it is merged",
     "altitude": "the same", "item_altitude": "the same", "takes": "the same", "not_from": "the same", "epic_ids": "the same",
+    "waits": "a changed wait is a change of the document",
     "covered": "a document that carries no record can wait too",
     "reviser": "a merge brings the version, not a command",
     "_source": "it says where the row was measured",
@@ -340,45 +341,6 @@ def _fields(data):
             if m:
                 fields[m.group(1)] = re.sub(r"\s#.*", "", m.group(2)).strip().strip("\"'")
     return {}
-
-
-def _plain(path, data):
-    """A document's bytes without the notes other commands write into it: the sections, lines, ticks and links its kind's
-    row leaves out of a comparison, and the lines in which two Epics speak about a request or a need, each found as lineage.py
-    finds it. Its frontmatter is kept as it stands, and so is all of a document of no kind."""
-    lineage = _load("lineage")
-    text = data.decode("utf-8", "surrogateescape").removeprefix("\ufeff").replace("\r\n", "\n")
-    body = lineage._strip_frontmatter(text)
-    row = lineage.kinds().get(lineage.kind_of(path))
-    if not row:
-        return text.encode("utf-8", "surrogateescape")
-    notes, ignored, starts, dropped = ([re.compile(p) for p in found] for found in (
-        row.get("notes") or [], row.get("ignore_lines") or [], [i["start"] for i in row.get("items") or []], row.get("drop_sections") or []))
-    named = notes + dropped + [re.compile("^%s$" % re.escape(name)) for name in row.get("section_altitude") or {}]
-    links = re.compile(row["ignore_links"]) if row.get("ignore_links") else None
-    lines = lineage.blanked(lineage.kind_of(path), body).split("\n")
-    code = lineage._coded(lines, lambda ln: any(rx.search(ln) for rx in starts) or any(rx.search(t) for rx in named for t in (ln, ln.lstrip("#").strip())))
-    kept, inside, item = [], None, False  # inside a section of notes: the level of its heading; item: below an item's first line
-    for i, line in enumerate(lines):
-        heading = None if i in code else lineage.HEADING.match(line)
-        level = len(heading.group(1)) if heading else None
-        if inside is not None and (level is None or level > inside):
-            continue
-        inside = level if level is not None and any(rx.search(line) for rx in notes) else None
-        if inside is not None or i not in code and lineage.RULE.match(line):
-            continue
-        opens, section = any(rx.search(line) for rx in starts), level is not None and level <= 2
-        if not (opens or section) and any(rx.search(line) for rx in ignored):
-            continue
-        item = opens or item and not section
-        line = lineage._without_links(line, links) if links and item else line
-        kept.append(lineage._TICK.sub(r"\1", line) if row.get("ticks") else line)
-    return (text[:len(text) - len(body)] + "\n".join(kept)).encode("utf-8", "surrogateescape")
-
-
-def _close(data):
-    """A text's lines that are not blank: what is left out of one can leave a blank line behind."""
-    return [line for line in data.split(b"\n") if line.strip()]
 
 
 def _run(lines):
@@ -723,7 +685,11 @@ class Entry:
 class Versions:
     """The versions of a document in a repository, and which of them holds another's change: for a look here, and for
     open-copies.py's."""
-    lines = staticmethod(_close)  # a text as the lines two versions are compared by
+
+    @staticmethod
+    def lines(text):
+        """A text as the lines two versions are compared by."""
+        return _load("lineage").close(text)
 
     def __init__(self, repo):
         self.repo = repo
@@ -748,7 +714,7 @@ class Versions:
         """(a version of the document as it is compared, its lines, the set of them): whole for a --base, whose notes the run
         settles."""
         text = self.repo.text(blob)
-        text = text if d.how in WHOLE else _plain(d.path, text)
+        text = text if d.how in WHOLE else _load("lineage").plain(d.path, text)
         lines = self.lines(text)
         return text, lines, frozenset(lines)
 
@@ -3628,7 +3594,7 @@ def group_notes(lab):
             notes.append((name, what, old, new))
 
     def quiet(name, old, new):
-        return _close(_plain(name, old.encode())) == _close(_plain(name, new.encode()))
+        return lineage.close(lineage.plain(name, old.encode())) == lineage.close(lineage.plain(name, new.encode()))
     for name, what, old, new in notes:
         kind = lineage.kind_of(name)
         check(old != new and lineage._items(kind, old) == lineage._items(kind, new) and quiet(name, old, new), "%s: %s is a note, here as for lineage.py" % (name, what),
@@ -3647,6 +3613,8 @@ def group_notes(lab):
         kind = lineage.kind_of(name)
         check(lineage._items(kind, old) != lineage._items(kind, new) and not quiet(name, old, new), "%s: %s is a revision, here as for lineage.py" % (name, what))
     check(not quiet("specification.md", spec, spec.replace("  - path: x\n", "  - path: y\n")), "the lineage record counts here")
+    waits, named = (epic.replace("\n## Body\n", "\n## Dependencies\n\n%s\n\n## Body\n" % said) for said in ("- [[A-1-02]]: the total", "- Not waited for: [[A-1-02]] \u2014 the total"))
+    check(lineage._items("epic", waits) == lineage._items("epic", named) and not quiet("epic.md", waits, named), "epic.md: what its Epic waits for changes no requirement, as for lineage.py, and is a version all the same")
     check(not quiet("coverage-ledger.md", "- [ ] a\n", "- [x] a\n") and not quiet("coverage-ledger.md", "a\n", "a\n\n---\n"), "a kind the table lacks has no notes")
 
     r = lab()
@@ -3661,6 +3629,11 @@ def group_notes(lab):
     same(_by(r.look(doc=[SPEC, EPIC], own="design")), {"spec/A-1-01-cart": ["specification.md"]}, "a revision and a note")
     r.land("main", then={SPEC: spec.replace("Given a cart.", "Given a full cart.")})
     same(r.look(doc=[SPEC, EPIC], own="design"), QUIET, "the revision landed by hand, and the note not")
+    r = lab()
+    r.put({EPIC: waits})
+    r("push", "-q", "origin", "main")
+    r.branch("epics/A-1-01-cart", {EPIC: named})
+    same(_by(r.look(doc=[SPEC, EPIC], own="design")), {"epics/A-1-01-cart": ["epic.md"]}, "a branch that changed only what an Epic waits for")
 
 
 # ---- clones, and how often git is started ----

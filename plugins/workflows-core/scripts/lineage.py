@@ -14,10 +14,16 @@ git-lfs's, only a copy nothing wrote since git last looked at it is captured fro
 a commit would store for any other is what the driver makes of it. And in a partial clone, a document at a ref whose
 content or folder was never fetched is an error naming the command that fetches it, never a document that is absent,
 empty or without a record, and never a recorded copy the clone "does not hold".
+
+finish writes the mark of a finished epic.md, by which another program tells it from a draft a run broke off in and from one
+changed since. Scripts beside this one load it by its path: for that mark (marked, fingerprint, unsaved), for a document
+without its notes (plain, close), and for many checks in one process, which keeping() makes cheap.
 """
 
 import collections
+import contextlib
 import functools
+import hashlib
 import importlib.util
 import json
 import os
@@ -150,12 +156,13 @@ def _norm(lines):
     return " ".join(" ".join(lines).split())
 
 
-def items(kind, text):
+def items(kind, text, waits=True):
     """Item key -> normalised live content, with the story whose label it stands under after a NUL (_text_of). A not-live
     item maps to WITHDRAWN and its nested items are omitted. Text outside every item is keyed per '## ' section as '§<heading>' ('§header'
     before the first), save a section the kind row drops; an ignored field's lines are left out, and so are a rule
-    between two sections and a label, which stand beside items and are no item's text."""
-    return _items(kind, text)[0]
+    between two sections and a label, which stand beside items and are no item's text. So are the lines of an epic.md that say what
+    its Epic waits for, save with waits=False (_lines_of)."""
+    return _items(kind, text, waits)[0]
 
 
 def _coded(lines, starts):
@@ -201,22 +208,29 @@ def _code(kind, lines):
     return _coded(lines, lambda ln: any(rx.search(ln) for rx in starts) or any(rx.search(t) for rx in named for t in (ln, ln.lstrip("#").strip())))
 
 
-_FIXED = None
+_LINES = {}  # {a file's name: its module}
 
 
-def _fixed_lines():
-    """fixed_lines.py, the copy beside this script, as a module: loaded at the first document that can hold such a line."""
-    global _FIXED
-    if _FIXED is None:
-        path = os.path.join(HERE, "fixed_lines.py")
-        spec = importlib.util.spec_from_file_location("fixed_lines", path)
+def _lines_module(file, knows):
+    """A module beside this script that knows some of the lines of a document, <knows>: loaded at the first document that can hold one."""
+    if file not in _LINES:
+        path = os.path.join(HERE, file)
+        spec = importlib.util.spec_from_file_location(file[:-3], path)
         module = importlib.util.module_from_spec(spec)
         try:
             spec.loader.exec_module(module)
         except Exception as exc:
-            raise LineageError(f"{path}, which knows the lines that count in no comparison, cannot be loaded: {exc}")
-        _FIXED = module
-    return _FIXED
+            raise LineageError(f"{path}, which knows {knows}, cannot be loaded: {exc}")
+        _LINES[file] = module
+    return _LINES[file]
+
+
+def _fixed_lines():
+    return _lines_module("fixed_lines.py", "the lines that count in no comparison")
+
+
+def _dependency_lines():
+    return _lines_module("dependency_lines.py", "the lines that say what an Epic waits for")
 
 
 def blanked(kind, text):
@@ -316,12 +330,12 @@ def _without_links(line, rx):
     return re.sub(r"\s*(?:[,;:\u2014\u2013-]|\band\b)?(?:\s*\b(?:see(?: also)?|cf\.?))?\s*%s" % _MARKS, "", line)
 
 
-def _items(kind, text):
+def _items(kind, text, waits=True):
     """items() and, for a kind whose row carries item_altitude, item key -> its altitude ('' for a
     live item carrying none), and the keys of the items every regex of the row's item_quiet matches.
     Both are read only at the column of the item's own id key, so a block-scalar line inside another
     field is never taken for one. The frontmatter keys the row counts stand among the items (_front)."""
-    held, under, alts, quiet = _lines_of(kind, text)
+    held, under, alts, quiet = _lines_of(kind, text, waits)
     out = {key: val if isinstance(val, str) else _norm(val) + (f"\0{under[key]}" if key in under else "") for key, (val, _) in held.items()}
     return {**{k: v for k, v in out.items() if v != ""}, **_front(kind, text)}, alts, quiet
 
@@ -335,9 +349,13 @@ def _said(kind, text):
     return {**out, **_front(kind, text)}
 
 
-def _lines_of(kind, text):
+@functools.lru_cache(maxsize=1024)  # one check compares the same long documents hundreds of times; no caller changes what it is given
+def _lines_of(kind, text, waits=True):
     """({item key: (its lines, or WITHDRAWN, and then the line that marks it)}, item key -> the story it stands under, and the
-    altitudes and the quiet items of _items)."""
+    altitudes and the quiet items of _items). The lines in which two Epics speak with each other are in none of them (blanked), nor, where
+    the kind row says that a document holds some, are those that say what an Epic waits for, save with waits=False: what it waits for is
+    read from its epic.md each time, and a change there changes no requirement. No other reading of a document leaves the latter out, so
+    an id on one stays one that the Epic cites."""
     row = kinds()[kind]
     not_live = re.compile(row["not_live"]) if row.get("not_live") else None  # a marker on an item's own opening line
     unlinked = re.compile(row["ignore_links"]) if row.get("ignore_links") else None
@@ -372,11 +390,14 @@ def _lines_of(kind, text):
         if line is not None and buckets[key] != WITHDRAWN:  # an item marked so stays so where its id opens a line again
             buckets[key].append(_without_links(line, unlinked) if unlinked and key.startswith("[") else line)
 
-    lines, whole = (_strip_frontmatter(t).split("\n") for t in (blanked(kind, text), text))
+    less = [blanked(kind, text)] + ([_dependency_lines().blank(text)] if waits and row.get("waits") else [])  # each reads the text as it stands
+    whole, *less = (_strip_frontmatter(t).split("\n") for t in (text, *less))
+    emptied = {i for i, line in enumerate(whole) if any(t[i] != line for t in less)}
+    lines = ["" if i in emptied else line for i, line in enumerate(whole)]
     code = _code(kind, lines)
     noted = _noted(kind, lines, code)
     for i, line in enumerate(lines):
-        if i in noted or line != whole[i]:  # the second: a line that blanked() has emptied
+        if i in noted or i in emptied:
             continue
         h = None if i in code else HEADING.match(line)
         depth = len(h.group(1)) if h else None
@@ -460,14 +481,15 @@ def _text_of(value):
     return value.split("\0", 1)[0]
 
 
-def compare(kind, old_text, new_text, altitude=None, skip=frozenset()):
+def compare(kind, old_text, new_text, altitude=None, skip=frozenset(), waits=True):
     """Which live items were added, changed or withdrawn between two copies of a document. With an
     altitude (the downstream's), an item — or a section the kind row gives an altitude — whose
     every live copy carries another altitude is left out; an item carrying none, and text outside
     every item in a section with none, always count. With an altitude, an item the new copy holds that
     is quiet (the row's item_quiet) in each copy holding it is left out too: it asks nothing of the
-    downstream. An item whose key is in skip is left out."""
-    (old, old_alt, old_quiet), (new, new_alt, new_quiet) = _items(kind, old_text), _items(kind, new_text)
+    downstream. An item whose key is in skip is left out. With waits=False, a line of an epic.md that says what its Epic waits for
+    counts as any other does (_lines_of)."""
+    (old, old_alt, old_quiet), (new, new_alt, new_quiet) = _items(kind, old_text, waits), _items(kind, new_text, waits)
     if skip:
         old = {k: v for k, v in old.items() if k.split("/")[0] not in skip}
         new = {k: v for k, v in new.items() if k.split("/")[0] not in skip}
@@ -500,6 +522,43 @@ def _moved_items(old, new):
             continue  # nested under an item withdrawn in the new copy: reported once, at its parent
         withdrawn.append(key)
     return {"added": _in_order(added), "changed": _in_order(changed), "withdrawn": _in_order(withdrawn)}
+
+
+def plain(path, data):
+    """A document's bytes without the notes other commands write into it: the sections, lines, ticks and links its kind's
+    row leaves out of a comparison, and the lines in which two Epics speak about a request or a need. Its frontmatter is kept as it
+    stands, and so are the lines that say what an Epic waits for, and all of a document of no kind. For whoever asks whether two copies
+    differ in more than notes (waiting-versions.py), and for the mark of a finished epic.md (fingerprint)."""
+    text = data.decode("utf-8", "surrogateescape").removeprefix("\ufeff").replace("\r\n", "\n")
+    body, kind = _strip_frontmatter(text), kind_of(path)
+    if kind is None:
+        return text.encode("utf-8", "surrogateescape")
+    row = kinds()[kind]
+    notes, ignored, starts = ([re.compile(p) for p in found] for found in (row["notes"], row["ignore_lines"], [i["start"] for i in row["items"]]))
+    links = re.compile(row["ignore_links"]) if row.get("ignore_links") else None
+    lines = blanked(kind, body).split("\n")
+    code = _code(kind, lines)
+    kept, inside, item = [], None, False  # inside a section of notes: the level of its heading; item: below an item's first line
+    for i, line in enumerate(lines):
+        heading = None if i in code else HEADING.match(line)
+        level = len(heading.group(1)) if heading else None
+        if inside is not None and (level is None or level > inside):
+            continue
+        inside = level if level is not None and any(rx.search(line) for rx in notes) else None
+        if inside is not None or i not in code and RULE.match(line):
+            continue
+        opens, section = any(rx.search(line) for rx in starts), level is not None and level <= 2
+        if not (opens or section) and any(rx.search(line) for rx in ignored):
+            continue
+        item = opens or item and not section
+        line = _without_links(line, links) if links and item else line
+        kept.append(_TICK.sub(r"\1", line) if row.get("ticks") else line)
+    return (text[:len(text) - len(body)] + "\n".join(kept)).encode("utf-8", "surrogateescape")
+
+
+def close(data):
+    """A text's lines that are not blank: what is left out of one can leave a blank line behind."""
+    return [line for line in data.split(b"\n") if line.strip()]
 
 
 def version_of(kind, text):
@@ -547,9 +606,38 @@ def _inert(specs):
     return gr, _INERT[specs]
 
 
+_ANSWERS = {}  # {a repository's path: {a call: what git answered}}, while keeping() runs for it
+_BY_ID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})(?:[:^].*)?", re.S)  # a revision that opens with an object's full id, which names the same object always
+
+
+def _settled(sub, *args):
+    """Whether git's answer to a call can be no other a moment later: it reads objects, and each revision it names opens with a full id."""
+    named = [a for a in (args[:args.index("--")] if "--" in args else args) if not a.startswith("-")]
+    return sub in ("cat-file", "log", "ls-tree", "rev-parse") and bool(named) and all(map(_BY_ID.fullmatch, named))
+
+
+@contextlib.contextmanager
+def keeping(specs):
+    """Within it, what git answers about objects named by their full ids is kept, for as many calls of this module as are made on the
+    repository at <specs>, as it is spelled in them: they never change. For a run that checks the documents of many Epics against the same
+    ones above them. What a ref names is asked anew each time, and nothing may be fetched meanwhile."""
+    outer = _ANSWERS.get(specs)
+    _ANSWERS[specs] = {} if outer is None else outer
+    try:
+        yield
+    finally:
+        if outer is None:
+            del _ANSWERS[specs]
+
+
 def _git(specs, *args, data=None, settings=()):
+    kept = _ANSWERS.get(specs) if data is None and _settled(*args) else None
+    if kept is not None and (args, settings) in kept:
+        return kept[args, settings]
     gr, read = _inert(specs)
     r = gr.run(read, *args, settings=settings, input=data, capture_output=True)
+    if kept is not None:
+        kept[args, settings] = r.returncode, r.stdout
     return r.returncode, r.stdout
 
 
@@ -1037,6 +1125,53 @@ def _unfinished(text):
     return any(re.match(r"unfinished[ \t]*:[ \t]*[\"']?true\b", line) for line in fm or [])
 
 
+FINISHED = "finished"  # the key in the head of an epic.md by which the run that wrote its text says that it got to its end (document-lineage §1)
+SAVED = ("accepted",)  # the keys there that hold what a run saves of the user's answers: the one list of what the mark does not cover
+_MARK = re.compile(r"%s[ \t]*:(.*)" % FINISHED, re.S)
+
+
+def _head(text):
+    """(the lines of a text, how many of them stand before the fence that closes its frontmatter), 0 where it has none. A line keeps its CR."""
+    lines = text.split("\n")
+    if lines[0].removeprefix("\ufeff").rstrip("\r") != "---":
+        return lines, 0
+    return lines, next((n for n, line in enumerate(lines[1:], 1) if line.rstrip("\r") == "---"), 0)
+
+
+def _marks(text):
+    """(_head() of a text, the places of the marks of a finished epic.md in it)."""
+    lines, end = _head(text)
+    return lines, end, [n for n in range(1, end) if _MARK.match(lines[n])]
+
+
+def unsaved(text):
+    """An epic.md's text without the mark of a finished one and without the answers a run saves in its head (SAVED), each with all that
+    is set in beneath its key: two texts that are the same here differ in nothing but these."""
+    lines, end, marks = _marks(text)
+    out, saved = lines[:1], False
+    for n in range(1, end):
+        line = lines[n]
+        if not saved or line[:1] not in (" ", "\t", "-", "\r", ""):  # the line opens a key of the head, or a comment
+            saved = any(re.match(r"%s[ \t]*:" % key, line) for key in SAVED)
+        if not saved and n not in marks:
+            out.append(line)
+    return "\n".join(out + lines[max(end, 1):])
+
+
+def fingerprint(text):
+    """What the mark of a finished epic.md holds: the first 16 hexadecimal digits of a SHA-256 over its whole text, less the mark itself and the
+    saved answers (unsaved) and less what counts as notes (plain); line ends, blank lines and trailing blanks are made equal. It says that
+    the run which wrote this text got to its end, and nothing of who wrote it: nobody may read it as an approval."""
+    kept = close(plain("epic.md", unsaved(text).encode("utf-8", "surrogateescape")))
+    return hashlib.sha256(b"\n".join(line.rstrip() for line in kept)).hexdigest()[:16]
+
+
+def marked(text):
+    """Whether an epic.md holds one mark of a finished one, and no second, and it fits its text."""
+    lines, _, marks = _marks(text)
+    return len(marks) == 1 and _scalar(_MARK.match(lines[marks[0]]).group(1)) == fingerprint(text)
+
+
 def _write_record(specs, doc, upstreams=None, accepted=None):
     """Rewrite only the upstreams:/accepted: blocks of doc's frontmatter, where the first of them
     stood (at its end where neither did), in the frontmatter's own line ending; every other line and
@@ -1122,6 +1257,30 @@ def stamp(specs, ref, doc, captured, shown=None, go_on=()):
     return {"stamped": doc, "carried": carried, "dropped": dropped}
 
 
+def finish(specs, docs):
+    """Write into the head of each epic.md the mark of a finished one (fingerprint), in the place of the one it had, else as the head's last
+    line, in the line ending of the fence that opens it; every other byte is kept. Each text is read and worked out before the first is
+    written, so that a document of another kind, or one that cannot be read, leaves every one as it was."""
+    texts = {}
+    for doc in dict.fromkeys(docs):
+        if kind_of(doc) != "epic":
+            raise LineageError(f"{doc} is no epic.md, and no other document holds the mark of a finished one; nothing was written")
+        try:
+            text = _read(specs, doc)
+        except UnicodeDecodeError:
+            raise LineageError(f"{doc} is no valid UTF-8; nothing was written")
+        lines, end, marks = _marks(text)
+        if not end:
+            raise LineageError(f"{doc} has no frontmatter to hold the mark; nothing was written")
+        at, cr = marks[0] if marks else end, "\r" if lines[0].endswith("\r") else ""
+        rest = [line for n, line in enumerate(lines) if n not in marks]
+        with_mark = lambda held: "\n".join([*rest[:at], f"{FINISHED}: {held}{cr}", *rest[at:]])
+        texts[doc] = with_mark(fingerprint(with_mark("")))
+    for doc, text in texts.items():
+        _write(specs, doc, text)
+    return {"finished": list(texts)}
+
+
 _NAMED = {"implementation.md": ("specification.md", "design.md"), "_conformance.md": ("prd.md", "epic.md", "specification.md", "design.md"),
           "decisions.md": ("grounding/code-grounding.md", "grounding/design-grounding.md")}  # a document that can record no upstreams -> those beside it its run's check names
 _UNNAMED = {"design.md": ("epic", "threat-model")}  # a document -> the kinds it records that its run's check does not name (/dev-workflows:design)
@@ -1168,11 +1327,11 @@ HOWS = ("added", "changed", "withdrawn")
 _NEW = object()  # in place of a recorded copy: the document has none
 
 
-def check(specs, ref, docs, output=None, accepted_from=()):
+def check(specs, ref, docs, output=None, accepted_from=(), disk=True):
     """Walk from docs (paths relative to specs) up recorded upstreams through covered kinds. An upstream whose folder was
     renamed since is read where it stands now (_where_now), and named so. A link
     counts as accepted where a document in accepted_from built on the link's downstream (_above), or kept beside one that is
-    (_looked_at), or output (speaks), records it accepted — read from disk, or at ref where it is not on disk — and one whose upstream moved again since is
+    (_looked_at), or output (speaks), records it accepted — read from disk, or at ref where it is not on disk, or wherever disk is off — and one whose upstream moved again since is
     judged by what moved after the newest copy accepted. An acceptance speaks for the Epic it was given for, as that Epic then
     read (_epic_then): an item that moved before it and concerns the Epic only as the Epic now reads is listed again, and
     `taken` names it. A ref that does not resolve is an error. walked lists
@@ -1192,7 +1351,10 @@ def check(specs, ref, docs, output=None, accepted_from=()):
     A key an upstream's frontmatter gained, whose recorded copy carried nothing under it, is no move here while it holds its first value (_first_said).
     no_ard lists what a specification's record says it read of a decision register and that moved at architecture altitude,
     where no ARD stands above it to take that in: no question, since nothing built from the register at that altitude exists.
-    epics names each Epic whose ids a link was read by, at the copy read, for accept to record beside what was accepted."""
+    epics names each Epic whose ids a link was read by, at the copy read, for accept to record beside what was accepted.
+    Each entry of stale and accepted has held_by, the documents that hold the acceptance which counts there, and void, each other one given
+    for that link: {by, blob}, the document that holds it and the version it names, which is not the one that stands and none that first stood
+    on ref after the recorded one. It counts for nothing: it is an answer to an earlier text, or names a copy that ref never held."""
     _need_ref(specs, ref)
     ref = _commit(specs, ref)
     places, homes = {}, {}  # a recorded path -> where ref holds that document now; what _where_now found of folders
@@ -1222,12 +1384,15 @@ def check(specs, ref, docs, output=None, accepted_from=()):
         cur = _blob_at(specs, ref, doc)
         return blob == cur or bool(blob and cur) and read_record(_text_at(specs, blob, doc))[0]["upstreams"] == read_record(_text_at(specs, cur, doc))[0]["upstreams"]
 
+    def on_disk(src):
+        """The text of a document as this checkout holds it, or None."""
+        if os.path.lexists(src):
+            return _read(specs, src)
+
     acc = []  # (whether the answer speaks for a document, path, blob, what _epic_then reads)
     for src in ([output] if output else []) + list(accepted_from):
-        rel = os.path.relpath(src, specs).replace(os.sep, "/")
-        if os.path.lexists(src):
-            text = _read(specs, src)
-        else:
+        rel, text = os.path.relpath(src, specs).replace(os.sep, "/"), on_disk(src) if disk else None
+        if text is None:
             blob = None if rel.startswith("../") else _blob_at(specs, ref, rel)
             text = _text_at(specs, blob, rel) if blob else None
         if text is None:
@@ -1247,24 +1412,33 @@ def check(specs, ref, docs, output=None, accepted_from=()):
     def accepted(downstream, path, blob, recorded=None):
         """The copy of path accepted for downstream: blob where it is one, else the newest of those that first stood on ref after
         recorded, the copy downstream was built from -- an older one was accepted for an earlier text of downstream, and says
-        nothing of this one -- or None; and what _epic_then reads of each acceptance of that copy. The order is ref's own line of
+        nothing of this one -- or None; what _epic_then reads of each acceptance of that copy; and each acceptance given for downstream
+        that names neither blob nor one of those (void). The order is ref's own line of
         commits, its first parents: a pull request's copy stands
         where it was merged, by a merge commit, a squash or a rebase, not where its commits were written."""
         mine = [(b, giver) for for_, p, b, giver in acc if p == path and for_(downstream)]
-        base = blob if any(b == blob for b, _ in mine) else None
-        if mine and base is None:
+        if all(b == blob for b, _ in mine):
+            return (blob if mine else None), [giver for _, giver in mine], []
+        try:
             held = _held(specs, ref, path, "--first-parent", was=was(path))
-            since = {b: n for n, b in enumerate(dict.fromkeys(reversed(held)))}  # by first appearance
-            after = -1 if recorded is _NEW else since.get(recorded, len(since))
-            base = next((b for b in held if any(b == m for m, _ in mine) and since[b] > after), None)
-        return base, [giver for b, giver in mine if b == base]
+        except LineageError:  # a folder this clone has not fetched: the copy that stands needs no history, and of the others nothing can be told
+            now_accepted = [giver for b, giver in mine if b == blob]
+            if not now_accepted:
+                raise
+            return blob, now_accepted, []
+        since = {b: n for n, b in enumerate(dict.fromkeys(reversed(held)))}  # by first appearance
+        after = -1 if recorded is _NEW else since.get(recorded, len(since))
+        counts = {b: b == blob or since.get(b, -1) > after for b, _ in mine}
+        base = blob if blob in counts else next((b for b in held if counts.get(b)), None)
+        return base, [giver for b, giver in mine if b == base], _void((b, giver) for b, giver in mine if not counts[b])
 
     res = {"stale": [], "missing": [], "absent": [], "accepted": [], "arrived": [], "no_ard": [], "epics": [], "highest": None,
            "top_missing": None, "recommend": None}
 
     def accepted_ards(doc, folder, gone=()):
         """What an acceptance for doc answers for of a folder's ARD files taken together, since a decision can move from one to
-        another: (the commit of ref's line, its decisions, what _epic_then reads of each acceptance), or (None, {}, ()). It is the
+        another: (the commit of ref's line, its decisions, what _epic_then reads of each acceptance, those that count for nothing, as
+        accepted has them), or (None, {}, (), those). It is the
         state of the first commit at which the copies written last stood together -- one list can hold several runs', the later
         below, and a copy that never stood beside them is an earlier answer -- and it is newer than the copies doc records of files
         gone since, as accepted has it; of several lists, the newest state counts."""
@@ -1273,7 +1447,7 @@ def check(specs, ref, docs, output=None, accepted_from=()):
             if kind_of(p) == "ard" and posixpath.dirname(p) == folder and for_(doc):
                 runs.setdefault(id(giver[2]), []).append((p, b, giver))
         if not runs:
-            return None, {}, ()
+            return None, {}, (), []
         paths = {q for p in [p for run in runs.values() for p, _, _ in run] + [e["path"] for e in gone] for q in (p, *was(p))}
         folders = {folder} | {posixpath.dirname(q) for q in paths}
         rc, out = _git(specs, "log", "--first-parent", "--reverse", "--format=%H", ref, "--", *(f for d in sorted(folders) for f in _forms(d)), settings=_AS_SPELLED)
@@ -1282,6 +1456,11 @@ def check(specs, ref, docs, output=None, accepted_from=()):
         def first(copies):
             return next((n for n, c in enumerate(line) if all(any(_blob_at(specs, c, q) == b for q in (p, *was(p))) for p, b in copies)), None)
         after = first([(e["path"], e["blob"]) for e in gone]) if gone else -1
+
+        def counts(p, b):
+            n = None if after is None else first([(p, b)])
+            return b == _blob_at(specs, ref, p) or n is not None and n > after
+        void = _void((b, giver) for run in runs.values() for p, b, giver in run if not counts(p, b))
         at = {}
         for key, run in runs.items():
             held = {}
@@ -1291,11 +1470,11 @@ def check(specs, ref, docs, output=None, accepted_from=()):
             at[key] = first(held.items()) if held else None
         best = max((n for n in at.values() if n is not None and after is not None and n > after), default=None)
         if best is None:
-            return None, {}, ()
+            return None, {}, (), void
         state = {}
         for path, blob in (pair for d in sorted(folders) for pair in _ards(specs, line[best], d).items()):
             state.update(_decisions(_text_at(specs, blob, path)))
-        return line[best], state, [giver for key, n in at.items() if n == best for _, _, giver in runs[key]]
+        return line[best], state, [giver for key, n in at.items() if n == best for _, _, giver in runs[key]], void
 
     found = []  # each link that moved, in the walk's order: (link, the copy accepted, who accepted it, its keys that moved after it)
     ways, seen = {}, {}  # each document the walk reached -> those above it; what _first_said read of each upstream
@@ -1313,8 +1492,9 @@ def check(specs, ref, docs, output=None, accepted_from=()):
             return
         record, has = read_record(_text_at(specs, blob, doc))
         if not has:
-            if accepted(doc, doc, blob)[0] == blob:
-                res["accepted"].append({"missing": doc, "blob": blob})
+            base, givers, void = accepted(doc, doc, blob)
+            if base == blob:
+                res["accepted"].append({"missing": doc, "blob": blob, "held_by": _holders(givers), "void": void})
             else:
                 res["missing"].append(dict({"doc": doc, "blob": blob}, **({"unfinished": True} if _unfinished(_text_at(specs, blob, doc)) else {})))
             return
@@ -1339,7 +1519,7 @@ def check(specs, ref, docs, output=None, accepted_from=()):
                 how = altitude, _skip_set(specs, ref, up)
                 link = _first_said(specs, ref, _link(specs, ref, doc, e, up, cur, *how, was=was(up)), was(up), seen)
                 if link is not None:
-                    base, givers = accepted(doc, up, cur, e["blob"])
+                    base, givers, link["void"] = accepted(doc, up, cur, e["blob"])
                     after = _since(specs, ref, link, base, how, was(up)) if base else None
                     found.append((link, _copy(specs, up, base) if after is not None else None, givers, after))
                 if kind == "specification" and kind_of(up) == "decisions":
@@ -1349,7 +1529,7 @@ def check(specs, ref, docs, output=None, accepted_from=()):
         for folder, entries in gone.items():
             parts, link = _parts(specs, ref, doc, folder, entries, read, was)
             if link is not None:
-                commit, state, givers = accepted_ards(doc, folder, entries) if not link["unavailable"] else (None, {}, ())
+                commit, state, givers, link["void"] = accepted_ards(doc, folder, entries) if not link["unavailable"] else (None, {}, (), [])
                 here = {k: v for path, blob in _ards(specs, ref, folder).items() for k, v in _decisions(_text_at(specs, blob, path)).items()}
                 after = {k for keys in _moved_items(state, here).values() for k in keys} if commit else None
                 found.append((link, {"commit": commit} if commit else None, givers, after))
@@ -1358,8 +1538,10 @@ def check(specs, ref, docs, output=None, accepted_from=()):
                 ways[doc].append(p["path"])
                 walk(p["path"])
         for up, cur, holds in _arrived(specs, ref, doc, record["upstreams"], read):
-            base, _ = accepted(doc, up, cur, _NEW)
-            commit, state, _ = accepted_ards(doc, posixpath.dirname(up)) if base is None and kind_of(up) == "ard" else (None, {}, ())
+            base, givers, void = accepted(doc, up, cur, _NEW)
+            commit, state = None, {}
+            if base is None and kind_of(up) == "ard":
+                commit, state, givers, void = accepted_ards(doc, posixpath.dirname(up))
             if base is None and not (commit and any(k in state for k in _decisions(_text_at(specs, cur, up)))):
                 res["arrived"].append({"downstream": doc, "upstream": up, "blob": cur, "holds": holds})
                 continue
@@ -1370,9 +1552,9 @@ def check(specs, ref, docs, output=None, accepted_from=()):
             else:
                 link = _first_said(specs, ref, _link(specs, ref, doc, {"blob": base}, up, cur, altitude, _skip_set(specs, ref, up)), (), seen) if base != cur else None
             if link is None or not link["unavailable"] and not any(link[h] for h in HOWS):
-                res["accepted"].append({"downstream": doc, "upstream": up, "blob": cur, "arrived": True})
+                res["accepted"].append({"downstream": doc, "upstream": up, "blob": cur, "arrived": True, "held_by": _holders(givers), "void": void})
             else:
-                found.append((dict(link, arrived=True, accepted_copy={"commit": commit} if commit else _copy(specs, up, base)), None, (), None))
+                found.append((dict(link, arrived=True, accepted_copy={"commit": commit} if commit else _copy(specs, up, base), held_by=_holders(givers), void=void), None, (), None))
 
     for d in docs:
         walk(d)
@@ -1444,12 +1626,23 @@ def _since(specs, ref, link, base, how, was):
     return {k for h in HOWS for k in since[h]} if since else set()
 
 
+def _holders(givers):
+    """The documents that hold these acceptances, each once (_epic_then's giver)."""
+    return list(dict.fromkeys(rel for rel, _, _, _ in givers))
+
+
+def _void(answers):
+    """[{by, blob}] of acceptances that count for nothing, (the version it names, its giver) each: one that two lists of a document repeat stands once."""
+    return [{"by": by, "blob": blob} for by, blob in dict.fromkeys((giver[0], b) for b, giver in answers)]
+
+
 def _settle(res, judge, link, copy, givers, after):
     """File a link that moved: under accepted where an acceptance answers for all of it, else under stale, its lists read and
     narrowed to what is asked now. copy: the copy of its upstream that acceptance names, or None, and the link then stands as it
     is. after: the keys that moved since. A key is left out where it did not, save one that concerns the Epic only as the Epic
     reads since the acceptance (`taken`); one put back as the recorded copy held it is none of the link's to begin with."""
-    link.setdefault("accepted_copy", None)
+    for field, none in (("accepted_copy", None), ("held_by", []), ("void", [])):
+        link.setdefault(field, none)
     link["taken"] = []
     link["touches"], link["unsure"] = judge.lists(link)
     link["unread"] = judge.unread(link) if link["touches"] is None else None
@@ -1458,11 +1651,11 @@ def _settle(res, judge, link, copy, givers, after):
         keep = (after | taken) & {k for h in HOWS for k in link[h]}
         if not keep:
             res["accepted"].append({"downstream": link["downstream"], "upstream": link["upstream"], "blob": link["current"]["blob"],
-                                    **({"now_in": link["now_in"]} if "now_in" in link else {})})
+                                    **({"now_in": link["now_in"]} if "now_in" in link else {}), "held_by": _holders(givers), "void": link["void"]})
             return
         for field in (*HOWS, "touches", "unsure"):
             link[field] = [k for k in link[field] if k in keep] if link[field] is not None else None
-        link["taken"], link["accepted_copy"] = _in_order((taken - after) & keep), copy
+        link["taken"], link["accepted_copy"], link["held_by"] = _in_order((taken - after) & keep), copy, _holders(givers)
     res["stale"].append(link)
 
 
@@ -2160,7 +2353,7 @@ class _Judge:
         text, out, (touched, unsettled) = self.text_of(doc), None, self.lists(link, notes=False)
         for giver in givers:
             then = _epic_then(self.specs, self.ref, giver, doc, self.now, self.was)
-            if then is None or items("epic", then) == items("epic", text):
+            if then is None or items("epic", then, waits=False) == items("epic", text, waits=False):  # an id can come on a line that says what it waits for
                 return set()
             touches, unsure = self.lists(link, then, notes=False)
             if touches is None:
@@ -2383,7 +2576,7 @@ def _read_at(specs, ref, doc, upstreams, read):
 
 def _own_moved(specs, ref, captured, doc):
     """What became on ref, since the capture, of the document the run writes: {path, was, current, added, changed, withdrawn}, its blob
-    then and now, None where ref held none, and its items that differ; {path, untold}, why that cannot be said; or None where nothing did, or
+    then and now, None where ref held none, and its items that differ, what an Epic waits for among them; {path, untold}, why that cannot be said; or None where nothing did, or
     where this checkout holds ref's copy, on disk or in its history, so that the run's own is built on it."""
     path = os.path.relpath(os.path.join(specs, doc), specs).replace(os.sep, "/")
     cur, then = _blob_at(specs, ref, path), next((e["ref_commit"] for e in captured if e.get("ref_commit")), None)
@@ -2396,7 +2589,7 @@ def _own_moved(specs, ref, captured, doc):
     if cur and (os.path.isfile(disk) and _hash_bytes(specs, _read_input(specs, path), path) == cur or _commit(specs, "HEAD") and _was_at(specs, "HEAD", path, cur)):
         return None
     kind, old, new = kind_of(path), *(_text_at(specs, b, path) if b else "" for b in (was, cur))
-    return {"path": path, "was": was, "current": cur, **(compare(kind, old, new) if kind and was and cur else dict.fromkeys(HOWS, []))}
+    return {"path": path, "was": was, "current": cur, **(compare(kind, old, new, waits=False) if kind and was and cur else dict.fromkeys(HOWS, []))}
 
 
 def moved(specs, ref, captured, doc=None):
@@ -4055,6 +4248,217 @@ def test_an_id_in_repeated_words_is_none_the_document_cites():
     opens = "## Dependencies\n\n" + _fixed_lines().build("accepted", key="PRD-1-02", words="Keep <!-- the card number", requirements=[("[U09/AC09]", None)]) + "\n\n## Covers"
     for name, text in (("a comment at the end", EPIC + "\n<!-- a remark -->\n"), ("one among the ids", EPIC.replace("\n- [U01/AC01]", "\n<!-- a remark -->\n- [U01/AC01]"))):
         _check(f"repeated words that open a comment hide no id behind them: {name}", epic_cites(text.replace("## Covers", opens)) == epic_cites(EPIC), str(epic_cites(text.replace("## Covers", opens))))
+
+
+def _depends(*lines, epic=None):
+    """The Epic of these tests with a line about another team, and then these, under its `## Dependencies`."""
+    return (epic or EPIC) + "\n## Dependencies\n\n" + "".join(line + "\n" for line in ("- The shop's own.", *lines)) + "\n## Rollout\n\n- In one step.\n"
+
+
+def test_a_line_on_what_an_epic_waits_for_moves_no_document():
+    """[U04/AC13]: a list item under `## Dependencies` that names an Epic of the PRD, or says that the Epic waits for no other, changes no
+    document, however it is worded; every other line there does, and the same words in another section do."""
+    none, D, save = {"added": [], "changed": [], "withdrawn": []}, _dependency_lines(), "- [[PRD-1-02]]: the alerts"
+    asked = _fixed()[0][1]
+    for name, was, now in (
+            ("one reworded", "- The list of alerts, which [[PRD-1-02]] saves", D.build("waits", ["PRD-1-02"], "the list of alerts")),
+            ("a wrong key corrected", "- [[PRD-1-44]]: the alerts", "- [[PRD-1-04]]: the alerts"),
+            ("the first one in the place of none", "- No other Epic of this PRD.", save),
+            ("one not waited for any more", save, D.build("named", ["PRD-1-02"], "the alerts")),
+            ("the words of an earlier release", save, "- PRD-1-02 \u2014 the alerts; this Epic does not wait for it"),
+            ("one with a box and over three lines", save, "- [x] [[PRD-1-02]]:\n  the alerts\nand their list"),
+            ("one taken out", save, ""), ("a second one", save, "- [[PRD-1-02]] and [[PRD-1-03]]: the alerts\n- [[PRD-1-03]]: the mail"),
+            ("one set in beneath another", save, save + "\n    - [[PRD-1-03]]: the mail"),
+            ("one set in beneath a request", asked, asked + "\n    - [[PRD-1-03]]: the mail"),
+            ("a request set in beneath one", save, save + " and their list\n    " + asked),
+            *((f"a period behind {said!r}", "- " + said, f"- {said}.") for said in D.NOTHING)):
+        was, now = _depends(was), _depends(now)
+        for a, b in ((was, now), (now, was), (was, now.replace("\n", "\r\n")), ("\ufeff" + was, now)):
+            _check(f"waits: {name}", a != b and compare("epic", a, b) == none and _said("epic", a) == _said("epic", b), str(compare("epic", a, b)))
+        _check(f"waits: {name}: a change of the text all the same", compare("epic", was, now, waits=False) == dict(none, changed=["§Dependencies"]), str(compare("epic", was, now, waits=False)))
+    for name, more in (("a line about a team", "- The team of the web shop: the new font"), ("other words for no wait", "- Nothing to wait for."), ("one that only opens as none", "- None of the shops waits."),
+                       ("a key of another PRD", "- [[PRD-2-01]]: the accounts"), ("a longer key", "- [[PRD-1-02-03]]: the accounts"),
+                       ("an item without a key set in beneath one", save + "\n  - The font changes too."), ("a second paragraph of one", save + "\n\n  The font changes too."),
+                       ("a paragraph", "\nThe alerts of [[PRD-1-02]] come first."), ("a quotation", "\n> [[PRD-1-02]] saves the alerts"), ("one in a code block", "\n```\n" + save + "\n```"),
+                       ("a key that a comment alone names", "- The mail <!-- [[PRD-1-02]] -->")):
+        got = compare("epic", _depends(), _depends(more))
+        _check(f"waits: {name} counts", got == dict(none, changed=["§Dependencies"]), str(got))
+    got = compare("epic", _depends(), _depends().replace("- In one step.\n", "- In one step.\n" + save + "\n"))
+    _check("waits: the same line in another section counts", got == dict(none, changed=["§Rollout"]), str(got))
+    lost = EPIC.replace("key: PRD-1-01\n", "")
+    got = compare("epic", _depends(epic=lost), _depends(save, epic=lost))
+    _check("waits: without a key in the head, whose PRD it is cannot be told, and each counts", got == dict(none, changed=["§Dependencies"]), str(got))
+    _check("waits: in a specification a line counts as ever", compare("specification", SPEC + "\n## Dependencies\n\n- One.\n", SPEC + "\n## Dependencies\n\n- One.\n" + save + "\n")["changed"] == ["§Dependencies"])
+
+    def body(r):
+        old = "- The list of alerts, which [[PRD-1-02]] saves"
+        epic, ard = _epic_chain(r, _depends(old))
+        spec = os.path.dirname(epic) + "/specification.md"
+        _stamped(r, spec, SPEC, r.prd, ard, epic)
+        ask = lambda **kw: [(s["downstream"], s["upstream"], s["changed"]) for s in check(r.root, "main", [spec], **kw)["stale"]]
+        read = capture(r.root, "main", [epic], [])
+        for a, b in ((old, "- [[PRD-1-44]]: the list of alerts"), ("[[PRD-1-44]]", "[[PRD-1-02]]"), ("[[PRD-1-02]]: the list of alerts", "[[PRD-1-02]]: the list of alerts ([AD#9])")):
+            _edit(r, epic, a, b)
+            _check(f"waits: a check says nothing of {b!r}", ask() == ask(disk=False) == [], str(ask()))
+            _check(f"waits: nor does a run that read the Epic before {b!r}", moved(r.root, "main", read, os.path.join(r.root, spec))["moved"] == [])
+        _edit(r, ard, "invoices are mailed", "invoices are posted")
+        link = next(s for s in check(r.root, "main", [epic])["stale"] if s["upstream"] == ard)
+        _check("waits: a decision that such a line alone cites is one the Epic cites", (link["touches"], link["unsure"]) == (["[AD#9]"], []), json.dumps(link))
+        _edit(r, ard, "invoices are posted", "invoices are mailed")
+        _edit(r, epic, "- The shop's own.", "- The shop's own.\n- The team of the web shop: the new font")
+        _check("waits: another line there is a move", ask() == ask(disk=False) == [(spec, epic, ["§Dependencies"])], str(ask()))
+    _with_repo(body)
+
+
+def test_a_wait_that_brings_an_id_asks_again():
+    """A line about waiting that comes to cite a decision whose change was accepted for the Epic before asks about it again; and what another
+    session made of the Epic a run writes names its waits, which are none of its requirements."""
+    def body(r):
+        epic, ard = _epic_chain(r, _depends("- [[PRD-1-02]]: the alerts"))
+        spec = os.path.dirname(epic) + "/specification.md"
+        doc = os.path.join(r.root, spec)
+        _edit(r, ard, "invoices are mailed", "invoices are posted")
+        r.write(spec, SPEC)
+        stamp(r.root, "main", doc, capture(r.root, "main", [epic], []))
+        accept(r.root, doc, check(r.root, "main", [epic]))
+        r.commit()
+        ask = lambda: check(r.root, "main", [epic], accepted_from=[doc])
+        _check("waits: accepted", ask()["stale"] == [] and [(a["upstream"], a["held_by"], a["void"]) for a in ask()["accepted"] if a["downstream"] == epic] == [(ard, [spec], [])], json.dumps(ask()))
+        _edit(r, epic, "[[PRD-1-02]]: the alerts", "[[PRD-1-02]] and [[PRD-1-03]]: the alerts")
+        _check("waits: one that cites nothing new asks nothing", ask()["stale"] == [], json.dumps(ask()["stale"]))
+        _edit(r, epic, "[[PRD-1-03]]: the alerts", "[[PRD-1-03]]: the alerts ([AD#9])")
+        got = [(s["upstream"], s["taken"], s["touches"], s["held_by"], s["void"]) for s in ask()["stale"]]
+        _check("waits: one that cites the decision asks again", got == [(ard, ["[AD#9]"], ["[AD#9]"], [spec], [])], json.dumps(ask()["stale"]))
+    _with_repo(body)
+
+    def written(r):
+        epic, _ = _epic_chain(r, _depends("- [[PRD-1-02]]: the alerts"))
+        read = capture(r.root, "main", [r.prd], [])
+        r.run("branch", "mine")
+        _edit(r, epic, "[[PRD-1-02]]: the alerts", "[[PRD-1-03]]: the alerts")
+        r.run("switch", "-q", "mine")
+        got = moved(r.root, "main", read, os.path.join(r.root, epic))["own"]
+        _check("waits: what became of the Epic the run writes", got and (got["path"], got["changed"], got["added"], got["withdrawn"]) == (epic, ["§Dependencies"], [], []), json.dumps(got))
+    _with_repo(written)
+
+
+def test_whose_answer_counts_and_which_count_for_nothing():
+    """Each link that check names has the document that holds the answer by which it counts as up to date, and each answer that counts for nothing:
+    one on the copy a document was built from or an earlier one, one on a copy that stands on a branch alone, and one on none that ever was.
+    With disk off, an answer is read at the ref alone."""
+    def body(r):
+        r.chain()
+        doc, at = os.path.join(r.root, r.design), lambda ref: r.run("rev-parse", f"{ref}:{r.prd}")
+        built, made = at("main"), "e" * 40
+        _edit(r, r.prd, "within one minute", "within two minutes")
+        two = at("main")
+        r.run("switch", "-q", "-c", "other")
+        _edit(r, r.prd, "within two minutes", "within nine minutes")
+        lone = at("other")
+        r.run("switch", "-q", "main")
+        ask = lambda **kw: check(r.root, "main", [r.spec], accepted_from=[doc], **kw)
+        answer = lambda *blobs: _write_record(r.root, doc, accepted=[{"path": r.prd, "blob": b} for b in blobs])
+        void = lambda *blobs: [{"by": r.design, "blob": b} for b in blobs]
+        said = lambda res: [(how, e["upstream"], e["held_by"], e["void"]) for how in ("accepted", "stale") for e in res[how]]
+        _check("answers: none", said(ask()) == [("stale", r.prd, [], [])], json.dumps(ask()))
+        answer(two)
+        _check("answers: one in this checkout", said(ask()) == [("accepted", r.prd, [r.design], [])], json.dumps(ask()))
+        _check("answers: which the ref does not hold", said(ask(disk=False)) == [("stale", r.prd, [], [])], json.dumps(ask(disk=False)))
+        r.commit()
+        _check("answers: and holds now", said(ask(disk=False)) == said(ask()) == [("accepted", r.prd, [r.design], [])], json.dumps(ask(disk=False)))
+        answer(made, built, lone, two)
+        r.commit()
+        _check("answers: beside three that count for nothing", said(ask()) == [("accepted", r.prd, [r.design], void(made, built, lone))], json.dumps(ask()))
+        answer(made, lone)
+        r.commit()
+        _check("answers: only such ones", said(ask()) == [("stale", r.prd, [], void(made, lone))] and ask()["stale"][0]["accepted_copy"] is None, json.dumps(ask()))
+        answer(made, two)
+        _edit(r, r.prd, "within two minutes", "within three minutes")
+        got = ask()
+        _check("answers: one that a later move outran", said(got) == [("stale", r.prd, [r.design], void(made))] and got["stale"][0]["accepted_copy"]["blob"] == two, json.dumps(got))
+    _with_repo(body)
+
+
+def test_kept_answers_change_no_check():
+    """check says the same with what git answered kept and without, and asks git less; what a ref names is asked each time, and nothing is kept
+    beyond the block."""
+    def body(r):
+        epic, ard = _epic_chain(r)
+        _edit(r, ard, "one gateway.", "two gateways.")
+        ask, gr, calls = lambda: check(r.root, "main", [epic, r.design]), _git_read(), []
+        real = gr.run
+
+        def counted(read, *args, **kw):
+            calls.append(args[0])
+            return real(read, *args, **kw)
+        gr.run = counted
+        try:
+            without = ask()
+            calls.clear()
+            _check("kept: the same without", ask() == without and without["stale"] != [], json.dumps(without))
+            asked = len(calls)
+            with keeping(r.root):
+                first = ask()
+                calls.clear()
+                _check("kept: the same with it, and again", first == ask() == without, json.dumps(first))
+                _check("kept: git is asked less", len(calls) < asked, f"{len(calls)} of {asked}")
+                _edit(r, ard, "two gateways.", "one gateway.")
+                _check("kept: what a ref names is asked again", ask()["stale"] == [], json.dumps(ask()))
+        finally:
+            gr.run = real
+        _check("kept: nothing beyond it", _ANSWERS == {}, str(list(_ANSWERS)))
+    _with_repo(body)
+
+
+def test_the_mark_of_a_finished_epic():
+    """[U06/AC11]: finish writes a mark into the head of an epic.md that fits its text less its notes and the saved answers. A second call writes the
+    same bytes, and no file is written where one of them is no epic.md or cannot be read."""
+    line = f"finished: {fingerprint(EPIC)}\n"
+    whole = EPIC.replace("key: PRD-1-01\n", "key: PRD-1-01\n" + line)
+    in_head = lambda more: whole.replace("key: PRD-1-01\n", "key: PRD-1-01\n" + more)
+    for name, text, fits in (
+            ("as it was written", whole, True), ("a review note since", whole + "\n## Engineering review\n\n- [ ] A gap.\n", True), ("an open question since", whole + "\n### Open questions\n\n- [ ] Which card?\n", True),
+            ("a request since", whole.replace("- Paying by card ([AD#2]).\n", "- Paying by card ([AD#2]).\n" + _fixed()[0][1] + "\n"), True), ("the line ends of Windows", whole.replace("\n", "\r\n"), True),
+            ("a byte order mark", "\ufeff" + whole, True), ("trailing blanks and a blank line", whole.replace("## Scope\n", "## Scope  \n\n"), True),
+            ("a saved answer", in_head("accepted:\n  - path: a/prd.md\n    blob: %s\n" % ("a" * 40)), True), ("another line of the head behind it", in_head("accepted:\n  - path: a/prd.md\ncode: none\n"), False),
+            ("a sentence of its scope", whole.replace("Paying by card", "Paying by cash"), False), ("a line on what it waits for", whole + "\n## Dependencies\n\n- [[PRD-1-02]]: the alerts\n", False),
+            ("a takeover", in_head("took_over: [PRD-1-02]\n"), False), ("an owner", in_head("assignee: Ada\n"), False), ("its record", in_head("upstreams: []\n"), False),
+            ("two marks", in_head(line), False), ("another text's mark", whole.replace(line, "finished: 0123456789abcdef\n"), False), ("no mark", EPIC, False), ("one in its text alone", EPIC + "\n" + line, False)):
+        _check(f"mark: {name}", marked(text) is fits, text[:200])
+    _check("mark: no change of a requirement", compare("epic", EPIC, whole) == {"added": [], "changed": [], "withdrawn": []})
+    _check("mark: a saved answer is no text of its own", unsaved(in_head("accepted:\n  - path: a/prd.md\n")) == unsaved(whole) == EPIC)
+
+    def body(r):
+        one, two = f"{r.dir}/EPIC-PRD-1-01-cards/epic.md", f"{r.dir}/EPIC-PRD-1-02-mail/epic.md"
+        doc, other = (os.path.join(r.root, p) for p in (one, two))
+        for path in (doc, other):
+            os.makedirs(os.path.dirname(path))
+        for start, eol in (("", "\n"), ("", "\r\n"), ("\ufeff", "\n"), ("\ufeff", "\r\n")):
+            _put(doc, start + EPIC.replace("\n", eol))
+            _check(f"finish: {start!r} {eol!r}", finish(r.root, [doc]) == {"finished": [doc]} and _see(doc) == start + whole.replace("\n", eol) and marked(_see(doc)), repr(_see(doc)[:80]))
+            finish(r.root, [doc])
+            _check(f"finish: {start!r} {eol!r}, again", _see(doc) == start + whole.replace("\n", eol), repr(_see(doc)[:80]))
+        accept(r.root, doc, {"stale": [{"upstream": r.prd, "current": {"blob": "c" * 40}}], "missing": []})
+        _check("finish: an answer that a run saves leaves the mark fitting", "accepted:" in _see(doc) and marked(_see(doc)), _see(doc)[:200])
+        _put(doc, EPIC.replace("kind: epic\n", "kind: epic\nfinished: 0123456789abcdef\n").replace("key: PRD-1-01\n", "key: PRD-1-01\nfinished:\n"))
+        finish(r.root, [doc])
+        _check("finish: old marks make place for the one", _see(doc) == EPIC.replace("kind: epic\n", "kind: epic\n" + line) and marked(_see(doc)), _see(doc)[:200])
+        p = _cli("finish", "--specs", r.root, doc)
+        _check("finish: the call", p.returncode == 0 and json.loads(p.stdout) == {"finished": [doc]} and marked(_see(doc)), p.stderr + p.stdout)
+
+        r.write(r.prd, PRD)
+        _put(doc, EPIC)
+        link = os.path.join(r.root, r.dir, "epic.md")
+        os.symlink(doc, link)
+        bad = {"a PRD": (os.path.join(r.root, r.prd), None), "one that is not there": (other + ".md/epic.md", None), "a link": (link, None),
+               "one without a head": (other, b"# Mail\n"), "one that is no text": (other, b"---\nkind: epic\n---\n\xff\n")}
+        for name, (path, data) in bad.items():
+            if data is not None:
+                _write_bytes(r, two, data)
+            p = _cli("finish", "--specs", r.root, doc, path)
+            _check(f"finish: beside {name}", (p.returncode, p.stdout, p.stderr.count("\n")) == (1, "", 1) and p.stderr.startswith("lineage.py finish: ") and _see(doc) == EPIC, p.stderr + p.stdout)
+        _check("finish: and nothing of it", _see(os.path.join(r.root, r.prd)) == PRD)
+    _with_repo(body)
 
 
 def test_a_write_cut_short_leaves_the_document():
@@ -8073,6 +8477,9 @@ def main(argv):
     f = sub.add_parser("fetch")
     f.add_argument("--specs", required=True)
     f.add_argument("--folder", required=True)
+    i = sub.add_parser("finish")
+    i.add_argument("--specs", required=True)
+    i.add_argument("docs", nargs="+")
     a = sub.add_parser("accept")
     a.add_argument("--specs", required=True)
     a.add_argument("--ref")  # stamp's, which a run gives here too: nothing accept does reads a ref
@@ -8105,6 +8512,8 @@ def main(argv):
                 json.dump(result, fh, indent=2)
         elif args.cmd == "fetch":
             result = fetch(args.specs, args.folder)
+        elif args.cmd == "finish":
+            result = finish(args.specs, args.docs)
         elif args.cmd == "keep":
             result = keep(args.specs, args.session, _captures(args.capture))
         elif args.cmd == "resume":

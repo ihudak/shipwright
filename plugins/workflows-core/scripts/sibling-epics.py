@@ -543,10 +543,12 @@ def passed_on(rows, whole, there, own):
     return out
 
 
-def ask_origin(specs, args, cap, out=subprocess.DEVNULL):
+def ask_origin(specs, args, cap, out=subprocess.DEVNULL, env=None):
     """Whether `git <args>`, a call at origin, exited 0 within <cap> seconds, its output in <out>. The clone's own ssh settings
-    hold; in a session of its own, nothing it starts can prompt in the terminal, and at the cap all of it ends."""
-    env = dict(_env("GIT_SSH", "GIT_ASKPASS"), GIT_TERMINAL_PROMPT="0")
+    hold; in a session of its own, nothing it starts can prompt in the terminal, and at the cap all of it ends. <env>: the whole
+    environment of the call, in the place of the one that is made here; its caller switches git's own prompt off in it."""
+    if env is None:
+        env = dict(_env("GIT_SSH", "GIT_ASKPASS"), GIT_TERMINAL_PROMPT="0")
     try:
         p = subprocess.Popen(["git", "-C", specs, *args], stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL, env=env, start_new_session=True)
     except OSError:
@@ -1593,6 +1595,9 @@ def selftest():
         for k in [k for k in os.environ if k.startswith("GIT_")] + ["PATH", "HOME"]:
             del os.environ[k]
         os.environ.update(kept)
+        # a call at origin runs in the environment that its caller gives, and else in the one made here
+        given, asked = dict(os.environ, GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="probe.given", GIT_CONFIG_VALUE_0="yes"), ["config", "--get", "probe.given"]
+        check((ask_origin(x.root, asked, 30), ask_origin(x.root, asked, 30, env=given)) == (False, True), "the environment that a caller gives")
         # what one index read, the next one's reader passes on
         x.run()
         x.commit({folder("08") + "/design.md": design("## Data flow\n\nACME-1-02 eight.")})

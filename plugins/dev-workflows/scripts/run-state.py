@@ -202,8 +202,9 @@ plain `init` and `init --resume` are not guarded. `session`, `started`, `updated
 A key is a top-level name or a dotted path into one (`files.plan_file`); a list entry is named by
 its index (`triage.-1.followed_by`, the last entry's). `set`, `append`, `read` and `persist` refuse a
 key the file does not hold, and `set` a path through a null value: write that key whole. A file
-lacking a key of FILLED (one an earlier format-2 release wrote) reads as holding that key's default,
-which `read` and `peek` print and the next call that writes the file saves into it; any other key it
+lacking a key of FILLED (one an earlier format-2 release wrote), or lacking in an object it holds a
+member that FILLED_MEMBERS names there, reads as holding that key's or member's default, which `read`
+and `peek` print and the next call that writes the file saves into it; any other key or member it
 lacks is still exit 3, and the fill itself writes nothing. Every
 read-modify-write holds an exclusive lock (fcntl.flock on .implement-run.lock beside the file) and
 replaces the file whole (a temp file beside it, then os.replace), so a write is never half done and
@@ -295,6 +296,8 @@ RESUME_APPENDED = ("inputs_read", "report.notices")
 #            "model", the coding_model its dispatch passed -- the run writes it
 #   report.maintenance  each entry carries "agent": docs, knowledge, instructions, impl-maintenance or
 #            defect-reporter -- the run writes it
+#   report.missing_code  {"line", "entry"} -- one per entry of the question about missing code that the
+#            run went on past: its line in assumptions, and the entry as the question showed it
 # Two objects whose members are not fixed: `durable` -- {<label>: {"copy", "of"}}, written by persist
 # alone -- and `conformance.note_blobs` -- {<annotated path>: <its blob on <default-ref>, or null>}.
 # commands/implement.md quotes this list (KEYS_LINE); the selftest holds the two equal.
@@ -330,7 +333,7 @@ KEYS = [
     ("conformance", {"summary": None, "annotated": [], "gaps": [], "handoff_line": None, "note_blobs": {}}),
     ("other_repo_changes", []), ("assumptions", []), ("deferred", []),
     ("report", {"commands_run": [], "maintenance": [], "notices": [], "phase1_tasks": [],
-                "confirmed_cause": None}),
+                "confirmed_cause": None, "missing_code": []}),
     ("phase46_head", None), ("code_repo_outcome", None), ("replans_used", 0),
     ("durable", {}),
 ]
@@ -338,6 +341,8 @@ KEYS_LINE = " ".join(k + ("{%s}" % " ".join(d) if isinstance(d, dict) else "") f
 # The keys added since format 2, which a file an earlier format-2 release wrote can lack: load gives
 # each one it lacks its KEYS default. No other key is filled -- `format` least of all.
 FILLED = ("fable_escalation", "address", "pre_edit_tree", "checked_tree")
+# The members added since to an object key that such a file already holds: load fills each the same way.
+FILLED_MEMBERS = {"report": ("missing_code",)}
 
 
 # The one redaction rule, and the credential line, as workflows-core's scripts hold them -- redact_url and the line
@@ -702,6 +707,10 @@ def load(f):
     for k in FILLED:  # in memory only: the file changes when a call writes it
         if k not in d:
             d[k] = copy.deepcopy(want[k])
+    for k, members in FILLED_MEMBERS.items():
+        for m in members if isinstance(d.get(k), dict) else ():  # a key the file lacks, or holds as no object, is left as it is
+            if m not in d[k]:
+                d[k][m] = copy.deepcopy(want[k][m])
     return d
 
 
@@ -1913,6 +1922,32 @@ def install_step(check, text, plugin):
             n for n in os.listdir(tmp) if n.startswith("dw-impl-tracked-")])
 
 
+def clone_places(check, text):
+    """The command implement.md has a run make before its question about missing code, taken out of its text and run: it prints
+    the value and the folder that holds this repository where the value does not list that folder, and nothing where it does."""
+    calls = [c for c in re.findall(r"`([^`]*)`", text) if "--show-toplevel" in c and "REPOS_PATH:-/workspace" in c]
+    check("implement.md holds the one command on where the clones are", len(calls) == 1)
+    if len(calls) != 1:
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        here = os.path.join(os.path.realpath(tmp), "it's here")
+        inside = os.path.join(here, "shop", "src")
+        os.makedirs(inside)
+        env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+        env.pop("REPOS_PATH", None)
+        subprocess.run(["git", "init", "-q", os.path.join(here, "shop")], env=env, check=True, capture_output=True)
+        for name, value, want in (
+                ("the one folder listed", here, []),
+                ("listed between two others", "/a:%s:/b" % here, []),
+                ("not listed", "/a:/b", ["/a:/b", here]),
+                ("a longer path that opens the same", here + "/shop", [here + "/shop", here]),
+                ("REPOS_PATH empty", "", ["/workspace", here]),
+                ("REPOS_PATH unset", None, ["/workspace", here])):
+            got = subprocess.run(["bash", "-c", calls[0]], cwd=inside, env=env if value is None else dict(env, REPOS_PATH=value),
+                                 capture_output=True, text=True)
+            check("where the clones are, %s: %s" % (name, got.stdout or got.stderr), got.returncode == 0 and got.stdout.splitlines() == want)
+
+
 def selftest():
     import io
     failures = []
@@ -1957,6 +1992,7 @@ def selftest():
                             open(impl, encoding="utf-8").read())
         check("implement.md quotes KEYS exactly", quoted == [KEYS_LINE])
         install_step(check, open(impl, encoding="utf-8").read(), os.path.dirname(os.path.dirname(me)))
+        clone_places(check, open(impl, encoding="utf-8").read())
 
     with tempfile.TemporaryDirectory() as tmp:
         repo = os.path.join(tmp, "r [x] q")
@@ -1980,7 +2016,7 @@ def selftest():
         check("init gives an omitted object its members' defaults",
               d["files"] == dict((m, None) for m in dict(KEYS)["files"])
               and d["report"] == {"commands_run": [], "maintenance": [], "notices": [], "phase1_tasks": [],
-                                  "confirmed_cause": None})
+                                  "confirmed_cause": None, "missing_code": []})
         check("init defaults pieces and reviews to empty lists", d["pieces"] == [] and d["reviews"] == [])
         check("init defaults check_run_answers to an empty list", d.get("check_run_answers") == [])
         cra = {"path": "core dump.log", "answer": "Commit them with the change"}
@@ -2006,7 +2042,7 @@ def selftest():
         check("init gives an omitted member its default", code == 0
               and d["files"]["task_description_file"] == task_x and d["files"]["plan_file"] is None
               and d["report"]["phase1_tasks"] == ["t"] and d["report"]["notices"] == []
-              and d["report"]["confirmed_cause"] is None)
+              and d["report"]["confirmed_cause"] is None and d["report"]["missing_code"] == [])
 
         # init validates before it moves anything aside: an unknown key or member, or a wrong type, exits 3
         before = sorted(os.listdir(here))
@@ -3216,6 +3252,57 @@ def selftest():
               and json.loads(out) is None and open(gf, "rb").read() == raw)
         code, _ = call(["set", "pre_edit_tree", json.dumps("a" * 40)], repo=g, session="H")
         check("set into it saves the id", code == 0 and st().get("pre_edit_tree") == "a" * 40)
+        # ---- report.missing_code: a member added to a key that every earlier format-2 release's file holds ----
+        check("KEYS holds report.missing_code, a list, as report's last member", list(dict(KEYS)["report"])[-1] == "missing_code"
+              and dict(KEYS)["report"]["missing_code"] == [])
+        check("KEYS_LINE names it last in report", " confirmed_cause missing_code} phase46_head " in KEYS_LINE)
+        check("FILLED_MEMBERS holds only members KEYS holds, of keys FILLED does not name",
+              all(k not in FILLED and isinstance(dict(KEYS)[k], dict) and all(m in dict(KEYS)[k] for m in ms) for k, ms in FILLED_MEMBERS.items()))
+        mc = {"line": "Built without the code of ACME-7-01", "entry": 'ACME-7-01, "Save the \u00e4lert": designed'}
+        code, _ = call(["init"], json.dumps(fresh(assumptions=[mc["line"]], report={"missing_code": [mc]})), g, session="H")
+        check("init takes report.missing_code, and it reads back equal", code == 0 and st()["report"]["missing_code"] == [mc])
+        code, _ = call(["init"], json.dumps(fresh(report={"missing_code": "x"})), g, session="H")
+        check("init refuses report.missing_code given as a string", code == 3)
+
+        def without_member():
+            # a file init wrote, the member deleted from its report on disk: an earlier release's file
+            call(["init"], json.dumps(fresh(report={"commands_run": ["make"]})), g, session="H")
+            d = st()
+            del d["report"]["missing_code"]
+            with open(gf, "w", encoding="utf-8") as w:
+                json.dump(d, w)
+            return open(gf, "rb").read()
+
+        raw = without_member()
+        code, out = call(["read", "report.missing_code"], repo=g, session="H")
+        check("read of report.missing_code a file lacks prints its default, writing nothing", code == 0
+              and json.loads(out) == [] and open(gf, "rb").read() == raw)
+        code, out = call(["peek"], repo=g, session="H")
+        check("peek prints it too, the file's bytes unchanged", code == 0
+              and json.loads(out)["report"].get("missing_code") == [] and open(gf, "rb").read() == raw)
+        code, _ = call(["set", "report.missing_code", json.dumps([mc])], repo=g, session="H")
+        check("set into it saves the member, the others as they were", code == 0
+              and st()["report"].get("missing_code") == [mc] and st()["report"]["commands_run"] == ["make"])
+        without_member()
+        code, _ = call(["append", "report.missing_code", json.dumps(mc)], repo=g, session="H")
+        check("append adds to it", code == 0 and st()["report"].get("missing_code") == [mc])
+        without_member()
+        code, _ = call(["append", "deferred", '"x"'], repo=g, session="H")
+        check("a write of another key saves the member at its default", code == 0 and st()["report"].get("missing_code") == [])
+        check("the fill hands out a copy, KEYS' default left as it was", dict(KEYS)["report"]["missing_code"] == [])
+        without_member()
+        code, _ = call(["init", "--resume"], "{}", g, session="I")
+        check("init --resume writes its default", code == 0 and st()["report"].get("missing_code") == [])
+        held = []
+        for stored in (None, "x", {"missing_code": None}):
+            call(["init"], json.dumps(fresh()), g, session="H")
+            poke(report=stored)
+            code, out = call(["read", "report"], repo=g, session="H")
+            held.append(code == 0 and json.loads(out) == stored)
+        check("no fill where report is no object, and none over a stored value", held == [True, True, True])
+        call(["init"], json.dumps(fresh()), g, session="H")
+        poke(report={"commands_run": []})
+        check("no fill of a member FILLED_MEMBERS does not name", call(["read", "report.notices"], repo=g, session="H")[0] == 3)
         # the fill acts on an absent key alone: a stored value -- null, an object lacking a member, a wrong
         # type -- is returned as the file holds it, never filled over, so a damaged record still shows
         kept = []

@@ -408,6 +408,24 @@ jobs:
         # design that is out of date sent on to /implement, or a person's address in the report.
         run: python3 plugins/workflows-core/scripts/epic-report.py --selftest
 
+      - name: Self-test what each Epic of a PRD needs
+        # The report, /implement's question about missing code and the review of Epics all show its answer: what each
+        # Epic needs next, what it waits for, the order, the circles, and what of this is not decided. Its failure
+        # modes are silent: an Epic called ready whose design has an open question, code that was taken back counted as
+        # merged, a branch that nobody read, words of somebody else in a command, or a fetch that runs a hook of the
+        # clone's. Repositories are built at run time. The tests are in scripts/selftests/epic_needs_selftest.py, outside
+        # the plugin, and run side by side, four groups at most; one that dies fails the step, as a failed check does.
+        run: python3 plugins/workflows-core/scripts/epic-needs.py --selftest
+
+      - name: Hold the answer for a PRD with 60 Epics to a minute
+        # It makes a PRD with 60 Epics, 20 of them built in two repositories, and takes the time of one call without a
+        # fetch. The second run shows that the limit is looked at: no time is within 0 seconds, so it has to exit 1,
+        # where an exit of 2 says that nothing was measured.
+        run: |
+          python3 plugins/workflows-core/scripts/epic-needs.py --speed 60 || exit 1
+          code=0; python3 plugins/workflows-core/scripts/epic-needs.py --speed 0 || code=$?
+          [ "$code" -eq 1 ] || { echo "::error::epic-needs.py --speed 0 exited $code, not 1: the limit is not checked"; exit 1; }
+
       - name: Self-test the pictures of a frame set
         # It says which pictures of an indexed frame set the default branch lacks, for the handoff,
         # and which were exported again since their descriptions were written. Its failure modes are

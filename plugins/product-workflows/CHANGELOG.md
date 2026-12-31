@@ -5,6 +5,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.149.0] — 2026-12-31
+
+**`/epics` writes in lines of a fixed form for which other Epics each one waits, and asks you where that is not clear.**
+
+**Update `workflows-core` 1.212.0, `product-workflows` 3.149.0 and `dev-workflows` 4.106.0 together on every computer first**, those of your colleagues among them, and restart Claude Code there. Beside an older `workflows-core`, `/epics` plans and drafts, but hands off no `epic.md` that it wrote, and names the update. An `epic.md` that an older `product-workflows` hands off counts as unfinished until it is merged.
+
+**Your Epics are read as they stand, and nothing has to be converted.** But after the update, `/workflows-core:epic-report` no longer calls some Epics *done*, and calls others so that it did not: the changelog of `workflows-core` 1.212.0 says which, and why.
+
+### Added
+
+- **The plan shows for each Epic for which others it waits, which ones it only names, and whether it is without code**, before anything is written. The `epic.md` then says the first with a line under `## Dependencies` that opens with the key, `- [[ACME-7-01]]: …`, the second with one that opens *Not waited for:*, and the third with `code: none` in its head. An Epic without code needs no specification, so the final report names no next command for it.
+- **A line that does not say clearly for which Epic yours waits is a question to you**, one for each key, together with the plan or right after it, and for a new draft before the style check. Nothing is recommended, since only a person knows what the line means. A line that you leave open stays word for word, does not hold the run up, and is asked about again by the next run on that Epic.
+- **Epics that wait for each other are a question too**: which of them no longer waits for which. None of them could be built first.
+- **A finished `epic.md` says so in its head**, by a line `finished:` that the run writes right before it offers the handoff. It is a fingerprint of the text, so never write or change it by hand. Until the Epic is merged, `/workflows-core:epic-report` tells by it a finished Epic from a draft, and from one that somebody has changed since. It approves nothing. An `epic.md` from before this release that is not merged has no such line, and counts as unfinished until it is merged, or until `/epics` has worked on it again.
+
+### Changed
+
+- **The order of the Epics, and which of them wait for each other, come from a program of `workflows-core`.** `epic-reviewer` no longer works them out from the words. The run asks the program before the plan, for the Epics that exist already, once the drafts stand, and before each review. What the review then still finds, a circle or an unclear line that you have not left open, is a `BLOCKER` with the question above, and can be neither deferred nor overridden. A circle was a `MAJOR` before.
+- **Where the program gives no answer, no `epic.md` that the run wrote is handed off.** The plan and the drafting go on without these questions, and the run says so. The review then has a blocker, at which the run asks whether to ask the program again or to cancel.
+- **An Epic may wait for one that stands behind it in the plan, or has a higher number.** The review raised that before. Now the order follows from these lines, and only Epics that wait for each other are a fault.
+- **A run on an Epic brings its older lines into the new forms.** One with the words *this Epic does not wait for it* then opens with *Not waited for:*, and keeps what else it says.
+- **A changed line about waiting makes no document out of date.** Correcting one sends nobody back to `/update-spec`, `/dev-workflows:design` or `/dev-workflows:implement`.
+
 ## [3.148.0] — 2026-12-30
 
 **`/create-ard`'s threat model marks what it would answer, so that it can be taken for you.** Nothing breaks beside an older plugin of the family; `/workflows-core:answer-recommended threats` needs `workflows-core` 1.211.0. No session was run with the new texts.

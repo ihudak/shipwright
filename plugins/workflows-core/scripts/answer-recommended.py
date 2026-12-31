@@ -466,6 +466,21 @@ def selftest():
                 if WEIGHTY.search(text) and not USERS_OWN.search(text):
                     check("%s marks \"%s\": may the hook take it? Put its opening words into TAKEN, or into LEFT where a person answers" % (file, text), text.startswith(TAKEN))
 
+            # the question about missing code: whether an Epic is built on a basis that is not there is a person's to say
+            with open(os.path.join(plugins, "dev-workflows", "commands", "implement.md"), encoding="utf-8") as fh:
+                part = re.search(r"(?ms)^\*\*Then, on [^\n]*, the question about missing code\.\*\*(.*?)^\*\*Then, on every run, settle the working tree", fh.read())
+            arrays = [json.loads(array) for array in re.findall(r"choices: (\[[^\]\n]*\])", part[1])] if part else []
+            check("/implement asks about missing code with two arrays of two options", [len(array) for array in arrays] == [2, 2], arrays)
+            stop_alone = lambda array: array[0].startswith("Stop") and array[1].startswith("Go on") and not RECOMMENDED.search(array[1])
+            check("where code is missing, stopping is recommended, and where only work without code is, nothing is", [bool(RECOMMENDED.search(array[0])) for array in arrays] == [True, False], arrays)
+            for array in arrays:
+                check("the question about missing code never recommends to go on", stop_alone(array), array)
+                for done in ("", "; the work without code is done, or this Epic does not wait for it"):
+                    asked = q("ACME-7-05 builds on something that is missing. Go on?", *(label.replace("<done>", done) for label in array))
+                    check("the question about missing code reaches the user", taken(asked) is None, asked)
+                wrong = [array[0].replace(" (Recommended)", ""), array[1] + " (Recommended)"]
+                check("a mark on the option to go on is found, which the hook would take", not stop_alone(wrong) and taken(q("Q?", *wrong)) == {"Q?": wrong[1]}, wrong)
+
         # a question that comes back
         where = home()
         check("the same question is answered twice, then asked", [bool(taken(plain, where=where)) for _ in range(4)] == [True, True, False, False])

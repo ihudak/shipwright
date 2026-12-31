@@ -12,7 +12,8 @@
 #
 # emit_specs_context surfaces $SPECS_PATH alongside $REPOS_PATH. The function
 # is byte-identical to docs-workflows' copy; dev-workflows' copy differs only by
-# omitting the REPOS_PATH lines, since /implement reads no $REPOS_PATH. This is
+# omitting the REPOS_PATH lines, since /implement reads $REPOS_PATH only for its
+# question about missing code on an Epic. This is
 # the third copy, following established precedent rather than a new design
 # decision. Sharing it is not available: a hook runs as
 # `bash "${CLAUDE_PLUGIN_ROOT}/hooks/<script>"`, and that variable resolves to

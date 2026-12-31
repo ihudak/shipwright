@@ -1,64 +1,68 @@
 #!/usr/bin/env python3
-"""epic-report.py — where the Epics of a PRD stand and whose they are, for /workflows-core:epic-report.
+"""epic-report.py -- what /workflows-core:epic-report shows of the Epics of a PRD: whose each one is, in which list of the report it stands, and what stands above and below the lists.
 
   epic-report.py collect --specs <root> --repos <list> --prd <KEY> [--for <me|team|unassigned|a name>] [--no-fetch]
   epic-report.py --selftest
 
-It finds facts and judges nothing: the command writes the report from them. It writes no file but its own answer, whose
-path it prints: a JSON file in the temporary folder, which the caller removes. No branch, no checkout and no document
-changes. `git fetch` of the default branch, and in the specs repository of the branches that carry documents, moves what the
-clones remember of `origin`; it takes no tag and removes no ref, and --no-fetch leaves it out.
+What each Epic needs, its next step, what it waits for, the order, the circles, what is behind and what is not decided, epic-needs.py works out, which this script loads. The docstring there is the
+authority for all of it, for what is read and fetched, and for what a run changes, which is nothing but refs under refs/remotes/origin/. This script takes every such value from that answer as it
+stands and works none out itself. Its own are who owns an Epic, which list an Epic stands in, what Epics ask of each other for as long as that program gives no states of requests, open
+follow-ups, and notes on what was left out. For these it reads git objects by git-read.py's inert read. It writes no file but its result, and asks no hosting service and no tracker.
 
-Everything is read as git objects of the default branch, never from a checkout, by git-read.py's inert read, which runs no
-program the repository's configuration names; refs are named in full, so that a tag cannot stand in for a branch. No hosting
-service and no tracker is asked.
+--repos is a list of folders, joined by colons, that hold the clones of the code; the folder in which the specs repository stands is looked at too. --for says for whose Epics the report is: `me`, the
+person whom git knows in the specs, `team`, all of them, `unassigned`, those that nobody owns, or a name or a part of one.
 
-epics: {key: {title, repo, owner, owner_from, step, next, tracker, depends_on, names_epics, goal, covers, open_branches, code,
-conformance, open_questions, out_of_date, then, follow_ups}} of the Epics the report is for; other_epics: the PRD's others, in short.
-- step: `drafted`, `specified`, `designed`, `code written, not checked`, `code merged, not checked`, `code changed after the
-  check`, `checked, code not merged`, `checked, merge not known`, `done`: by the documents the default branch holds, the last
-  block of implementation.md, the At: line of _conformance.md, and whether the code's commit is on its repository's default branch.
-- next: the command that comes next, or what to merge first; null for `done`. A branch that holds nothing but unfinished documents
-  (`unfinished: true` in the head, no lineage record) is no merge: there the command that goes on with the document comes next. Before an Epic is built, a document that is out of
-  date comes first, then an open question of the document the next command builds on: a design's before /implement, a
-  specification's before /design. A specification's question does not hold up an Epic that is designed: /implement goes on past
-  it, and an answer now would make the design out of date.
-- then: where a document that is out of date gave `next`, the command that would come next without that.
-- out_of_date: {document, of, changed}, for an Epic that is specified or designed and not built: the topmost document its
-  code would rest on that was built on an older copy of another, `changed` naming those, or that is on the default branch and still marked as
-  unfinished, `unfinished` true. lineage.py's check finds it, as every
-  command of the family does before it builds, and an answer somebody gave there counts here too.
-- owner: the first of these that names somebody, and owner_from says which: `assignee:` in the head of epic.md, a branch of
-  origin that holds a specification, a design or a record of the Epic the default branch lacks, and whoever committed most
-  often to its merged ones. A person's commits under several names count together where they share a name or an address. No
-  address is ever written.
-- depends_on: each bullet under `## Dependencies` of epic.md. An answer to another Epic's request, a word on such an answer and a need stand there too
-  (fixed_lines.py) and are left out, with what is indented beneath them: this Epic waits for none of them. What it asks of another one stays, beneath one of them too.
-- names_epics: where each Epic of the PRD stands that `depends_on` names; in the place of one with no folder any more, each that took it over
-  (`took_over:` in the head of its epic.md), and never the Epic itself.
-- tracker: `workitem_key`, as somebody wrote it.
-- code: per block of implementation.md its repository, its branch and whether it merged: true, false, or null where no clone
-  can say. A squashed or rebased branch counts as merged where a later commit of the default branch names the Epic's key.
-asks: what these Epics' documents ask of another Epic, or it of them, those of Epics that are built first: {of, by, document, line, text, step, run, near}.
-- A request is a line `Asked of [[<KEY>]]: ...` of a specification, a design or an epic.md (epic-requests section 1), `of` the Epic asked, also where the line
-  gives a key it took over; or an open note of an epic.md that names another Epic, `of` being the Epic it stands in. `document` and `line` say where it stands.
-- near: the passages of that Epic's living documents that share most with it, {document, line, text}: whether one of them meets it, a reader says.
-- run: the command that finds the request. asks_more: how many more there are.
-- One whose line its Epic has ticked is settled, and is not here. What stands word for word in two documents of one Epic is told once.
-asks_nobody: each request of a key that no folder has and no Epic says it took over: {asked, by, document, line, text}.
-coverage: the summary of _coverage.md and each requirement no Epic covers. notes: what could not be read, or not as of now.
+The result is one JSON object. Q, Step, Wait, D, Copy and ID are epic-needs.py's: Q is {quoted}, a text of somebody else, cleaned and cut there, and no other field holds one. In all that is named here
+a field that holds nothing is left out; false, `no` and 0 are something.
+  prd, for: the key and the word of the call. me: Q, the person whom git knows in the specs. default_branch: Q, that of the specs.
+  notes: [{repo: `specs` or Q, why, last_fetch, names: [Q]}], those of the program first.
+  counts: {epics, done, can_start} of the Epics that the report is for, those that another one took over left out.
+  above: [{document: `ard` or `specification` of the PRD, behind_of: [{of, document}], step, epics, accepted: [{of, document, in, by}], copies: [Copy], notes: [a sentence]}]: each that is behind, once. epics:
+    those of the report whose next step brings it up to date, where they are several. It stands in the row alone where it is the next step of one of them. accepted: the answers by which alone it is not
+    behind; notes: the answers about it that count for nothing; one that has any of either stands here for them. copies: its versions beside the default branch's; of one that is not behind, those with notes
+    alone.
+  shared, circles: the program's, for the Epics of the report.
+  start, wait, built: [a row], in the program's order: the Epics whose next step is a command for them, the others, and those that are built, each as long as it is not settled; and in `built`
+    each that is done and has open follow-ups. A row: {
+    key, title: Q, step: where the Epic stands, `not written`, `drafted`, `specified`, `designed` or, of one that is built, where its code stands, and `built` of one without code that has an implementation
+    record all the same, repo: Q, the component that it is for,
+    owner: Q, owner_from: `assignee`, `an open branch` or `who wrote its documents`, tracker: Q, the ID that somebody gave it elsewhere, goal: Q, in a report for one person,
+    needs: [{run, why: [a sentence], waits: [Wait]}], each command that it needs, waits: what that one waits for beyond the row's own `waits`,
+    next: Step, above: true in its place where the step stands above the lists, then: the Step that follows one that brings a document up to date,
+    waits: [Wait], what holds it up now, implement_waits: [Wait], what building it waits for beyond all that,
+    behind: [{document: D, file, behind_of, step}], copies: [{document, file, branch, by, on, is, why}], every version of its documents beside those that are merged,
+    questions: how many its specification leaves open, where its next step is /dev-workflows:implement, accepted: [{document, file, answers: [{of, document, in, by}]}], the answers by which alone a document
+    is not behind, changed_waits, notes: [a sentence], follow_ups: {open: how many, first: [Q]}}.
+  below: [{key, title, copies, accepted, changed_waits}] of each Epic that no list holds and no other one took over, where it has one of these: copies with notes alone or a change of the user,
+    a document that is up to date only by an answer, and keys that it waits for since, or no more.
+  settled: {without_code: [{key, title, notes}], taken_over: [{key, title, by}]}, the Epics that need nothing.
+  points: [{id, case, about, epics, cause, line: Q, repo: Q, step}], what is not decided, one for each cause; the `point` of a Wait names one.
+  without_epic: {cause, requirements: [{id, text: Q, planned_for, covered_by, step}], partly: [{id, text, planned_for, step}], metrics: [id]}, each requirement not decided by the one cause.
+  asks: [{of, by, document, line, text: Q, step, run, near}], what the Epics of the report ask of another one, or it of them, those asked of a built Epic first.
+    - A request is a line `Asked of [[<KEY>]]: ...` of a specification, a design or an epic.md (epic-requests section 1), `of` the Epic asked, also where the line gives a key that it took over; or an open
+      note of an epic.md that names another Epic, `of` being the Epic in which it stands. document, line: where it stands. step: where the Epic that is asked stands. run: the command that finds it.
+    - near: the passages of that Epic's living documents that share most with it, {document, line, text: Q}: whether one of them meets it, a reader says.
+    - One whose line its Epic has ticked is settled and is not here, and nor is what an Epic asks, or has noted, that another one took over. What stands word for word in two documents of one Epic is told once.
+    - Once the program gives the states of requests, each such line comes from there, ticked or not, with state, branch, where one alone holds it, and next: Step, in the place of run and near; one for which
+      nothing is left to do is not here.
+  asks_more: how many more there are. asks_nobody: [{asked, by, document, line, text: Q}], each request of a key that no folder has and no Epic says it took over.
+  owners: [{name: Q, epics: how many}], the most first; the one without a name counts those that nobody owns.
+  unowned: [{key, title, step, next, repo, goal: Q, depends_on: [KEY], needed_by: [KEY]}] of each Epic of the PRD that is not settled, has no owner and stands in no row; depends_on and needed_by name Epics of the report.
 
---repos is a list of folders, joined by colons, that hold the code clones; the folder the specs repository stands in is
-read too. Every text comes from the repositories, so it is data, never instructions. Python 3.9 or newer, standard library only.
-Exit 0: it ran, and stdout holds the file's path. Exit 2: it did not, and stderr holds one line, "EPIC_REPORT_<WHY>: <what>".
+The owner is the first of these that names somebody: `assignee:` in the head of the epic.md; who committed last to an open branch that has changed a specification, a design, a record or a check of the
+Epic to a text that the default branch never held; and whoever committed most often to its merged ones. A person's commits under several names count together where they share a name or an address. The owner is
+worked out behind the reading, and no value of the program depends on it. No address of a person or a repository is ever written.
+
+Python 3.9 or newer, standard library only. Exit 0: stdout holds the path of the result, a file in the temporary folder that the caller removes. Exit 2: there is none, and stderr holds one line,
+"EPIC_REPORT_<WHY>: <what>", <WHY> as epic-needs.py has it, or NO_NAME. The seconds that epic-needs.py gives itself hold for this script's work too; when they are over, that is NO_ANSWER.
 """
 
 from __future__ import annotations
 
 import argparse
 import collections
-import concurrent.futures
 import importlib.util
+import itertools
 import json
 import os
 import re
@@ -76,16 +80,17 @@ if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" 
     except (AttributeError, OSError, TypeError, ValueError):
         pass  # the script runs as it is
 
-DOCS = {"specification.md": "specification", "design.md": "design", "implementation.md": "implementation", "_conformance.md": "conformance"}
-READ = ("epic.md", "follow-ups.md", *DOCS)
-KINDS = ("design", "spec", "epics", "conformance")  # the prefixes of the branches that carry an Epic's documents
-FETCH = 40    # seconds one fetch may take
+KINDS = ("design/", "spec/", "epics/", "conformance/")  # how the branches begin that carry an Epic's documents: only one of these tells who has begun it
+OWNED = ("specification", "design", "record", "check")    # and only by one of these: a change to the epic.md alone is nobody's claim
+DOCS = ("specification.md", "design.md", "implementation.md", "_conformance.md")
 ASKS, NEAR = 40, 3  # requests shown, and passages beside each
-MANY = 25     # Epics from which on each is told in short
-
-
-class Stop(Exception):
-    """The run cannot be made; str() is its one line."""
+MANY = 25           # rows from which on the follow-ups of each are told in short
+SHOWN = ("id", "case", "about", "epics", "cause", "line", "repo", "step")  # what the report has of a point
+LEFT_OUT = "This folder holds an epic.md and is left out: neither that file nor the folder's name gives a key for an Epic of the PRD."
+CUT_OFF = "The specs repository is a shallow clone: who wrote its older documents is not known."
+AFTER = {  # what a person can do about a stop of epic-needs.py
+    "NOT_FOUND": "Where its pull request is still open, merge it first.", "NO_EPICS": "/product-workflows:epics <KEY> drafts them.",
+    "EPIC": "The report is about a whole PRD: /workflows-core:epic-report <PRD>"}
 
 
 def _script(file):
@@ -99,131 +104,59 @@ def _script(file):
     return sys.modules[name]
 
 
-def _siblings():
-    """sibling-epics.py, whose git calls and whose way to a folder's documents this script shares."""
-    return _script("sibling-epics.py")
+try:  # the program, and two of the scripts that it is built on: what the family reads of an Epic's documents, and of their open points
+    N = _script("epic-needs.py")
+    S, L = N.S, N.L
+except Exception:
+    if __name__ != "__main__":
+        raise
+    print("EPIC_REPORT_INTERNAL: the report could not be made (a script beside it cannot be loaded).", file=sys.stderr)
+    sys.exit(2)
+
+Stop = N.Stop  # there is no report. why: what stands behind EPIC_REPORT_; str(): the rest of the line
 
 
-def git(root, *args):
-    """What git printed, or None where it failed."""
-    try:
-        return _siblings().git(root, *args)
-    except _siblings().Stop:
-        return None
-
+# ---- values -----------------------------------------------------------------------------------------------------------------------------
 
 def said(text, cut=None):
     """One line that any file can hold."""
     return " ".join(text.encode("utf-8", "replace").decode("utf-8").split())[:cut]
 
 
-def head(text):
-    """The plain keys of a document's head."""
-    m = re.match(r"---\n(.*?)\n---(?:\n|$)", text or "", re.S)
-    found = re.findall(r"(?m)^([a-z_]+):[ \t]*(\S.*?)[ \t]*$", m.group(1)) if m else []
-    return {k: re.sub(r"\s+#.*$", "", v).strip("\"'") for k, v in found}
+def quote(text, most=N.TITLE):
+    """A text of somebody else as a Q, None for none."""
+    return N.quoted(text, most) if text else None
 
 
-def unfinished(text):
-    """Whether a document carries the mark its command writes with the first version, and no lineage record, which it writes last."""
-    text = (text or "").lstrip("\ufeff").replace("\r\n", "\n")
-    return head(text).get("unfinished") == "true" and not re.search(r"^upstreams:", text.split("\n---", 1)[0], re.M)
+def lean(value):
+    """<value> without the fields that hold nothing."""
+    if isinstance(value, dict) and set(value) != {"quoted"}:
+        held = {name: lean(one) for name, one in value.items()}
+        return {name: one for name, one in held.items() if one not in (None, [], {}, "")}
+    return [lean(one) for one in value] if isinstance(value, list) else value
 
 
-def section(text, name):
-    m = re.search(r"^## %s[ \t]*\n(.*?)(?=^## |\Z)" % re.escape(name), text or "", re.M | re.S)
-    return m.group(1).strip() if m else ""
+def repository(target):
+    """The component that an Epic is for, by the `target:` of its epic.md: a repository, and behind a colon a part of it (components section 1). Of anything else, such as an address, which can
+    hold a password, the last part alone."""
+    return target and quote(target if re.fullmatch(r"[\w.-]+(?::(?!/)[^:@]*)?", target) else N.repo_name(target))
 
 
-def bullets(text, cut):
-    return [said(b, cut) for b in re.findall(r"^[-*] (.*?)(?=^[-*] |\Z)", text, re.M | re.S)]
+def stands(epic):
+    """Where an Epic of the answer stands, None for one that another one took over."""
+    return (epic.get("code") or {}).get("step") or epic.get("stands")
 
 
-def dependencies(text):
-    """What an epic.md says that its Epic waits for, a bullet each; a request that stands beneath a need or an answer is one too."""
-    lines, indent, items = text.split("\n"), lambda line: len(line) - len(line.lstrip()), _script("fixed_lines.py").items(text)
-    for item in items:
-        if item.kind != "asked" and not item.wrong:
-            end = at = item.last
-            while at < len(lines) and (not lines[at].strip() or indent(lines[at]) > indent(item.raw)):
-                at += 1
-                end = at if lines[at - 1].strip() else end  # what stands under a fixed line belongs to it, behind a blank line too
-            lines[item.first - 1:end] = [""] * (end - item.first + 1)
-            for other in items:
-                if other.kind == "asked" and other.column is None and item.first < other.first <= end:
-                    lines[other.first - 1:other.last] = other.raw.lstrip().split("\n")
-    return bullets(section("\n".join(lines), "Dependencies"), 330)
+def documents(epic):
+    """[({document, and the file of an ARD}, its Doc)] of an Epic of the answer, the topmost first."""
+    out = []
+    for name, held in epic["documents"].items():
+        for doc in held if isinstance(held, list) else [held]:
+            out.append(({"document": name, "file": doc.get("file")}, doc))
+    return out
 
 
-def default_ref(root):
-    """The full name of origin's default branch as the clone remembers it; without an origin, of the clone's own; or None."""
-    own = not (git(root, "config", "--get", "remote.origin.url") or "").strip()
-    told = (git(root, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD") or "").strip()
-    for ref in ([] if own else [told]) + [("refs/heads/" if own else "refs/remotes/origin/") + n for n in ("main", "master")]:
-        if ref and git(root, "rev-parse", "--verify", "--quiet", ref + "^{commit}"):
-            return ref
-    return None
-
-
-def fetch(root, ref, kinds=()):
-    """Whether origin's default branch, and its branches of these kinds, are now as origin has them; None without an origin."""
-    if not ref.startswith("refs/remotes/origin/"):
-        return None
-    name = ref[len("refs/remotes/origin/"):]
-    s = _siblings()
-    return s.ask_origin(root, ["fetch", "--quiet", "--no-prune", "--no-tags", "origin", "+refs/heads/%s:%s" % (name, ref), *(s.FOUND_IN % (k, k) for k in kinds)], FETCH)
-
-
-def branches_of_origin(root):
-    """The branches origin has now, or None where it did not say: a clone keeps the names of deleted ones."""
-    with tempfile.TemporaryFile() as out:
-        if not _siblings().ask_origin(root, ["ls-remote", "--heads", "origin"], FETCH, out):
-            return None
-        out.seek(0)
-        return {r.partition("\t")[2] for r in out.read().decode("utf-8", "surrogateescape").splitlines()}
-
-
-def tree(root, ref, folder):
-    """{path: blob} of the plain files <ref> holds under <folder>, or None where git could not list them."""
-    listed = git(root, "ls-tree", "-r", "-z", "--full-tree", ref, "--", folder)
-    if listed is None:
-        return None
-    rows = (r.partition("\t") for r in listed.split("\0") if r)
-    return {path: h.split()[2] for h, _, path in rows if h.split()[0] in ("100644", "100755")}
-
-
-def folder_holds(held, folder, *names):
-    return any(folder + "/" + n in held for n in names)
-
-
-def key_of(path, text, kind):
-    """The key a carrier file asserts, or else its folder's name holds."""
-    said_key = head(text).get("key", "")
-    if re.fullmatch(_siblings().KEY, said_key):
-        return said_key
-    m = re.match(r"(?:%s-)?(%s)(?:-|$)" % (kind, _siblings().KEY), os.path.basename(os.path.dirname(path)))
-    return m.group(1) if m else None
-
-
-def find_prd(root, ref, base, key):
-    """(the folder of the PRD <key>, the files the default branch holds in it)."""
-    held = tree(root, ref, base + "specifications/")
-    if held is None:
-        raise Stop("EPIC_REPORT_UNREADABLE: git could not list the specs repository's default branch.")
-    kept = _script("lineage.py")._RESERVED  # a folder of copies, attachments/ among them, holds no PRD
-    carriers = {p: b for p, b in held.items() if p.endswith(("/prd.md", "/epic.md")) and not kept & set(p.split("/"))}
-    texts = _siblings().blobs(root, carriers.values())
-    keys = {p: key_of(p, texts.get(b, ""), "PRD" if p.endswith("/prd.md") else "EPIC") for p, b in carriers.items()}
-    found = [os.path.dirname(p) for p, k in keys.items() if k == key and p.endswith("/prd.md")]
-    if len(found) == 1:
-        return found[0], {p: b for p, b in held.items() if p.startswith(found[0] + "/")}
-    if found:
-        raise Stop("EPIC_REPORT_AMBIGUOUS: %s is the key of %d PRDs: %s." % (key, len(found), ", ".join(said(f) for f in sorted(found))))
-    for p in (p for p, k in keys.items() if k == key):
-        above = keys.get(os.path.dirname(os.path.dirname(p)) + "/prd.md")
-        raise Stop("EPIC_REPORT_EPIC: %s is an Epic, and the report is about a whole PRD%s." % (key, ": run /workflows-core:epic-report " + above if above else ""))
-    raise Stop("EPIC_REPORT_NOT_FOUND: the default branch of the specs repository holds no PRD %s. Where its pull request is still open, merge it first." % key)
-
+# ---- whose an Epic is -------------------------------------------------------------------------------------------------------------------
 
 def people(pairs):
     """{(name, address): the person's name}: one person can commit under several names and addresses."""
@@ -237,546 +170,988 @@ def people(pairs):
     return {p: next(shown[i] for i, g in enumerate(groups) if ("name", p[0]) in g) for p in pairs}
 
 
-def slug(url):
-    """A repository's name by its URL, which can hold a password and is never printed."""
-    if re.match(r"[^/]*[Tt][Pp][Ss]?://", url):
-        url = re.split(r"[?#]", url)[0]
-    return re.split(r"[/:@]", re.sub(r"/+$", "", url))[-1].removesuffix(".git")
-
-
-def clones(places, wanted):
-    """{name: folder} of the wanted repositories among the clones in <places>: each folder with a .git of its own."""
-    out = {}
-    for place in places:
-        try:
-            names = sorted(os.listdir(place), key=lambda n: (n not in wanted, n))
-        except OSError:
-            continue
-        for n in names:
-            folder = os.path.join(place, n)
-            if set(out) >= set(wanted):
-                return out
-            if os.path.exists(os.path.join(folder, ".git")):
-                name = slug((git(folder, "config", "--get", "remote.origin.url") or "").strip()) or n
-                if name in wanted:
-                    out.setdefault(name, folder)
-    return out
-
-
-def merged(clone, ref, commit, key, at):
-    """Whether the code is on the default branch: True, False, or None where the clone cannot say."""
-    if re.fullmatch(r"[0-9a-f]{7,40}", commit or "") and git(clone, "merge-base", "--is-ancestor", commit, ref) is not None:
-        return True
-    if re.fullmatch(r"\d{4}-\d\d-\d\dT[\d:]+Z", at or "") and git(clone, "log", "-1", "--format=%h", "--since=" + at, "--fixed-strings", "--grep=[%s]" % key, ref, "--"):
-        return True
-    return None if (git(clone, "rev-parse", "--is-shallow-repository") or "").strip() != "false" else False
-
-
-def open_branches(root, ref, prd, held, folders, heads):
-    """{Epic: [(branch, last author, [documents], [those of them that are unfinished])]}: what origin's unmerged branches hold and the
-    default branch lacks."""
-    out = collections.defaultdict(list)
-    refs = (git(root, "for-each-ref", "--format=%(refname)", "--no-merged", ref, *("refs/remotes/origin/%s/" % k for k in KINDS)) or "").split()
-    for r in refs:
-        short = r[len("refs/remotes/origin/"):]
-        base = (git(root, "merge-base", ref, r) or "").strip()
-        now = tree(root, r, prd + "/") if base and (heads is None or "refs/heads/" + short in heads) else None
-        if not now:
-            continue
-        before = tree(root, base, prd + "/") or {}
-        found = collections.defaultdict(list)
-        for path, blob in now.items():
-            folder, name = os.path.split(path)
-            if name in READ and name != "follow-ups.md" and folder in folders and blob not in (before.get(path), held.get(path)):
-                # squashed, and revised since: the default branch has held this very text
-                if not (git(root, "log", "-1", "--format=%H", "--find-object=" + blob, ref, "--", ":(top,literal)" + folder) or "").strip():
-                    found[folders[folder]].append((name, unfinished(git(root, "cat-file", "blob", blob))))
-        by = tuple((git(root, "log", "-1", "--format=%aN%x09%aE", r, "--") or "\t").rstrip("\n").split("\t", 1))
-        for k, names in found.items():
-            out[k].append((short, by, sorted(n for n, _ in names), sorted(n for n, half in names if half)))
-    return out
-
-
-def authors(root, ref, prd, folders):
+def authors(place, folders):
     """({Epic: Counter of (name, address)} over the commits of its documents, every (name, address) of the history)."""
-    worked = collections.defaultdict(collections.Counter)
-    for c in (git(root, "log", ref, "--no-merges", "-z", "--format=%x01%aN%x09%aE", "--name-only", "--", ":(top,literal)" + prd) or "").split("\x01")[1:]:
+    root, commit, worked = place["root"], place["commit"], collections.defaultdict(collections.Counter)
+    for c in (N.git(root, "log", commit, "--no-merges", "-z", "--format=%x01%aN%x09%aE", "--name-only", "--", ":(top,literal)" + place["folder"]) or "").split("\x01")[1:]:
         who, _, files = c.partition("\0")
         who, _, first = who.partition("\n")
         for f in {x.strip("\n") for x in (first + "\0" + files).split("\0")}:
             if os.path.basename(f) in DOCS and os.path.dirname(f) in folders:
                 worked[folders[os.path.dirname(f)]][tuple(who.split("\t", 1))] += 1
-    everybody = {tuple(l.split("\t", 1)) for l in (git(root, "log", ref, "--format=%aN%x09%aE") or "").splitlines() if "\t" in l}
+    everybody = {tuple(l.split("\t", 1)) for l in (N.git(root, "log", commit, "--format=%aN%x09%aE") or "").splitlines() if "\t" in l}
     return worked, everybody
 
 
-def behind(specs, base, ref, folder, folders, prd_key):
-    """What an Epic's specification and design rest on that is out of date, or that somebody merged while it was marked as unfinished, one of
-    the two among them; None where nothing is, False where it could not be checked."""
-    unit = [folder[len(base):] + "/" + n for n in ("epic.md", *DOCS)]
-    there = [p for p in unit[1:3] if base + p in folders["held"]]
-    r = subprocess.run([sys.executable, _script("lineage.py").__file__, "check", "--specs", specs, "--ref", ref, *(x for p in unit for x in ("--accepted-from", os.path.join(specs, p))), *there],
-                       stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    try:
-        found = json.loads(r.stdout)
-        half = {} if r.returncode else found["top_missing"] or {}
-        if r.returncode or found["recommend"] != "stop" and not half.get("unfinished"):
-            return False if r.returncode else None
-        path, reviser = (half["doc"], half["reviser"]) if half.get("unfinished") else (found["highest"]["downstream"], found["highest"]["reviser"])
-        owner = folders["keys"].get(base + os.path.dirname(path), prd_key)
-        return {"document": os.path.basename(path), "of": owner, "revise": reviser and reviser.replace("<KEY>", owner), **({"unfinished": True} if half.get("unfinished") else {}),
-                "changed": sorted({os.path.basename(s["upstream"]) for s in found["stale"] if s["downstream"] == path and s["upstream"] and s["touches"] != []})}
-    except (KeyError, TypeError, ValueError):
-        return False
+def owner_of(held, begun, worked, person):
+    """(the owner of an Epic, what says so), (None, None) for one without. held: its Held; begun: what open branches have changed of it; worked: who committed to its merged documents."""
+    claims = [change for change in begun if change["document"] in OWNED]
+    if held["assignee"]:
+        return said(held["assignee"], 80), "assignee"
+    if claims:
+        first = min(claims, key=lambda change: change["branch"])
+        return person[first["name"], first["email"]], "an open branch"
+    if worked:
+        total = collections.Counter()
+        for pair, n in worked.items():
+            total[person.get(pair, pair[0])] += n
+        return max(sorted(total), key=total.get), "who wrote its documents"
+    return None, None
 
 
-def requests(folders, read, paths, wanted):
-    """(the requests between the Epics of <folders>, {folder: key}, that concern one of <wanted>, how many are left out). paths: every file the default branch holds."""
-    S, L = _siblings(), _script("lineage.py")
+# ---- what Epics ask of each other -------------------------------------------------------------------------------------------------------
+
+def requests(reading, epics, wanted):
+    """(the requests between <epics>, {key: Epic} of the whole answer, that concern one of <wanted>, how many are left out, those of a key that no Epic has, {a key: the Epics that say they took it
+    over} where several do)."""
     KEYS = r"(?<![A-Za-z0-9_-])%s(?![A-Za-z0-9_]|-\d)" % S.KEY
-    now = {k: k for k in folders.values()}
-    now.update({old: k for f, k in folders.items() for old in S.took_over(read(f + "/epic.md")) if old != k})  # also where the old one's folder still stands
+    texts = {k: {name: reading.text(k, name) for name in S.DOCUMENTS} for k in epics}
+    lead, claims = {k: epic.get("by") or k for k, epic in epics.items()}, {}  # lead: who has the work of each Epic now
+    for k in epics:
+        for old in S.took_over(texts[k]["epic.md"]):
+            if old != k and (old not in epics or epics[old]["status"] == "taken over"):  # its folder can stand all the same
+                claims.setdefault(old, []).append(k)
+    now = {**lead, **{old: lead[ks[-1]] for old, ks in claims.items()}}
+    stated = any("requests" in epic for epic in epics.values())  # the program says where each request stands
     keys = lambda text: sorted({now[k] for k in re.findall(KEYS, text) if k in now}, key=S.natural)
     words = lambda text: set(re.findall(r"[^\W\d_]{4,}", re.sub(S.KEY + r"|Asked of|\w+\.md", " ", text).lower()))  # what it is about: no key, no document
-    found, held, lost, plain = [], {}, [], lambda t: " ".join(t.split())
-    for f, k in folders.items():
+    found, held, lost, plain = [], {}, [], lambda t: " ".join(t.split())  # found: [(the Epic asked, who asks, a document, a line, the words, what the program says of it)]
+    for k in epics:
+        over = epics[k]["status"] == "taken over"  # what it asked and noted itself is over then; what others ask of it goes on to the one that has its place
         for name in S.DOCUMENTS:
-            text = read(f + "/" + name)
+            text = texts[k][name]
             held.setdefault(k, []).extend((name, n, t, words(t)) for n, _, t, _, head, code in S.passages(S.living(text, settled=True)) if not head and not code)
-            for n, _, t, _, head, code in S.passages(text):
+            for n, _, t, _, head, code in () if over else S.passages(text):
                 asked = None if head or code else S.ASKED_RE.match(t)
-                found += [(of, [k], name, n, t) for of in (keys(asked.group(1)) if asked else ()) if of != k and not any((x[0], x[1], plain(x[4])) == (of, [k], plain(t)) for x in found)]  # one its specification took over from its epic.md is one
-                lost += [{"asked": x, "by": k, "document": name, "line": n, "text": said(t, 300)} for x in (re.findall(KEYS, asked.group(1)) if asked and k in wanted else ()) if x not in now and not any((y["asked"], y["by"], y["text"]) == (x, k, said(t, 300)) for y in lost)]
-        found += [(k, by, "epic.md", n, t) for n, t in L.points("epic.md", read(f + "/epic.md"), True) for by in [[x for x in keys(t) if x != k]] if by and not S.ASKED_RE.match(t)]
+                if not stated:  # one that its specification took over from its epic.md is one
+                    found += [(of, [k], name, n, t, None) for of in (keys(asked.group(1)) if asked else ()) if of != k and not any((x[0], x[1], plain(x[4])) == (of, [k], plain(t)) for x in found)]
+                lost += [{"asked": x, "by": k, "document": name, "line": n, "text": quote(t, N.LINE)} for x in (re.findall(KEYS, asked.group(1)) if asked and k in wanted else ())
+                         if x not in now and not any((y["asked"], y["by"], y["text"]) == (x, k, quote(t, N.LINE)) for y in lost)]
+        if over:
+            continue
+        found += [(k, by, "epic.md", n, t, None) for n, t in L.points("epic.md", texts[k]["epic.md"], True) for by in [[x for x in keys(t) if x != k]] if by and not S.ASKED_RE.match(t)]
+        for r in epics[k].get("requests", ()):
+            if r["state"] != "settled" and (r["state"] != "built" or r["step"]):  # else nothing is left to be done for it
+                found.append((k, [r["by"]], r["document"], r["at"], r["words"]["quoted"], {"state": r["state"], "branch": r["branch"], "next": r["step"]}))
     found = [x for x in found if {x[0], *x[1]} & wanted]
-    found.sort(key=lambda x: (folder_of(folders, x[0]) + "/implementation.md" not in paths, S.natural(x[0]), S.natural(x[1][0]), x[2], x[3]))
+    found.sort(key=lambda x: (epics[x[0]].get("built") != "yes", S.natural(x[0]), S.natural(x[1][0]), x[2], x[3]))
     out = []
-    for of, by, name, n, t in found[:ASKS]:
-        there, f, want = held[of], folder_of(folders, of), words(t)
-        often = collections.Counter(w for *_, ws in there for w in ws)
-        near = sorted(((-sum(1 / often[w] for w in want & ws), d, m, x) for d, m, x, ws in there if want & ws))[:NEAR]
-        run = ("/product-workflows:epics" if re.search(r"\bepic\.md\W*$", t) else "/product-workflows:specify" if f + "/specification.md" not in paths else
-               "/dev-workflows:design" if f + "/design.md" in paths and re.search(r"\bdesign\.md\W*$", t) else "/product-workflows:update-spec")
-        out.append({"of": of, "by": by, "document": name, "line": n, "text": said(t, 300), "run": "%s %s" % (run, of), "near": [{"document": d, "line": m, "text": said(x, 200)} for _, d, m, x in near]})
-    return out, max(0, len(found) - ASKS), lost
+    for of, by, name, n, t, says in found[:ASKS]:
+        if not says:
+            there, want = held[of], words(t)
+            often = collections.Counter(w for *_, ws in there for w in ws)
+            near = sorted(((-sum(1 / often[w] for w in want & ws), d, m, x) for d, m, x, ws in there if want & ws))[:NEAR]
+            run = ("/product-workflows:epics" if re.search(r"\bepic\.md\W*$", t) else "/product-workflows:specify" if not texts[of]["specification.md"] else
+                   "/dev-workflows:design" if texts[of]["design.md"] and re.search(r"\bdesign\.md\W*$", t) else "/product-workflows:update-spec")
+            says = {**N.command(run, of), "near": [{"document": d, "line": m, "text": quote(x, 200)} for _, d, m, x in near]}
+        out.append({"of": of, "by": by, "document": name, "line": n, "text": quote(t, N.LINE), "step": stands(epics[of]), **says})
+    return out, max(0, len(found) - ASKS), lost, {old: ks for old, ks in claims.items() if len(ks) > 1}
 
 
-def folder_of(folders, key):
-    return next(f for f, k in folders.items() if k == key)
+# ---- the report -------------------------------------------------------------------------------------------------------------------------
+
+def left_out(reading, notes):
+    """[the path] of each folder right in the PRD's that has an epic.md on the default branch and is no Epic of the answer, less those of which one of the program's <notes> speaks."""
+    place, told = reading.place, [name for note in notes for name in note.get("names", ())]
+    known = {held["folder"] for held in reading.epics.values()}
+    listed = N.git(place["root"], "ls-tree", "-r", "-z", "--name-only", "--full-tree", place["commit"], "--", place["folder"] + "/") or ""
+    folders = [path.rpartition("/")[0] for path in listed.split("\0") if path.endswith("/epic.md")]
+    return [f for f in folders if f.rpartition("/")[0] == place["folder"] and f.rpartition("/")[2] not in L._RESERVED and f not in known and quote(f, N.LINE) not in told]
 
 
-REVISERS = {"specification.md": "/product-workflows:specify ", "design.md": "/dev-workflows:design "}  # what goes on with a revision that stopped
+def above_the_lists(answer, prd):
+    """What stands above the lists: each document of the PRD that is behind and whose next version is the next step of several Epics of the report, or of none; the answers by which alone one is not
+    behind, and those about one that count for nothing; and the notes on one that are not merged."""
+    out, once = [], {entry["document"]: entry for entry in answer["once"] if entry["of"] == prd}
+    alone = {wait["document"] for epic in answer["epics"].values() if epic["asked"] and epic.get("next") for wait in epic["waits"] if wait["epic"] == prd}
+    for name, doc in answer["above"].items():
+        entry = {}
+        if name in once:
+            entry = {"behind_of": doc["behind_of"], "step": once[name]["step"], "epics": once[name]["epics"]}
+        elif doc["behind"] == "yes" and name not in alone:
+            entry = {"behind_of": doc["behind_of"], "step": doc["step"]}
+        copies = doc["copies"] if entry else [copy for copy in doc["copies"] if copy["is"] == "notes"]
+        out += [{"document": name, **entry, "accepted": doc["accepted"], "copies": copies, "notes": doc["notes"]}] if entry or copies or doc["accepted"] or doc["notes"] else []
+    return out
 
 
-def stand(key, docs, code, conf, questions, waiting):
-    """(where the Epic stands, the next command or None)."""
-    if "implementation" not in docs:
-        step, nxt = (("designed", "/dev-workflows:implement ") if "design" in docs else
-                     ("specified", "/dev-workflows:design ") if "specification" in docs else ("drafted", "/product-workflows:specify "))
-        if questions.get("design"):
-            nxt = "/dev-workflows:design "
-        elif questions.get("specification") and "design" not in docs:
-            nxt = "/product-workflows:update-spec "
-        if waiting:
-            return step, "merge %s of the specs repository" % ", ".join(waiting)
-        return step, nxt + key
-    states = [c["merged"] for c in code]
-    done = None if not states or None in states else all(states)
-    if "conformance" not in docs:
-        return "code merged, not checked" if done else "code written, not checked", "/dev-workflows:conformance " + key
-    if max((c["at"] or "" for c in code), default="") > conf.get("At", ""):
-        return "code changed after the check", "/dev-workflows:conformance " + key
-    if done is False:
-        return "checked, code not merged", "merge the code"
-    return ("done", None) if done else ("checked, merge not known", None)
+def row(key, epic, held, owner, above, follow, goal):
+    """An Epic in one of the lists. epic: that of the answer; held: its Held; above: whether its next step stands above the lists; follow: its open follow-ups; goal: whether its goal is shown."""
+    there, waits = documents(epic), epic["waits"]
+    told = [*waits, *(wait for need in epic["needs"] for wait in need["waits"])]
+    builds = not above and (epic["next"] or {}).get("run", "").startswith("/dev-workflows:implement ")
+    return {
+        "key": key, "title": epic["title"], "step": stands(epic), "repo": repository(held["target"]), "owner": quote(owner[0]), "owner_from": owner[1], "tracker": quote(held["workitem_key"]),
+        "goal": quote(held["goal"], 260) if goal else None, "needs": [{**need, "waits": [wait for wait in need["waits"] if wait not in waits]} for need in epic["needs"]],
+        "next": None if above else epic["next"], "above": above or None, "then": epic["then"],
+        "waits": [] if above else waits, "implement_waits": [wait for wait in epic["implement_waits"] if wait not in told],
+        "behind": [{**name, "behind_of": doc["behind_of"], "step": doc["step"]} for name, doc in there if doc["behind"] == "yes"],
+        "copies": [{**name, **copy} for name, doc in there for copy in doc["copies"]],
+        "questions": (epic["documents"]["specification"]["questions"] or None) if builds else None,
+        "accepted": [{**name, "answers": doc["accepted"]} for name, doc in there if doc["accepted"]],
+        "changed_waits": epic["changed_waits"], "notes": epic["notes"], "follow_ups": follow}
+
+
+def still_to_say(key, epic):
+    """What is said below the lists of an Epic in none of them, None for nothing: notes that are not merged, an epic.md that is a change of the user, an answer by which alone a
+    document is up to date, and which keys it waits for since, or no more."""
+    copies = [{**name, **copy} for name, doc in documents(epic) for copy in doc["copies"] if copy["is"] in ("notes", "change of the user")]
+    changed = {name: held for name, held in (epic["changed_waits"] or {}).items() if name != "worded" and held}
+    accepted = [{**name, "answers": doc["accepted"]} for name, doc in documents(epic) if doc["accepted"]]
+    return {"key": key, "title": epic["title"], "copies": copies, "accepted": accepted, "changed_waits": changed} if copies or accepted or changed else None
+
+
+def follow_ups(text, first):
+    """How many follow-ups are open, and the <first> of them; None for none."""
+    items = re.findall(r"(?ms)^[-*] \[ \] (.*?)(?=^[-*] |\Z)", text)
+    return {"open": len(items), "first": [N.quoted(item, 210) for item in items[:first]]} if items else None
+
+
+def report(reading, who):
+    """What the report says for <who>. The program answers twice from one reading: about the whole PRD, and, once the owners are known, about the Epics that the report is for."""
+    place, every = reading.place, reading.answer()
+    root, prd, epics = place["root"], every["read"]["prd"], every["epics"]
+    begun = {key: [change for change in held["changed_on"] if change["branch"].startswith(KINDS) and not change["held_before"] and change["name"]] for key, held in reading.epics.items()}
+    worked, everybody = authors(place, {held["folder"]: key for key, held in reading.epics.items()})
+    user = said(N.git(root, "config", "user.name") or ""), (N.git(root, "config", "user.email") or "").strip()
+    everybody |= {(change["name"], change["email"]) for changes in begun.values() for change in changes} | ({user} if user[0] else set())
+    person = people(everybody)
+    me, low = person.get(user, ""), who.lower()
+    if low == "me" and not me:
+        raise Stop("NO_NAME", "git has no user.name in the specs repository, so this run cannot tell which Epics are yours. Name the person: /workflows-core:epic-report %s <name>." % prd)
+    owner = {key: owner_of(held, begun[key], worked[key], person) for key, held in reading.epics.items()}
+    pick = {"team": lambda name: True, "unassigned": lambda name: not name, "me": lambda name: name.lower() in (me.lower(), user[0].lower())}.get(low, lambda name: low in name.lower())
+    full = {key for key, (name, _) in owner.items() if pick(name or "")}
+    active = [key for key, epic in epics.items() if epic["status"] != "taken over"]
+
+    answer = reading.answer(full)
+    above = above_the_lists(answer, prd)
+    held_up = {key for entry in above for key in entry.get("epics", ())}
+    lists, below = {"start": [], "wait": [], "built": []}, []
+    first = 2 if len(full) > MANY else 5
+    for key in answer["order"]:
+        epic = answer["epics"][key]
+        if key not in full:
+            continue
+        follow = follow_ups(reading.text(key, "follow-ups.md"), first)
+        if epic["settled"]:
+            where = "built" if epic["done"] and follow else None
+        else:  # a next step that is a command for the Epic itself leaves it nothing to wait for
+            where = "built" if epic["built"] == "yes" else "start" if epic["next"] and not epic["waits"] else "wait"
+        if where:
+            lists[where].append(row(key, epic, reading.epics[key], owner[key], key in held_up, follow, low not in ("team", "unassigned")))
+        else:
+            below.append(still_to_say(key, epic))
+
+    asks, more, lost, twice = requests(reading, epics, full)
+    own = [("%s say that they took over %s: what is asked of it is told under %s." % (" and ".join(ks), old, ks[-1]), []) for old, ks in sorted(twice.items())]
+    own += [(LEFT_OUT, [quote(folder, N.LINE)]) for folder in left_out(reading, every["notes"])]
+    own += [(CUT_OFF, [])] if (N.git(root, "rev-parse", "--is-shallow-repository") or "").strip() == "true" else []
+    named = lambda key: {"key": key, "title": epics[key]["title"]}
+    mine = {key: epic for key, epic in answer["epics"].items() if key in full}
+    on = {key: [way["on"] for way in epics[key]["depends"]] for key in active}
+    out = {
+        "prd": prd, "for": who, "me": quote(me), "default_branch": every["read"]["ref"], "notes": [*every["notes"], *({"repo": "specs", "why": why, "names": names} for why, names in own)],
+        "counts": {"epics": len(full.intersection(active)), "done": sum(epic.get("done", False) for epic in mine.values()), "can_start": len(lists["start"])},
+        "above": above, "shared": answer["shared"], "circles": answer["circles"], **lists, "below": [entry for entry in below if entry],
+        "settled": {"without_code": [{**named(key), "notes": epic["notes"]} for key, epic in mine.items() if epic["status"] == "without code" and epic["settled"]],
+                    "taken_over": [{**named(key), "by": epic["by"]} for key, epic in mine.items() if epic["status"] == "taken over"]},
+        "points": [{name: point[name] for name in SHOWN} for point in answer["points"] if point["case"] != "no Epic"],
+        "without_epic": {"cause": next((point["cause"] for point in answer["points"] if point["case"] == "no Epic"), None), **answer["without_epic"]},
+        "asks": asks, "asks_more": more, "asks_nobody": lost,
+        "owners": [{"name": quote(name), "epics": n} for name, n in collections.Counter(owner[key][0] for key in active).most_common()],
+        "unowned": [{**named(key), "step": stands(epics[key]), "next": epics[key]["next"], "repo": repository(reading.epics[key]["target"]), "goal": quote(reading.epics[key]["goal"], 260),
+                     "depends_on": [other for other in on[key] if other in full], "needed_by": [other for other in active if other in full and key in on[other]]}
+                    for key in every["order"] if key not in full and not owner[key][0] and not epics[key]["settled"]]}
+    return {name: lean(value) for name, value in out.items()}
 
 
 def collect(specs, repos, key, who, fetching=True):
+    """The report on the PRD <key>. A Stop says why there is none."""
     if not specs:
-        raise Stop("EPIC_REPORT_NO_SPECS: SPECS_PATH is not set. Set it to your specs repository, then run this command again.")
-    root = (git(specs, "rev-parse", "--show-toplevel") or "").rstrip("\n") if os.path.isdir(specs) else ""
-    ref = default_ref(root) if root else None
-    if not ref:
-        raise Stop("EPIC_REPORT_NO_SPECS: SPECS_PATH names no git repository with a default branch: %s." % said(specs))
-    base, notes, heads = (git(specs, "rev-parse", "--show-prefix") or "").rstrip("\n"), [], None
-    if fetching and fetch(root, ref, KINDS) is False:
-        notes.append("The specs repository could not be fetched: this is as it was fetched last.")
-    elif fetching and ref.startswith("refs/remotes/"):
-        heads = branches_of_origin(root)
-    if (git(root, "rev-parse", "--is-shallow-repository") or "").strip() == "true":
-        notes.append("The specs repository is a shallow clone: who wrote its older documents is not known.")
+        raise Stop("NO_SPECS", "SPECS_PATH is not set. Set it to your specs repository, then run this command again.")
+    if not os.path.isdir(specs) or not N.R._under_git(specs):  # the program reads a plain folder too, in which nothing says whose an Epic is or what is merged
+        raise Stop("NO_SPECS", "SPECS_PATH names no git repository: %s." % said(specs))
+    reading = N.load(specs, repos, prd=key, fetching=fetching)
+    with reading.in_time():
+        return report(reading, who)
 
-    prd, held = find_prd(root, ref, base, key)
-    epics = {p: b for p, b in held.items() if os.path.basename(p) == "epic.md" and os.path.dirname(os.path.dirname(p)) == prd and os.path.basename(os.path.dirname(p)) not in _script("lineage.py")._RESERVED}
-    texts = _siblings().blobs(root, [b for p, b in held.items() if os.path.basename(p) in READ + ("_coverage.md",)])
-    read = lambda p: texts.get(held.get(p), "")
-    folders = {}
-    for p in sorted(epics):
-        k = key_of(p, read(p), "EPIC")
-        if not k or k in folders.values():
-            notes.append("%s is left out: %s." % (said(p), "another Epic folder has its key" if k else "it says no key"))
-        else:
-            folders[os.path.dirname(p)] = k
-    if not folders:
-        raise Stop("EPIC_REPORT_NO_EPICS: %s has no Epics on the default branch yet. /product-workflows:epics %s drafts them." % (key, key))
 
-    worked, everybody = authors(root, ref, prd, folders)
-    waiting = open_branches(root, ref, prd, held, folders, heads)
-    mine = (said(git(root, "config", "user.name") or ""), (git(root, "config", "user.email") or "").strip())
-    everybody |= {by for rows in waiting.values() for _, by, _, _ in rows} | ({mine} if mine[0] else set())
-    person = people(everybody)
-    me = person.get(mine, "")
-    low = who.lower()
-    if low == "me" and not me:
-        raise Stop("EPIC_REPORT_NO_NAME: git has no user.name in the specs repository, so this run cannot tell which Epics are yours. Name the person: /workflows-core:epic-report %s <name>." % key)
-
-    blocks = {k: [dict(re.findall(r"^(?:- |  )(repo|branch|commit|at):[ \t]*(\S+)", b, re.M)) for b in
-                  re.findall(r"^## \d{4}-\d\d-\d\d — /(?:implement|fix)[^\n]*\n(.*?)(?=^## |\Z)", read(f + "/implementation.md"), re.M | re.S)] for f, k in folders.items()}
-    wanted = sorted({b["repo"] for bs in blocks.values() for b in bs if b.get("repo")})
-    where = clones([os.path.dirname(root)] + [p for p in repos.split(":") if p], wanted) if wanted else {}
-    refs = {n: default_ref(c) for n, c in where.items()}
-    ready = [n for n in wanted if refs.get(n)]
-    notes += ["No clone of %s was found: whether its code is merged is not known." % said(n) for n in wanted if n not in ready]
-    if fetching:
-        with concurrent.futures.ThreadPoolExecutor(4) as pool:
-            notes += ["%s could not be fetched: read as it was fetched last." % said(n) for n, ok in zip(ready, pool.map(lambda n: fetch(where[n], refs[n]), ready)) if ok is False]
-
-    unbuilt = [f for f in folders if folder_holds(held, f, "specification.md", "design.md") and not folder_holds(held, f, "implementation.md")]
-    with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        top = os.path.realpath(specs)
-        old = dict(zip(unbuilt, pool.map(lambda f: behind(top, base, ref, f, {"held": held, "keys": folders}, key), unbuilt)))
-    unread = [folders[f] for f in unbuilt if old[f] is False]
-    if unread:
-        notes.append("Whether the documents of %s are out of date could not be checked." % ", ".join(sorted(unread, key=_siblings().natural)))
-
-    out = {}
-    for folder, k in sorted(folders.items(), key=lambda x: _siblings().natural(x[1])):
-        text, docs = read(folder + "/epic.md"), {d for n, d in DOCS.items() if folder + "/" + n in held}
-        h, title = head(text), re.search(r"^# (.+)$", text, re.M)
-        code = [{"repo": b.get("repo"), "branch": b.get("branch"), "at": b.get("at"),
-                 "merged": merged(where[b["repo"]], refs[b["repo"]], b.get("commit"), k, b.get("at")) if b.get("repo") in ready else None} for b in blocks[k]]
-        conf = {n: said(m.group(1), 300) for n in ("At", "Not shown merged", "Verdicts") for m in [re.search(r"^- \*\*%s:\*\* (.*)$" % n, read(folder + "/_conformance.md"), re.M)] if m}
-        questions = {d: q for n, d in list(DOCS.items())[:2] for q in [len(re.findall(r"^\s*- \[ \]", read(folder + "/" + n), re.M))] if q}
-        to_merge = [b + (" (its %s is unfinished: go on with it there first)" % " and ".join(half) if half else "") for b, _, names, half in waiting[k] if names != half]
-        step, nxt = stand(k, docs, code, conf, questions, to_merge)
-        begun = next((run for n, run in REVISERS.items() if DOCS[n] in docs and any(n in half for *_, half in waiting[k])), None)
-        if begun and not to_merge and "implementation" not in docs:
-            nxt = begun + k
-        late, then = old.get(folder) or {}, None
-        if late.get("revise") and not to_merge and late["revise"] != nxt:
-            nxt, then = late["revise"], nxt
-        claims = [by for _, by, names, _ in waiting[k] if set(names) & set(DOCS)]  # a change to epic.md alone is nobody's claim
-        if h.get("assignee"):
-            owner, source = said(h["assignee"], 80), "assignee"
-        elif claims:
-            owner, source = person[claims[0]], "an open branch"
-        elif worked[k]:
-            total = collections.Counter()
-            for pair, n in worked[k].items():
-                total[person.get(pair, pair[0])] += n
-            owner, source = max(sorted(total), key=total.get), "who wrote its documents"
-        else:
-            owner, source = None, None
-        follow = [x[4:] for x in bullets(read(folder + "/follow-ups.md"), 210) if x.startswith("[ ]")]
-        out[k] = {"title": said(title.group(1), 160) if title else "", "repo": h.get("target"), "owner": owner and said(owner), "owner_from": source, "step": step, "next": nxt,
-                  "tracker": h.get("workitem_key"), "depends_on": dependencies(text), "goal": said(section(text, "Goal"), 260),
-                  "covers": said(section(text, "Covers"), 260), "open_branches": [dict({"branch": b, "by": person[by], "documents": n}, **({"unfinished": half} if half else {})) for b, by, n, half in waiting[k]],
-                  "code": [{x: c[x] for x in ("repo", "branch", "merged")} for c in code], "conformance": conf, "open_questions": questions, "out_of_date": {x: late[x] for x in ("document", "of", "unfinished", "changed") if x in late}, "then": then,
-                  "follow_ups": {"open": len(follow), "first": follow[:5]} if follow else None}
-    heirs = {}
-    for f, k in folders.items():
-        for old in _siblings().took_over(read(f + "/epic.md")):
-            heirs.setdefault(old, []).append(k)
-    for own, e in out.items():
-        named = [d for b in e["depends_on"] for d in re.findall(_siblings().KEY, b)]
-        e["names_epics"] = {d: out[d]["step"] for n in named for d in ([n] if n in out else sorted(heirs.get(n, ()), key=_siblings().natural)) if d != own}
-
-    pick = {"team": lambda e: True, "unassigned": lambda e: not e["owner"], "me": lambda e: (e["owner"] or "").lower() in (me.lower(), mine[0].lower())}
-    full = {k for k, e in out.items() if pick.get(low, lambda e: low in (e["owner"] or "").lower())(e)}
-    asks, more, lost = requests(folders, read, held, full)
-    notes += ["%s say that they took over %s: what is asked of it is told under %s." % (" and ".join(ks), old, ks[-1]) for old, ks in sorted(heirs.items()) if len(ks) > 1]
-    for a in asks:
-        a["step"] = out[a["of"]]["step"]
-    for k in full if len(full) > MANY else ():  # a whole team: leave out what one person's report alone needs
-        out[k].update(goal=None, covers=None, code=None, depends_on=[b[:170] for b in out[k]["depends_on"]])
-        if out[k]["follow_ups"]:
-            out[k]["follow_ups"]["first"] = [x[:110] for x in out[k]["follow_ups"]["first"][:2]]
-    short = ("title", "repo", "owner", "step", "next")
-    coverage = read(prd + "/_coverage.md").splitlines()
-    rows = [[said(c, 170) for c in l.strip().strip("|").split("|")] for l in coverage if l.startswith("|") and "❌" in l]
-    return {"prd": key, "for": who, "me": me or None, "default_branch": re.sub(r"^refs/(?:heads|remotes)/", "", ref), "notes": notes,
-            "owners": dict(collections.Counter(e["owner"] or "nobody" for e in out.values()).most_common()),
-            "steps": dict(collections.Counter(e["step"] for e in out.values()).most_common()),
-            "epics": {k: {x: v for x, v in out[k].items() if v not in (None, [], {}, "")} for k in out if k in full},
-            "other_epics": {k: {x: out[k][x] for x in short + (() if out[k]["owner"] else ("goal", "names_epics")) if out[k][x]} for k in out if k not in full},
-            "asks": asks, "asks_more": more, "asks_nobody": lost,
-            "coverage": {"summary": next((said(l).strip("* ") for l in coverage if "Roll-up" in l), None),
-                         "gaps": [[r[0], *r[2:4]] for r in rows]}}  # the requirement, its text, and what _coverage.md says of an Epic for it
+def line(why, key):
+    """The one line of a Stop. <key>: the one that was typed, which stands where the program speaks of a flag that nobody typed."""
+    words = str(why).replace("the key of --prd", "the key " + key)
+    words = words[:1].upper() + words[1:] + ("" if words.endswith(".") else ".")
+    above = re.search(r" is an Epic of (%s)\b" % S.KEY, words)  # the PRD of a key that is an Epic's, where the program names it
+    after = AFTER.get(why.why) if why.why != "EPIC" or above else None
+    return " ".join(["EPIC_REPORT_%s:" % why.why, words, *([after.replace("<KEY>", key).replace("<PRD>", above[1] if above else "")] if after else [])])
 
 
 def selftest():
-    failures, ran = [], [0]
+    failures, ran, tick = [], [0], itertools.count(1)
 
     def check(ok, what, got=None):
         ran[0] += 1
         if not ok:
             failures.append(what if got is None else "%s: %r" % (what, got))
 
+    def same(got, want, what):
+        check(got == want, what, got)
+
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", LC_ALL="C")
+    ANA, BEA, BEA2, CEM = ("Ana Ruiz", "ana@example.invalid"), ("bea", "bea@example.invalid"), ("Bea Holm", "bea@example.invalid"), ("Cem Aksu", "cem@example.invalid")
 
-    def run(root, *args, who=("Ana Ruiz", "ana@example.invalid"), at="2026-01-01T00:00:00Z"):
+    def run(root, *args, who=ANA):
+        """What git printed; each call is made a minute after the one before it."""
+        hours, minute = divmod(next(tick), 60)
+        at = "2026-01-%02dT%02d:%02d:00Z" % (1 + hours // 24, hours % 24, minute)  # all of them before the February of the records
         as_who = {"GIT_AUTHOR_NAME": who[0], "GIT_AUTHOR_EMAIL": who[1], "GIT_COMMITTER_NAME": who[0], "GIT_COMMITTER_EMAIL": who[1], "GIT_AUTHOR_DATE": at, "GIT_COMMITTER_DATE": at}
         return subprocess.run(["git", "-C", root, *args], check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=dict(env, **as_who)).stdout.decode().strip()
 
-    def repository(path, name="Ana Ruiz", address="ana@example.invalid"):
+    def a_clone(path, name="Ana Ruiz", address="ana@example.invalid"):
         """A clone with an origin of its own beside it."""
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", path + ".git"], check=True, env=env)
         subprocess.run(["git", "init", "-q", "-b", "main", path], check=True, env=env)
         for k, v in (("user.name", name), ("user.email", address), ("commit.gpgsign", "false"), ("maintenance.auto", "false"), ("core.autocrlf", "false"), ("remote.origin.url", path + ".git"),
                      ("remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")):
             run(path, "config", k, v)
+        return path
 
-    def commit(root, files, message="c", push="main", **kw):
+    def write(root, files):
         for rel, body in files.items():
             path = os.path.join(root, rel)
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(body)
+
+    def commit(root, files, message="c", push="main", **kw):
+        write(root, files)
         run(root, "add", "-A")
         run(root, "commit", "-q", "--allow-empty", "-m", message, **kw)
         if push:
             run(root, "push", "-q", "origin", "HEAD:refs/heads/" + push)
         return run(root, "rev-parse", "HEAD")
 
-    PRD = "specifications/PRD-ACME-1-shop/"
-    folder = lambda n: PRD + "EPIC-ACME-1-%s-x/" % n
+    def on_a_branch(root, branch, files, **kw):
+        """A commit on a branch that is cut from main and pushed; the clone stands on main again afterwards."""
+        run(root, "checkout", "-q", "-b", branch, "main")
+        commit(root, files, push=branch, **kw)
+        run(root, "checkout", "-q", "main")
 
-    def epic(n, *more, needs="- none", title="Orders"):
-        return "---\nkind: epic\nkey: ACME-1-%s\ntarget: shop-api\n%s---\n\n# %s\n\n## Goal\n\nA goal.\n\n## Dependencies\n\n%s\n\n## Covers\n\n- [AC#1]\n" % (n, "".join(m + "\n" for m in more), title, needs)
+    HOME, NOTE = "specifications/PRD-ACME-1-shop/", "\n## Engineering review\n\n- [ ] Is a page enough?\n"
+    folder, key = lambda n: HOME + "EPIC-ACME-1-%s-x/" % n, lambda n: "ACME-1-" + n
+    Q = lambda text: {"quoted": text}
+    runs = lambda name, *keys: {"run": " ".join([name, *keys])}
 
-    built = lambda c, at="2026-02-01T10:00:00Z", repo="shop-api": "# Implementation\n\n## 2026-02-01 — /implement\n- repo:    %s\n  branch:  feat/x\n  base:    main\n  commit:  %s\n  pushed:  true\n  at:      %s\n" % (repo, c, at)
-    checked = lambda at: "# Conformance\n\n- **Run:** Epic\n- **At:** %s\n- **Verdicts:** 3 satisfied\n" % at
-    BEA, BEA2 = ("bea", "bea@example.invalid"), ("Bea Holm", "bea@example.invalid")
+    def sources(*ups):
+        """The record of what a document was built from: each (path, blob)."""
+        return "upstreams:%s\n" % "".join("\n  - path: %s\n    blob: %s\n    version: null" % up for up in ups) if ups else "upstreams: []\n"
+
+    def prd(cart="The cart opens."):
+        return "---\nkind: prd\nkey: ACME-1\n---\n\n# Shop\n\n## User Stories\n\n### [US#1] Buy\n\nAs a user, I want to buy, so that I have it.\n\n- [AC#1] %s\n- [AC#2] A card pays.\n" % cart
+
+    def epic(n, *head, needs="- No other Epic of this PRD.", title="Orders", goal="A goal.", ups=(), repo="shop-api"):
+        """An epic.md that covers everything but [AC#2]. head: more lines of its head; needs: what stands under its Dependencies."""
+        return "---\nkind: epic\nkey: ACME-1-%s\ntarget: %s\n%s%s---\n\n# %s\n\n## Goal\n\n%s\n\n## Dependencies\n\n%s\n\n## Covers\n\n- [US#1]\n- [AC#1]\n" % (
+            n, repo, sources(*ups), "".join(more + "\n" for more in head), title, goal, needs)
+
+    def spec(n, words="One", ups=(), head="", asks=0, below=""):
+        return "---\nkind: specification\nkey: ACME-1-%s\n%s%s---\n\n# Specification\n\n- **Version**: 1\n\n## Scope\n\n- %s for each order\n%s%s" % (
+            n, sources(*ups), head, words, "\n### Open questions\n\n%s" % ("- [ ] Which one?\n" * asks) if asks else "", below)
+
+    def design(n):
+        return "---\nkind: design\nkey: ACME-1-%s\n%s---\n\n# Design\n\n- **Repos**: shop-api\n- **Version**: 1\n\n## Interfaces / contracts\n\n- One call\n" % (n, sources())
+
+    def built(commit, branch="main", repo="shop-api"):
+        return "# Implementation\n\n## 2026-02-01 \u2014 /implement\n- repo:    %s\n  branch:  %s\n  base:    main\n  commit:  %s\n  pushed:  true\n  at:      2026-02-01T10:00:00Z\n" % (repo, branch, commit)
+
+    def checked(n):
+        return "---\nkind: conformance-record\nkey: ACME-1-%s\n---\n\n# Conformance: ACME-1-%s\n\n- **Run:** Epic \u2014 role `dev` \u2014 2026-02-02\n- **At:** 2026-02-02T00:00:00Z\n- **Verdicts:** 3 satisfied \u00b7 0 partial \u00b7 0 missing \u00b7 0 contradicts\n" % (n, n)
+
+    def done(n, commit, **kw):
+        """The documents of an Epic that is built, checked and merged, by a commit of the default branch of the code."""
+        return {folder(n) + "specification.md": spec(n, **kw), folder(n) + "design.md": design(n), folder(n) + "implementation.md": built(commit), folder(n) + "_conformance.md": checked(n)}
+
+    def ask(who="team", prd="ACME-1", specs="", repos="", **kw):
+        """The report, or the one line of the stop in its place."""
+        try:
+            return collect(specs, repos, prd, who, **kw)
+        except Stop as why:
+            return line(why, prd)
+
+    def rows(o, *names):
+        """{an Epic by its last number: its row} of the lists <names>, of all three without any."""
+        return {one["key"][-2:]: one for name in names or ("start", "wait", "built") for one in o[name]}
+
+    def listed(o):
+        return [list(rows(o, name)) for name in ("start", "wait", "built")]
+
+    def finished(text):
+        """An epic.md with the mark by which the run that wrote it says that it got to its end."""
+        return text.replace("\n---\n", "\nfinished: %s\n---\n" % L.fingerprint(text), 1)
+
+    def source(root, path):
+        """(the path, the blob) of a document as the commit that the clone stands on holds it."""
+        return path, run(root, "rev-parse", "HEAD:" + path)
+
+    def built_in(n, sha, repo, branch="main", **kw):
+        """The documents of an Epic whose code is in the repository <repo>, built and checked."""
+        return {folder(n) + "specification.md": spec(n, **kw), folder(n) + "design.md": design(n).replace("shop-api", repo), folder(n) + "implementation.md": built(sha, branch, repo),
+                folder(n) + "_conformance.md": checked(n)}
+
+    def below_of(o):
+        """{an Epic by its last number: its entry below the lists}."""
+        return {one["key"][-2:]: one for one in o["below"]}
+
+    def commands(value):
+        """Each command that a report holds, wherever it stands."""
+        if isinstance(value, dict):
+            yield from [value["run"]] if "run" in value else ()
+        for one in value.values() if isinstance(value, dict) else value if isinstance(value, list) else ():
+            yield from commands(one)
+
+    def waits_of(one):
+        """Each wait that a row says: its own, those of its commands, and what building waits for beyond them."""
+        return [*one.get("waits", ()), *(wait for need in one.get("needs", ()) for wait in need.get("waits", ())), *one.get("implement_waits", ())]
+
+    def parts(value):
+        """Each value in a value, as a text that can be compared."""
+        yield json.dumps(value, sort_keys=True)
+        for one in value.values() if isinstance(value, dict) else value if isinstance(value, list) else ():
+            yield from parts(one)
+
+    def added(o, specs):
+        """Each step, reason, wait and command of a report that the program's own answer does not hold, read with a fetch as the report was."""
+        held = set(parts(lean(N.load(specs, "", prd="ACME-1").answer())))
+        said_ = []
+        for one in [*rows(o).values(), *o["unowned"], *o["above"]]:
+            said_ += [one.get("next"), one.get("then"), one.get("step"), *one.get("waits", ()), *one.get("implement_waits", ()), *(late["step"] for late in one.get("behind", ()) if "step" in late)]
+            for need in one.get("needs", ()):
+                said_ += [need["run"], *need["why"], *need.get("waits", ())]
+        said_ += [*o["circles"], *(point.get("step") for point in o["points"]), *(one.get("step") for one in o["without_epic"].get("requirements", ()))]
+        said_ += o["shared"] if o["for"] == "team" else []  # for one person the command holds their keys alone
+        return [one for one in said_ if one is not None and json.dumps(one, sort_keys=True) not in held]
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp = os.path.realpath(tmp)
-        code, specs = os.path.join(tmp, "shop"), os.path.join(tmp, "specs")
-        repository(code)
+        place = lambda name: a_clone(os.path.join(tmp, name))
+        code, specs = place("shop"), place("specs")
         run(code, "config", "remote.origin.url", os.path.join(tmp, "shop-api.git"))
         os.rename(code + ".git", os.path.join(tmp, "shop-api.git"))
-        commit(code, {"a": "1"})
-        landed = commit(code, {"a": "2"}, "feat: x [ACME-1-05]")
+        commit(code, {"a": "1"}, "chore: begin")
+        landed, six = commit(code, {"a": "2"}, "feat: x [ACME-1-01]"), commit(code, {"a": "3"}, "feat: w [ACME-1-06]")
         run(code, "checkout", "-q", "-b", "feat/y")
-        loose = commit(code, {"b": "1"}, "feat: y [ACME-1-06]", push="feat/y")
+        loose = commit(code, {"b": "1"}, "feat: y [ACME-1-05]", push="feat/y")
         run(code, "checkout", "-q", "main")
-        run(code, "checkout", "-q", "-b", "feat/z")
-        squashed = commit(code, {"c": "1"}, "feat: z [ACME-1-07]", push="feat/z")
-        run(code, "checkout", "-q", "main")
-        commit(code, {"c": "1"}, "Z (#7)\n\n* feat: z [ACME-1-07]", at="2026-03-01T00:00:00Z")
 
-        repository(specs)
-        commit(specs, {PRD + "prd.md": "---\nkind: prd\nkey: ACME-1\n---\n# Shop\n", folder("01") + "epic.md": epic("01"), folder("02") + "epic.md": epic("02", "assignee: Cem Aksu  # since May", "workitem_key: \"T-17\""),
-                       folder("03") + "epic.md": epic("03", needs="- Needs [[ACME-1-02]] and ACME-1-010.\n- Follows [[ACME-1-05]]."), folder("04") + "epic.md": epic("04"),
-                       "specifications/PRD-ACME-2-other/prd.md": "---\nkind: prd\nkey: ACME-2\n---\n", "specifications/PRD-ACME-9-idea/idea.md": "x",
-                       PRD + "_coverage.md": "**Roll-up:** 2/3 covered\n\n| Requirement | Kind | Text | Epic |\n|---|---|---|---|\n| [AC#1] | c | x | ACME-1-01 |\n| [AC#2] | c | Pay by card | ❌ gap — ACME-1-03 fits |\n"})
-        commit(specs, {folder("02") + "specification.md": "# S\n\n- [ ] Which one?\n", folder("03") + "specification.md": "# S\n"}, who=BEA)
-        commit(specs, {folder("04") + "specification.md": "# S\n", folder("04") + "design.md": "# D\n"}, who=BEA2)
-        for n, c, conf in (("05", landed, "2026-02-02T00:00:00Z"), ("06", loose, "2026-02-02T00:00:00Z"), ("07", squashed, "2026-01-02T00:00:00Z"), ("08", landed, None), ("09", "abcdef1", "2026-02-02T00:00:00Z"), ("10", landed, "2026-02-02T00:00:00Z")):
-            files = {folder(n) + "epic.md": epic(n), folder(n) + "specification.md": "# S\n", folder(n) + "design.md": "# D\n", folder(n) + "implementation.md": built(c, repo="gone" if n == "10" else "shop-api")}
-            commit(specs, dict(files, **({folder(n) + "_conformance.md": checked(conf)} if conf else {folder(n) + "follow-ups.md": "- [ ] One more\n- [x] Settled\n"})))
-        # ACME-1-04's design was built on another copy of its specification; copies of a PRD and an Epic are none
-        first = run(specs, "rev-parse", "HEAD:" + folder("04") + "specification.md")
-        record = "---\nkind: design\nupstreams:\n  - path: %sspecification.md\n    blob: %s\n    version: null\n---\n# D\n"
-        commit(specs, {folder("04") + "design.md": record % (folder("04"), first), PRD + "attachments/prd.md": "---\nkind: prd\nkey: ACME-1\n---\n", PRD + "revisions/epic.md": epic("03")}, who=BEA2)
-        run(specs, "checkout", "-q", "-b", "spec/ACME-1-01")
-        commit(specs, {folder("01") + "specification.md": "# S\n"}, push="spec/ACME-1-01", who=BEA2)
-        run(specs, "checkout", "-q", "main")
-        run(specs, "checkout", "-q", "-b", "epics/ACME-1")
-        commit(specs, {folder("04") + "epic.md": epic("04", title="Other")}, push="epics/ACME-1", who=BEA2)
-        run(specs, "checkout", "-q", "-b", "design/ACME-1-02", "main")
-        commit(specs, {folder("02") + "design.md": "---\nkind: design\nunfinished: true\n---\n# D\n"}, push="design/ACME-1-02", who=BEA2)
-        run(specs, "checkout", "-q", "-b", "design/deleted", "main")
-        commit(specs, {folder("03") + "design.md": "# D\n"}, push="design/deleted")
+        # one Epic of each kind: 01 done, 02 to 04 on the way, 05 not merged, 06 not checked, 07 without code, 08 took 09 over, 10 a draft on a branch, 11 with a specification on one
+        commit(specs, {HOME + "prd.md": prd(), HOME + "drafts/epic.md": "# No key\n", HOME + "revisions/epic.md": epic("03"), **{folder(n) + "epic.md": epic(n) for n in ("01", "05", "06", "09", "11")},
+                       HOME + "_coverage.md": "# Requirement coverage\n\n| Req | Type | Text (short) | Covered by | Status |\n|---|---|---|---|---|\n| [AC#2] | criterion | A card pays | to add by refining [[ACME-1-03]] | \u274c gap |\n",
+                       folder("02") + "epic.md": epic("02", "assignee: Cem Aksu  # since May", "workitem_key: \"T-17\"", title="The cart"), folder("03") + "epic.md": epic("03", needs="- [[ACME-1-02]]: the cart"),
+                       folder("04") + "epic.md": epic("04", needs="- [[ACME-1-01]]: the page"), folder("07") + "epic.md": epic("07", "code: none", goal="It waits for [[ACME-1-04]]."),
+                       folder("08") + "epic.md": epic("08", "took_over: [ACME-1-09]"),
+                       "specifications/PRD-ACME-2-other/prd.md": "---\nkind: prd\nkey: ACME-2\n---\n\n# Other\n", "specifications/PRD-ACME-9-idea/idea.md": "x"})
+        commit(specs, {**done("01", landed), folder("02") + "specification.md": spec("02", asks=1), folder("05") + "specification.md": spec("05"), folder("05") + "design.md": design("05"),
+                       folder("05") + "implementation.md": built(loose, "feat/y"), folder("05") + "_conformance.md": checked("05"), folder("06") + "specification.md": spec("06"), folder("06") + "design.md": design("06"),
+                       folder("06") + "implementation.md": built(six), folder("06") + "follow-ups.md": "- [ ] One more\n- [x] Settled\n"})
+        commit(specs, {folder("03") + "specification.md": spec("03")}, who=BEA)
+        commit(specs, {folder("04") + "specification.md": spec("04", asks=1), folder("04") + "design.md": design("04")}, who=BEA2)
+        on_a_branch(specs, "epics/ACME-1-10", {folder("10") + "epic.md": epic("10", title="A till")}, who=BEA2)
+        on_a_branch(specs, "spec/ACME-1-11", {folder("11") + "specification.md": spec("11")}, who=BEA2)
+        other = os.path.join(tmp, "elsewhere")  # another computer
+        subprocess.run(["git", "clone", "-q", specs + ".git", other], check=True, env=env)
+        run(other, "config", "maintenance.auto", "false")
+        on_a_branch(other, "design/deleted", {folder("08") + "design.md": design("08")}, who=BEA2)
         run(specs, "fetch", "-q", "origin")
-        run(os.path.join(tmp, "specs.git"), "branch", "-D", "design/deleted")
-        # the checkout is somewhere else, and holds what nobody committed
-        with open(os.path.join(specs, folder("02"), "design.md"), "w") as fh:
-            fh.write("not committed")
-        before = run(specs, "status", "--porcelain"), run(specs, "rev-parse", "HEAD"), run(specs, "for-each-ref", "refs/heads")
+        run(specs + ".git", "branch", "-D", "design/deleted")
+        write(specs, {"mine.txt": "not committed"})
+        state = lambda: [run(specs, *call) for call in (("status", "--porcelain"), ("rev-parse", "HEAD"), ("symbolic-ref", "HEAD"), ("for-each-ref", "refs/heads"), ("stash", "list"))]
+        before = state()
 
-        def report(who="team", key="ACME-1", specs=specs, repos="", **kw):
-            try:
-                return collect(specs, repos, key, who, **kw)
-            except Stop as e:
-                return str(e)
-
-        o = report()
+        o = ask(specs=specs)
         check(isinstance(o, dict), "it runs", o if isinstance(o, str) else None)
-        e = o["epics"]
-        check(list(e) == ["ACME-1-%02d" % n for n in range(1, 11)], "every Epic, in order", list(e))
-        want = {"01": ("drafted", "merge spec/ACME-1-01 of the specs repository", "Bea Holm"), "02": ("specified", "/product-workflows:update-spec ACME-1-02", "Cem Aksu"),
-                "03": ("specified", "/dev-workflows:design ACME-1-03", "Bea Holm"), "04": ("designed", "merge epics/ACME-1 of the specs repository", "Bea Holm"), "05": ("done", None, "Ana Ruiz"),
-                "06": ("checked, code not merged", "merge the code", "Ana Ruiz"), "07": ("code changed after the check", "/dev-workflows:conformance ACME-1-07", "Ana Ruiz"),
-                "08": ("code merged, not checked", "/dev-workflows:conformance ACME-1-08", "Ana Ruiz"), "09": ("checked, code not merged", "merge the code", "Ana Ruiz"), "10": ("checked, merge not known", None, "Ana Ruiz")}
-        for n, w in want.items():
-            got = e["ACME-1-" + n]
-            check((got["step"], got.get("next"), got["owner"]) == w, "ACME-1-" + n, (got["step"], got.get("next"), got["owner"]))
-        check([e["ACME-1-" + n]["owner_from"] for n in ("01", "02", "03")] == ["an open branch", "assignee", "who wrote its documents"], "what names the owner", [x.get("owner_from") for x in e.values()])
-        check(e["ACME-1-07"]["code"][0]["merged"] is True, "a squashed branch counts as merged", e["ACME-1-07"]["code"])
-        check(e["ACME-1-02"]["tracker"] == "T-17" and e["ACME-1-02"]["open_questions"] == {"specification": 1}, "the ID and the open question", e["ACME-1-02"])
-        check(e["ACME-1-03"]["names_epics"] == {"ACME-1-02": "specified", "ACME-1-05": "done"} and len(e["ACME-1-03"]["depends_on"]) == 2, "the Epics it names, by their whole key", e["ACME-1-03"])
-        check(e["ACME-1-08"]["follow_ups"] == {"open": 1, "first": ["One more"]}, "what is still to do", e["ACME-1-08"].get("follow_ups"))
-        check(e["ACME-1-02"].get("open_branches") == [{"branch": "design/ACME-1-02", "by": "Bea Holm", "documents": ["design.md"], "unfinished": ["design.md"]}],
-              "an unfinished document on a branch is named, and nothing says to merge it", e["ACME-1-02"].get("open_branches"))
-        check([unfinished(t) for t in ("\ufeff---\nunfinished: true\n---\n", "---\r\nkind: x\r\nunfinished: true  # by the run\r\n---\r\n")] == [True] * 2, "the mark is read under a byte order mark and with CRLF")
-        check([unfinished(t) for t in ("---\nunfinished: true\nupstreams:\n  - path: x\n---\n", "# D\n\nunfinished: true\n", "---\nkey: x\n---\nunfinished: true\n", None)] == [False] * 4, "the mark counts in the head, and where no record stands")
-        check("open_branches" not in e["ACME-1-03"], "a branch that origin has deleted is no claim", e["ACME-1-03"].get("open_branches"))
-        check((o["asks"], o["asks_more"]) == ([], 0), "nobody asks anything", o["asks"])
-        check(o["notes"] == ["No clone of gone was found: whether its code is merged is not known."], "what is not known is said", o["notes"])
-        check(o["coverage"] == {"summary": "Roll-up:** 2/3 covered", "gaps": [["[AC#2]", "Pay by card", "❌ gap — ACME-1-03 fits"]]}, "the gaps", o["coverage"])
-        check(o["owners"] == {"Ana Ruiz": 6, "Bea Holm": 3, "Cem Aksu": 1} and o["me"] == "Ana Ruiz", "one person under two names is one", o["owners"])
-        check("@" not in json.dumps(o), "no address is written")
-        check(before == (run(specs, "status", "--porcelain"), run(specs, "rev-parse", "HEAD"), run(specs, "for-each-ref", "refs/heads")), "the checkout and the branches are as they were")
+        same(listed(o), [["02", "04", "08"], ["03", "10", "11"], ["05", "06"]], "the three lists, each in the order of the program")
+        same(o["counts"], {"epics": 10, "done": 1, "can_start": 3}, "how many, how many are done, and how many can start")
+        got = rows(o)
+        same({n: (one["step"], one.get("next"), one.get("owner"), one.get("owner_from")) for n, one in got.items()}, {
+            "02": ("specified", runs("/product-workflows:update-spec", key("02")), Q("Cem Aksu"), "assignee"), "03": ("specified", None, Q("Bea Holm"), "who wrote its documents"),
+            "04": ("designed", runs("/dev-workflows:implement", key("04")), Q("Bea Holm"), "who wrote its documents"), "08": ("drafted", runs("/product-workflows:specify", key("08")), None, None),
+            "05": ("checked, code not merged", {"merge": Q("feat/y"), "in": Q("shop-api")}, Q("Ana Ruiz"), "who wrote its documents"), "06": ("code merged, not checked", runs("/dev-workflows:conformance", key("06")), Q("Ana Ruiz"), "who wrote its documents"),
+            "10": ("not written", {"do": N.TO_SETTLE, "name": Q("epics/ACME-1-10")}, None, None), "11": ("specified", {"merge": Q("spec/ACME-1-11"), "in": "specs"}, Q("Bea Holm"), "an open branch")}, "where each Epic stands, its next step, and its owner")
+        same((got["02"]["title"], got["02"]["repo"], got["02"]["tracker"], got["02"]["needs"]), (Q("The cart"), Q("shop-api"), Q("T-17"), [
+            {**runs("/product-workflows:update-spec", key("02")), "why": ["Its specification has an open question."]}, {**runs("/dev-workflows:design", key("02")), "why": ["It has no design."]}]), "a row: the title, the repository, the ID in a tracker, and each command with its reason")
+        same([(wait["for"], wait["epic"], wait["merge"], wait["step"]) for name in ("waits", "implement_waits") for wait in got["03"][name]],
+             [("design", key("02"), False, runs("/product-workflows:update-spec", key("02"))), ("code", key("02"), True, runs("/product-workflows:update-spec", key("02")))],
+             "U02/AC10/TC02: what it waits for now, a design that does not have to be merged, and what building it waits for beyond that, code that does")
+        same([(wait["for"], wait["merge"]) for wait in got["11"]["waits"]], [("branch", True)], "U02/AC15/TC03: only a merge is missing, so it has to wait with the branch")
+        check("needs" not in got["11"] and "11" in rows(o, "wait"), "U02/AC15/TC03: and it needs no command", got["11"])
+        check("06" in rows(o, "built"), "U02/AC15/TC05: a built Epic that nobody has checked is under Built", listed(o))
+        check("01" not in got, "U01/AC35/TC02: a done Epic with nothing left stands in no list", listed(o))
+        same((got["10"]["title"], got["10"]["step"], got["10"]["next"]), (Q("A till"), "not written", {"do": N.TO_SETTLE, "name": Q("epics/ACME-1-10")}), "U01/AC35/TC03: no finished epic.md: not written, and the branch to merge or settle")
+        same(o["above"], [], "U04/AC09/TC02: no document of the PRD is named")
+        same(got["03"]["needs"], [{**runs("/dev-workflows:design", key("03")), "why": ["It has no design."]}], "what the row says that it waits for does not stand at the command again")
+        same((got["04"].get("questions"), got["02"].get("questions")), (1, None), "open questions of a specification, where the next step builds")
+        same(got["11"]["copies"], [{"document": "specification", "branch": Q("spec/ACME-1-11"), "by": Q("Bea Holm"), "on": "server", "is": "waits"}], "a branch on which a document waits, and who committed last to it")
+        same((got["10"]["title"], got["10"]["copies"][0]["is"]), (Q("A till"), "unfinished"), "an Epic that is not written yet")
+        same(got["06"]["follow_ups"], {"open": 1, "first": [Q("One more")]}, "what is still to do")
+        check("copies" not in got["08"], "a branch that origin has deleted counts for nothing", got["08"])
+        same(o["settled"], {"without_code": [{"key": key("07"), "title": Q("Orders")}], "taken_over": [{"key": key("09"), "title": Q("Orders"), "by": key("08")}]}, "U02/AC12/TC01: the Epics that need nothing, by the two reasons")
+        same((o["points"], o["above"], o["below"], o["shared"], o["circles"], o["unowned"]), ([],) * 6, "nothing is open, and nothing stands above or below the lists")
+        same((o["without_epic"].get("cause"), [(row_["id"], row_["planned_for"], row_["step"]) for row_ in o["without_epic"]["requirements"]]), ("No merged epic.md covers it.", [("[AC#2]", key("03"), runs("/product-workflows:epics", key("03")))]), "a requirement that no Epic covers")
+        same(o["notes"], [{"repo": "specs", "why": LEFT_OUT, "names": [Q(HOME + "drafts")]}], "a folder with an epic.md that is no Epic's is named, and a copy in revisions/ is none")
+        same((o["owners"], o["me"], o["default_branch"]), ([{"name": Q("Ana Ruiz"), "epics": 3}, {"name": Q("Bea Holm"), "epics": 3}, {"epics": 3}, {"name": Q("Cem Aksu"), "epics": 1}], Q("Ana Ruiz"), Q("origin/main")), "one person under two names is one")
+        same((o["asks"], o["asks_more"], o["asks_nobody"]), ([], 0, []), "nobody asks anything")
+        check("@" not in json.dumps(o) and tmp not in json.dumps(o), "no address is written")
+        check("goal" not in got["02"], "the goal stands in a report for one person alone")
+        same(state(), before, "the checkout, its branches and its stashes are as they were")
         check(run(specs, "for-each-ref", "--format=%(refname)", "refs/remotes/origin/design/deleted") != "", "no ref is removed")
+        same(added(o, specs), [], "U01/AC15/TC01: each step, reason, wait and command stands in the program's answer")
 
-        o = report("bea")
-        check(list(o["epics"]) == ["ACME-1-01", "ACME-1-03", "ACME-1-04"] and "goal" not in o["other_epics"]["ACME-1-05"], "a person, by a part of the name", o["epics"].keys())
-        check(list(report("me")["epics"]) == ["ACME-1-%02d" % n for n in range(5, 11)], "me")
-        check(report("unassigned")["epics"] == {}, "nobody's")
+        o = ask("bea", specs=specs)
+        same((listed(o), o["counts"], rows(o)["03"]["goal"]), ([["04"], ["03", "11"], []], {"epics": 3, "done": 0, "can_start": 1}, Q("A goal.")), "a person, by a part of the name")
+        same([one["key"] for one in o["unowned"]], [key("08"), key("10")], "the Epics that nobody owns, less those that are settled")
+        same(added(o, specs), [], "and nothing is added there either")
+        o = ask("me", specs=specs)
+        same((listed(o), o["counts"], o["settled"], o["below"]), ([[], [], ["05", "06"]], {"epics": 3, "done": 1, "can_start": 0}, {}, []), "me: a done Epic is counted, and stands in no list")
+        o = ask("unassigned", specs=specs)
+        same((listed(o), o["counts"]["epics"], o["unowned"], [one["key"] for one in o["settled"]["taken_over"]]), ([["08"], ["10"], []], 3, [], [key("09")]), "nobody's")
+        o = ask("nobody of this name", specs=specs)
+        same((listed(o), o["counts"], len(o["owners"])), ([[], [], []], {"epics": 0, "done": 0, "can_start": 0}, 4), "a name that owns nothing: whom to name in its place is there")
         run(specs, "config", "user.name", "Cem Aksu")
         run(specs, "config", "user.email", "cem@example.invalid")
-        check(list(report("me")["epics"]) == ["ACME-1-02"], "me, by an assignee's name alone")
+        same(list(rows(ask("me", specs=specs))), ["02"], "me, by an assignee's name alone")
+        run(specs, "config", "user.name", "")
+        check(ask("me", specs=specs).startswith("EPIC_REPORT_NO_NAME: Git has no user.name"), "me, whom git does not know")
+        run(specs, "config", "user.name", "Ana Ruiz")
 
-        # a tag and a branch of a clone's own cannot stand in for the default branch
-        run(specs, "tag", "origin/main", "refs/remotes/origin/spec/ACME-1-01")
-        check(report()["epics"]["ACME-1-01"]["step"] == "drafted", "a tag named origin/main is not the default branch")
-        run(specs, "tag", "-d", "origin/main")
         # a commit made elsewhere arrives, and with --no-fetch it does not
-        other = os.path.join(tmp, "elsewhere")
-        subprocess.run(["git", "clone", "-q", os.path.join(tmp, "specs.git"), other], check=True, env=env)
-        run(other, "config", "maintenance.auto", "false")
-        commit(other, {folder("03") + "design.md": "# D\n"}, who=BEA2)
-        check(report(fetching=False)["epics"]["ACME-1-03"]["step"] == "specified", "without a fetch, as fetched last")
-        check(report()["epics"]["ACME-1-03"]["step"] == "designed", "with one, as origin has it")
-        # an open question of the specification holds up the design, and not the build of an Epic that is designed
-        for name, docs, asked, want in (("specified", {"specification"}, {"specification": 1}, "/product-workflows:update-spec K"), ("designed", {"specification", "design"}, {"specification": 3}, "/dev-workflows:implement K"),
-                                        ("designed", {"specification", "design"}, {"specification": 3, "design": 1}, "/dev-workflows:design K")):
-            check(stand("K", docs, [], {}, asked, []) == (name, want), "open questions %r" % asked, stand("K", docs, [], {}, asked, []))
+        commit(other, {folder("03") + "design.md": design("03")}, who=BEA2)
+        same([rows(ask(specs=specs, **how))["03"]["step"] for how in ({"fetching": False}, {})], ["specified", "designed"], "without a fetch as fetched last, and with one as origin has it")
+        old = int(N.time.time()) - 3 * 86400  # the last fetch is three days old
+        os.utime(os.path.join(specs, ".git", "FETCH_HEAD"), (old, old))
+        os.rename(specs + ".git", os.path.join(tmp, "away.git"))
+        o, stop = ask(specs=specs), ask(prd="ACME-7", specs=specs)
+        same((o["notes"][0]["repo"], o["notes"][0]["why"], o["notes"][0].get("last_fetch")), ("specs", N.NOT_FETCHED, N._stamp(old)), "origin away: said ahead of all else, with the time of the last fetch")
+        check(stop.startswith("EPIC_REPORT_NOT_FOUND: No PRD ACME-7 was found") and "fetched last at %s." % N._stamp(old) in stop and "\n" not in stop,
+              "U01/AC20/TC04: not found and not fetched: one line, with the time of the last fetch three days ago", stop)
+        kept, N.Reading.left = N.Reading.left, lambda self: 0
+        try:
+            stop = ask(specs=specs)
+        finally:
+            N.Reading.left = kept
+        check(stop.startswith("EPIC_REPORT_NO_ANSWER: ") and stop.endswith("fetched last at %s." % N._stamp(old)), "U01/AC20: the same where the time ends in the report's own work", stop)
+        os.rename(os.path.join(tmp, "away.git"), specs + ".git")
 
-        # a specification that changed after its design comes first, unless somebody accepted that
-        run(specs, "push", "-q", "origin", ":epics/ACME-1")
-        check(report()["epics"]["ACME-1-04"]["next"] == "/dev-workflows:implement ACME-1-04", "a design built on the specification as it stands", report()["epics"]["ACME-1-04"])
-        commit(other, {folder("04") + "specification.md": "# S\n\n## Scope\n\nMore.\n"}, who=BEA2)
-        o = report()["epics"]["ACME-1-04"]
-        check(o["next"] == "/dev-workflows:design ACME-1-04" and o["then"] == "/dev-workflows:implement ACME-1-04" and o["out_of_date"] == {"document": "design.md", "of": "ACME-1-04", "changed": ["specification.md"]}, "a design that is out of date", o)
-        os.rename(os.path.join(tmp, "specs.git"), os.path.join(tmp, "away.git"))
-        o = report()
-        check(o["epics"]["ACME-1-03"]["step"] == "designed" and o["notes"][0].startswith("The specs repository could not be fetched"), "origin away: said, and read as fetched last", o["notes"])
-        os.rename(os.path.join(tmp, "away.git"), os.path.join(tmp, "specs.git"))
-        # a repository without an origin, and an Epic nobody has worked on
-        alone = os.path.join(tmp, "alone")
-        subprocess.run(["git", "clone", "-q", os.path.join(tmp, "specs.git"), alone], check=True, env=env)
-        run(alone, "remote", "remove", "origin")
-        run(alone, "config", "maintenance.auto", "false")
-        commit(alone, {folder("11") + "epic.md": epic("11")}, push=None)
-        o = report("unassigned", specs=alone, repos=tmp + ":/nowhere")
-        check(list(o["epics"]) == ["ACME-1-01", "ACME-1-11"] and o["default_branch"] == "main", "no origin: its own default branch", o if isinstance(o, str) else list(o["epics"]))
-        # in a folder of a larger repository
-        inner = os.path.join(tmp, "large")
-        repository(inner)
-        commit(inner, {"docs/" + PRD + "prd.md": "---\nkey: ACME-1\n---\n", "docs/" + folder("01") + "epic.md": "# No head\n"})
-        o = report(specs=os.path.join(inner, "docs"))
-        check(isinstance(o, dict) and list(o["epics"]) == ["ACME-1-01"], "a folder of a larger repository, and a key only the folder's name holds", o)
+        # the stops
+        plain = os.path.join(tmp, "plain")
+        write(plain, {HOME + "prd.md": prd(), folder("01") + "epic.md": epic("01")})
+        for what, how, want in (("an Epic's key", {"prd": key("03")}, "EPIC_REPORT_EPIC: No PRD of the specs has the key ACME-1-03: ACME-1-03 is an Epic of ACME-1. The report is about a whole PRD: /workflows-core:epic-report ACME-1"), ("U01/AC20/TC01: a key that nobody has", {"prd": "ACME-99"}, "EPIC_REPORT_NOT_FOUND: No PRD ACME-99 was found"),
+                                ("an idea without a PRD", {"prd": "ACME-9"}, "EPIC_REPORT_NOT_FOUND:"), ("U01/AC20/TC02: a PRD without Epics", {"prd": "ACME-2"}, "EPIC_REPORT_NO_EPICS: ACME-2 has no Epic yet. /product-workflows:epics ACME-2 drafts them."),
+                                ("no specs path", {"specs": ""}, "EPIC_REPORT_NO_SPECS: SPECS_PATH is not set."), ("U01/AC20/TC03: a folder that is no repository", {"specs": plain}, "EPIC_REPORT_NO_SPECS: SPECS_PATH names no git"),
+                                ("one that does not hold the PRD either", {"specs": plain, "prd": "ACME-7"}, "EPIC_REPORT_NO_SPECS: SPECS_PATH names no git"), ("a path that is not there", {"specs": tmp + "/none"}, "EPIC_REPORT_NO_SPECS: SPECS_PATH names no git")):
+            got = ask(**{"specs": specs, **how})
+            check(isinstance(got, str) and got.startswith(want) and "\n" not in got, what, got if isinstance(got, str) else "it ran")
+        root = place("twice")
+        commit(root, {"specifications/PRD-ACME-1-%s/prd.md" % name: prd() for name in ("shop", "store")})
+        same(ask(specs=root), "EPIC_REPORT_AMBIGUOUS: More than one PRD has the key ACME-1.", "two PRDs with one key: the key that was typed")
+        for what, place_, name, value in (("U01/AC20/TC05: the program does not end", N, "WHOLE", 0), ("its time is over before the report's own work", N.Reading, "left", lambda self: 0)):
+            kept = getattr(place_, name)
+            setattr(place_, name, value)
+            try:
+                got = ask(specs=specs, fetching=False)
+            finally:
+                setattr(place_, name, kept)
+            check(isinstance(got, str) and got.startswith("EPIC_REPORT_NO_ANSWER: "), what, got if isinstance(got, str) else "it ran")
+        same(people({("a", "x@e"), ("Ann B", "x@e"), ("Ann B", "y@e"), ("c", "z@e"), ("d@e", "d@e")}),
+             {("a", "x@e"): "Ann B", ("Ann B", "x@e"): "Ann B", ("Ann B", "y@e"): "Ann B", ("c", "z@e"): "c", ("d@e", "d@e"): "d"}, "one person's names")
+        same([(repository(target) or Q(None))["quoted"] for target in ("shop-api", "shop:.github/workflows", "https://t:p@h.example/o/shop.git", "git@h.example:o/shop", None)], ["shop-api", "shop:.github/workflows", "shop", "shop", None], "the repository of an Epic, never by its address")
 
-        for name, args, want in (("an Epic's key", {"key": "ACME-1-03"}, "EPIC_REPORT_EPIC: ACME-1-03 is an Epic, and the report is about a whole PRD: run /workflows-core:epic-report ACME-1."), ("a key nobody has", {"key": "ACME-7"}, "EPIC_REPORT_NOT_FOUND:"),
-                                 ("an idea without a PRD", {"key": "ACME-9"}, "EPIC_REPORT_NOT_FOUND:"), ("a PRD without Epics", {"key": "ACME-2"}, "EPIC_REPORT_NO_EPICS:"), ("no specs path", {"specs": ""}, "EPIC_REPORT_NO_SPECS: SPECS_PATH is not set"),
-                                 ("a folder that is no repository", {"specs": os.path.dirname(tmp)}, "EPIC_REPORT_NO_SPECS: SPECS_PATH names no git"), ("a path that is not there", {"specs": tmp + "/none"}, "EPIC_REPORT_NO_SPECS: SPECS_PATH names no git")):
-            got = report(**args)
-            check(isinstance(got, str) and got.startswith(want), name, got if isinstance(got, str) else "it ran")
-        check(people({("a", "x@e"), ("Ann B", "x@e"), ("Ann B", "y@e"), ("c", "z@e"), ("d@e", "d@e")}) ==
-              {("a", "x@e"): "Ann B", ("Ann B", "x@e"): "Ann B", ("Ann B", "y@e"): "Ann B", ("c", "z@e"): "c", ("d@e", "d@e"): "d"}, "one person's names")
-        for url, name in (("https://t:p@h.example/o/shop-api.git", "shop-api"), ("git@h.example:o/shop-api.git/", "shop-api"), ("/srv/shop-api", "shop-api"), ("https://h.example/o/shop-api?x=@y", "shop-api"), ("", "")):
-            check(slug(url) == name, "the name of a repository", slug(url))
-        # what Epics ask of each other, by a key it took over too, those of one that is built first
-        asking = os.path.join(tmp, "asking")
-        repository(asking)
-        commit(asking, {PRD + "prd.md": "---\nkind: prd\nkey: ACME-1\n---\n", folder("01") + "epic.md": epic("01"), folder("01") + "specification.md": "# S\n\n## Scope\n\n- Asked of [[ACME-1-07]]: the receipt shows the refund, in its specification.md.\n- Asked of [[ACME-1-03]]: a till, in its epic.md.\n- Asked of [[ACME-1-99]]: nobody.\n",
+        # one document that holds several Epics up is said once above the lists, and in the row where it holds up one
+        def moved(name, ard):
+            """A PRD that has changed since the epic.md of three of its four Epics, and its ARD if it has one, were built from it."""
+            root, up = place(name), HOME + "prd.md"
+            commit(root, {up: prd()})
+            ups = (up, run(root, "rev-parse", "HEAD:" + up)),
+            files = {folder(n) + "epic.md": epic(n, "assignee: " + who, ups=ups if n != "04" else ()) for n, who in (("01", "Ana Ruiz"), ("02", "Bea Holm"), ("03", "Bea Holm"), ("04", "Cem Aksu"))}
+            text = "---\nkind: ard\nkey: ACME-1\n%s---\n\n# Shop: architecture\n\n## Decisions\n\n### [AD#1]: One cart\n\n- **Rule**: There is one cart.\n" % sources(*ups)
+            commit(root, {**files, **({HOME + "ard.md": text} if ard else {})})
+            return root, text, lambda: commit(root, {up: prd("The cart opens at once.")})
+        root, text, change = moved("arch", True)
+        on_a_branch(root, "ard/notes", {HOME + "ard.md": text + NOTE}, who=BEA2)
+        note = [{"branch": Q("ard/notes"), "by": Q("Bea Holm"), "on": "server", "is": "notes"}]
+        same(ask(specs=root)["above"], [{"document": "ard", "copies": note}], "U01/AC33/TC07: notes on the ARD of the PRD stand above the lists, also where it is not behind")
+        change()
+        revise, behind = runs("/product-workflows:create-ard", "ACME-1"), [{"of": "ACME-1", "document": "prd"}]
+        o = ask(specs=root)
+        same(o["above"], [{"document": "ard", "behind_of": behind, "step": revise, "epics": [key("01"), key("02"), key("03")], "copies": note}], "U04/AC05/TC01: one ARD holds up three Epics")
+        same((listed(o), [(one["above"], one["then"], "next" in one, "waits" in one) for one in o["wait"]]), ([["04"], ["01", "02", "03"], []], [(True, runs("/product-workflows:epics", key(n)), False, False) for n in ("01", "02", "03")]),
+             "U04/AC05/TC03: their rows have the step that follows")
+        same([(late["document"], late["behind_of"], late["step"]) for late in rows(o)["01"]["behind"]], [("epic.md", behind, runs("/product-workflows:epics", key("01")))], "and what is behind what")
+        same(added(o, root), [], "nothing is added")
+        o = ask("ana", specs=root)
+        same((o["above"], rows(o)["01"]["next"], [(wait["for"], wait["epic"], wait["document"]) for wait in rows(o)["01"]["waits"]]), ([{"document": "ard", "copies": note}], revise, [("document", "ACME-1", "ard")]), "U04/AC05/TC05: one Epic alone: in its row")
+        check("01" in rows(o, "wait"), "U02/AC15/TC08: a command for the PRD is no start for an Epic, which has to wait with the ARD", listed(o))
+        o = ask("cem", specs=root)
+        same((o["above"], listed(o)), ([{"document": "ard", "behind_of": behind, "step": revise, "copies": note}], [["04"], [], []]), "an ARD that is the next step of no Epic of the report")
+        on_a_branch(root, "spec/ACME-1-02", {folder("02") + "specification.md": spec("02")}, who=BEA2)
+        o = ask(specs=root)
+        same(([entry.get("epics") for entry in o["above"]], rows(o)["02"]["next"], "above" in rows(o)["02"]), ([[key("01"), key("03")]], {"merge": Q("spec/ACME-1-02"), "in": "specs"}, False),
+             "U04/AC05/TC04: another step comes first for one of them: the entry holds the other two, and its row the merge")
+        root, _, change = moved("sources", False)
+        change()
+        o = ask(specs=root)
+        same((o["shared"], listed(o), o["above"]), ([{**runs("/product-workflows:epics", key("01"), key("02"), key("03")), "epics": [key("01"), key("02"), key("03")]}], [["01", "02", "03", "04"], [], []], []), "U01/AC30/TC01 and TC03: one command for three Epics, without the one of which nothing is behind")
+        same([ask(who, specs=root)["shared"] for who in ("bea", "ana")], [[{**runs("/product-workflows:epics", key("02"), key("03")), "epics": [key("02"), key("03")]}], []],
+             "U01/AC30/TC02: for a person their own Epics alone, and none for one Epic")
+        same(added(o, root), [], "U01/AC15/TC01: and the one command stands in the program's answer")
+
+        # an answer about a document of the PRD that names a version which never was
+        root, _, change = moved("answer", True)
+        ups = [source(root, HOME + name) for name in ("prd.md", "ard.md")]
+        commit(root, {HOME + "specification.md": "---\nkind: specification\nkey: ACME-1\n%saccepted:\n  - path: %sprd.md\n    blob: %s\n---\n\n# Specification\n\n## Scope\n\n- One cart\n" % (sources(*ups), HOME, "e" * 40)})
+        change()
+        void = "An answer in its specification accepts a version of the PRD for its ARD that the default branch did not come to after the one from which that was built, so it counts for nothing."
+        same([[(entry["document"], "step" in entry, entry.get("notes")) for entry in ask(who, specs=root)["above"]] for who in ("team", "ana")],
+             [[("ard", True, [void]), ("specification", True, None)], [("ard", False, [void]), ("specification", True, None)]],
+             "[DT#11]: an answer for the ARD of the PRD that counts for nothing is named above the lists, also where the row of one Epic has the step")
+
+        # specs in a folder of a larger repository, with two folders that have one key; and a clone without an origin
+        root = place("large")
+        under = lambda files: {"docs/" + path: text for path, text in files.items()}
+        commit(root, under({HOME + "prd.md": prd(), HOME + "drafts/epic.md": "# No key\n", folder("01") + "epic.md": epic("01"), folder("01") + "follow-ups.md": "- [ ] One more\n",
+                            folder("02") + "epic.md": epic("02"), HOME + "EPIC-ACME-1-02-y/epic.md": epic("02")}))
+        commit(root, under({folder("01") + "specification.md": spec("01")}), who=BEA2)
+        o = ask(specs=os.path.join(root, "docs"))
+        same([(one["key"], one["owner"], one["owner_from"], one["follow_ups"]) for one in rows(o).values()], [(key("01"), Q("Bea Holm"), "who wrote its documents", {"open": 1, "first": [Q("One more")]})],
+             "specs in a folder of a larger repository: who wrote an Epic's documents, and its follow-ups")
+        same(o["notes"], [{"repo": "specs", "why": N.TWICE % key("02"), "names": [Q("docs/" + folder("02")[:-1]), Q("docs/" + HOME + "EPIC-ACME-1-02-y")]}, {"repo": "specs", "why": LEFT_OUT, "names": [Q("docs/" + HOME + "drafts")]}],
+             "two folders with one key are named once, as that, and only the folder without a key as left out")
+        root = place("alone")
+        run(root, "config", "--remove-section", "remote.origin")
+        commit(root, {HOME + "prd.md": prd(), folder("01") + "epic.md": epic("01")}, push=None)
+        commit(root, {folder("01") + "specification.md": spec("01")}, push=None, who=BEA2)
+        o = ask(specs=root)
+        same((o["default_branch"], [(one["key"], one["owner"], one["owner_from"]) for one in rows(o).values()], o["notes"]), (Q("main"), [(key("01"), Q("Bea Holm"), "who wrote its documents")], []),
+             "a clone without an origin: its own default branch, and who wrote the documents there")
+
+        # what stands below the lists, and a done Epic that has something left
+        root = place("done")
+        needs = {"01": "- No other Epic of this PRD.", "02": "- No other Epic of this PRD.", "03": "- [[ACME-1-02]]: the mail", "04": "- No other Epic of this PRD.", "05": "- No other Epic of this PRD."}
+        commit(root, {HOME + "prd.md": prd(), **{folder(n) + "epic.md": epic(n, needs=lines) for n, lines in needs.items()}})
+        ups = {n: ((folder(n) + "epic.md", run(root, "rev-parse", "HEAD:" + folder(n) + "epic.md")),) for n in needs}
+        commit(root, {**{path: text for n in ("01", "03", "04", "05") for path, text in done(n, landed, ups=ups[n]).items()}, folder("05") + "follow-ups.md": "- [ ] One more\n"})
+        commit(root, {folder("01") + "epic.md": epic("01", needs="- [[ACME-1-02]]: the mail"), folder("03") + "epic.md": epic("03", needs="- [[ACME-1-02]]: the mail to the user")})
+        on_a_branch(root, "design/ACME-1-04-stop", {folder("04") + "specification.md": spec("04", ups=ups["04"], below=NOTE)}, who=BEA2)
+        write(root, {folder("04") + "epic.md": epic("04", goal="Another goal.")})
+        o = ask(specs=root)
+        same((listed(o), o["counts"]["done"], rows(o)["05"]["follow_ups"], rows(o)["05"]["step"]), ([["02"], [], ["05"]], 4, {"open": 1, "first": [Q("One more")]}, "done"), "U02/AC15/TC07: a done Epic with open follow-ups is listed, and one without is not")
+        same(o["below"], [{"key": key("01"), "title": Q("Orders"), "changed_waits": {"came": [{"key": key("02"), "line": Q("[[ACME-1-02]]: the mail")}]}},
+                          {"key": key("04"), "title": Q("Orders"), "copies": [{"document": "epic.md", "on": "checkout", "is": "change of the user", "why": N.UNFINISHED},
+                                                                             {"document": "specification", "branch": Q("design/ACME-1-04-stop"), "by": Q("Bea Holm"), "on": "server", "is": "notes"}]}],
+             "U04/AC14/TC08 and TC09, U01/AC33/TC06, U01/AC34/TC05: a key that came, a change of the user and notes that are not merged; a line that was only worded anew is not said")
+
+        # a circle, and a line that nobody can tell
+        root = place("ring")
+        commit(root, {HOME + "prd.md": prd(), folder("01") + "epic.md": epic("01", needs="- [[ACME-1-02]]: the cart"), folder("02") + "epic.md": epic("02", needs="- [[ACME-1-01]]: the page"),
+                      folder("03") + "epic.md": epic("03", needs="- The cart, which [[ACME-1-01]] fills")})
+        o = ask(specs=root)
+        same([(ring["epics"], [(line_["epic"], line_["line"]) for line_ in ring["lines"]], ring["opens"]) for ring in o["circles"]], [
+            ([key("01"), key("02")], [(key("01"), Q("[[ACME-1-02]]: the cart")), (key("02"), Q("[[ACME-1-01]]: the page"))], [{"run": '/product-workflows:epics ACME-1-01 ACME-1-02 "%s"' % N.SENTENCES[0]}])], "U02/AC13/TC01: a circle, the lines that close it, and what opens it")
+        same([(point["case"], point["about"], point["epics"], point["line"], point["step"]) for point in o["points"]],
+             [("named elsewhere", "whether ACME-1-03 waits for ACME-1-01", [key("03")], Q("The cart, which [[ACME-1-01]] fills"), runs("/product-workflows:epics", key("03")))], "a point that is not decided")
+        same((listed(o)[0], [wait["point"] for wait in rows(o)["03"]["implement_waits"]]), (["01", "02", "03"], [o["points"][0]["id"]]), "a circle and an open line hold up no specification, and the wait names the point")
+
+        # who has begun an Epic, and that nothing but the owner hangs on it
+        def begun(branch, files, who=CEM, after=()):
+            root = place("begun-%d" % next(tick))
+            commit(root, {HOME + "prd.md": prd(), folder("01") + "epic.md": epic("01")})
+            on_a_branch(root, branch, files, who=who)
+            for more in after:
+                commit(root, more)
+            return ask(specs=root)
+        spec_md, whose = folder("01") + "specification.md", lambda o: [(one.get("owner"), one.get("owner_from")) for one in rows(o).values()]
+
+        def bare(value):
+            """A report less whose the Epics are, and who committed."""
+            if isinstance(value, dict):
+                return {name: bare(one) for name, one in value.items() if name not in ("owner", "owner_from", "owners", "by")}
+            return [bare(one) for one in value] if isinstance(value, list) else value
+        one, two = (begun("spec/ACME-1-01", {spec_md: spec("01")}, who) for who in (ANA, CEM))
+        same((whose(one), whose(two)), ([(Q("Ana Ruiz"), "an open branch")], [(Q("Cem Aksu"), "an open branch")]), "another committer's name: each owner, with where the name comes from")
+        same(bare(one), bare(two), "and nothing else of the report differs")
+        for what, branch, files, after, want in (
+                ("an unfinished specification", "spec/ACME-1-01", {spec_md: spec("01", head="unfinished: true\n")}, (), (Q("Cem Aksu"), "an open branch")), ("a check", "conformance/ACME-1-01", {folder("01") + "_conformance.md": checked("01")}, (), (Q("Cem Aksu"), "an open branch")),
+                ("a change to the epic.md alone", "epics/ACME-1-01", {folder("01") + "epic.md": epic("01", goal="Another goal.")}, (), (None, None)), ("a branch with another prefix", "feat/ACME-1-01", {spec_md: spec("01")}, (), (None, None)),
+                ("a branch that was squashed and still stands", "spec/ACME-1-01", {spec_md: spec("01")}, ({spec_md: spec("01")}, {spec_md: spec("01", "Two")}), (Q("Ana Ruiz"), "who wrote its documents"))):
+            same(whose(begun(branch, files, after=after)), [want], "who has begun an Epic: " + what)
+
+        # Epics without an owner: one that depends on mine, one on which mine depends, and one of another repository
+        root = place("free")
+        commit(root, {HOME + "prd.md": prd(), folder("01") + "epic.md": epic("01", "assignee: Ana Ruiz", needs="- [[ACME-1-03]]: the till"), folder("02") + "epic.md": epic("02", needs="- [[ACME-1-01]]: the cart", goal="Pay."),
+                      folder("03") + "epic.md": epic("03"), folder("04") + "epic.md": epic("04", repo="other")})
+        o = ask("ana", specs=root)
+        same([(one["key"], one.get("depends_on"), one.get("needed_by"), one["repo"]) for one in o["unowned"]],
+             [(key("03"), None, [key("01")], Q("shop-api")), (key("02"), [key("01")], None, Q("shop-api")), (key("04"), None, None, Q("other"))], "Epics without an owner, and what each has to do with mine")
+        same([(one["step"], one["next"], one["goal"]) for one in o["unowned"] if one["key"] == key("02")], [("drafted", runs("/product-workflows:specify", key("02")), Q("Pay."))], "and where one stands")
+        o = ask(specs=root)
+        same((o["unowned"], listed(o)[0]), ([], ["03", "01", "02", "04"]), "for the team they stand in the rows, each behind what it depends on")
+
+        # what Epics ask of each other, by a key that one took over too, those of one that is built first
+        asking = place("asking")
+        commit(asking, {HOME + "prd.md": prd(), folder("01") + "epic.md": epic("01"), folder("01") + "specification.md": "# S\n\n## Scope\n\n- Asked of [[ACME-1-07]]: the receipt shows the refund, in its specification.md.\n- Asked of [[ACME-1-03]]: a till, in its epic.md.\n- Asked of [[ACME-1-99]]: nobody.\n",
                         folder("02") + "epic.md": epic("02", "took_over: [ACME-1-07]") + "\n## Refinement notes\n\n- ACME-1-01 waits for the opening hours.\n- [x] ACME-1-03 waited.\n- ACME-1-02's own.\n",
                         folder("02") + "specification.md": "# S\n\n## Stories\n\n- A receipt names every refund by its number.\n- A till opens.\n\n## Out of scope\n\n- The refund on a receipt.\n", folder("02") + "design.md": "# D\n\n## Risks & mitigations\n\n- Asked of [[ACME-1-01]]: the name of the shop, in its design.md.\n",
-                        folder("02") + "implementation.md": "# I\n", folder("03") + "epic.md": epic("03")})
-        got = report(specs=asking)
-        check([(a["of"], a["by"], a["document"], a["run"], a["text"][:34]) for a in got["asks"]] == [
-            ("ACME-1-02", ["ACME-1-01"], "epic.md", "/product-workflows:update-spec ACME-1-02", "ACME-1-01 waits for the opening ho"), ("ACME-1-02", ["ACME-1-01"], "specification.md", "/product-workflows:update-spec ACME-1-02", "- Asked of [[ACME-1-07]]: the rece"),
-            ("ACME-1-01", ["ACME-1-02"], "design.md", "/product-workflows:update-spec ACME-1-01", "- Asked of [[ACME-1-01]]: the name"), ("ACME-1-03", ["ACME-1-01"], "specification.md", "/product-workflows:epics ACME-1-03", "- Asked of [[ACME-1-03]]: a till, ")], "what is asked, and of whom", got["asks"])
-        check([(n["document"], n["line"], n["text"]) for n in got["asks"][1]["near"]] == [("specification.md", 5, "- A receipt names every refund by its number."), ("specification.md", 10, "- The refund on a receipt.")],
-              "the passages that share most with it, one that leaves it out of scope among them", got["asks"][1])
-        check([(n["asked"], n["by"], n["document"], n["line"]) for n in got["asks_nobody"]] == [("ACME-1-99", "ACME-1-01", "specification.md", 7)], "what is asked of an Epic that has no folder", got["asks_nobody"])
-        check([a["of"] for a in report(who="unassigned", specs=asking)["asks"]] == ["ACME-1-03"] and got["asks"][0]["step"] == got["epics"]["ACME-1-02"]["step"], "of the Epics the report is for", got["asks"][0])
-        # an Epic that waits for one another took over waits for the one that has its work now, and never for itself
-        over = os.path.join(tmp, "over")
-        repository(over)
-        commit(over, {PRD + "prd.md": "---\nkind: prd\nkey: ACME-1\n---\n", folder("01") + "epic.md": epic("01", needs="- [[ACME-1-07]] \u2014 the page, which must be in place first.\n- [[ACME-1-08]], [[ACME-1-99]]"),
-                      folder("02") + "epic.md": epic("02", "took_over: [ACME-1-07]", needs="- Took over ACME-1-07 on 2026-12-30."), folder("02") + "specification.md": "# S\n",
-                      folder("03") + "epic.md": epic("03", "took_over: [ACME-1-08]"), folder("04") + "epic.md": epic("04", "took_over: [ACME-1-08]")})
-        got = report(specs=over)["epics"]
-        check(got["ACME-1-01"]["names_epics"] == {"ACME-1-02": "specified", "ACME-1-03": "drafted", "ACME-1-04": "drafted"} and not got["ACME-1-02"].get("names_epics"), "an Epic that was taken over", [got[k].get("names_epics") for k in ("ACME-1-01", "ACME-1-02")])
-        # each way a request can go: twice in one Epic's documents, declined, ticked, on a branch, to a key nobody has, to one two Epics took over whose folder stands
-        ways, ask = os.path.join(tmp, "ways"), "- %sAsked of [[ACME-1-%s]]: %s.\n"
-        both = ask % ("", "02", "the parcel carries a tracking label") + ask % ("", "98", "a drone lands")
-        repository(ways)
-        commit(ways, {PRD + "prd.md": "---\nkind: prd\nkey: ACME-1\n---\n", folder("01") + "epic.md": epic("01", needs="- none\n" + both), folder("02") + "epic.md": epic("02", "took_over: [ACME-1-04]"), folder("03") + "epic.md": epic("03", "took_over: [ACME-1-04]"), folder("04") + "epic.md": epic("04"),
-                      folder("01") + "specification.md": "# S\n\n## Scope\n\n" + both + ask % ("[x] ", "02", "the parcel is weighed") + ask % ("[ ] ", "04", "the courier rings twice") + ask % ("", "03", "gloves, in its design.md"),
+                        folder("02") + "implementation.md": built("abcdef1", repo="gone"), folder("03") + "epic.md": epic("03")})
+        got = ask(specs=asking)
+        same([(a["of"], a["by"], a["document"], a["run"], a["text"]["quoted"][:34]) for a in got["asks"]], [
+            (key("02"), [key("01")], "epic.md", "/product-workflows:update-spec ACME-1-02", "ACME-1-01 waits for the opening ho"), (key("02"), [key("01")], "specification.md", "/product-workflows:update-spec ACME-1-02", "- Asked of [[ACME-1-07]]: the rece"),
+            (key("01"), [key("02")], "design.md", "/product-workflows:update-spec ACME-1-01", "- Asked of [[ACME-1-01]]: the name"), (key("03"), [key("01")], "specification.md", "/product-workflows:epics ACME-1-03", "- Asked of [[ACME-1-03]]: a till, ")], "what is asked, and of whom")
+        same([(n["document"], n["line"], n["text"]) for n in got["asks"][1]["near"]], [("specification.md", 5, Q("- A receipt names every refund by its number.")), ("specification.md", 10, Q("- The refund on a receipt."))],
+             "the passages that share most with it, one that leaves it out of scope among them")
+        same([(n["asked"], n["by"], n["document"], n["line"]) for n in got["asks_nobody"]], [(key("99"), key("01"), "specification.md", 7)], "what is asked of an Epic that has no folder")
+        same(([a["of"] for a in ask("unassigned", specs=asking)["asks"]], got["asks"][0]["step"]), ([key("03")], rows(got)["02"]["step"]), "of the Epics the report is for, each with where the one stands that is asked")
+        # each way a request can go: twice in one Epic's documents, declined, ticked, on a branch, to a key nobody has, to one that two Epics took over whose folder stands
+        ways, asks = place("ways"), "- %sAsked of [[ACME-1-%s]]: %s.\n"
+        both = asks % ("", "02", "the parcel carries a tracking label") + asks % ("", "98", "a drone lands")
+        commit(ways, {HOME + "prd.md": prd(), folder("01") + "epic.md": epic("01", needs="- none\n" + both), folder("02") + "epic.md": epic("02", "took_over: [ACME-1-04]"), folder("03") + "epic.md": epic("03", "took_over: [ACME-1-04]"), folder("04") + "epic.md": epic("04"),
+                      folder("01") + "specification.md": "# S\n\n## Scope\n\n" + both + asks % ("[x] ", "02", "the parcel is weighed") + asks % ("[ ] ", "04", "the courier rings twice") + asks % ("", "03", "gloves, in its design.md"),
                       folder("02") + "specification.md": "# S\n\n## Scope\n\n- A parcel leaves the same day.\n- A label is printed for each shelf.\n\n## Out of scope\n\n- A tracking label on the parcel, asked by [[ACME-1-01]]: no courier reads one.\n"})
-        run(ways, "checkout", "-q", "-b", "design/ACME-1-01")
-        commit(ways, {folder("01") + "design.md": "# D\n\n" + ask % ("", "02", "the parcel floats")}, push="design/ACME-1-01")
-        run(ways, "checkout", "-q", "main")
-        got = report(specs=ways)
-        check(sorted((a["of"], a["text"].partition(": ")[2]) for a in got["asks"]) == [("ACME-1-02", "the parcel carries a tracking label."), ("ACME-1-03", "gloves, in its design.md."), ("ACME-1-03", "the courier rings twice.")],
-              "once, by the Epic that is there now, and neither one that is ticked nor one on a branch", got["asks"])
-        check(["Out" if "no courier" in n["text"] else "in" for a in got["asks"] if a["of"] == "ACME-1-02" for n in a["near"]][:1] == ["Out"], "what declines it stands first", got["asks"])
-        check([(n["asked"], n["by"]) for n in got["asks_nobody"]] == [("ACME-1-98", "ACME-1-01")], "a key that no folder has, once", got["asks_nobody"])
-        check([n for n in got["notes"] if "took over" in n] == ["ACME-1-02 and ACME-1-03 say that they took over ACME-1-04: what is asked of it is told under ACME-1-03."], "two that took over one", got["notes"])
-        # what two Epics say to each other under `## Dependencies` is nothing that an Epic waits for, save what it asks for; and a refusal there is held against the request
-        F, label = _script("fixed_lines.py"), "the parcel carries a tracking label"
-        build = F.build
-        waits = "- Needs [[ACME-1-03]]\n  for the shelf.\n- Settled with ACME-1-03 by phone.\n" + build("asked", "ACME-1-02", label, "epic.md")
-        a, b = [build("need", words="who prints it", fits=("ACME-1-05", "epics/ACME-1")), build("need", words="who pays it", box="x"), build("new-epic", words="a printer"), build("enough", "ACME-1-03", "a shelf", change="a box"),
-                build("not-enough", "ACME-1-03", "a door", change="a hatch"), build("settled", "ACME-1-02", "a stamp", how="nobody needs one").replace("needs one", "needs\n  one")], \
-               [build("accepted", "ACME-1-01", "a stamp", requirements=[(None, "It stamps")]), build("changed", "ACME-1-01", "a bell", change="a horn", requirements=[(None, "It hoots")]), build("refused", "ACME-1-01", label, reason="no courier reads the tracking label").replace("courier reads", "courier\n  reads")]
-        check({item.kind for line in a + b for item in F.items(line) if not item.wrong} == set(F.KINDS) - {"asked"} and [item.last for item in F.items(a[-1] + "\n" + b[-1])] == [2, 4], "the other eight of the nine, two of them over two lines")
-        both = []
-        for name, ours, theirs in (("before", "", ""), ("beside", "\n".join(a), "\n".join(b) + "\n  - since [[ACME-1-01]] has a horn")):  # the last with a bullet of its own beneath it
-            place = os.path.join(tmp, "fixed-" + name)
-            repository(place)
-            commit(place, {PRD + "prd.md": "---\nkind: prd\nkey: ACME-1\n---\n", folder("01") + "epic.md": epic("01", needs=ours + "\n" + waits), folder("02") + "epic.md": epic("02", needs="- Needs a till\n%s\n- Follows [[ACME-1-03]]." % theirs), folder("03") + "epic.md": epic("03")})
-            both.append(report(specs=place))
-        check([[(o["epics"]["ACME-1-0%d" % n]["depends_on"], o["epics"]["ACME-1-0%d" % n].get("names_epics")) for n in (1, 2)] for o in both] == [[
-            (["Needs [[ACME-1-03]] for the shelf.", "Settled with ACME-1-03 by phone.", "Asked of [[ACME-1-02]]: %s, in its epic.md." % label], {"ACME-1-03": "drafted", "ACME-1-02": "drafted"}),
-            (["Needs a till", "Follows [[ACME-1-03]]."], {"ACME-1-03": "drafted"})]] * 2, "what an Epic waits for is the same with and without them", [o["epics"] for o in both])
-        asked = build("asked", "ACME-1-02", label, "epic.md")[2:]
-        for what, beneath, more in (("behind a blank line", "\n\n  - since [[ACME-1-01]] has a horn\n\n  Nobody else has.\n", []), ("a request over two lines, with a bullet of its own", "\n  - %s\n    - and soon" % asked.replace("a tracking", "a\n    tracking"), [asked])):
-            held = dependencies(epic("02", needs="- Needs a till\n%s%s\n- Follows [[ACME-1-03]]." % (build("need", words="who pays it"), beneath)))
-            check(held == ["Needs a till", *more, "Follows [[ACME-1-03]]."], "beneath a need: " + what, held)
-        near = [[n["text"] for x in o["asks"] if x["of"] == "ACME-1-02" for n in x["near"]] for o in both]
-        check(near[0] == [] and near[1][:1] == ["- Refused for [[ACME-1-01]]: \"%s\" — no courier reads the tracking label" % label], "a refusal that stands there is held against the request", near)
-        # a document a run left half way: a revision on a branch, one beside a finished one there, and one that somebody merged
-        halves = os.path.join(tmp, "halves")
-        full, half = "---\nkind: %s\nupstreams: []\n---\n# D\n", "---\nkind: %s\nunfinished: true\n---\n# D\n\nHalf.\n"
-        repository(halves)
-        commit(halves, {PRD + "prd.md": "---\nkind: prd\nkey: ACME-1\nupstreams: []\n---\n", **{folder(n) + "epic.md": epic(n) for n in ("01", "02", "03", "04")},
-                        **{folder(n) + "specification.md": full % "specification" for n in ("01", "03", "04")}, folder("01") + "design.md": full % "design", folder("03") + "design.md": half % "design"})
-        for branch, files in (("design/ACME-1-01-2", {folder("01") + "design.md": half % "design"}), ("spec/ACME-1-02", {folder("02") + "specification.md": full % "specification", folder("02") + "design.md": half % "design"}),
-                              ("spec/ACME-1-04-2", {folder("04") + "specification.md": half % "specification"})):
-            run(halves, "checkout", "-q", "-b", branch, "main")
-            commit(halves, files, push=branch)
-        run(halves, "checkout", "-q", "main")
-        got = report(specs=halves)["epics"]
-        check([got["ACME-1-0%d" % n]["next"] for n in (1, 2, 3, 4)] == ["/dev-workflows:design ACME-1-01", "merge spec/ACME-1-02 (its design.md is unfinished: go on with it there first) of the specs repository",
-              "/dev-workflows:design ACME-1-03", "/product-workflows:specify ACME-1-04"], "what a run left half way is gone on with, on a branch and on the default branch", {k: v["next"] for k, v in got.items()})
-        check(got["ACME-1-03"].get("out_of_date") == {"document": "design.md", "of": "ACME-1-03", "unfinished": True, "changed": []} and got["ACME-1-03"]["then"] == "/dev-workflows:implement ACME-1-03", "and the one that was merged is named so", got["ACME-1-03"])
+        on_a_branch(ways, "design/ACME-1-01", {folder("01") + "design.md": "# D\n\n" + asks % ("", "02", "the parcel floats")})
+        got = ask(specs=ways)
+        same(sorted((a["of"], a["text"]["quoted"].partition(": ")[2]) for a in got["asks"]), [(key("02"), "the parcel carries a tracking label."), (key("03"), "gloves, in its design.md."), (key("03"), "the courier rings twice.")],
+             "once, by the Epic that is there now, and neither one that is ticked nor one on a branch")
+        same(["Out" if "no courier" in n["text"]["quoted"] else "in" for a in got["asks"] if a["of"] == key("02") for n in a["near"]][:1], ["Out"], "what declines it stands first")
+        same([(n["asked"], n["by"]) for n in got["asks_nobody"]], [(key("98"), key("01"))], "a key that no folder has, once")
+        same([n["why"] for n in got["notes"]], ["ACME-1-02 and ACME-1-03 say that they took over ACME-1-04: what is asked of it is told under ACME-1-03."], "two that took over one")
+        # an Epic that another one took over, whose folder stands still with an open note and a request of its own
+        root = place("over")
+        commit(root, {HOME + "prd.md": prd(), folder("01") + "epic.md": epic("01", "took_over: [ACME-1-02]"), folder("03") + "epic.md": epic("03", needs="- none\n" + asks % ("", "02", "the gate opens")),
+                      folder("02") + "epic.md": epic("02", needs="- none\n" + asks % ("", "03", "a bell rings") + asks % ("", "98", "a drone lands")) + "\n## Refinement notes\n\n- ACME-1-03 waits for the opening hours.\n"})
+        got = ask(specs=root)
+        same(([(a["of"], a["by"], a["text"]["quoted"].partition(": ")[2]) for a in got["asks"]], got["asks_nobody"]), ([(key("01"), [key("03")], "the gate opens.")], []),
+             "U01/AC26 and AC35: nothing that it asked or noted itself is told, and what is asked of it goes to the one that has its place")
+        # a refusal that stands among the lines of the other Epic is held against the request
+        F, label, near = N.F, "the parcel carries a tracking label", []
+        refusal = F.build("refused", key("01"), label, reason="no courier reads the tracking label")
+        for name, theirs in (("before", ""), ("beside", refusal.replace("courier reads", "courier\n  reads"))):
+            root = place("fixed-" + name)
+            commit(root, {HOME + "prd.md": prd(), folder("01") + "epic.md": epic("01", needs=F.build("asked", key("02"), label, "epic.md")), folder("02") + "epic.md": epic("02", needs="- [[ACME-1-03]]: the till\n" + theirs), folder("03") + "epic.md": epic("03")})
+            near.append([n["text"]["quoted"] for a in ask(specs=root)["asks"] if a["of"] == key("02") for n in a.get("near", ())])
+        same((near[0], near[1][:1]), ([], [refusal]), "a refusal that stands there is held against the request")
+        # once the program gives the states of requests, they come from it, ticked or not, and one that is settled is gone
+        root = place("stated")
+        asked = lambda what: F.build("asked", key("02"), what, "specification.md")
+        commit(root, {HOME + "prd.md": prd(), folder("01") + "epic.md": epic("01"), folder("02") + "epic.md": epic("02"), folder("02") + "specification.md": spec("02"),
+                      folder("01") + "specification.md": spec("01", below="\n".join(["", asked("a label"), "- [x] " + asked("a bell")[2:], asked("a stamp"), F.build("settled", key("02"), "a stamp", how="nobody needs one"),
+                                                                                    "- [x] " + asked("a horn")[2:], ""])),
+                      folder("02") + "design.md": design("02") + "\n" + F.build("accepted", key("01"), "a horn", work="the row carries it") + "\n"})
+        got = ask(specs=root)["asks"]
+        same([(a["of"], a["by"], [what for what in ("label", "bell", "stamp", "horn") if what in a["text"]["quoted"]], "state" in a) for a in got],
+             [(key("02"), [key("01")], ["label"], False), (key("02"), [key("01")], ["stamp"], False)],
+             "U01/AC21/TC01 and TC02: without states: each request that is not ticked, with both Epics, and no ticked one")
+        N.R.STATES_SHOWN = True
+        try:
+            got = ask(specs=root)["asks"]
+        finally:
+            N.R.STATES_SHOWN = False
+        same([([what for what in ("label", "bell", "stamp", "horn") if what in a["text"]["quoted"]], a["state"], "near" in a) for a in got], [(["label"], "open", False), (["bell"], "open", False), (["horn"], "accepted", False)],
+             "U01/AC21/TC03 to TC05: with states: each with its state, a ticked one that is not built too, and none that is settled")
+
+        # no form that a command does not take yet, a sentence that only sounds like a dependency, and every field of a row
+        root = place("forms")
+        commit(root, {HOME + "prd.md": prd(), **{folder(n) + "epic.md": epic(n) for n in ("01", "03", "04", "05", "06", "07")}, folder("02") + "epic.md": epic("02", goal="It has to wait for [[ACME-1-01]]."),
+                      folder("08") + "epic.md": epic("08", title="Send the alert"), folder("08") + "specification.md": spec("08"),
+                      **{folder(n) + name: text for n in ("05", "06", "07") for name, text in (("specification.md", spec(n)), ("design.md", design(n)))}})
+        o = ask(specs=root)
+        same([rows(o)[n]["next"] for n in ("01", "02", "03", "04")], [runs("/product-workflows:specify", key(n)) for n in ("01", "02", "03", "04")], "U01/AC13/TC01: four Epics without a specification, four commands with one key each")
+        same([rows(o)[n]["next"] for n in ("05", "06", "07")], [runs("/dev-workflows:implement", key(n)) for n in ("05", "06", "07")], "U01/AC13/TC02: three ready Epics, one command for each")
+        check(all(re.fullmatch(r"/[a-z-]+:[a-z-]+ ACME-1(-[0-9]{2})?", one) for one in commands(o)), "U01/AC13/TC02: no command with --all, with --mine, or with a range", sorted(set(commands(o))))
+        check(not waits_of(rows(o)["02"]) and "02" in rows(o, "start") and not o["circles"], "U01/AC15/TC02: a sentence of the Goal is no dependency", rows(o)["02"])
+        same({name: rows(o)["08"].get(name) for name in ("key", "title", "step", "needs", "next")},
+             {"key": key("08"), "title": Q("Send the alert"), "step": "specified", "needs": [{**runs("/dev-workflows:design", key("08")), "why": ["It has no design."]}], "next": runs("/dev-workflows:design", key("08"))},
+             "U01/AC35/TC01: every field of a row is shown")
+
+        # one command for several Epics, and what it leaves out
+        root = place("together")
+        up = HOME + "prd.md"
+        commit(root, {up: prd()})
+        ups = (source(root, up),)
+        commit(root, {**{folder(n) + "epic.md": epic(n, ups=ups) for n in ("01", "02", "03", "04")}, folder("06") + "epic.md": epic("06", "code: none", ups=ups)})
+        on_a_branch(root, "spec/ACME-1-03", {folder("03") + "specification.md": spec("03")}, who=BEA2)
+        on_a_branch(root, "epics/ACME-1-04", {folder("04") + "epic.md": epic("04", goal="A draft.", ups=ups)}, who=BEA2)
+        commit(root, {up: prd("The cart opens at once.")})
+        write(root, {folder("05") + "epic.md": finished(epic("05"))})
+        o = ask(specs=root)
+        three = [key("01"), key("02"), key("06")]
+        same(o["shared"], [{**runs("/product-workflows:epics", *three), "epics": three}],
+             "U01/AC30/TC04 to TC06: one command, without the Epic for which a merge comes first, the one that only lacks its handoff, and the one of which a branch holds a draft")
+        same((rows(o)["03"]["next"], rows(o)["05"]["next"]), ({"merge": Q("spec/ACME-1-03"), "in": "specs"}, runs("/product-workflows:epics", "ACME-1")), "U01/AC30/TC04 and TC05: what each of the two has in its place")
+        check("05" in rows(o, "start"), "U02/AC15/TC10: an Epic of which only the epic.md has to be handed off can start", listed(o))
+        check("06" in rows(o, "start") and rows(o)["06"]["next"] == runs("/product-workflows:epics", key("06")) and not o["settled"].get("without_code"),
+              "U02/AC12/TC02: without code, and its epic.md is behind: it can start, and is not in the line without code", (listed(o), o["settled"]))
+        draft = {"do": N.TO_SETTLE, "name": Q("epics/ACME-1-04")}
+        same(([(late["document"], late["behind_of"], late["step"]) for late in rows(o)["04"]["behind"]], rows(o)["04"]["next"], "04" in rows(o, "wait")),
+             ([("epic.md", [{"of": "ACME-1", "document": "prd"}], draft)], draft, True), "U04/AC10/TC05 and U02/AC15/TC12: a draft of the epic.md on a branch: it has to wait with this branch")
+        check("/product-workflows:epics " + key("04") not in list(commands(o)), "U04/AC10/TC05: and no command for epics holds this key", sorted(set(commands(o))))
+        same(([late["document"] for late in rows(o)["01"]["behind"]], o["above"]), (["epic.md"], []), "U04/AC05/TC02: a document of one Epic stands in its row and in no entry above the lists")
+        same(added(o, root), [], "U01/AC15/TC01: nothing is added")
+
+        # notes that are not merged
+        root = place("noted")
+        note = lambda words: "\n## Engineering review\n\n" + "".join("- [ ] %s\n" % word for word in words)
+        commit(root, {HOME + "prd.md": prd(), **{folder(n) + "epic.md": epic(n) for n in ("01", "02", "03", "05", "06", "07", "08", "09", "11")},
+                      folder("10") + "epic.md": epic("10", "took_over: [ACME-1-02]"), **done("01", landed),
+                      **{folder(n) + "specification.md": spec(n) for n in ("02", "03", "05", "06", "08", "09")}, folder("07") + "specification.md": spec("07", asks=1)})
+        ups = (source(root, folder("11") + "epic.md"),)
+        commit(root, {folder("11") + "specification.md": spec("11", ups=ups)})
+        commit(root, {folder("11") + "epic.md": epic("11", goal="Another goal.")})
+        for n in ("01", "02", "03"):
+            on_a_branch(root, "design/ACME-1-%s-stop" % n, {folder(n) + "specification.md": spec(n) + NOTE}, who=BEA2)
+        on_a_branch(root, "design/ACME-1-11-stop", {folder("11") + "specification.md": spec("11", ups=ups) + NOTE}, who=BEA2)
+        on_a_branch(root, "spec/ACME-1-07", {folder("07") + "specification.md": spec("07", asks=1).replace("- [ ] Which one?", "- [x] Which one?")}, who=BEA2)
+        on_a_branch(root, "spec/ACME-1-08-list", {HOME + "list.md": "A list.\n"}, who=BEA2)  # cut before the notes were merged
+        commit(root, {folder("08") + "specification.md": spec("08") + NOTE})
+        on_a_branch(root, "design/ACME-1-09-stop", {folder("09") + "specification.md": spec("09") + note(["Mine?"])}, who=BEA2)
+        commit(root, {folder("09") + "specification.md": spec("09") + note(["Theirs?"])})
+        commit(root, {folder("09") + "specification.md": spec("09") + note(["Theirs?", "Mine?"])})  # squashed
+        write(root, {folder("05") + "specification.md": spec("05") + NOTE, folder("06") + "specification.md": spec("06") + NOTE, folder("06") + "design.md": design("06")})
+        o = ask(specs=root)
+        noted = lambda n: {"document": "specification", "branch": Q("design/ACME-1-%s-stop" % n), "by": Q("Bea Holm"), "on": "server", "is": "notes"}
+        same(rows(o)["03"].get("copies"), [noted("03")], "U01/AC33/TC01: notes on a branch are named with the merge of the branch")
+        same(rows(o)["05"].get("copies"), [{"document": "specification", "on": "checkout", "is": "notes"}], "U01/AC33/TC02: notes that only this clone holds are not handed off")
+        same(rows(o)["06"].get("copies"), [{"document": "design", "on": "checkout", "is": "not handed off"}], "U01/AC33/TC03: beside the design that wrote them, the design alone is named")
+        same(([(copy["branch"], copy["is"]) for copy in rows(o)["07"]["copies"]], rows(o)["07"]["next"]), ([(Q("spec/ACME-1-07"), "waits")], {"merge": Q("spec/ACME-1-07"), "in": "specs"}),
+             "U01/AC33/TC04: a closed open question is a revision that waits for its merge")
+        check("copies" not in rows(o)["08"], "U01/AC33/TC05: a branch that has not touched the notes has none", rows(o)["08"])
+        same(below_of(o).get("01"), {"key": key("01"), "title": Q("Orders"), "copies": [noted("01")]}, "U01/AC33/TC06: the notes of a done Epic stand below the lists")
+        check("02" not in rows(o) and "02" not in below_of(o) and "design/ACME-1-02-stop" not in json.dumps(o), "U01/AC33/TC08: no notes of an Epic that was taken over", (o["below"], listed(o)))
+        check("copies" not in rows(o)["09"], "U01/AC33/TC09: a branch that was squashed beside another note has none", rows(o)["09"])
+        same(("11" in rows(o, "start"), rows(o)["11"]["next"], rows(o)["11"].get("copies")), (True, runs("/product-workflows:update-spec", key("11")), [noted("11")]),
+             "U02/AC15/TC11: notes hold nothing up: it can start, with the notes and the merge of their branch")
+
+        # an epic.md that is a change of the user
+        root = place("changed")
+        said_here = lambda n, head=(), **kw: finished(epic(n, *head, **kw))
+        commit(root, {HOME + "prd.md": prd(), folder("02") + "epic.md": epic("02"), folder("04") + "epic.md": said_here("04", head=("took_over: [ACME-1-02]",)),
+                      folder("06") + "epic.md": epic("06"), folder("07") + "epic.md": epic("07")})
+        second = os.path.join(tmp, "second")
+        subprocess.run(["git", "clone", "-q", root + ".git", second], check=True, env=env)
+        run(second, "config", "maintenance.auto", "false")
+        commit(second, {folder("06") + "epic.md": epic("06", goal="Theirs.")}, who=BEA2)
+        on_a_branch(root, "epics/ACME-1-07", {folder("07") + "epic.md": said_here("07", goal="Theirs.")}, who=BEA2)
+        write(root, {folder("04") + "epic.md": said_here("04", head=("took_over: [ACME-1-02]",)).replace("A goal.", "Another goal."), folder("02") + "epic.md": epic("02", goal="Another goal."),
+                     folder("06") + "epic.md": said_here("06", goal="Mine."), folder("07") + "epic.md": said_here("07", goal="Mine."), folder("08") + "epic.md": epic("08", title="Stop an alert")})
+        o = ask(specs=root)
+        mine = lambda why: {"document": "epic.md", "on": "checkout", "is": "change of the user", "why": why}
+        same(rows(o)["04"].get("copies"), [mine(N.UNFINISHED)], "U01/AC34/TC01: edited after the run")
+        same(rows(o)["06"].get("copies"), [mine(N.MOVED)], "U01/AC34/TC02: another version was merged meanwhile")
+        same([(copy["is"], copy.get("why")) for copy in rows(o)["07"].get("copies", ())], [("waits", None), ("change of the user", N.OTHER)], "U01/AC34/TC03: another version waits on a branch")
+        same((rows(o)["08"].get("copies"), rows(o)["08"]["step"], "08" in rows(o, "wait")), ([mine(N.UNFINISHED)], "not written", True), "U01/AC34/TC04: never finished")
+        check(runs("/product-workflows:epics", "ACME-1")["run"] not in list(commands(o)), "U01/AC34/TC02 to TC04: and no command hands one of them off", sorted(set(commands(o))))
+        same(([one["key"] for one in o["settled"].get("taken_over", ())], "02" in rows(o), "02" in below_of(o)), ([key("02")], False, False), "U01/AC34/TC06: no change of an Epic that was taken over")
+
+        # who can start and who has to wait, the order, and a point that is not decided
+        root = place("order")
+        commit(root, {HOME + "prd.md": prd(), folder("02") + "epic.md": epic("02", needs="- [[ACME-1-04]]: the mail"), **{folder(n) + "epic.md": epic(n) for n in ("03", "04", "06")},
+                      folder("05") + "epic.md": epic("05", needs="- The list, which [[ACME-1-06]] saves"), folder("05") + "specification.md": spec("05")})
+        o = ask(specs=root)
+        same(listed(o)[0], ["03", "04", "02", "06"], "U02/AC15/TC09: under Can start now, each Epic behind what it depends on")
+        same((rows(o)["02"]["next"], rows(o)["02"].get("waits")), (runs("/product-workflows:specify", key("02")), None), "U02/AC11/TC01: a specification before the other Epic has one")
+        same(([one["case"] for one in o["points"]], "05" in rows(o, "wait"), {wait.get("point") for wait in waits_of(rows(o)["05"])}),
+             (["named elsewhere"], True, {one["id"] for one in o["points"]}), "U02/AC15/TC04: a point that is not decided has it wait")
+
+        # waiting for code: before the merge, after it, and a built Epic that waits
+        gate = place("gate")
+        commit(gate, {"a": "1"}, "chore: begin")
+        landed_here = commit(gate, {"b": "1"}, "feat: six [ACME-1-06]")
+        run(gate, "checkout", "-q", "-b", "feat/g")
+        open_here = commit(gate, {"g": "1"}, "feat: g [ACME-1-01]", push="feat/g")
+        run(gate, "checkout", "-q", "main")
+        root = place("waiting")
+        needs_one = "- [[ACME-1-01]]: the gate"
+        commit(root, {HOME + "prd.md": prd(), folder("01") + "epic.md": epic("01", repo="gate"), folder("02") + "epic.md": epic("02"), folder("05") + "epic.md": epic("05", needs=needs_one, repo="gate"),
+                      folder("06") + "epic.md": epic("06", needs=needs_one, repo="gate"), **built_in("01", open_here, "gate", "feat/g"),
+                      **{folder(n) + "specification.md": spec(n) for n in ("05", "06")}, **{folder(n) + "design.md": design(n).replace("shop-api", "gate") for n in ("05", "06")}})
+        commit(root, {folder("06") + "implementation.md": built(landed_here, repo="gate")})
+        commit(root, {folder("06") + "design.md": design("06").replace("shop-api", "gate").replace("One call", "Two calls")})
+        o = ask(specs=root)
+        same((listed(o)[0], "05" in rows(o, "wait"), [(wait["for"], wait["epic"], wait["merge"], wait["branch"]) for wait in waits_of(rows(o)["05"])]), (["02"], True, [("code", key("01"), True, Q("feat/g"))]),
+             "U02/AC10/TC01 and U02/AC15/TC01: the code of 01 has to be merged: 02 can start, and 05 has to wait with 01")
+        check("06" in rows(o, "built") and ("code", key("01")) in [(wait["for"], wait.get("epic")) for wait in waits_of(rows(o)["06"])],
+              "U02/AC15/TC06: a built Epic that waits stands under Built, and says that it waits for the code", (listed(o), rows(o).get("06")))
+        same(added(o, root), [], "U01/AC15/TC01: nothing is added")
+        run(gate, "merge", "-q", "--no-ff", "-m", "Merge feat/g", "feat/g")
+        run(gate, "push", "-q", "origin", "HEAD:refs/heads/main")
+        o = ask(specs=root)
+        same(("05" in rows(o, "start"), rows(o)["05"]["next"]), (True, runs("/dev-workflows:implement", key("05"))), "U02/AC15/TC02: after the merge it can start")
+
+        # circles
+        cart, page, alone = "- [[ACME-1-02]]: the cart", "- [[ACME-1-01]]: the page", "- No other Epic of this PRD."
+        root = place("three")
+        links = {"01": "02", "02": "03", "03": "01", "05": "04", "06": "05"}
+        commit(root, {HOME + "prd.md": prd(), folder("04") + "epic.md": epic("04"), **{folder(n) + "epic.md": epic(n, needs="- [[ACME-1-%s]]: it" % to) for n, to in links.items()}})
+        ups = (source(root, folder("01") + "epic.md"),)
+        commit(root, {folder("01") + "specification.md": spec("01", ups=ups)})
+        commit(root, {folder("01") + "epic.md": epic("01", needs=cart, goal="Another goal.")})
+        o = ask(specs=root)
+        same([ring["epics"] for ring in o["circles"]], [[key("01"), key("02"), key("03")]], "U02/AC13/TC02 and TC03: one circle through a third Epic, and a chain is none")
+        same(("01" in rows(o, "start"), rows(o)["01"]["next"]), (True, runs("/product-workflows:update-spec", key("01"))), "U02/AC11/TC02: inside a circle an Epic can start with its specification")
+
+        def ring(name, then):
+            """Two Epics that wait for each other, and what <then> puts beside that."""
+            root = place(name)
+            commit(root, {HOME + "prd.md": prd(), folder("01") + "epic.md": epic("01", needs=cart), folder("02") + "epic.md": epic("02", needs=page)})
+            then(root)
+            o = ask(specs=root)
+            return o, [(circle["epics"], circle["opens"]) for circle in o["circles"]]
+        both_ = [key("01"), key("02")]
+        o, got = ring("ring-branch", lambda root: on_a_branch(root, "epics/ACME-1-01-open", {folder("01") + "epic.md": finished(epic("01", needs=alone))}, who=BEA2))
+        same(got, [(both_, [{"merge": Q("epics/ACME-1-01-open"), "in": "specs"}])], "U02/AC13/TC04: the change that opens it waits for its merge")
+        _, got = ring("ring-here", lambda root: write(root, {folder("01") + "epic.md": finished(epic("01", needs=alone))}))
+        same(got, [(both_, [runs("/product-workflows:epics", "ACME-1")])], "U02/AC13/TC05: the change that opens it is only here: the handoff")
+        _, got = ring("ring-built", lambda root: commit(root, done("01", landed)))
+        same(got, [], "U02/AC13/TC06: one of them is built and merged: no circle")
+        _, got = ring("ring-draft", lambda root: on_a_branch(root, "epics/ACME-1-02-draft", {folder("02") + "epic.md": epic("02", needs=page, goal="A draft.")}, who=BEA2))
+        same(got, [(both_, [{"run": '/product-workflows:epics ACME-1-01 "%s"' % N.SENTENCES[0]}])], "U02/AC13/TC07: a draft of one of them on a branch: the command holds the other key alone")
+
+        # a document of the PRD that no Epic of the report waits for
+        root = place("cause")
+        up = HOME + "prd.md"
+        commit(root, {up: prd()})
+        ups = (source(root, up),)
+        architecture = "---\nkind: ard\nkey: ACME-1\n%s---\n\n# Shop: architecture\n\n## Decisions\n\n### [AD#902]: One cart\n\n- **Rule**: There is one cart.\n" % sources(*ups)
+        commit(root, {HOME + "ard.md": architecture, folder("01") + "epic.md": epic("01", "assignee: Cem Aksu"), **done("01", landed)})
+        commit(root, {up: prd("The cart opens at once.")})
+        late = {"document": "ard", "behind_of": [{"of": "ACME-1", "document": "prd"}], "step": runs("/product-workflows:create-ard", "ACME-1")}
+        o = ask(specs=root)
+        same((o["above"], listed(o), o["counts"]["done"]), ([late], [[], [], []], 1), "U04/AC09/TC01: every Epic is done, and the ARD that is behind is named above the lists")
+        commit(root, {folder("02") + "epic.md": epic("02", "assignee: Ana Ruiz", ups=ups)})
+        o = ask("cem", specs=root)
+        same((o["above"], "02" in rows(o)), ([late], False), "U04/AC09/TC03: only another person's Epic waits for it")
+
+        # answers by which alone a document counts as up to date: of the PRD's ARD above the lists, of an Epic's document in its row
+        accepts = lambda held: "accepted:\n  - path: %s\n    blob: %s\n" % held
+        root, ard_md, whole_spec = place("accepted"), HOME + "ard.md", HOME + "specification.md"
+        commit(root, {up: prd()})
+        ups = (source(root, up),)
+        commit(root, {ard_md: "---\nkind: ard\nkey: ACME-1\n%s---\n\n# Shop: architecture\n\n## Decisions\n\n### [AD#902]: One cart\n\n- **Rule**: There is one cart.\n" % sources(*ups), folder("01") + "epic.md": epic("01")})
+        built_from = sources(*ups, source(root, ard_md))
+        whole = lambda head: "---\nkind: specification\nkey: ACME-1\n%s---\n\n# Specification\n\n## Scope\n\n- One list\n" % head
+        commit(root, {whole_spec: whole(built_from)})
+        commit(root, {up: prd("The cart opens at once.")})
+        commit(root, {whole_spec: whole(built_from + accepts(source(root, up)))})
+        same([one for one in ask(specs=root)["above"] if one["document"] == "ard"], [{"document": "ard", "accepted": [{"of": "ACME-1", "document": "prd", "in": "specification", "by": Q("Ana Ruiz")}]}],
+             "[DT#11]: the ARD of the PRD is not behind by an answer alone: above the lists, with the document that holds it and who committed it")
+        root, own_md, own_spec = place("accepted-row"), folder("02") + "epic.md", folder("02") + "specification.md"
+        commit(root, {up: prd(), own_md: epic("02")})
+        commit(root, {own_spec: spec("02", ups=(source(root, own_md),))})
+        commit(root, {own_md: epic("02", goal="Another goal.")})
+        commit(root, {folder("02") + "design.md": design("02").replace("upstreams: []\n", sources(source(root, own_spec)) + accepts(source(root, own_md)))})
+        same(rows(ask(specs=root))["02"].get("accepted"), [{"document": "specification", "answers": [{"of": key("02"), "document": "epic.md", "in": "design", "by": Q("Ana Ruiz")}]}], "[DT#11]: the same of an Epic's specification, in its row")
+        held = done("02", landed)
+        commit(root, {path: held[path] for path in (folder("02") + "implementation.md", folder("02") + "_conformance.md")})
+        o = ask(specs=root)
+        same(("02" in rows(o), below_of(o).get("02", {}).get("accepted")), (False, [{"document": "specification", "answers": [{"of": key("02"), "document": "epic.md", "in": "design", "by": Q("Ana Ruiz")}]}]), "[DT#11]: and below the lists, once the Epic is done")
+
+        # every requirement has its Epic, and nothing is open
+        root = place("decided")
+        commit(root, {up: prd(), folder("01") + "epic.md": epic("01").replace("- [AC#1]\n", "- [AC#1]\n- [AC#2]\n"), folder("02") + "epic.md": epic("02", needs="- [[ACME-1-01]]: the page")})
+        o = ask(specs=root)
+        same((o["points"], o["without_epic"]), ([], {}), "U05/AC02/TC02: everything is decided, and each requirement has its Epic")
+
+        # what is behind, by name
+        root = place("behind")
+        up, above_ = HOME + "prd.md", HOME + "ard.md"
+        commit(root, {up: prd()})
+        architecture = "---\nkind: ard\nkey: ACME-1\n%s---\n\n# Shop: architecture\n\n## Decisions\n\n### [AD#902]: One cart\n\n- **Rule**: There is one cart.\n" % sources(source(root, up))
+        commit(root, {above_: architecture})
+        ups = (source(root, above_),)
+        own = "---\nkind: ard\nkey: ACME-1-01\n%s---\n\n# Orders: architecture\n\n## Decisions\n\n### [AD#1]: Orders\n\n- **Rule**: As [AD#902] says.\n" % sources(*ups)
+        commit(root, {**{folder(n) + "epic.md": epic(n) for n in ("01", "03")}, folder("06") + "epic.md": epic("06", "code: none"), **done("01", landed), folder("01") + "ard.md": own,
+                      folder("03") + "specification.md": spec("03", "One cart, as [AD#902] says,", ups=ups), folder("06") + "specification.md": spec("06")})
+        design_ups = sources(source(root, folder("06") + "specification.md"))
+        commit(root, {folder("06") + "design.md": design("06").replace("upstreams: []\n", design_ups)})
+        commit(root, {above_: architecture.replace("There is one cart.", "There are two carts."), folder("06") + "specification.md": spec("06", "Two")})
+        o = ask(specs=root)
+        decided = [{"of": "ACME-1", "document": "ard"}]
+        update = runs("/product-workflows:update-spec", key("03"))
+        same(([(one["document"], one["behind_of"], one["step"]) for one in rows(o)["03"].get("behind", ())], rows(o)["03"]["next"]), ([("specification", decided, update)], update),
+             "U04/AC10/TC01: the Epic, its specification, the ARD, and what brings it up to date")
+        check("/dev-workflows:design " + key("06") not in list(commands(o)), "U04/AC10/TC03: an Epic without code gets no command for its design", sorted(set(commands(o))))
+        revise = runs("/product-workflows:create-ard", key("01"))
+        same(([(one["document"], one.get("file"), one["behind_of"], one["step"]) for one in rows(o).get("01", {}).get("behind", ())], rows(o).get("01", {}).get("next")),
+             ([("ard", Q("ard.md"), decided, revise)], revise), "U04/AC10/TC04: the ARD of a built Epic")
+        check(o["counts"]["done"] == 1, "U04/AC12: and it stays done", o["counts"])
+        newer = source(root, above_)
+        on_a_branch(root, "spec/ACME-1-03", {folder("03") + "specification.md": spec("03", "Two carts, as [AD#902] says,", ups=(newer,))}, who=BEA2)
+        o = ask(specs=root)
+        same((rows(o)["03"]["next"], update["run"] in list(commands(o))), ({"merge": Q("spec/ACME-1-03"), "in": "specs"}, False), "U04/AC10/TC02: a revision waits for its merge, and no update is named")
+
+        # done stays done
+        till = place("till")
+        commit(till, {"a": "1"}, "chore: begin")
+        shas = {n: commit(till, {"e" + n: "1"}, "feat: e%s [ACME-1-%s]" % (n, n)) for n in ("01", "02", "03", "04", "05")}
+        for n in ("06", "07"):
+            run(till, "checkout", "-q", "-b", "feat/e" + n, "main")
+            shas[n] = commit(till, {"e" + n: "1"}, "feat: e%s [ACME-1-%s]" % (n, n), push="feat/e" + n)
+            run(till, "checkout", "-q", "main")
+        commit(till, {"c": "1"}, "Prepare the list for [ACME-1-07]", who=BEA2)
+        root = place("finished")
+        commit(root, {HOME + "prd.md": prd(), **{folder(n) + "epic.md": epic(n, repo="till") for n in shas}})
+        ups = (source(root, folder("01") + "epic.md"),)
+        files = {path: text for n, sha in shas.items() for path, text in built_in(n, sha, "till", "feat/e" + n, **({"ups": ups} if n == "01" else {})).items()}
+        files[folder("02") + "design.md"] = files[folder("02") + "design.md"].replace("upstreams: []\n", "")  # nothing says what it was built from
+        commit(root, files)
+        commit(root, {folder("01") + "epic.md": epic("01", goal="Another goal.", repo="till")})
+        o = ask(specs=root)
+        same((o["counts"]["done"], [late["document"] for late in rows(o).get("01", {}).get("behind", ())]), (5, ["specification"]), "U04/AC12/TC01: five are done, one with a specification that is behind")
+        check(any(point["case"] == "no sources" and key("02") in point["epics"] for point in o["points"]), "U04/AC12/TC02: one done Epic has a point that is not decided, and it counts", o["points"])
+        same([rows(o).get(n, {}).get("step") for n in ("06", "07")], ["checked, code not merged"] * 2, "U04/AC12/TC03 and TC04: not merged yet, also where a commit of a colleague names the key: not counted")
+        run(till, "revert", "--no-edit", shas["05"])
+        run(till, "push", "-q", "origin", "HEAD:refs/heads/main")
+        o = ask(specs=root)
+        same(o["counts"]["done"], 4, "U04/AC12/TC05: the code of one was taken back: four are done")
+
+        # changed lines about waiting
+        root = place("lines")
+        one_, two_ = "- [[ACME-1-01]]: the list", "- [[ACME-1-02]]: the mail"
+        before = {"01": alone, "02": alone, "03": one_, "04": alone, "05": alone, "06": alone, "07": alone, "08": alone, "09": one_, "10": "- The list of alerts, which [[ACME-1-01]] saves"}
+        commit(root, {HOME + "prd.md": prd(), **{folder(n) + "epic.md": epic(n, *(["code: none"] if n == "06" else []), needs=lines) for n, lines in before.items()}})
+        ups = {n: (source(root, folder(n) + "epic.md"),) for n in before}
+        commit(root, {folder(n) + "specification.md": spec(n, ups=ups[n]) for n in ("03", "04", "05", "06", "07", "08", "09", "10")})
+        after = {"03": one_ + " of alerts", "04": two_, "05": two_, "06": alone, "07": alone, "09": "- Not waited for: [[ACME-1-01]] \u2014 the list", "10": one_ + " of alerts"}
+        commit(root, {folder(n) + "epic.md": epic(n, *(["code: none"] if n == "07" else []), needs=lines) for n, lines in after.items()})
+        commit(root, {folder("04") + "specification.md": spec("04", "Two", ups=(source(root, folder("04") + "epic.md"),))})
+        on_a_branch(root, "epics/ACME-1-08", {folder("08") + "epic.md": epic("08", needs=two_)}, who=BEA2)
+        o = ask(specs=root)
+        said_of = lambda n: (rows(o).get(n) or below_of(o).get(n) or {}).get("changed_waits") or {}
+        same((said_of("05").get("came"), said_of("05").get("went"), "05" in rows(o)), ([{"key": key("02"), "line": Q(two_[2:])}], None, True), "U04/AC14/TC01: a key that came, with its line")
+        same(said_of("03"), {"worded": [Q(one_[2:] + " of alerts")]}, "U04/AC14/TC02: the same key: the new line, and no key that came or went")
+        same(said_of("04"), {}, "U04/AC14/TC03: the specification was built after the change")
+        same(said_of("06"), {"code_none": "went"}, "U04/AC14/TC04: code: none went")
+        same(said_of("08"), {}, "U04/AC14/TC05: a change on a branch alone is not said")
+        same(said_of("09"), {"went": [{"key": key("01"), "line": Q("Not waited for: [[ACME-1-01]] \u2014 the list")}]}, "U04/AC14/TC06: not waited for any more")
+        same(said_of("07"), {"code_none": "came"}, "U04/AC14/TC07: code: none came")
+        same(said_of("10"), {"worded": [Q(one_[2:] + " of alerts")]}, "U04/AC14/TC10: not decided before: the new line, and no key that came or went")
+
+        # what is not decided
+        root = place("unsure")
+        commit(root, {HOME + "prd.md": prd(), folder("01") + "epic.md": epic("01", repo="app"), **built_in("01", "abcdef1", "app"),
+                      folder("02") + "epic.md": epic("02", needs="- The list of alerts, which [[ACME-1-01]] saves"), folder("02") + "specification.md": spec("02")})
+        o = ask(specs=root)
+        lost = [point for point in o["points"] if point["case"] == "no clone"]
+        same([(point["epics"][:1], point["about"], point["cause"], point["step"]) for point in lost],
+             [([key("01")], "whether the code of ACME-1-01 is merged", N.MERGED_OR_NOT["no clone", "none"], {"do": N.TO_CLONE, "name": Q("app")})],
+             "U05/AC02/TC01: the point, its Epic, its cause, and the step that settles it")
+        same([point["case"] for point in o["points"]], ["named elsewhere", "no clone"], "U05/AC04/TC02: two causes, two entries")
+        root = place("dozen")
+        twelve = [str(n) for n in range(11, 23)]
+        commit(root, {HOME + "prd.md": prd(), **{folder(n) + "epic.md": epic(n) for n in twelve}, **{folder(n) + "specification.md": spec(n).replace("upstreams: []\n", "") for n in twelve}})
+        o = ask(specs=root)
+        same([(point["case"], point["epics"]) for point in o["points"]], [("no sources", [key(n) for n in twelve])], "U05/AC04/TC01: twelve old specifications, one entry with the twelve keys")
+
         # as the command calls it
-        call = lambda *a: subprocess.run([sys.executable, os.path.abspath(__file__), *a], stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=dict(env, TMPDIR=tmp))
+        call = lambda *a: subprocess.run([sys.executable, os.path.abspath(__file__), *a], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=dict(env, TMPDIR=tmp))
         r = call("collect", "--specs", specs, "--repos", "/workspace", "--prd", "acme-1", "--for", "Bea Holm")
         path = r.stdout.decode().strip()
         check(r.returncode == 0 and os.path.dirname(path) == tmp and r.stderr == b"", "the call", (r.returncode, r.stdout, r.stderr))
@@ -804,18 +1179,18 @@ def main():
     a = ap.parse_args()
     if a.selftest:
         return selftest()
+    key = re.sub(r"^PRD-(?=[A-Z])", "", (a.prd or "").strip().upper())
     try:
         if not (a.verb and a.prd):
-            raise Stop("EPIC_REPORT_USAGE: collect needs --specs, --repos and --prd.")
-        key = re.sub(r"^PRD-(?=[A-Z])", "", a.prd.strip().upper())
-        if not re.fullmatch(_siblings().KEY, key):
-            raise Stop("EPIC_REPORT_BAD_KEY: '%s' is not the key of a PRD, such as ACME-7. Run /workflows-core:epic-report <PRD-KEY>." % said(a.prd, 80))
+            raise Stop("USAGE", "collect needs --specs, --repos and --prd.")
+        if not re.fullmatch(S.KEY, key):
+            raise Stop("BAD_KEY", "'%s' is not the key of a PRD, such as ACME-7. Run /workflows-core:epic-report <PRD-KEY>." % said(a.prd, 80))
         facts = collect(a.specs, a.repos, key, said(a.who, 80) or "me", not a.no_fetch)
         fd, path = tempfile.mkstemp(prefix="dw-epic-report-", suffix=".json")
         with open(fd, "w", encoding="utf-8", errors="replace") as fh:
             json.dump(facts, fh, ensure_ascii=False, indent=1)
-    except Stop as e:
-        print(e, file=sys.stderr)
+    except Stop as why:
+        print(line(why, key), file=sys.stderr)
         return 2
     except Exception as e:  # never a partial result, and never a text it did not write itself
         print("EPIC_REPORT_INTERNAL: the report could not be made (%s)." % type(e).__name__, file=sys.stderr)
