@@ -28,6 +28,12 @@ A section headed `— Unreleased` has not been published yet; where more than on
 - **A run on an Epic brings its older lines into the new forms.** One with the words *this Epic does not wait for it* then opens with *Not waited for:*, and keeps what else it says.
 - **A changed line about waiting makes no document out of date.** Correcting one sends nobody back to `/update-spec`, `/dev-workflows:design` or `/dev-workflows:implement`.
 
+## [3.147.1] — 2026-12-30
+
+### Fixed
+
+- **The script for a specification's items asks one place which lines are requests between two Epics**, the `fixed_lines.py` that `workflows-core` has, of which this plugin now ships the same copy. It had a list of its own, which a self-test of `workflows-core` rightly refused. Nothing changes in what the script does, save that a line which only looks like such a request is text like any other.
+
 ## [3.147.0] — 2026-12-30
 
 **This release stands alone**: nothing breaks beside an older plugin of the family. The script was tried on 45 real specifications; no session was run with the new texts of the commands.

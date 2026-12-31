@@ -658,8 +658,8 @@ jobs:
       - name: Every plugin's copied scripts are the same
         # A command, agent, reference or skill calls ${CLAUDE_PLUGIN_ROOT}/scripts/<name>, the copy in the
         # calling file's own plugin, and a script or hook runs or loads the one its own plugin
-        # ships, for each of bounded.py, tree-snapshot.py, run-folder.py, git-read.py, published_text.py and secret-scan.py; a Python
-        # script loads git-read.py by path, as a module, and a shell hook runs it as a command. So a
+        # ships, for each of bounded.py, tree-snapshot.py, run-folder.py, git-read.py, published_text.py, secret-scan.py and
+        # fixed_lines.py, which a script loads as `fixed_lines`; a Python script loads git-read.py by path, as a module, and a shell hook runs it as a command. So a
         # plugin must ship its own copy where its commands, agents, references or skills name scripts/<name>,
         # or where a file under its scripts/ or hooks/, other than <name> itself, names <name>.
         # Without one, a command's call there exits 2 and reads as "skip", and a script's load
@@ -669,7 +669,7 @@ jobs:
         run: |
           status=0
           told='redact-url prints it; run-folder\.py applies it to its identity'
-          for name in bounded.py tree-snapshot.py run-folder.py git-read.py published_text.py secret-scan.py; do
+          for name in bounded.py tree-snapshot.py run-folder.py git-read.py published_text.py secret-scan.py fixed_lines.py; do
             pat=${name//./\\.}
             for d in plugins/*/; do
               p=${d%/}

@@ -35,6 +35,12 @@ Your `epic.md` files are read as they stand, and nothing has to be converted.
 - **The check of interfaces on a PRD with several code components** finds no gap where an Epic names one that the producer of the interface has taken over. Whether it waits for the producer or only names it makes no difference.
 - **The report gives up after four and a half minutes**, of which the fetch takes two at most, and says so in one line that opens with `EPIC_REPORT_NO_ANSWER`. CI fails where the answer for a PRD of 60 Epics, the fetch aside, takes longer than a minute.
 
+## [1.210.1] — 2026-12-30
+
+### Changed
+
+- The self-test of `epic-requests.py` passes over the copy of `fixed_lines.py` that another plugin ships, which CI holds equal to this plugin's.
+
 ## [1.210.0] — 2026-12-30
 
 **Departing from a Rule of the architecture document takes one question, not two.** This release stands alone: nothing breaks beside an older plugin of the family. The script was run; no session was run with the new texts.

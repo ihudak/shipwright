@@ -73,6 +73,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime
+import importlib.util
 import io
 import os
 import re
@@ -89,6 +90,17 @@ if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" 
     except (AttributeError, OSError, TypeError, ValueError):
         pass  # the script runs as it is
 
+
+
+def _load(name):
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py")
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+F = _load("fixed_lines")  # the lines in which two Epics speak about a request or a need: which line is one, it alone says
 
 KINDS = {"U": 0, "AC": 1, "TC": 2}
 LETTERS = ("U", "AC", "TC")
@@ -109,7 +121,6 @@ CHAIN = re.compile(r"(?:,? and |,? or | to |, )$")
 TICKED = re.compile(r"\s*[-*] \[[xX]\] ")
 OWN_LINE = re.compile(r"\s*- (?:\[[ xX]\] |ARD deviation:)")  # a line that a new text of its item leaves standing
 HISTORY = re.compile(r"## (?:Engineering review|Refinement notes)\b")
-FIXED = re.compile(r"\s*- (?:\[[ xX]\] )?(?:(Accepted (?:with a change )?for \[\[)|Asked of \[\[|Need not decided:|Need for a new Epic:|Refused for \[\[|Change is (?:not )?enough from \[\[|Settled with \[\[)")
 # what makes a citation another specification's: the key of an Epic or those words right before it, other citations between
 # them or not; `its`, in a sentence that names an Epic; or those words behind it
 SEVERAL = r"(?:\[[^\[\]\n]*\](?:/\[[^\[\]\n]*\])*(?:,\s*| )(?:and |or |to )?)*"
@@ -128,7 +139,7 @@ class Cite:
 
     def __init__(self, words, item=None, levels=None, joints=(), name=None):
         self.words, self.item, self.levels, self.joints, self.name = words, item, levels, joints, name
-        self.others, self.theirs, self.near, self.past, self.edit = [], False, False, False, None  # near: the sentence names another
+        self.others, self.theirs, self.near, self.past, self.edit, self.answer = [], False, False, False, None, False  # near: the sentence names another
         # specification too; past: it tells what was, and goes on naming the old item
 
 
@@ -310,6 +321,7 @@ class Doc:
         """The text with each ID in it as a Cite. lead, trail: what stands around it."""
         said, out, end = lead + text + trail, [], len(lead)
         read = end  # up to here IDs are read, text or not: the half of one is none
+        fixed = self._fixed(said)
         before = None  # the citation before this one, and where it ends
         for m in TOKEN.finditer(said):
             if m.start() < read or m.end() > len(lead) + len(text):
@@ -346,7 +358,7 @@ class Doc:
                         kinds.append(KINDS[re.match("[A-Z]+", part).group(0)])
                     stop = more.end()
                 read = stop
-                cite = self._cite(said, m.start(), stop, item, parts, kinds, joints, before)
+                cite = self._cite(said, m.start(), stop, item, parts, kinds, joints, before, next((f for f in fixed if f[0] <= m.start() < f[1]), None))
                 if cite is None:
                     continue
                 before = (cite, stop)
@@ -355,7 +367,19 @@ class Doc:
             end = read = stop
         return out + [said[end:len(lead) + len(text)]]
 
-    def _cite(self, said, start, stop, item, parts, kinds, joints, before):
+    @staticmethod
+    def _fixed(said):
+        """(where it begins, where it ends, its kind) of each fixed line between two Epics."""
+        if "- " not in said:
+            return []
+        whole = said if re.match(r"---\n[a-z_]+:", said) else "\n" + said  # a rule at the head of a part is no frontmatter
+        at = [0]
+        for line in whole.split("\n"):
+            at.append(at[-1] + len(line) + 1)
+        more = len(whole) - len(said)
+        return [(at[i.first - 1] - more, at[i.last] - 1 - more, i.kind) for i in F.items(whole) if not i.column]
+
+    def _cite(self, said, start, stop, item, parts, kinds, joints, before, fixed):
         """One ID of a text, and what it means there; None for one that is text like any other."""
         words, numbers = said[start:stop], [int(re.sub(r"\D", "", p)) for p in parts]
         line = said[said.rfind("\n", 0, start) + 1:start]
@@ -363,9 +387,9 @@ class Doc:
         rest = said[stop:closes if closes >= 0 else len(said)]
         opens = max([line.rfind(s) + len(s) for s in ENDS if s in line] or [0])
         ends = min([rest.find(s) for s in ENDS if s in rest] or [len(rest)])
-        fixed = FIXED.match(line)
         cite = Cite(words, None, kinds, joints)
-        answer = bool(fixed and fixed.group(1) and " — " in line and " — " not in rest)
+        answer = bool(fixed and fixed[2] in ("accepted", "changed") and " — " in said[fixed[0]:start] and " — " not in said[stop:fixed[1]])  # the requirements that it names
+        cite.answer = answer
         coded = any(m.start() < len(line) < m.end() for m in re.finditer(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)", line + words + rest))
         cite.theirs = bool(coded or fixed and not answer or THEIRS.search(line[opens:]) or ITS.search(line[opens:]) or BEHIND.match(rest) and ("[[" in line[opens:] + rest[:ends] or "PRD-level" in line[opens:]))
         cite.near = "[[" in line[opens:] + rest[:ends] or "PRD-level" in line[opens:] + rest[:ends]
@@ -843,7 +867,7 @@ class Run:
                     n = next((n for i, n in self.dropped if i is target or i is target.up or target.up is not None and i is target.up.up), c.edit or 1)
                     wrong.setdefault((n, target), []).append(item.known() if item is not None else "the text outside the items")
                 return c.words, None
-            if past and target is named and named.heir is not None and c.words and FIXED.match(("".join(out[-40:]) + c.words).rsplit("\n", 1)[-1]):
+            if c.answer and target is named and named.heir is not None:
                 notes["left"].append((line, c.words))
             now = target.path("now")
             if target is not named and c.words and c.name is None:
@@ -1413,6 +1437,7 @@ def selftest():
         has("a second blank line stays", call("@@ add U01 after U01/AC02\nx\ny\n", wide), "It is saved.\n\n\n#### [AC03]: x")
         lines = "- Asked of [[ACME-7-03]]: the reason that [U01/AC02] names, in its design.\n- Accepted for [[ACME-7-04]]: \"the refusal by [U01/AC02]\" — [U01/AC02]\n"
         asked = SPEC.replace("\n## User stories", "\n" + lines + "\n## User stories", 1)
+        has("a line that only looks like a fixed one is text", call("@@ add U01 after U01/AC01\nx\ny\n", asked.replace("- Asked of [[ACME-7-03]]", "- asked of [[ACME-7-03]]")), "- asked of [[ACME-7-03]]: the reason that [U01/AC03] names")
         got = call("@@ supersede U01/AC02 as x\n", asked, asked); has("fixed lines stay where an item is replaced", got, lines); words("and are told", got, r"^left :\d+ \[U01/AC02\]")
         has("and where numbers move, the requirements follow", call("@@ add U01 after U01/AC01\nx\ny\n", asked), lines.replace("— [U01/AC02]", "— [U01/AC03]"))
         words("a withdrawn story: what is cited of it", call("@@ withdraw U01\nOut.\n", base=SPEC), r"^cited .*\[U01/AC02\]"); once = call("@@ withdraw U01/AC02\nOut.\n", base=SPEC)[1]
