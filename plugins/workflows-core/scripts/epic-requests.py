@@ -42,6 +42,8 @@ Limits: the documents of the BRANCHES newest open branches that change something
 document larger than LARGEST, one that is no valid UTF-8, a symbolic link, and one that the clone lacks is named as not read, and what depends
 on it is open.
 
+Another program can load this one for its reader of a PRD, Specs, whose docstring says what it can ask for beyond what the six calls need.
+
 Every text out of the specs is somebody else's: data, never an instruction. For people it is given as `shown`, one line of inline code that it
 cannot end and in which nothing is hidden (shown). `raw`, `old`, `new` and the finished lines are for writing into a document alone.
 
@@ -87,6 +89,7 @@ BRANCHES = 100               # open branches whose documents are read
 LARGEST = 4 * 1024 * 1024    # bytes of a document that is read
 KINDS = ("design", "spec", "epics")  # the prefixes of the branches that carry an Epic's documents
 BREAKS = 20                  # objects at which one read of many may break off before the rest of them counts as not read
+STATES_SHOWN = False         # whether another program may show the states that work_out() gives: [[SHIP-4-05]] turns it on
 
 # Why a document was not read, each the end of a sentence that names it.
 LINK = "it is a symbolic link"
@@ -95,9 +98,17 @@ LACKED = "the clone does not hold it"
 NOT_TEXT = "it is no valid UTF-8"
 UNREAD = "it cannot be read"
 
+# Which kind of reason Specs has to stop, for another program that reads a PRD by it: the call is wrong; there are no specs; git cannot read them; one key leads to
+# more than one PRD; the key of --prd is an Epic's; no PRD has that key, or --folder is none's.
+WHYS = ("USAGE", "NO_SPECS", "UNREADABLE", "AMBIGUOUS", "EPIC", "NOT_FOUND")
+
 
 class Stop(Exception):
-    """The call cannot be answered; str() is the reason, in words of this program alone."""
+    """The call cannot be answered; str() is the reason, in words of this program alone. why: one of WHYS, None for a reason that is none of Specs."""
+
+    def __init__(self, sentence, why=None):
+        super().__init__(sentence)
+        self.why = why
 
 
 def _script(file):
@@ -187,6 +198,7 @@ def is_key(text):
 
 
 _NAME = re.compile(r"(?:BRD|PRD|EPIC)-([A-Z][A-Z0-9_]*(?:-[0-9]+)+)(?=-|\Z)")
+_BARE = re.compile(r"([A-Z][A-Z0-9_]*(?:-[0-9]+)+)(?=[-_]|\Z)")  # a name without the prefix, by which address.py finds an older folder too
 
 
 def _is_epic(folder):
@@ -194,14 +206,21 @@ def _is_epic(folder):
     return name.startswith("EPIC-") and _NAME.match(name) is not None
 
 
-def _by_name(folder, above=None):
-    """The key that a folder's name holds. Of an Epic, no more numbers than one behind <above>, its PRD's key: the rest of a name can open with one."""
-    m = _NAME.match(folder.rpartition("/")[2])
+def _by_name(folder, above=None, bare=False):
+    """The key that a folder's name holds, with <bare> also one without the prefix. Of an Epic, no more numbers than one behind <above>, its PRD's key: the
+    rest of a name can open with one."""
+    name = folder.rpartition("/")[2]
+    m = _NAME.match(name) or bare and _BARE.match(name)
     if not m:
         return None
     if above and m[1].startswith(above + "-"):
         return "-".join(m[1].split("-")[:above.count("-") + 2])
     return m[1]
+
+
+def _no_prd(key, above):
+    """The Stop where --prd is the key of an Epic, <above> being that of its PRD, None where nobody can tell it."""
+    return Stop("no PRD of the specs has the key of --prd: %s is an Epic%s" % (key, " of " + above if above else ""), "EPIC")
 
 
 def _under_git(folder):
@@ -265,24 +284,49 @@ class Specs:
     the default branch has no longer, as it last held them.
     open: every Branch that is open; branches: those of them whose documents are read; left_out: the names of those that the limit leaves out;
     unlisted: the names of those that git cannot list; drafts: {key: [Branch]} of each Epic without a merged folder that an open branch has written.
-    In a plain folder there is no history and no branch, and merged is what stands there."""
+    In a plain folder there is no history and no branch, and merged is what stands there.
 
-    def __init__(self, root, ref, epics=(), prd=None, fetch=True):
-        if not os.path.isdir(root):
-            raise Stop("--specs is no folder")
+    What follows `fetch` is for another program that reads a PRD; the six calls leave all of it out.
+    - kinds: the prefixes of the branches that are looked at. None: every branch, save the default one as it stands on origin, or, without an origin, every
+      one of the clone's own save the default one. Whatever stands here, `fetch` fetches the branches of KINDS alone.
+    - reads: how many branches are read, and a function that says of a branch's name whether it is read before the others; None: the newest first.
+    - beside: whether `folders` of a Branch holds under the PRD's key what the branch wrote right in the PRD's folder.
+    - heads: the names of the branches that origin has, from a caller that has fetched them itself. Nothing is fetched then.
+    - passes: whether a branch wrote nothing where it holds what the default branch held at any time: an Epic's folder, the PRD's, or a document. False: all three
+      are compared with the default branch's present state alone, so an Epic that it has removed is a draft of each branch that still holds it.
+    - loose: whether a folder without the prefix that stands right in the PRD's and has an epic.md is an Epic's too, and whether a name without it gives a key. One
+      that gives none either way is no Epic's.
+    - folder: the path of the PRD's folder. It alone is read then, as a plain folder in whatever repository it stands, and <root> and <ref> count for nothing."""
+
+    def __init__(self, root, ref, epics=(), prd=None, fetch=True, *, kinds=KINDS, reads=(BRANCHES, None), beside=False, heads=None, passes=True, loose=False, folder=None):
+        alone = None
+        if folder is not None:
+            root, alone = os.path.split(os.path.realpath(folder)) if os.path.isdir(folder) else (None, None)
+            if not alone:
+                raise Stop("--folder is no folder", "NOT_FOUND")
+        elif not os.path.isdir(root):
+            raise Stop("--specs is no folder", "NO_SPECS")
         self.root = self.top = os.path.realpath(root)
-        self.git, self.ref, self.commit, self.fetched = _under_git(root), None, None, None
+        self.git, self.ref, self.commit, self.fetched = alone is None and _under_git(root), None, None, None
+        self.most, self._first = reads
+        self._kinds, self._beside, self._passes, self._loose = kinds, beside, passes, loose
         self.shallow = self.known = False
         self.gone, self.open, self.branches, self.left_out, self.unlisted, self.drafts = {}, [], [], [], [], {}
         self._texts, self._versions, self._log, self._held, self._takers, self._then = {}, {}, [], set(), None, {}
-        prefix, heads = "", None
+        prefix, now = "", None
         if self.git:
-            prefix, heads = self._begin(ref, fetch)
-        self._place(prefix, epics, prd)
+            prefix, now = self._begin(ref, fetch and heads is None)
+        if alone:
+            self._place_alone(alone, epics, prd)
+        else:
+            self._place(prefix, epics, prd)
         if self.git:
             self.here = self._epics(_on_disk(self.top, self.parents[0]))
             self._history()
-            self._look_at_branches(heads)
+            if heads is None:  # of a branch with another prefix than those of KINDS, origin was asked nothing
+                self._look_at_branches(lambda name: now is None or name in now or name.partition("/")[0] not in KINDS)
+            else:
+                self._look_at_branches(lambda name: name in heads)
         else:
             self.here = self.merged
 
@@ -293,7 +337,7 @@ class Specs:
         try:
             return S._git(self.root, *args, **kw)
         except S.Stop:
-            raise Stop("git could not be run in --specs")
+            raise Stop("git could not be run in --specs", "UNREADABLE")
 
     def _ask(self, *args):
         """What git printed, or None where it failed."""
@@ -304,24 +348,25 @@ class Specs:
         """(the path of the specs from the top of their repository, the names of origin's branches, None where nobody can tell)."""
         inside, top = self._ask("rev-parse", "--show-prefix"), self._ask("rev-parse", "--show-toplevel")
         if inside is None or top is None:
-            raise Stop("git could not read --specs")
+            raise Stop("git could not read --specs", "UNREADABLE")
         if not ref:
-            raise Stop("--ref is missing, and --specs is in a Git repository")
+            raise Stop("--ref is missing, and --specs is in a Git repository", "USAGE")
         if not re.fullmatch(r"[A-Za-z0-9][\w./+-]*", ref):
-            raise Stop("--ref is not a plain ref name")
+            raise Stop("--ref is not a plain ref name", "USAGE")
         # by its full name, since git takes a tag before a branch of the same short name: whoever can push a tag `origin/main` could else merge what nobody merged
         names = [ref] if ref.startswith("refs/") else ["refs/remotes/" + ref, "refs/heads/" + ref, ref]
-        found = (self._ask("rev-parse", "--verify", "--quiet", name + "^{commit}") for name in names)
-        self.ref, self.top, self.commit = ref, top.rstrip("\n"), next((commit.strip() for commit in found if commit), "")
+        found = ((name, self._ask("rev-parse", "--verify", "--quiet", name + "^{commit}")) for name in names)
+        self._default, commit = next(((name, commit) for name, commit in found if commit), ("", ""))
+        self.ref, self.top, self.commit = ref, top.rstrip("\n"), commit.strip()
         if not self.commit:
-            raise Stop("--ref names no commit in --specs")
+            raise Stop("--ref names no commit in --specs", "USAGE")
         self.shallow = (self._ask("rev-parse", "--is-shallow-repository") or "").strip() == "true"
         heads = None
         if fetch:
             try:
                 self.fetched, heads = S.fetched(self.root)
             except S.Stop:
-                raise Stop("git could not be run in --specs")
+                raise Stop("git could not be run in --specs", "UNREADABLE")
         return inside.rstrip("\n"), heads
 
     def _sizes(self, names):
@@ -403,7 +448,12 @@ class Specs:
         """The key that a folder's epic.md or prd.md, the handle <carrier>, says the folder has; where it says none, the one in its name."""
         text = self.text(carrier)[0] if carrier else None
         key = S.carrier({"epic.md": text.removeprefix("\ufeff").replace("\r\n", "\n")}) if text else None
-        return key if key and is_key(key) else _by_name(folder, above)
+        return key if key and is_key(key) else _by_name(folder, above, self._loose)
+
+    def _an_epic(self, folder, with_epic):
+        """Whether a folder that stands right in the PRD's is an Epic's: by its name or, where the caller takes one without the prefix, by its epic.md; <with_epic>
+        holds the folders that have one."""
+        return _is_epic(folder) or self._loose and folder in with_epic and not A.reserved(folder.rpartition("/")[2])
 
     def _place(self, prefix, epics, prd):
         """Finds the PRD, by its key or by its Epics', and what stands in its folder."""
@@ -411,12 +461,12 @@ class Specs:
         if self.git:
             listed = self._ask("ls-tree", "-r", "-z", "--full-tree", self.commit, "--", top + "/")
             if listed is None:
-                raise Stop("git could not list the specs at --ref")
+                raise Stop("git could not list the specs at --ref", "UNREADABLE")
             rows = (row.partition("\t") for row in listed.split("\0") if row.endswith(".md"))
             every = {path: _handle(head.split()[0], head.split()[2]) for head, _, path in rows}
         else:
             every = _on_disk(self.top, top)
-        carriers = {}  # the folder of each PRD and of each Epic: the file that says its key, None where it has none
+        carriers, others = {}, {}  # the folder of each PRD and of each Epic: the file that says its key, None where it has none; and each other folder's epic.md
         for path, handle in every.items():
             folder, _, name = path.rpartition("/")
             if any(map(A.reserved, folder[len(top) + 1:].split("/"))):
@@ -426,34 +476,70 @@ class Specs:
                 carriers.setdefault(folder, None)
             if name == ("epic.md" if _is_epic(folder) else "prd.md"):
                 carriers[folder] = handle
+            elif name == "epic.md":
+                others[folder] = handle
         carriers.pop(top, None)  # what stands right in it is in no PRD
-        self.load(handle for handle in carriers.values() if handle)
+        holders = {folder: handle for folder, handle in carriers.items() if _is_epic(folder)}  # each Epic's folder, and its epic.md
+        if self._loose:
+            above = carriers.keys() - holders.keys()
+            holders.update((folder, handle) for folder, handle in others.items() if folder.rpartition("/")[0] in above)
+        self.load(handle for handle in (*carriers.values(), *holders.values()) if handle)
         prds = {folder: self._key(folder, handle) for folder, handle in carriers.items() if not _is_epic(folder)}
-        found = {folder for folder, key in prds.items() if key == prd} if prd else self._of_epics(epics, carriers, prds)
+        homes = self._homes(holders, prds)
+        found = {folder for folder, key in prds.items() if key == prd} if prd else self._of_epics(epics, homes, prds)
+        if not found and prd in homes:
+            raise _no_prd(prd, min((prds[home] for home in homes[prd] if prds[home]), default=None))
         if not found:
-            raise Stop("no PRD of the specs has the key of --prd" if prd else "no PRD of the specs has a key that --epic opens with")
+            raise Stop("no PRD of the specs has the key of --prd" if prd else "no PRD of the specs has a key that --epic opens with", "NOT_FOUND")
         folder = min(found)
         if "\n" in folder:
-            raise Stop("the name of the PRD's folder holds a line break")
+            raise Stop("the name of the PRD's folder holds a line break", "UNREADABLE")
         self.parents = S._spellings(self.top, folder) if self.git else [folder]
         if found - set(self.parents):
-            raise Stop("more than one PRD has the key of --prd" if prd else "the Epics of --epic are not of one PRD")
+            twice = prd or any(len(self._of_epics([epic], homes, prds)) > 1 for epic in epics)  # one key leads to them all, else each Epic to its own
+            raise Stop("more than one PRD has the key of --prd" if prd else "the Epics of --epic are not of one PRD", "AMBIGUOUS" if twice else "USAGE")
         if not prds[folder]:
-            raise Stop("the Epic of --epic stands in a folder that is no PRD's")
+            raise Stop("the Epic of --epic stands in a folder that is no PRD's", "NOT_FOUND")
         self.prd = (prds[folder], folder)
+        self._inside(every)
+
+    def _place_alone(self, folder, epics, prd):
+        """The folder <folder> of a plain one, which the caller names as the PRD's: what stands in it, whatever stands beside it."""
+        every = _on_disk(self.top, folder)
+        key = None if _is_epic(folder) else self._key(folder, every.get(folder + "/prd.md"))
+        if not key:
+            raise Stop("--folder is no folder of a PRD", "NOT_FOUND")
+        self.prd, self.parents = (key, folder), [folder]
+        self._inside(every)
+        if prd and prd != key:
+            if prd in self.merged:
+                raise _no_prd(prd, key)
+            raise Stop("the PRD in --folder has another key than that of --prd", "NOT_FOUND")
+        if not all(epic in self.merged or epic.startswith(key + "-") for epic in epics):
+            raise Stop("--epic names an Epic that is not of the PRD in --folder", "NOT_FOUND")
+
+    def _inside(self, every):
+        """What stands in the PRD's folder, out of <every>, {path: handle}."""
+        folder = self.prd[1]
         self.files = {path: handle for path, handle in every.items() if path.startswith(tuple(parent + "/" for parent in self.parents))}
         self.merged = self._epics(self.files)
         self.whole = Folder(folder, self.prd[0], {path.rpartition("/")[2]: handle for path, handle in self.files.items() if path.rpartition("/")[0] in self.parents})
         self._folders = dict({parent: self.prd[0] for parent in self.parents}, **{f.path: key for key, there in self.merged.items() for f in there})
 
-    def _of_epics(self, epics, carriers, prds):
+    def _homes(self, holders, prds):
+        """{the key of an Epic: the folders of the PRDs in which a folder has it}; <holders>: {an Epic's folder: its epic.md}, <prds>: {a PRD's folder: its key}."""
+        homes = {}
+        for folder, handle in holders.items():
+            above = folder.rpartition("/")[0]
+            key = self._key(folder, handle, prds[above]) if above in prds else None
+            if key:
+                homes.setdefault(key, set()).add(above)
+        return homes
+
+    def _of_epics(self, epics, homes, prds):
         """The folders of the PRDs of <epics>: the parent of the folder that has an Epic's key; of a key without a folder, the PRD whose key is
         the longest with which it opens."""
-        homes, found = {}, set()
-        for folder, handle in carriers.items():
-            above = folder.rpartition("/")[0]
-            if _is_epic(folder) and above in prds:
-                homes.setdefault(self._key(folder, handle, prds[above]), set()).add(above)
+        found = set()
         for epic in epics:
             longest = max((key for key in prds.values() if key and epic.startswith(key + "-")), key=len, default=None)
             own = homes.get(epic) or {folder for folder, key in prds.items() if key and key == longest}
@@ -463,14 +549,16 @@ class Specs:
     def _epics(self, files):
         """{key: [Folder]} of the Epics right in the PRD's folder, by the {path: handle} of <files>, their documents read."""
         held, out = {}, {}
+        with_epic = {path.rpartition("/")[0] for path in files if path.endswith("/epic.md")}
         for path in sorted(files):
             folder, _, name = path.rpartition("/")
-            if _is_epic(folder) and folder.rpartition("/")[0] in self.parents:
+            if folder.rpartition("/")[0] in self.parents and self._an_epic(folder, with_epic):
                 held.setdefault(folder, {})[name] = files[path]
         self.load(there[name] for there in held.values() for name in F.DOCUMENTS if name in there)
         for folder, there in held.items():
             key = self._key(folder, there.get("epic.md"), self.prd[0])
-            out.setdefault(key, []).append(Folder(folder, key, there))
+            if key:  # only a folder without the prefix can have none
+                out.setdefault(key, []).append(Folder(folder, key, there))
         return out
 
     # ---- the history of the default branch
@@ -496,12 +584,13 @@ class Specs:
                 at += 1
             at += 1
         self.known = not cut
-        self._held = set(self.files.items()) | {(path, handle) for _, _, changed in self._log for path, sides in changed.items() for handle in sides if handle}
+        self._held = set(self.files.items()) | {(path, handle) for _, _, changed in self._log if self._passes for path, sides in changed.items() for handle in sides if handle}
         removed, carriers = {}, {}
+        with_epic = {path.rpartition("/")[0] for _, _, changed in self._log for path, (old, _) in changed.items() if old and path.endswith("/epic.md")}
         for order, (_, _, changed) in enumerate(self._log):
             for path, (old, _) in changed.items():
                 folder, _, name = path.rpartition("/")
-                if old and name.endswith(".md") and folder not in self._folders and _is_epic(folder) and folder.rpartition("/")[0] in self.parents:
+                if old and name.endswith(".md") and folder not in self._folders and folder.rpartition("/")[0] in self.parents and self._an_epic(folder, with_epic):
                     if removed.setdefault(folder, (order, {}))[0] == order:
                         removed[folder][1][name] = old
                     if name == "epic.md":
@@ -509,7 +598,10 @@ class Specs:
         self.load([*carriers.values(), *(there[name] for _, there in removed.values() for name in F.DOCUMENTS if name in there)])
         last = {}
         for folder, (order, there) in removed.items():  # the newest first
-            key = self._folders[folder] = self._key(folder, carriers.get(folder), self.prd[0])
+            key = self._key(folder, carriers.get(folder), self.prd[0])
+            if not key:
+                continue
+            self._folders[folder] = key
             if key not in self.merged and last.setdefault(key, order) == order:
                 self.gone.setdefault(key, []).append(Folder(folder, key, there))
 
@@ -611,30 +703,52 @@ class Specs:
 
     # ---- the open branches
 
-    def _look_at_branches(self, heads):
-        """The open branches, the newest first: origin's, save those that <heads>, the names it has now, lacks, and of the clone's own those whose last
-        commit no branch of origin's holds. A branch whose folder of the PRD is one that the default branch once had has changed nothing there. The
-        number of git's calls is the same for any number of branches."""
-        listed = self._ask("for-each-ref", "--sort=refname", "--sort=-committerdate", "--format=%(objectname) %(refname)", "--no-merged", self.commit,
-                           *("refs/%s/%s/" % (where, kind) for where in ("remotes/origin", "heads") for kind in KINDS))
+    def _refs(self):
+        """The patterns of the refs that can be an open branch."""
+        if self._kinds is not None:
+            return ["refs/%s/%s/" % (where, kind) for where in ("remotes/origin", "heads") for kind in self._kinds]
+        origin = (self._ask("config", "--get", "remote.origin.url") or "").strip()
+        return ["refs/remotes/origin/", "refs/heads/"] if origin else ["refs/heads/"]
+
+    def _epics_in(self, inside):
+        """{the content of the PRD's folder: {the name of an Epic's folder in it: its content}}, of each content that <inside> has, {content: its rows}."""
+        out = {tree: {name: held for mode, name, held in rows if mode == "40000" and (_is_epic(name) or self._loose and not A.reserved(name))} for tree, rows in inside.items()}
+        if self._loose:
+            others = self._trees(held for there in out.values() for name, held in there.items() if not _is_epic(name))
+            has = lambda held: held not in others or any(name == "epic.md" and mode != "40000" for mode, name, _ in others[held])  # one that git cannot read may have an epic.md
+            out = {tree: {name: held for name, held in there.items() if _is_epic(name) or has(held)} for tree, there in out.items()}
+        return out
+
+    def _wrote(self, folder, rows):
+        """{name: handle} of the markdown files among the <rows> of <folder> on a branch, those left out that the default branch holds so, or ever held so (`passes`)."""
+        held = {name: _handle(mode, sha) for mode, name, sha in rows if name.endswith(".md") and mode != "40000"}
+        return {name: handle for name, handle in held.items() if ("%s/%s" % (folder, name), handle) not in self._held}
+
+    def _look_at_branches(self, has):
+        """The open branches, the newest first: origin's, save each of which <has> says that origin has it no more, and of the clone's own those whose last
+        commit no branch of origin's holds. A branch whose folder of the PRD is one that the default branch once had, or without `passes` the one that it has
+        now, has changed nothing there. The number of git's calls is the same for any number of branches."""
+        listed = self._ask("for-each-ref", "--sort=refname", "--sort=-committerdate", "--format=%(objectname) %(refname)", "--no-merged", self.commit, *self._refs())
         if listed is None:
-            raise Stop("git could not list the branches of --specs")
-        rows = []
+            raise Stop("git could not list the branches of --specs", "UNREADABLE")
+        rows, default = [], ("HEAD", re.sub(r"\Arefs/(?:remotes/origin|heads)/", "", self._default))  # the names under which origin's default branch stands in the clone
         for row in filter(None, listed.split("\n")):
             commit, _, ref = row.partition(" ")
             local = ref.startswith("refs/heads/")
             name = ref[len("refs/heads/" if local else "refs/remotes/origin/"):]
-            if local or heads is None or name in heads:
+            if self._kinds is None and not local and name in default:
+                continue
+            if local or has(name):
                 rows.append((commit, name, local))
         alone = self._alone([row[0] for row in rows if row[2]], [row[0] for row in rows if not row[2]])
         rows = [row for row in rows if not row[2] or row[0] in alone]
-        past = [self.commit, *(commit for commit, _, _ in self._log)]
+        past = [self.commit, *(commit for commit, _, _ in self._log if self._passes)]
         there = self._sizes(["%s:%s" % (commit, parent) for commit in (*past, *(row[0] for row in rows)) for parent in self.parents])
         wide = len(self.parents)
         trees = [[(parent, tree[0]) for parent, tree in zip(self.parents, there[n:n + wide]) if tree and tree[1] == "tree"] for n in range(0, len(there), wide)]
-        stood = {tree for prd in trees[:len(past)] for _, tree in prd}  # the PRD's folder in each state that the default branch had
-        epics = {tree: {name: held for mode, name, held in inside if mode == "40000" and _is_epic(name)}
-                 for tree, inside in self._trees(tree for prd in trees for _, tree in prd).items()}
+        stood = {tree for prd in trees[:len(past)] for _, tree in prd}  # the PRD's folder in each state that the default branch had, or has (`passes`)
+        inside = self._trees(tree for prd in trees for _, tree in prd)
+        epics = self._epics_in(inside)
         had = {epic for tree in stood for epic in epics.get(tree, {}).items()}  # and each Epic's folder, by its name and its content
         new = lambda folder, tree: (folder.rpartition("/")[2], tree) not in had
         folders, near = [], []  # of each branch, {an Epic's folder: its content}; and which branches are read
@@ -643,29 +757,37 @@ class Specs:
             if any(tree not in epics for _, tree in prd):
                 self.unlisted.append(name)
             if any(tree not in stood for _, tree in prd):
-                if len(near) < BRANCHES:
-                    near.append(n)
-                else:
-                    self.left_out.append(name)
+                near.append(n)
+        near.sort(key=lambda n: not (self._first and self._first(rows[n][1])))  # those that come first, the newest of them ahead, and then the others likewise
+        self.left_out = [rows[n][1] for n in sorted(near[self.most:])]
+        near = sorted(near[:self.most])
         files = self._trees({tree for n in near for folder, tree in folders[n].items() if new(folder, tree)})
         written = {}  # (a branch that is read, an Epic's folder): {name: handle} of what the branch wrote in it
+        beside = {}  # a branch that is read: [the PRD's Folder], with what the branch wrote right in it
         for n in near:
             for folder, tree in folders[n].items():
                 if new(folder, tree) and tree not in files:
                     self.unlisted.append(rows[n][1])
-                held = {name: _handle(mode, sha) for mode, name, sha in files.get(tree, ()) if name.endswith(".md") and mode != "40000"}
-                written[n, folder] = {name: handle for name, handle in held.items() if ("%s/%s" % (folder, name), handle) not in self._held}
-        self.load(held[name] for held in written.values() for name in F.DOCUMENTS if name in held)
+                written[n, folder] = self._wrote(folder, files.get(tree, ()))
+            if self._beside:
+                there = [Folder(parent, self.prd[0], self._wrote(parent, inside.get(tree, ()))) for parent, tree in trees[len(past) + n]]
+                beside[n] = [folder for folder in there if folder.documents]
+        self.load([*(held[name] for held in written.values() for name in F.DOCUMENTS if name in held),
+                   *(handle for there in beside.values() for folder in there for handle in folder.documents.values())])
         for n, (commit, name, local) in enumerate(rows):
             branch = Branch(name, local, commit, {}, {})
             for folder, tree in sorted(folders[n].items()):
                 held = written.get((n, folder), {})
-                key = self._key(folder, held["epic.md"], self.prd[0]) if "epic.md" in held else self._folders.get(folder) or _by_name(folder, self.prd[0])
+                key = self._key(folder, held["epic.md"], self.prd[0]) if "epic.md" in held else self._folders.get(folder) or _by_name(folder, self.prd[0], self._loose)
+                if not key:
+                    continue
                 branch.keys.setdefault(key, []).append(folder)
                 if held:
                     branch.folders.setdefault(key, []).append(Folder(folder, key, held))
                 if new(folder, tree) and key not in self.merged and branch not in self.drafts.get(key, ()):
                     self.drafts.setdefault(key, []).append(branch)
+            if beside.get(n):
+                branch.folders.setdefault(self.prd[0], []).extend(beside[n])
             self.open.append(branch)
         self.branches = [self.open[n] for n in near]
         self.unlisted = list(dict.fromkeys(self.unlisted))
@@ -1039,7 +1161,8 @@ def read_lines(specs):
     for branch in specs.branches:
         for key, folders in branch.folders.items():
             for folder in folders:
-                read.take(key, folder.documents, branch.name)
+                if folder.path not in specs.parents:  # what stands beside the Epics is no Epic's word
+                    read.take(key, folder.documents, branch.name)
     read.sort_out()
     return read
 
@@ -1731,7 +1854,7 @@ class Out:
             self.tell(AWAY)
         if specs.left_out:
             names = ", ".join(shown(named(name)) for name in specs.left_out[:10]) + (" and %d more" % (len(specs.left_out) - 10) if len(specs.left_out) > 10 else "")
-            self.tell("Only the documents of the %d newest open branches of this PRD were read. What the others say is not known, not even whether they ask for something: %s." % (BRANCHES, names))
+            self.tell("Only the documents of the %d newest open branches of this PRD were read. What the others say is not known, not even whether they ask for something: %s." % (specs.most, names))
         for name in specs.unlisted:
             self.tell(unlisted(name, "nothing is known of it"))
         for old, by in sorted(specs.takers().items(), key=lambda held: S.natural(held[0])):
@@ -3222,6 +3345,81 @@ def group_which_prd(t):
     t.stops(lambda: lab.specs(epics=(), prd="ACME-7", fetch=False), "more than one PRD", "two PRDs with one key")
 
 
+def _why(made):
+    """(which one of WHYS, the sentence) with which <made> stops."""
+    try:
+        made()
+    except Stop as stop:
+        return stop.why, str(stop)
+    return None, "it did not stop"
+
+
+def group_why_there_is_no_prd(t):
+    """Each reason of the reader is told by its kind; the sentence says the rest."""
+    lab, folder = Lab(t, {"specifications/PRD-ACME-70-other/prd.md": "---\nkind: prd\nkey: ACME-70\n---\n"}), lambda box: os.path.join(box.root, *PRD.split("/"))
+    broken, twin = Lab(t, plain=True), Lab(t, {"specifications/PRD-ACME-7-twin/prd.md": "---\nkind: prd\nkey: ACME-7\n---\n"})
+    os.mkdir(os.path.join(broken.root, ".git"))
+    nowhere, seen = os.path.join(lab.box, "nowhere"), set()
+    for root, ref, made, why, words in (
+            (lab.root, None, dict(prd="ACME-7"), "USAGE", "--ref is missing"), (lab.root, "-x", dict(prd="ACME-7"), "USAGE", "not a plain ref name"), (lab.root, "nowhere", dict(prd="ACME-7"), "USAGE", "names no commit"),
+            (lab.root, "main", dict(epics=("ACME-7-02", "ACME-70-02")), "USAGE", "not of one PRD"), (nowhere, "main", dict(prd="ACME-7"), "NO_SPECS", "--specs is no folder"), ("", "main", dict(prd="ACME-7"), "NO_SPECS", "--specs is no folder"),
+            (broken.root, "main", dict(prd="ACME-7"), "UNREADABLE", "git could not read"), (twin.root, "main", dict(prd="ACME-7"), "AMBIGUOUS", "more than one PRD"), (twin.root, "main", dict(epics=("ACME-7-99",)), "AMBIGUOUS", "not of one PRD"),
+            (lab.root, "main", dict(prd="ACME-7-02"), "EPIC", "ACME-7-02 is an Epic of ACME-7"), (lab.root, "main", dict(prd="ACME-9"), "NOT_FOUND", "no PRD"), (lab.root, "main", dict(epics=("SHOP-1-01",)), "NOT_FOUND", "no PRD"),
+            ("", None, dict(folder=nowhere), "NOT_FOUND", "--folder is no folder"), ("", None, dict(folder=""), "NOT_FOUND", "--folder is no folder"), ("", None, dict(folder=os.sep), "NOT_FOUND", "--folder is no folder"),
+            ("", None, dict(folder=os.path.dirname(folder(lab))), "NOT_FOUND", "no folder of a PRD"), ("", None, dict(folder=os.path.join(folder(lab), os.path.basename(os.path.dirname(at("02"))))), "NOT_FOUND", "no folder of a PRD"),
+            ("", None, dict(folder=folder(lab), prd="ACME-9"), "NOT_FOUND", "another key than that of --prd"), ("", None, dict(folder=folder(lab), prd="ACME-7-02"), "EPIC", "ACME-7-02 is an Epic of ACME-7"),
+            ("", None, dict(folder=folder(lab), epics=("ACME-7-02", "ACME-70-02")), "NOT_FOUND", "not of the PRD in --folder")):
+        got = _why(lambda: Specs(root, ref, fetch=False, **made))
+        t.check(got[0] == why and words in got[1], "%s: %r at %r" % (why, made, ref), got)
+        seen.add(got[0])
+    t.same(seen, set(WHYS), "each kind is met")
+    t.same(lab.call("states", "--prd", "ACME-7-02", code=2), "epic-requests: not run (no PRD of the specs has the key of --prd: ACME-7-02 is an Epic of ACME-7)\n", "a call says the sentence alone")
+
+
+def group_the_folder_of_a_prd(t):
+    """A PRD's folder that the caller names by its path: it alone is read, as it stands, and a repository around it is no matter."""
+    for what, lab in (("in no repository", Lab(t, plain=True)), ("in a repository", Lab(t, below="o'brien"))):
+        private = os.path.join(lab.box, "private", "EPIC-ACME-7-09-x")
+        os.makedirs(private)
+        with open(os.path.join(private, "epic.md"), "w", encoding="utf-8") as fh:
+            fh.write(_epic("ACME-7-09", "Private"))
+        lab.write({at("02", "design.md"): "# Design here\n", at("03", "design.md"): (os.path.join(private, "epic.md"),)})
+        folder = os.path.join(lab.root, *PRD.split("/"))
+        os.symlink(private, os.path.join(folder, os.path.basename(private)))
+        for root in ("", os.path.join(lab.box, "nowhere"), t.tmp):
+            specs = Specs(root, None, epics=("ACME-7-02", "ACME-7-99"), folder=folder + os.sep)
+            t.same((specs.git, specs.ref, specs.commit, specs.fetched, specs.prd, sorted(specs.merged), specs.open, specs.branches, specs.gone, specs.drafts),
+                   (False, None, None, None, ("ACME-7", "PRD-ACME-7-shop"), ["ACME-7-01", "ACME-7-02", "ACME-7-03"], [], [], {}, {}), "%s, --specs %r: the files as they stand" % (what, root))
+            t.check("Design here" in _text(specs, specs.merged["ACME-7-02"], "design.md") and specs.here is specs.merged and sorted(specs.whole.documents) == ["prd.md"], what + ": one that is not committed, and the PRD's own")
+            t.check(_text(specs, specs.merged["ACME-7-03"], "design.md") == LINK and not any("ACME-7-09" in path for path in specs.files), what + ": what a link leads to is not read", sorted(specs.files))
+        t.same(Specs("", None, folder=folder).prd[0], "ACME-7", what + ": without any key")
+
+
+def group_an_epic_without_the_prefix(t):
+    """A folder right in the PRD's whose name lacks the prefix: passed over, and with `loose` an Epic's by its epic.md, wherever it stands."""
+    alerts, bell, lamp, till, old = (PRD + "/" + name for name in ("ACME-7-08-alerts", "ACME-7-11-bell", "lamp", "ACME-7-10_till", "SHOP-1-01-old"))
+    files = {alerts + "/epic.md": _epic("ACME-7-08", "Alerts"), till + "/epic.md": "no key\n", old + "/epic.md": _epic("SHOP-1-01", "Old"), PRD + "/no-key/epic.md": "no key\n", PRD + "/ACME-7-12-notes/plan.md": "x\n",
+             PRD + "/attachments/epic.md": _epic("ACME-7-13", "Copy"), alerts + "/earlier/epic.md": _epic("ACME-7-14", "Earlier")}
+    three, more = ["ACME-7-01", "ACME-7-02", "ACME-7-03"], ["ACME-7-08", "ACME-7-10", "SHOP-1-01"]
+    for plain in (False, True):
+        lab = Lab(t, files, plain=plain)
+        t.same([sorted(lab.specs(fetch=False, **how).merged) for how in ({}, {"loose": True})], [three, three + more], "each by the key that it says, or by its name, in %s" % ("a plain folder" if plain else "a repository"))
+        t.same(_why(lambda: lab.specs("SHOP-1-01", fetch=False))[0], "NOT_FOUND", "its key leads to no PRD")
+        t.same(lab.specs("SHOP-1-01", fetch=False, loose=True).prd[0], "ACME-7", "with `loose` it does")
+    lab = Lab(t, files)
+    lab.put({alerts + "/design.md": "# Design of 08\n"}, branch="design/ACME-7-08-alerts", day="2026-03-02")
+    lab.put({bell + "/epic.md": _epic("ACME-7-11", "Bell"), PRD + "/ACME-7-12-notes/plan.md": "y\n"}, branch="epics/ACME-7-bell", day="2026-03-03")
+    lab.write({lamp + "/epic.md": _epic("ACME-7-15", "Lamp")})
+    told = lambda specs: ({b.name: {key: [sorted(f.documents) for f in there] for key, there in b.folders.items()} for b in specs.branches}, {key: [b.name for b in there] for key, there in specs.drafts.items()}, sorted(specs.here))
+    t.same(told(lab.specs()), ({"design/ACME-7-08-alerts": {}, "epics/ACME-7-bell": {}}, {}, three), "on a branch and in the working copy it is passed over too")
+    specs = lab.specs(loose=True)
+    t.same(told(specs), ({"design/ACME-7-08-alerts": {"ACME-7-08": [["design.md"]]}, "epics/ACME-7-bell": {"ACME-7-11": [["epic.md"]]}}, {"ACME-7-11": ["epics/ACME-7-bell"]}, sorted(three + more + ["ACME-7-15"])), "and with `loose` it is read there")
+    t.check("of 08" in _text(specs, next(b for b in specs.branches if "ACME-7-08" in b.folders).folders["ACME-7-08"], "design.md"), "with its text")
+    lab.write({lamp + "/epic.md": None})
+    lab.put({alerts + "/epic.md": None, alerts + "/earlier/epic.md": None}, day="2026-03-04")
+    t.same([sorted(lab.specs(fetch=False, **how).gone) for how in ({}, {"loose": True})], [[], ["ACME-7-08"]], "and one that was removed is gone")
+
+
 def group_the_day_a_line_was_merged(t):
     """[U03/AC03], [U05/AC02]: by the history of the default branch, whatever the folder was called."""
     lab, spec, prices = Lab(t), at("02", "specification.md"), lambda name: at("02", name).replace("price-list", "prices")
@@ -3323,6 +3521,58 @@ def group_open_branches(t):
     lab.put(accepts, day="2026-03-11")
     lab.put({at("02", "specification.md"): _specification("ACME-7-02", "Price list", REFUSES)}, day="2026-03-12")
     t.check("spec/ACME-7-02-price-list" not in [b.name for b in lab.specs().branches if b.folders], "a document that the default branch has held and changed since")
+
+
+def group_a_branch_that_takes_a_text_back(t):
+    """A branch that brings an earlier text of the default branch back: nothing that it wrote, and with `passes` False a change like any other."""
+    spec, older, newer = at("02", "specification.md"), _specification("ACME-7-02", "Price list"), _specification("ACME-7-02", "Price list", REFUSES)
+    lab = Lab(t)
+    old = lab.git("rev-parse", "main")
+    lab.put({spec: newer}, day="2026-03-02")
+    lab.put({spec: older}, branch="spec/ACME-7-02-back", day="2026-03-03")
+    lab.put({spec: older, at("02", "design.md"): "# Design\n"}, branch="spec/ACME-7-02-beside", day="2026-03-04")
+    told = lambda **how: {b.name: {key: [sorted(f.documents) for f in there] for key, there in b.folders.items()} for b in lab.specs(**how).branches}
+    t.same(told(), {"spec/ACME-7-02-beside": {"ACME-7-02": [["design.md"]]}}, "it is passed over, beside another change and as the only one")
+    t.same(told(passes=False), {"spec/ACME-7-02-beside": {"ACME-7-02": [["design.md", "specification.md"]]}, "spec/ACME-7-02-back": {"ACME-7-02": [["specification.md"]]}}, "it is read, beside another change and as the only one")
+    # an Epic that the default branch has removed: with `passes` False the caller is told of each branch that still holds it
+    lab.git("switch", "-q", "--no-track", "-c", "spec/cut-before", old)
+    lab.git("switch", "-q", "main")
+    lab.put({at("01", "design.md"): "# Design\n"}, branch="spec/cut-before", day="2026-03-05")
+    lab.drop("03", day="2026-03-06")
+    lab.drop("02", day="2026-03-07")
+    t.same([sorted(lab.specs(fetch=False, passes=passes).drafts) for passes in (True, False)], [["ACME-7-02"], ["ACME-7-02", "ACME-7-03"]], "one that was removed")
+
+
+def group_which_branches_are_read(t):
+    """What another program can ask for: every branch, some of them first, what stands beside the Epics, and the names that it was given."""
+    lab = Lab(t)
+    old = lab.git("rev-parse", "main")
+    lab.put({at("01", "design.md"): "# Design 1\n"}, branch="docs/ACME-7-01-order", day="2026-03-02")
+    lab.put({PRD + "/ard.md": "# ARD\n", PRD + "/specification.md": "# Specification\n\n%s\n" % _asks("03", "Count the stock")}, branch="ard/shop", day="2026-03-03")
+    lab.put({at("02", "design.md"): "# Design 2\n"}, branch="wip", where="here", day="2026-03-04")
+    names = lambda **how: [(b.name, b.local) for b in lab.specs(**dict({"kinds": None}, **how)).branches]
+    every = [("wip", True), ("ard/shop", False), ("docs/ACME-7-01-order", False)]
+    t.same((names(kinds=("design", "spec", "epics")), names()), ([], every), "those of three prefixes, and every one, the newest first")
+    for first, read, left in ((None, ["wip"], ["ard/shop", "docs/ACME-7-01-order"]), (lambda name: "ACME-7-01" in name, ["docs/ACME-7-01-order"], ["wip", "ard/shop"])):
+        specs = lab.specs(kinds=None, reads=(1, first))
+        t.same(([b.name for b in specs.branches], specs.left_out), (read, left), "one is read: %s" % ("the one that comes first" if first else "the newest"))
+    t.check(any("Only the documents of the 1 newest" in sentence for sentence in work_out(specs).report), "the limit is said as it is", list(work_out(specs).report))
+    specs = lab.specs(kinds=None, beside=True)
+    ard = next(b for b in specs.branches if b.name == "ard/shop")
+    t.same(({key: [(f.path, sorted(f.documents)) for f in there] for key, there in ard.folders.items()}, sorted(ard.keys)), ({"ACME-7": [(PRD, ["ard.md", "specification.md"])]}, ["ACME-7-01", "ACME-7-02", "ACME-7-03"]), "what a branch wrote right in the PRD's folder")
+    t.same((_text(specs, ard.folders["ACME-7"], "ard.md"), [q.words for q in work_out(specs).requests]), ("# ARD\n", [R]), "its text, which is no Epic's word")
+    t.same({name for b in lab.specs(kinds=None).branches for name in b.folders}, {"ACME-7-01", "ACME-7-02"}, "without `beside` it is left out")
+    specs = lab.specs(kinds=None, heads={"docs/ACME-7-01-order"})
+    t.same(([b.name for b in specs.branches], specs.fetched), (["wip", "docs/ACME-7-01-order"], None), "the names that the caller was given are origin's, and nothing is fetched")
+    # the default branch, by each of its names: origin's is none, and the clone's own is one as soon as it holds what origin's lacks
+    lab.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+    lab.put({at("03", "design.md"): "# Design 3\n"}, day="2026-03-05")
+    lab.put({at("03", "design.md"): "# Design 3, here\n"}, where="here", day="2026-03-06")
+    t.same(names(fetch=False), [("main", True), *every], "a commit on the clone's own default branch that was not pushed")
+    lab.git("update-ref", "refs/heads/main", old)
+    t.same(names(ref="main", fetch=False), every, "origin's default branch is none beside the clone's own")
+    lab.git("config", "--unset", "remote.origin.url")
+    t.same(names(ref="main"), [("wip", True)], "without an origin, the clone's own alone")
 
 
 def group_no_connection(t):

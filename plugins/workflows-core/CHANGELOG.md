@@ -5,6 +5,36 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.211.0] — 2026-12-31
+
+**One program works out what each Epic of a PRD needs next, for which others it waits, and what of this nobody can tell for certain.** `/workflows-core:epic-report`, the start of `/dev-workflows:implement`, and the plan and the review of `/product-workflows:epics` show its answer, so all three go by the same rules, and no model judges any more which Epic waits for which. [What an Epic needs](docs/reference/what-an-epic-needs.md) holds the rules.
+
+**Update `workflows-core` 1.211.0, `product-workflows` 3.148.0 and `dev-workflows` 4.105.0 together on every computer first**, those of your colleagues among them, and restart Claude Code there. Beside an older `workflows-core`, `/product-workflows:epics` hands off no `epic.md` that it wrote, and `/dev-workflows:implement` asks on each Epic whether to go on, and stops where nobody can answer. An `epic.md` that an older `product-workflows` hands off counts as unfinished until it is merged.
+
+**After the update, some Epics leave *done* in the report, and others join it**, since the report now counts code as merged by the same test as `/dev-workflows:conformance`:
+
+- **No longer done** is an Epic that counted as merged only because a commit named its key, where your clone shows that the work is not there, and one whose code a later commit took back, as long as nothing has brought it in again.
+- **Done now** is an Epic that is checked and whose pull request was squashed into a commit that does not name its key, where your clone shows that the work is there. The report had named its code as not merged.
+
+Your `epic.md` files are read as they stand, and nothing has to be converted.
+
+### Added
+
+- **The program `epic-needs.py`, and the skill `epic-needs` by which a command asks it.** It says which commands an Epic needs and why, which step comes next, whether the Epic is ready to be built, for which design or code of which other Epic it waits, in which order the Epics come, which of them wait for each other in a circle, and what is out of date, also once an Epic is built. What it cannot tell for certain it never takes for a yes or a no: it names it as not decided, with the cause and what settles it. It fetches your specs repository and the clones of your code first, and changes no document, local branch or checkout.
+- **Lines of a fixed form say for which Epics an Epic waits**, under `## Dependencies` of its `epic.md`. One that opens with a key, `- [[ACME-7-01]]: …`, says that the Epic waits for that one. `- Not waited for: [[ACME-7-06]] — …` only names it. `/product-workflows:epics` writes these lines, and so can you. The older words *this Epic does not wait for it* go on counting as the second form. A line that names an Epic only in its middle, or that denies a wait in words of its own, leaves that wait not decided until you put it into one of the two forms, or the next run of `/product-workflows:epics` on that Epic asks you.
+- **`code: none` in the head of an `epic.md`** says that the Epic changes no code, such as one that only measures the use after a release. It is neither designed nor built, and no other Epic waits for it.
+- **`finished:` in the head of an `epic.md`** tells a finished one that is not merged yet from a draft, or from one that somebody has changed since. `/product-workflows:epics` writes it right before the handoff, and nobody writes it by hand. An `epic.md` from before this release has no such line. Where it is not merged either, it counts as unfinished until it is, or until `/product-workflows:epics` has worked on it again.
+- **A rule on when a run can put a question to a person at all**, in the reference `escalation-rules`. A run started with `claude -p` cannot, and words typed with the command are no answer to a question that was not put.
+
+### Changed
+
+- **`/workflows-core:epic-report` gives more for each Epic**: every command that it needs, with the reason; what it waits for, whether that has to be merged, and what brings it on; and what is out of date, for an Epic that is built, too. Once for the whole PRD it names each circle with what opens it, and one `/product-workflows:epics` command for all the Epics that need it now.
+- **The report ends with what is not decided**, in place of the requirements that no Epic covers, which are a part of it. Beside such a requirement stands the Epic for which an earlier plan meant it, and no longer one that would fit by the look of it. Success metrics stand apart, since they are measured over the whole product.
+- **A finished document counts as written before it is merged**, both for where its own Epic stands and for another Epic that waits for its design. The report now reads what your clone alone holds as well, uncommitted files among it. The next step for a finished document there is its handoff, or, for an implementation record, which no command hands off, to commit and push it, and an `epic.md` that somebody has changed by hand is named as such.
+- **A changed line about waiting makes no document out of date**, whichever command asks. One corrected line used to call for a new version of the specification, then of the design, then of the code. The report shows each line that has changed since instead.
+- **The check of interfaces on a PRD with several code components** finds no gap where an Epic names one that the producer of the interface has taken over. Whether it waits for the producer or only names it makes no difference.
+- **The report gives up after four and a half minutes**, of which the fetch takes two at most, and says so in one line that opens with `EPIC_REPORT_NO_ANSWER`. CI fails where the answer for a PRD of 60 Epics, the fetch aside, takes longer than a minute.
+
 ## [1.210.0] — 2026-12-30
 
 **Departing from a Rule of the architecture document takes one question, not two.** This release stands alone: nothing breaks beside an older plugin of the family. The script was run; no session was run with the new texts.

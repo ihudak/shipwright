@@ -15,6 +15,7 @@ Every rule name in `escalation-rules`, with the part that holds it; `core` comes
 - `Choice lists are presented verbatim` → `core`
 - ``The `(Recommended)` marker is unconditional`` → `core`
 - `When a choice list fires` → `core`
+- `Whether a question can be put to a person` → `core`
 - `§0` → `core`
 - `A selection carries no text` → `core`
 - `When no option is safe to recommend` → `core`
@@ -201,7 +202,11 @@ question with one plausible answer.
 
 - **Their own words**: what they typed or picked, and a text they handed over as their answers; no other document (what one settles of the artifact is the grill's own rule), no agent's report, no answer a hook gave, no earlier session's file, save what the command says a resumed run takes up. Of two, the later counts, and one given for one Epic or one handoff is none for the next unless it says so.
 - **They settle it** where they speak of this very point and leave only one of its answers. A wish in general words (*keep it simple*) settles nothing and only speaks for a recommendation. An instruction on a kind of question answers each of that kind.
-- **Asked all the same**: the gate at which a summary is confirmed; what the words could not know and might change them; a `BLOCKER` left standing or a risk accepted; a departure from an `[AD#N]` Rule; a push, a pull request or a move of the checkout they do not name (*finish it by yourself* names none, and *commit only* is an end of its own); what looks like a secret; anything thrown away.
+- **Asked all the same**: the gate at which a summary is confirmed; what the words could not know and might change them; a `BLOCKER` left standing or a risk accepted; a departure from an `[AD#N]` Rule; a push, a pull request or a move of the checkout they do not name (*finish it by yourself* names none, and *commit only* is an end of its own); what looks like a secret; anything thrown away; and a question of which the command says what it does where nobody can answer it (*Whether a question can be put to a person*).
+
+## Whether a question can be put to a person
+
+A run can ask where the tool `AskUserQuestion` is among its tools, or where it is an agent whose brief says that its session passes questions on and has a person. A run without either, as one started with `claude -p`, cannot. Words behind the key are no answer to a question that was not put. What a command does then, and what it does where a question comes back without an answer, the command says.
 
 ## Review verdict BLOCK (unresolved after one fix cycle) — commands that fix inline
 
@@ -269,3 +274,8 @@ into an Epic-refinement note in the draft itself (appended as a
 `## Refinement notes` section, one plain `- ` bullet per finding) in addition to the Phase 9 report;
 a deferred finding whose fix needs a decision also becomes a marker in the Epic (*A finding left
 open is recorded in the artifact*). The other findings follow as in the commands that fix inline.
+
+**One kind of BLOCKER never comes to this list**: one on what the Epics wait for — a circle, a line that
+leaves a wait open, or that neither was checked. `/epics` puts it to the user as a question of its own
+(its Phase 7), at either point and on every other re-review, and it is settled there: no notes are drafted
+for it, and it is never deferred or overridden.

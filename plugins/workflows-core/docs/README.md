@@ -10,6 +10,7 @@
 | turn a correction into a redesign or a grilling | [`/prompt-brainstorm`](commands/prompt-brainstorm.md), [`/prompt-grill-me`](commands/prompt-grill-me.md) |
 | tidy up after merging a run's pull requests, and see what comes next | [`/after-merge`](commands/after-merge.md) |
 | see where every Epic of a PRD stands, whose it is, and what comes next | [`/epic-report`](commands/epic-report.md) |
+| know why an Epic needs a command, has to wait or is not decided, or write down what it waits for | [What an Epic needs](reference/what-an-epic-needs.md) |
 | ask another Epic for something, or answer such a request, with a command or by hand | [Requests between Epics](requests-between-epics.md) |
 | let a long command take its recommended answers by itself | [`/answer-recommended`](commands/answer-recommended.md) |
 | find out, with evidence, why a run went wrong | [`/diagnose-session`](commands/diagnose-session.md) |
@@ -25,7 +26,7 @@
 - [`/after-merge`](commands/after-merge.md) — check that the pull requests a run opened are merged, bring each repository back to its default branch, delete the merged branches, and name the next command.
 - [`/answer-recommended`](commands/answer-recommended.md) — in this session, have each question answered with its recommended option, save those that need you.
 - [`/diagnose-session`](commands/diagnose-session.md) — read a session's transcripts and report what happened in a run that went wrong, a `path:line` behind every finding.
-- [`/epic-report`](commands/epic-report.md) — show where the Epics of a PRD stand, whose they are, what can start now, and the next command for each.
+- [`/epic-report`](commands/epic-report.md) — show where the Epics of a PRD stand, whose they are, what can start now, what has to wait and for what, and the next step for each.
 - [`/feedback`](commands/feedback.md) — log a note about the plugin itself, for the maintainer to aggregate.
 - [`/frames`](commands/frames.md) — (re)build the index every `design/<frame-set>/` of one resolved folder must carry before anything can read it.
 - [`/prompt`](commands/prompt.md) — log a correction you just made to a command's output, then apply the fix directly.
@@ -37,12 +38,13 @@
 
 - [Agents](reference/agents.md) — the seventeen agents this plugin bundles, and which commands dispatch them.
 - [References](reference/references.md) — the reference corpus under `references/`, which the whole plugin family reads.
-- [Skills](reference/references.md#skills) — the 14 bundled skills, `address`, `agent-file`, `epic-requests`, `forge`, `model-routing`, `opened-pr`, `origin-url`, `reference`, `run-end`, `sibling-epics`, `specs-git`, `threat-reply`, `waiting-versions` and `weakness-classes`: what each is for, and whether it is user-invocable.
+- [Skills](reference/references.md#skills) — the 15 bundled skills, `address`, `agent-file`, `epic-needs`, `epic-requests`, `forge`, `model-routing`, `opened-pr`, `origin-url`, `reference`, `run-end`, `sibling-epics`, `specs-git`, `threat-reply`, `waiting-versions` and `weakness-classes`: what each is for, and whether it is user-invocable.
 - [Environment](reference/environment.md) — every environment variable this plugin reads, and what it configures, and the three run flags — `--skip-costs`, `--skip-feedback` and `--enforce-model` — whose defaults three of them set.
 - [Grounding sources](reference/grounding.md) — every source the family's authoring commands ground on — shipped docs, the architecture repository and the team's decision records, mounted code, design frames — what turns each on, its status line and its off switch.
 - [Hooks](reference/hooks.md) — the six hooks this plugin bundles, and why they live here rather than in a pipeline plugin.
 - [Session cost](reference/session-cost.md) — how a run's dollar cost is computed, attributed, and persisted.
 - [Session feedback](reference/session-feedback.md) — what `/feedback` and the three `/prompt*` commands record, and where it lands.
+- [What an Epic needs](reference/what-an-epic-needs.md) — the rules by which an Epic needs a command, is ready to be built, waits for another one or is out of date, the lines in an `epic.md` that say for whom it waits, and what is not decided.
 
 ## Status
 

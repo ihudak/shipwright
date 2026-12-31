@@ -11,6 +11,7 @@ Every rule name in `escalation-rules`, with the part that holds it; `core` comes
 - `Choice lists are presented verbatim` → `core`
 - ``The `(Recommended)` marker is unconditional`` → `core`
 - `When a choice list fires` → `core`
+- `Whether a question can be put to a person` → `core`
 - `§0` → `core`
 - `A selection carries no text` → `core`
 - `When no option is safe to recommend` → `core`

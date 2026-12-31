@@ -36,7 +36,7 @@ flowchart TD
     diagnose -.->|a summary you choose to log| improve
     pipeline <-.->|"once you merge its pull requests — and back, with the next command"| aftermerge
     setup -.->|status-line cross-check| pipeline
-    epicreport -.->|the next command for each Epic| pipeline
+    epicreport -.->|the next step for each Epic| pipeline
     answer -.->|answers its questions| pipeline
     repair -.->|"a readable frame-set index — design grounding in /product-workflows:prd-ground needs one"| pipeline
 
@@ -57,12 +57,22 @@ The Epics of a PRD are specified, designed and built in separate runs, and one o
 
 [Requests between Epics](requests-between-epics.md) shows each of these lines with an example, says what every state means, and how to write an answer by hand.
 
+## What each Epic needs
+
+Which command an Epic needs next, for which other Epics it waits, and what of this nobody can tell for certain, is worked out by one script, `scripts/epic-needs.py`. It goes by the lines about waiting in each `epic.md`, by the history of the specs and by the clones of your code. No agent judges any of it. Three commands show its answer, so all three go by the same rules:
+
+- **The report.** [`/epic-report`](commands/epic-report.md) shows it for the Epics of a whole PRD.
+- **The start of a build.** `/dev-workflows:implement`, on an Epic, runs the script before it changes anything. Where the code of an Epic on which this one depends is not merged, where that Epic is one without code, or where something of this is not decided, it asks you whether to stop or to go on. Where nobody can answer, it stops.
+- **The plan and the review of Epics.** `/product-workflows:epics` takes from it in which order the Epics come and which of them wait for each other in a circle. For the Epics that it writes, it asks you about each circle, and about each line that does not say clearly for whom the Epic waits, before it hands an `epic.md` off.
+
+[What an Epic needs](reference/what-an-epic-needs.md) holds the rules, and the form of the lines that say for whom an Epic waits.
+
 ## Cross-cutting commands
 
 These run outside any role pipeline, at any time:
 
 - **Plugin improvement.** [`/feedback`](commands/feedback.md) logs a note about the plugin itself — it collides with Claude Code's built-in `/feedback`, which sends feedback to Anthropic, so type the qualified `/workflows-core:feedback`; [`/prompt`](commands/prompt.md), [`/prompt-brainstorm`](commands/prompt-brainstorm.md), and [`/prompt-grill-me`](commands/prompt-grill-me.md) turn a correction you just made into logged feedback plus a fix — applied directly, redesigned with `superpowers:brainstorming`, or grilled inline.
-- **Epics at a glance.** [`/epic-report`](commands/epic-report.md) shows where each Epic of a PRD stands, whose it is, which can start now and which wait for what, with the next command for each. It reads the default branches and changes nothing.
+- **Epics at a glance.** [`/epic-report`](commands/epic-report.md) shows where each Epic of a PRD stands, whose it is, which can start now and which wait for what, with the next step for each. It reads your specs repository, with what is not merged there yet, and the clones of your code, and changes no document, local branch or checkout.
 - **Fewer questions.** [`/answer-recommended`](commands/answer-recommended.md) has one session take the recommended option of each question by itself, so that a long command runs with few interruptions. What needs you still reaches you, and every answer it took is listed in the specs repository.
 - **Session diagnosis.** [`/diagnose-session`](commands/diagnose-session.md) reads a session's transcripts — this one, or a past one — and reports what happened in a run that went wrong, a `path:line` behind every finding. It says whether the family was involved and where, proposes no fix, and leaves you a ready-to-run `/workflows-core:feedback` line when it was.
 - **After a merge.** [`/after-merge`](commands/after-merge.md) is for the moment after you merged the pull requests a run opened. It checks that each one really merged, brings each repository back to its default branch, deletes the merged branches on your machine, and names the next command, which is why its edge in the diagram points both ways. Every run that pushes a branch for you to merge reminds you of it.

@@ -42,6 +42,7 @@ Where an Epic that is still a draft on a branch would fit a need, its key and it
 - Each is a list item of its own. It has no date and no number, and it names no person: who wrote it, and when, is what Git says.
 - Only what is merged counts. What stands on an open branch is shown as not merged, with the name of the branch.
 - An open `Need not decided` counts as an open question of its document, so a design that holds one cannot be handed off.
+- None of the nine says for which Epics your Epic waits, not even where it stands under `## Dependencies` and names another Epic. Other lines say that: see [For which Epics an Epic waits](reference/what-an-epic-needs.md#for-which-epics-an-epic-waits).
 
 ## What becomes of a request
 

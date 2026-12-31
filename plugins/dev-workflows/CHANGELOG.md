@@ -5,6 +5,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.105.0] — 2026-12-31
+
+**`/implement` asks you before it builds an Epic on code that is not there.**
+
+**Update `workflows-core` 1.211.0, `product-workflows` 3.148.0 and `dev-workflows` 4.105.0 together on every computer first**, those of your colleagues among them, and restart Claude Code there. Beside an older `workflows-core`, `/implement` cannot tell what an Epic builds on, so it asks on each Epic whether to go on, and stops where nobody can answer.
+
+**After the update, `/workflows-core:epic-report` no longer calls some Epics *done*, and calls others so that it did not**, since it goes by the test of `/conformance` for merged code now: the changelog of `workflows-core` 1.211.0 says which, and why.
+
+### Added
+
+- **A question about missing code, on each run on an Epic.** The lines under `## Dependencies` of an `epic.md` say for which Epics it waits. Before it changes anything, the run looks whether the code of each of them is merged, and, behind one whose code is not, of those for which that one waits. One question then names each Epic whose code is not, with how far it is, its repository, its branch and what brings its code on; each Epic without code, since no repository shows whether its work is done; and each thing that is not decided, with what settles it. Where nothing is missing, the run says nothing about it.
+- ***Stop* leaves your repository as it is**, and prints what brings each of these on, and the command that starts this run again. It is recommended where code is missing or something is not decided.
+- ***Go on* builds the Epic all the same, and says so**: `Built without the code of ACME-7-02`, in the final report and under *Merge danger* in the pull request, or, on a pull request that is open already, in a comment. The pull request names the other Epic there by its key alone, without its title, its branch or its repository, since not everybody who reads it may read the specs.
+
+### Changed
+
+- **Where nobody can answer that question, the run stops before it changes anything**, and prints what it would have asked. So a run that you start with `claude -p` on such an Epic no longer builds it. No word that you type with the command counts as the answer, and `/workflows-core:answer-recommended` never gives it. A run that you resume does not ask again, and neither a direct run nor one on a broad PRD-level slice asks at all.
+- **A changed line about waiting makes no document out of date**, for `/implement`, `/design`, `/ready` and `/conformance` alike. One corrected line in an `epic.md` used to make the specification out of date, then the design, then the code.
+- **The check of interfaces in `/implement` and `/ready`** finds no gap where an Epic names one that the producer of the interface has taken over. Whether it waits for the producer or only names it makes no difference.
+
 ## [4.104.2] — 2026-12-30
 
 ### Changed
