@@ -5,11 +5,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.211.0] — 2026-12-31
+## [1.212.0] — 2026-12-31
 
 **One program works out what each Epic of a PRD needs next, for which others it waits, and what of this nobody can tell for certain.** `/workflows-core:epic-report`, the start of `/dev-workflows:implement`, and the plan and the review of `/product-workflows:epics` show its answer, so all three go by the same rules, and no model judges any more which Epic waits for which. [What an Epic needs](docs/reference/what-an-epic-needs.md) holds the rules.
 
-**Update `workflows-core` 1.211.0, `product-workflows` 3.148.0 and `dev-workflows` 4.105.0 together on every computer first**, those of your colleagues among them, and restart Claude Code there. Beside an older `workflows-core`, `/product-workflows:epics` hands off no `epic.md` that it wrote, and `/dev-workflows:implement` asks on each Epic whether to go on, and stops where nobody can answer. An `epic.md` that an older `product-workflows` hands off counts as unfinished until it is merged.
+**Update `workflows-core` 1.212.0, `product-workflows` 3.149.0 and `dev-workflows` 4.106.0 together on every computer first**, those of your colleagues among them, and restart Claude Code there. Beside an older `workflows-core`, `/product-workflows:epics` hands off no `epic.md` that it wrote, and `/dev-workflows:implement` asks on each Epic whether to go on, and stops where nobody can answer. An `epic.md` that an older `product-workflows` hands off counts as unfinished until it is merged.
 
 **After the update, some Epics leave *done* in the report, and others join it**, since the report now counts code as merged by the same test as `/dev-workflows:conformance`:
 
@@ -34,6 +34,22 @@ Your `epic.md` files are read as they stand, and nothing has to be converted.
 - **A changed line about waiting makes no document out of date**, whichever command asks. One corrected line used to call for a new version of the specification, then of the design, then of the code. The report shows each line that has changed since instead.
 - **The check of interfaces on a PRD with several code components** finds no gap where an Epic names one that the producer of the interface has taken over. Whether it waits for the producer or only names it makes no difference.
 - **The report gives up after four and a half minutes**, of which the fetch takes two at most, and says so in one line that opens with `EPIC_REPORT_NO_ANSWER`. CI fails where the answer for a PRD of 60 Epics, the fetch aside, takes longer than a minute.
+
+## [1.211.0] — 2026-12-30
+
+**The recommended answers can be switched on by a variable, and for threats too.** The level `threats` works in full with `dev-workflows` 4.105.0 and `product-workflows` 3.148.0; beside older ones it takes fewer answers. The script was run; no session was run with the new texts.
+
+### Added
+
+- **`WORKFLOWS_ANSWER_RECOMMENDED`** set to `on` or `threats` switches the recommended answers on in every session of a container or a project. What you type in a session wins over it, `off` too. A value that is none counts as off, and a line says so. [Its page](docs/reference/environment.md#workflows_answer_recommended) says where to set it, and why not in your shell's profile.
+- **`/workflows-core:answer-recommended threats`** also takes a recommended answer that drops a threat, gives it to another Epic or to the architect, or accepts its risk in your name. Where the agent that checked a threat does not bear the recommendation out, the question still comes to you.
+- `status` says at which level it is on, and by what.
+
+### Changed
+
+- **With the recommended answers on, a run asks no longer for threats of your own** after the last one. All ten runs that asked got the same answer. It says where you can still add one.
+- **`threat-checker` asks only who builds a thing where that is what a run claims.** It had also asked whether that Epic's document answers the attack, which its own design does later, so four threats of one design came back to a person with *return it to the architect*.
+- The notes of a session that never typed the command are cleared after 30 days too.
 
 ## [1.210.1] — 2026-12-30
 

@@ -12,7 +12,7 @@ Most of this plugin is not a command at all. It is the corpus a sibling plugin r
 |-------|----------|--------------|
 | Plugin feedback | [`/feedback`](docs/commands/feedback.md), [`/prompt`](docs/commands/prompt.md), [`/prompt-brainstorm`](docs/commands/prompt-brainstorm.md), [`/prompt-grill-me`](docs/commands/prompt-grill-me.md) | Log friction about the plugin itself, or capture a correction you just made and act on it. |
 | Epics at a glance | [`/epic-report`](docs/commands/epic-report.md) | Show where the Epics of a PRD stand, whose they are, what can start now, what has to wait and for what, and the next step for each. |
-| Fewer questions | [`/answer-recommended`](docs/commands/answer-recommended.md) | In this session, answer each question with its recommended option, save those that need you. |
+| Fewer questions | [`/answer-recommended`](docs/commands/answer-recommended.md) | In this session, or by a variable in every session of a project or a container, answer each question with its recommended option, save those that need you. |
 | Session diagnosis | [`/diagnose-session`](docs/commands/diagnose-session.md) | Read a session's transcripts and report, with evidence, what happened in a run that went wrong. |
 | Setup | [`/statusline`](docs/commands/statusline.md) | Install the plugin family's multi-line status line into your Claude Code settings. |
 | After a merge | [`/after-merge`](docs/commands/after-merge.md) | Check that the pull requests a run opened are merged, bring each repository back to its default branch, delete the merged branches, and name the next command. |

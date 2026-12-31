@@ -24,7 +24,7 @@
 ## Commands
 
 - [`/after-merge`](commands/after-merge.md) — check that the pull requests a run opened are merged, bring each repository back to its default branch, delete the merged branches, and name the next command.
-- [`/answer-recommended`](commands/answer-recommended.md) — in this session, have each question answered with its recommended option, save those that need you.
+- [`/answer-recommended`](commands/answer-recommended.md) — have each question answered with its recommended option, save those that need you: in this session, or by a variable in every session of a project or a container.
 - [`/diagnose-session`](commands/diagnose-session.md) — read a session's transcripts and report what happened in a run that went wrong, a `path:line` behind every finding.
 - [`/epic-report`](commands/epic-report.md) — show where the Epics of a PRD stand, whose they are, what can start now, what has to wait and for what, and the next step for each.
 - [`/feedback`](commands/feedback.md) — log a note about the plugin itself, for the maintainer to aggregate.

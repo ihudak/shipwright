@@ -5,13 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [4.105.0] — 2026-12-31
+## [4.106.0] — 2026-12-31
 
 **`/implement` asks you before it builds an Epic on code that is not there.**
 
-**Update `workflows-core` 1.211.0, `product-workflows` 3.148.0 and `dev-workflows` 4.105.0 together on every computer first**, those of your colleagues among them, and restart Claude Code there. Beside an older `workflows-core`, `/implement` cannot tell what an Epic builds on, so it asks on each Epic whether to go on, and stops where nobody can answer.
+**Update `workflows-core` 1.212.0, `product-workflows` 3.149.0 and `dev-workflows` 4.106.0 together on every computer first**, those of your colleagues among them, and restart Claude Code there. Beside an older `workflows-core`, `/implement` cannot tell what an Epic builds on, so it asks on each Epic whether to go on, and stops where nobody can answer.
 
-**After the update, `/workflows-core:epic-report` no longer calls some Epics *done*, and calls others so that it did not**, since it goes by the test of `/conformance` for merged code now: the changelog of `workflows-core` 1.211.0 says which, and why.
+**After the update, `/workflows-core:epic-report` no longer calls some Epics *done*, and calls others so that it did not**, since it goes by the test of `/conformance` for merged code now: the changelog of `workflows-core` 1.212.0 says which, and why.
 
 ### Added
 
@@ -24,6 +24,17 @@ A section headed `— Unreleased` has not been published yet; where more than on
 - **Where nobody can answer that question, the run stops before it changes anything**, and prints what it would have asked. So a run that you start with `claude -p` on such an Epic no longer builds it. No word that you type with the command counts as the answer, and `/workflows-core:answer-recommended` never gives it. A run that you resume does not ask again, and neither a direct run nor one on a broad PRD-level slice asks at all.
 - **A changed line about waiting makes no document out of date**, for `/implement`, `/design`, `/ready` and `/conformance` alike. One corrected line in an `epic.md` used to make the specification out of date, then the design, then the code.
 - **The check of interfaces in `/implement` and `/ready`** finds no gap where an Epic names one that the producer of the interface has taken over. Whether it waits for the producer or only names it makes no difference.
+
+## [4.105.0] — 2026-12-30
+
+**`/design`'s threat review marks what it would answer, so that it can be taken for you.** Nothing breaks beside an older plugin of the family; `/workflows-core:answer-recommended threats` needs `workflows-core` 1.211.0. No session was run with the new texts.
+
+### Changed
+
+- **A question on a threat states no view without marking it.** In two runs, 19 questions said what the run would answer and marked nothing, and some of those views were overlooked. The recommended option now also gives its reason in the question, so that no second question asks for one.
+- **Where another Epic builds what a threat attacks and is not designed yet, that Epic is recommended before the architect.** Its own review puts the same threat again.
+- **Where the agent that checked a threat differs from the run, the recommendation says so** and stays with you.
+- With the recommended answers switched on, the run no longer asks for threats of your own, and the play-back opens with every threat's answer that was taken automatically.
 
 ## [4.104.2] — 2026-12-30
 
