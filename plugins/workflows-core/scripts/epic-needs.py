@@ -40,7 +40,7 @@ PRD's where it is the PRD's own and one number more, and, whatever it looks like
 What is behind, lineage.py's check says, with the answers in `accepted:` that the default branch holds (read_behind). Whether code is behind goes
 by the history of the design on the default branch, against the implementation record (code_behind). Whether code is merged goes by the merged test
 of implementation-format section 5, save that a commit which takes the work back leaves it open (merged): one that came after the work had reached the
-default branch, and not one that an Epic's own branch brought along with it.
+default branch, and not one that an Epic's own branch brought along with it. After a fast-forward nothing shows which one it was, so there it is open.
 
 What changes. A fetch moves refs under refs/remotes/origin/ and nothing else: no hook runs, no submodule is entered, no tag is taken, no ref is
 removed, and git's own maintenance does not start. The specs are fetched first, then the clones of the code, AT_ONCE side by side: each for FETCH
@@ -1440,6 +1440,13 @@ class Clone:
         r = self.run("merge-base", "--is-ancestor", commit, later)
         return {0: True, 1: False}.get(r.returncode) if r else None
 
+    def forked(self, ref, commit):
+        """The last commit that <ref> and <commit> both hold: where a branch left the default branch, or what it has taken in of it since. None where git finds none."""
+        return self._kept(self._forked, ref, commit)
+
+    def _forked(self, ref, commit):
+        return next(iter((self.out("merge-base", ref, commit) or "").split()), None)
+
     def shallow(self):
         return (self.out("rev-parse", "--is-shallow-repository") or "").strip() == "true"
 
@@ -1539,8 +1546,8 @@ class _Merge:
             floor = commit if commit and clone.leads_to(commit, tip) else None
         out = [tip]
         if floor:
-            fork = (clone.out("merge-base", self.ref, tip) or "").split()
-            out = (clone.out("rev-list", "--first-parent", "--max-count=20", tip, "^" + floor, *("^" + at for at in fork[:1])) or "").split() + [floor]
+            fork = clone.forked(self.ref, tip)
+            out = (clone.out("rev-list", "--first-parent", "--max-count=20", tip, "^" + floor, *(["^" + fork] if fork else [])) or "").split() + [floor]
         return list(dict.fromkeys([*out, *([commit] if commit else [])])), tip, tip == own and not there
 
     def tried(self, block, *onto, works=None):
@@ -1650,10 +1657,12 @@ class _Merge:
         return self.names_the_key(made, block) and self.subject_alone(block, how) and not self._takes_from_it(made)
 
     def _with_work(self, block):
-        """The commits of an entry's walk, less each that leaves all as it stood before the first of them, as one that takes the work back on the branch does: that adds nothing to whatever it is compared with."""
+        """The commits of an entry's walk, less each that holds none of the work, as one that takes it back on the branch does: that adds nothing to whatever it is compared with. It leaves all as it stood before
+        the first of them, or, where the branch has taken the default branch in since, as it stands there."""
         works = self.walk(block)[0]
         before = self.clone.names(works[-1] + "^") if works else None
-        return [work for work in works if not before or self.clone.adds(before, work) != "nothing"]
+        bare = lambda onto, work: onto not in (None, work) and self.clone.adds(onto, work) == "nothing"
+        return [work for work in works if not bare(before, work) and not bare(self.clone.forked(self.ref, work), work)]
 
     def _takes_from_it(self, made):
         """Whether a commit says that it takes back what the default branch holds. A squash can name one that never came there from the branch that it was made of."""
@@ -2785,7 +2794,7 @@ class Rules:
         document, old = epic.documents["epic.md"], epic.before
         if key in self.leaving or old is None or document.state != "merged" or document.text is None or self.facts.plain:
             return None
-        was, now = ([said for _, _, said in D.left_out(text)] for text in (old, document.text))
+        was, now = ([said for _, _, said in D.left_out(text, self.facts.prd, self.facts.keys)] for text in (old, document.text))
         new, lost = [said for said in dict.fromkeys(now) if said not in was], [said for said in dict.fromkeys(was) if said not in now]
         code = [_head(text).get("code") == "none" for text in (old, document.text)]
         if not new and not lost and code[0] == code[1]:

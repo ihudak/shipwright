@@ -83,7 +83,7 @@ So an Epic that needs the code of two others, and that names a third one only be
 - **The keys stand in double brackets or bare**, joined by commas, by *and* or by both. *Not waited for:* counts in capital and in small letters.
 - **One line that waits is enough**: an Epic for which one line has it wait is waited for, whatever another line says.
 - **A line in a hidden comment or a code block says nothing**, and neither does the key of an Epic of another PRD.
-- **An Epic can have a key that does not go on from the PRD's**, such as `SHOP-12` in the PRD `ACME-7`. A line that names it counts like any other.
+- **An Epic can have a key that does not go on from the PRD's**, such as `SHOP-12` in the PRD `ACME-7`. A line that names it counts like any other. Where no Epic of this PRD has or had such a key, it is taken for one of another PRD, and the line says nothing.
 - **An Epic that waits for no other one** says `- No other Epic of this PRD.`, or has no line that names one.
 - **Every other line that names an Epic of the PRD leaves something open.** The table under [What is not decided](#what-is-not-decided) says what. Nobody guesses it: `/product-workflows:epics`, run on that Epic, asks you and writes your answer in one of the first two forms.
 
@@ -121,7 +121,7 @@ The implementation record names, for each repository, the branch and the commit 
 
 Whether a commit holds the work is compared with git 2.38 or newer. An older git cannot compare it, so there a title with the key is enough.
 
-So a commit that mentions the key does not count as the merge where the clone shows that the work is not there. Where a later commit takes the code back, it is [not decided](#what-is-not-decided) whether the code is merged. What was taken back on the Epic's own branch before its merge does not count for that. In a repository that only the design names, there is no code yet.
+So a commit that mentions the key does not count as the merge where the clone shows that the work is not there. Where a later commit takes the code back, it is [not decided](#what-is-not-decided) whether the code is merged. What was taken back on the Epic's own branch before its merge does not count for that, save where the branch was merged by a fast-forward: nothing shows then where the branch ended, so it stays not decided. In a repository that only the design names, there is no code yet.
 
 ## Documents that are not merged yet
 

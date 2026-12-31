@@ -6,13 +6,14 @@ no program and knows no Git: a text goes in, and what stands in it comes out.
 
   read(text, key, prd, epics)  each line of the section that names an Epic of the PRD, as a Line; <key> is that of the Epic whose text it is
   build(kind, keys, text)  one line of the first or the second form, as a run writes it
-  left_out(text)  the list items of the section that say for whom the Epic waits, or that it waits for nobody
+  left_out(text, prd, epics)  the list items of the section that say for whom the Epic waits, or that it waits for nobody
   blank(text)  the text without those items, for whoever compares two versions of it
 
 An Epic of the PRD is told by the form of its key, the key of the PRD and one number more, whole and never as a part of a longer one: which Epics there
 are, this file does not know. An Epic can have a key of another form, such as SHOP-12 in the PRD ACME-7, so read() takes the keys that its caller knows
-as <epics> and counts each of them too; <prd> is the PRD's key, which it has from <key> where nobody gives it. left_out() and blank() have it from the
-text's own head and go by the form alone: a line about an Epic with another key stays in the text, so a change of it counts like any other.
+as <epics> and counts each of them too; <prd> is the PRD's key, which it has from <key> where nobody gives it. left_out() takes both as well, and has the
+PRD's key from the text's own head where nobody gives it. blank() gives it neither and goes by the form alone: a line about an Epic with another key stays
+in the text, so a change of it counts like any other.
 
 A line is a list item with the lines that go on with it, at any depth: one set in beneath another is a line of its own. A box in front of it says
 nothing. Which lines belong to an item follows fixed_lines.py, and so does what is no text: frontmatter, code, and hidden comments. The nine
@@ -192,11 +193,11 @@ def build(kind, keys, text):
     return "- %s: %s" % (" and ".join(filter(None, (", ".join(links[:-1]), links[-1]))), F.one(text))
 
 
-def left_out(text):
+def left_out(text, prd=None, epics=()):
     """[(its first line, its last, its words)] of each list item under `## Dependencies` that names an Epic of the PRD, or a key of the PRD that no Epic
     has, and of each one that says no more than that the Epic waits for no other (NOTHING), the lines counted from 1. An item set in beneath
-    such a one is judged by itself."""
-    prd = _of_the_prd(_own_key(text))
+    such a one is judged by itself. <prd>, <epics>: as read() has them."""
+    prd = _of_the_prd(_own_key(text), prd, epics)
     return [(first + 1, last + 1, said) for what, first, last, said in _lines(text)
             if what == "item" and (prd and prd.search(said) or said.removesuffix(".") in NOTHING)]
 

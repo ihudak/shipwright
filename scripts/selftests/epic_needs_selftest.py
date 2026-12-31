@@ -1021,8 +1021,8 @@ def group_where_code_stands(tmp):
 
 
 def group_reverts_on_the_way(tmp):
-    """What was taken back on the Epic's own branch, before its merge, takes nothing from the default branch, whichever way the branch is merged; what was taken back there counts, also once that branch has
-    another name, or another line of first parents."""
+    """What was taken back on the Epic's own branch, before its merge, takes nothing from the default branch, merged with a merge commit, a squash or a rebase, also where the branch has taken the default branch
+    in; after a fast-forward nothing tells the two apart, so it is open. What was taken back on the default branch counts, also once that one has another name, or another line of first parents."""
     yes, back = ("yes", []), ("open", [("taken back", "")])
 
     def reworked(repo, branch="feat/a", words="b", files=None):
@@ -1071,6 +1071,45 @@ def group_reverts_on_the_way(tmp):
     same(lands(repo, one), yes, "AC31: the same, merged with a rebase, which puts the revert on the default branch too")
     repo.revert("HEAD")
     same(lands(repo, one), back, "and the last commit of it taken back on the default branch")
+
+    def updated(when):
+        """(repo, the entry, the messages of the branch as a server lists them, its three commits) as reworked() makes it, the default branch taken in <when> the commit was taken back, as *Update branch* does."""
+        repo = shop_of(tmp)
+        one = built(repo)
+        first = repo.git("rev-parse", "refs/heads/feat/a")
+        undone = 'Revert "%s"\n\nThis reverts commit %s.' % (KEYED, first)
+        repo.there({"list.txt": "four\n"}, message="chore: go on")
+
+        def take_in():
+            repo._far()
+            repo.git("switch", "-q", "--no-track", "-C", "feat/a", "origin/feat/a", where=repo.far)
+            Repo.now[0] += 60
+            repo.git("merge", "-q", "--no-ff", "-m", "Merge branch 'main' into feat/a", "origin/main", where=repo.far)
+            repo.git("push", "-q", "origin", "HEAD:refs/heads/feat/a", where=repo.far)
+        if when == "before":
+            take_in()
+        gone = repo.there({"alert.txt": None}, "feat/a", message=undone)
+        if when == "after":
+            take_in()
+        return repo, one, listed(undone, 7), (first, gone, repo.there({"alert.txt": "b\n"}, "feat/a", message="fix: the alert, by another way"))
+
+    for when in ("before", "after"):
+        repo, one, said, _ = updated(when)
+        squash = repo.squash("feat/a", said)
+        same(lands(repo, one), yes, "AC31: the default branch taken in %s the commit was taken back, and merged with a squash" % when)
+        repo.revert(squash)
+        same(lands(repo, one), back, "and that squash taken back on the default branch (%s)" % when)
+        repo, one, _, commits = updated(when)
+        repo.on_main(("cherry-pick", *commits))
+        same(lands(repo, one), yes, "AC31: the same, merged with a rebase (%s)" % when)
+        repo.revert("HEAD")
+        same(lands(repo, one), back, "and the last commit of it taken back on the default branch (%s)" % when)
+
+    repo = shop_of(tmp)
+    one, _ = reworked(repo)
+    repo._far()
+    repo.git("push", "-q", "origin", "origin/feat/a:refs/heads/main", where=repo.far)
+    same(lands(repo, one), back, "merged by a fast-forward, which leaves no trace of what was the branch: open")
 
     for what, after in (("before", False), ("after", True)):
         repo = shop_of(tmp)

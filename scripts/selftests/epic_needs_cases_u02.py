@@ -78,6 +78,14 @@ def group_u02_other_keys(tmp):
     same(answer_of(made)["epics"]["SHOP-12"]["changed_waits"], {"came": [], "went": [], "worded": [{"quoted": "No other Epic of this PRD."}], "code_none": None}, "U04/AC14: other words for no wait, in an Epic with such a key")
     made.specs.there(u02_shop(lines=("[[ACME-7-01]]: the list", "No other Epic of this PRD.")))
     same([row["key"] for row in answer_of(made)["epics"]["SHOP-12"]["changed_waits"]["came"]], ["ACME-7-01"], "U04/AC14: a key that came, in an Epic with such a key")
+    five = at("05")
+    made.specs.there({five: epic_text("05", "[[ACME-7-01]]: the list", mark=True)})
+    made.specs.there({at("05", SPEC): spec_text("05", head=ups_of(made.specs, five))})
+    made.specs.there({five: epic_text("05", "[[ACME-7-01]]: the list", "[[SHOP-12]]: the mail", mark=True)})
+    held = answer_of(made)["epics"]["ACME-7-05"]
+    same((held["documents"]["specification"]["behind"], [row["key"] for row in held["changed_waits"]["came"]]), ("yes", ["SHOP-12"]),
+         "U04/AC14: a line on such an Epic that came alone is shown, and its change counts like any other")
+    made.specs.there({five: epic_text("05", "[[SHOP-12]]: the mail", "[[SHOP-13]]: an Epic of nobody here", mark=True)})
 
     taken = {at("08"): epic_text("08", took=("SHOP-12",), mark=True)}
     made.specs.there(taken)

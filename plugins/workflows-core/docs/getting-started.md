@@ -44,7 +44,7 @@ The **shared, team-visible store for the AI-authored documents** and for every r
 
 ### `REPOS_PATH`
 
-Where your code clones live — one directory, or a colon-separated list of them. It has a sensible built-in default, so most readers never need to set it. The command resolves a repository under it and hands `code-scanner` the repository's absolute path — no agent reads `REPOS_PATH` itself. The clones there also show whether the code of an Epic is merged: [`/epic-report`](commands/epic-report.md) goes by them, and so does `/dev-workflows:implement` before it builds on the code of another Epic. Where a repository has no clone there or beside the specs repository, that stays [not decided](reference/what-an-epic-needs.md#what-is-not-decided).
+Where your code clones live — one directory, or a colon-separated list of them. It has a sensible built-in default, so most readers never need to set it. The command resolves a repository under it and hands `code-scanner` the repository's absolute path — no agent reads `REPOS_PATH` itself. The clones there also show whether the code of an Epic is merged: [`/epic-report`](commands/epic-report.md) goes by them, and so does `/dev-workflows:implement` before it builds on the code of another Epic. Beside the specs repository they are found too, and `/dev-workflows:implement` and `/product-workflows:epics` also look in the folder that holds the repository the session stands in. Where a repository in which an Epic was built has no clone in any of these places, that stays [not decided](reference/what-an-epic-needs.md#what-is-not-decided).
 
 ### `DOCS_PATH`
 
