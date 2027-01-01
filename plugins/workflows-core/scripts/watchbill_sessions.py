@@ -35,7 +35,8 @@ A failure mark counts for a done or stopped session as _mark_counts says. A miss
 end mark is newer than its present stay, or its process now runs another session (`/clear`); a `claude -p` run that never
 had a run record is never crashed. Where the machine has started since the last list that was read, all from before are
 closed, also while the list cannot be read. The command is that of the newest run record there is, so an outer command is current again when
-the one typed inside it ends; where no record is left, the last one has ended.
+the one typed inside it ends; where no record is left, the last one has ended. The project is that run's too: while it is
+not read yet there is none, and never the project of the run before.
 
 Every period is measured from what was last seen. Where more than GAP seconds lie between two calls (the machine slept),
 a missing session counts as missing since now, whether the list can be read or not. A `claude -p` run with no usable start
@@ -216,7 +217,9 @@ def _command_of(session, runs, now):
     unit = last.get("unit")
     session["unit"] = {"key": unit["key"], "title": unit.get("title")} if _unit(unit) else None
     if _dict(last.get("project")):
-        session["project"] = copy.deepcopy(last["project"])  # else it keeps the one it had
+        session["project"] = copy.deepcopy(last["project"])
+    elif held is None or (held["name"], held["started"]) != (last["command"], last["started"]):
+        session["project"] = None  # another run: what it works on must not be told to the team of the project before
 
 
 def _mark_counts(at, session):
@@ -815,7 +818,13 @@ def selftest():
     got = one(step(ended, seen(agent(), runs={"a": [record("/epics", T + 18, prd, lantern)]}), T + 20))
     check("a new one takes its place", got["command"] == {"name": "epics", "works": True, "started": T + 18, "ended": None} and got["project"] == lantern, got)
     got = one(step(ended, seen(agent(), runs={"a": [record("/ready", T + 18)]}), T + 20))
-    check("one with no project leaves the project", got["command"]["name"] == "ready" and got["project"] == orchard and got["unit"] is None, got)
+    check("one whose project is not read yet has none: never that of the run before it", got["command"]["name"] == "ready" and got["project"] is None and got["unit"] is None, got)
+    got = one(step(running, seen(agent(), runs={"a": [record("/design", T - 50, epic)]}), T + 10))
+    check("the same run, not read again yet after a restart, keeps its project", got["project"] == orchard, got)
+    got = one(step(running, seen(agent(), runs={"a": [record("/design", T + 8, prd)]}), T + 10))
+    check("the same command started again is another run", got["project"] is None, got)
+    got = one(step(inner, seen(agent(), runs={"a": [dict(design, project=None)]}), T + 15))
+    check("so is the outer one that is current again", got["command"]["name"] == "design" and got["project"] is None, got)
     got = one(step(running, unread, T + 10))
     check("blind: the command is as before", got["command"]["ended"] is None, got)
     for bad in (None, 3, [None], [{"command": 3, "started": T}], [{"command": "/design"}], [{"command": "/design", "started": "x"}]):
