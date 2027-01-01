@@ -11,7 +11,7 @@ look(now, known) gives what watchbill_sessions.observe takes, known being the se
             read, and why says why in words for a person
   alive     of the processes listed and known, those that run
   helper    of those, the `claude -p` runs: -p or --print stands among the arguments, before any --
-  typed     the listed sessions whose name a person typed: it opens with a place, or Claude Code's record of the session,
+  typed     the listed sessions whose name a person typed, in each entry that has the id: it opens with a place, or Claude Code's record of the session,
             sessions/<pid>.json in its folder, has a nameSource in TYPED. All else is Claude's title
   ends      {id: at} of the end marks of the listed and known sessions
   failures  {id: {"kind", "at"}} of their StopFailure marks
@@ -21,8 +21,8 @@ look(now, known) gives what watchbill_sessions.observe takes, known being the se
 
 The list is read first, then the processes, and the end marks last: the other way round, a session that ends between two
 reads would be dead without a mark. `claude` gets PATH, HOME, CLAUDE_CONFIG_DIR, LANG and TMPDIR and nothing else, and is
-killed after 8 seconds with all it started. No call waits for git: a project is read in the background, and is None in
-runs until it is there.
+killed after 8 seconds with all it started. No call of look reads a specs folder, whose mount may not answer: the project
+and the unit are read in the background. Until then the project is None, and the unit has its key and an empty title.
 
 project_of(specs) is the project a specs folder belongs to. Its address is one form of all the ways to write origin's
 URL (address_of), or local:<folder name> where there is no remote, and its id is then `addr:` and the SHA-256 of that
@@ -69,6 +69,9 @@ TYPED = frozenset(("user",))  # measured on Claude Code 2.1.358: a name given by
 AGENTS_SECONDS = 8
 PS_SECONDS = 3
 GIT_SECONDS = 5
+UNIT_SECONDS = 5      # how often the document of a run's Epic or PRD is looked at again
+FOLDERS_SECONDS = 60  # how long the list of a specs tree's folders stands
+USUAL_PORTS = ("", "22", "80", "443", "9418")
 PROJECT_SECONDS = 60  # how long what git said of a specs folder stands
 ENVIRONMENT = ("PATH", "HOME", "CLAUDE_CONFIG_DIR", "LANG", "TMPDIR")  # all that claude gets: no secret
 PLACES = ("~/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude")
@@ -106,19 +109,21 @@ def address_of(url):
     url = url.strip()
     found = URL_RE.fullmatch(url)
     if found:
-        authority, _, path = re.split("[?#]", found.group(1), maxsplit=1)[0].partition("/")
-        if "@" not in authority and "@" in path and ":" in authority:
-            return None  # a password with a slash in it: nothing here says where it ends
-        host = authority.rpartition("@")[2]
+        rest = found.group(1)
+        authority = re.split("[/?#]", rest, maxsplit=1)[0]
+        host, tail = authority.rpartition("@")[2], rest[len(authority):]
+        path = re.split("[?#]", tail, maxsplit=1)[0]
         port = re.search(r":([0-9]*)$", host)
         if port:
             host, port = host[:port.start()], port.group(1)
-            port = "" if port in ("", "22", "443") else ":" + port
+            port = "" if port in USUAL_PORTS else ":" + port
     else:
         found = SCP_RE.fullmatch(url) if "://" not in url and "::" not in url.split("[")[0] else None
         if not found:
             return None
-        host, path, port = found.group(1), found.group(2), None
+        host, path, port, tail = found.group(1), found.group(2), None, found.group(2)
+    if "@" in host or "@" in tail:
+        return None  # a part of a user or a password may be left: nothing here says where it ends
     if not HOST_RE.fullmatch(host):
         return None
     path = path.strip("/")
@@ -171,8 +176,8 @@ def parse_project(text):
 
 # ==== the project of a specs folder ====
 
-_projects = {}  # the folder's real path: (when git was asked, the project)
-_asking = {}    # the folder's real path: the thread that asks
+_projects = {}  # the specs folder, as it was given: (when git was asked, the project)
+_asking = {}    # the specs folder: the thread that asks
 
 
 def _git(read, *args):
@@ -181,16 +186,31 @@ def _git(read, *args):
     return done.returncode, done.stdout.decode("utf-8", "surrogateescape")
 
 
+def _found(read, name):
+    """Whether git has the object; NotRun where that cannot be told. 1 is git's answer for one that is not there."""
+    code = _git(read, "rev-parse", "--verify", "--quiet", name)[0]
+    if code not in (0, 1):
+        raise git_read.NotRun("git cannot look up %s" % name)
+    return code == 0
+
+
 def _file_of_default(read):
-    """project.yml as origin's default branch holds it, or None."""
+    """project.yml as origin's default branch holds it, or None where it is not there; NotRun where it cannot be read."""
     for ref in DEFAULTS:
-        if _git(read, "rev-parse", "--verify", "--quiet", ref + "^{commit}")[0] == 0:
-            blob = ref + ":./.dev-workflows/project.yml"
-            code, size = _git(read, "cat-file", "-s", blob)
-            if code or not size.strip().isdigit() or int(size) > MOST_PROJECT_BYTES:
-                return None
-            code, text = _git(read, "cat-file", "blob", blob)
-            return None if code else parse_project(text)
+        if not _found(read, ref + "^{commit}"):
+            continue
+        blob = ref + ":./.dev-workflows/project.yml"
+        if not _found(read, blob):
+            return None
+        code, size = _git(read, "cat-file", "-s", blob)
+        if code or not size.strip().isdigit():
+            raise git_read.NotRun("git cannot read project.yml")
+        if int(size) > MOST_PROJECT_BYTES:
+            return None
+        code, text = _git(read, "cat-file", "blob", blob)
+        if code:
+            raise git_read.NotRun("git cannot read project.yml")
+        return parse_project(text)
     return None
 
 
@@ -203,8 +223,12 @@ def _in_repository(folder):
 
 
 def _read_project(folder):
-    """The project of the folder, asked of git now. None where it is no folder; an exception where git does not answer."""
-    if not os.path.isdir(folder):
+    """The project of the folder, asked of git now. None where it is no folder; an exception where it cannot be read."""
+    folder = os.path.realpath(folder)
+    try:
+        if not stat.S_ISDIR(os.stat(folder).st_mode):
+            return None
+    except (FileNotFoundError, NotADirectoryError):
         return None
     env = {k: v for k, v in os.environ.items()
            if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_NAMESPACE")}
@@ -217,7 +241,7 @@ def _read_project(folder):
         url = out.strip() if code == 0 else None
         shared = _file_of_default(read)
     except git_read.NotRun:
-        if _in_repository(folder):
+        if url or _in_repository(folder):
             raise  # else it would pass for a folder without a remote, under another id
     address = address_of(url) if url else None
     if address is None:
@@ -236,63 +260,69 @@ def _read_project(folder):
     return {"id": own, "name": name[:300] or "specs", "address": address}
 
 
-def _stale(folder, now):
-    held = _projects.get(folder)
-    return held is None or not 0 <= now - held[0] < PROJECT_SECONDS
+def _stale(held, now, seconds):
+    return held is None or not 0 <= now - held[0] < seconds
 
 
-def _ask(folder, now):
+def _ask(specs, now):
     try:
-        found = _read_project(folder)
-    except Exception:  # git did not answer: what it said before stands
-        found = _projects.get(folder, (0, None))[1]
-    _projects[folder] = (now, found)
+        found = _read_project(specs)
+    except Exception:  # it could not be read: what was read before stands
+        found = _projects.get(specs, (0, None))[1]
+    _projects[specs] = (now, found)
 
 
 def project_of(specs, now=None):
     """The project of a specs folder, or None. Asks git, at most once a minute for each folder."""
     now = time.time() if now is None else now
-    folder = os.path.realpath(specs)
-    if _stale(folder, now):
-        _ask(folder, now)
-    found = _projects[folder][1]
+    if _stale(_projects.get(specs), now, PROJECT_SECONDS):
+        _ask(specs, now)
+    found = _projects[specs][1]
     return dict(found) if found else None
+
+
+def _start(threads, specs, work, now):
+    """A thread for the specs folder, unless the one before still reads: one that hangs is not started a second time."""
+    thread = threads.get(specs)
+    if not (thread and thread.is_alive()):
+        thread = threads[specs] = threading.Thread(target=work, args=(specs, now), daemon=True)
+        thread.start()
 
 
 def _project_soon(specs, now):
     """The project as it was last read, asking again in the background where that is due: a round never waits."""
-    folder = os.path.realpath(specs)
-    thread = _asking.get(folder)
-    if _stale(folder, now) and not (thread and thread.is_alive()):
-        thread = _asking[folder] = threading.Thread(target=_ask, args=(folder, now), daemon=True)
-        thread.start()
-    found = _projects.get(folder, (0, None))[1]
-    return dict(found) if found else None
+    held = _projects.get(specs)
+    if _stale(held, now, PROJECT_SECONDS):
+        _start(_asking, specs, _ask, now)
+    return dict(held[1]) if held and held[1] else None
 
 
 # ==== the Epic or PRD a run is on ====
 
-_titles = {}  # the document: ((its time, its size), the title)
+_documents = {}  # the document: ((its time, its size), its key, its first heading)
+_found_folders = {}  # the specs folder: (when it was listed, the folders, whether all of them)
+_units = {}      # (the specs folder, the keys, the kind): (when it was read, the unit)
+_wanted = {}     # the specs folder: what is still to be read of it
+_reading = {}    # the specs folder: the thread that reads
 
 
 def _folders(top):
-    """The folders below top, DEPTH levels deep, no link followed."""
-    level, count = [top], 0
+    """(the folders below top, DEPTH levels deep, no link followed; whether these are all)."""
+    level, found = [top], []
     for _ in range(DEPTH):
         below = []
         for folder in level:
             try:
                 with os.scandir(folder) as entries:
-                    found = sorted(e.path for e in entries if e.is_dir(follow_symlinks=False) and not e.name.startswith("."))
+                    inside = sorted(e.path for e in entries if e.is_dir(follow_symlinks=False) and not e.name.startswith("."))
             except OSError:
                 continue
-            for path in found:
-                count += 1
-                if count > MOST_FOLDERS:
-                    return
-                below.append(path)
-                yield path
+            if len(found) + len(inside) > MOST_FOLDERS:
+                return found + inside[:MOST_FOLDERS - len(found)], False
+            found += inside
+            below += inside
         level = below
+    return found, True
 
 
 def _bytes_of(path, most):
@@ -310,11 +340,14 @@ def _bytes_of(path, most):
         os.close(fd)
 
 
-def _heading(text, key):
-    """The first heading of the first level, outside the frontmatter and fenced blocks, without a leading key."""
-    lines = text.lstrip("\ufeff").split("\n")
+def _document(text):
+    """(the key of the frontmatter or "", the first heading of the first level outside it and outside fenced blocks)."""
+    lines, key = text.lstrip("\ufeff").split("\n"), ""
     if lines[0].strip() == "---":
         closing = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), 0)
+        for line in lines[1:closing]:
+            if line.startswith("key:"):
+                key = _value(line[4:])
         lines = lines[closing + 1:]
     fence = None
     for line in lines:
@@ -322,39 +355,91 @@ def _heading(text, key):
         if mark:
             fence = None if fence == mark.group(1) else fence or mark.group(1)
         elif fence is None and line.startswith("# "):
-            title = re.sub(r"^\[?%s\]?(\s*[:\u2013\u2014|-]\s*|\s+|$)" % re.escape(key), "", line[2:].strip())
-            return "".join(c for c in title if c.isprintable()).strip()[:300]
-    return ""
+            return key, line[2:].strip()
+    return key, ""
 
 
-def _title(path, key):
+def _read_document(path):
+    """_document of the file, ("", "") where there is none that can be read; kept while its time and size stay."""
     try:
         held = os.lstat(path)
     except OSError:
-        return ""
+        return "", ""
     stamp = (held.st_mtime_ns, held.st_size)
-    if path not in _titles or _titles[path][0] != stamp:
+    if path not in _documents or _documents[path][0] != stamp:
         data = _bytes_of(path, MOST_HEAD)
-        _titles[path] = (stamp, _heading((data or b"").decode("utf-8", "replace"), key))
-    return _titles[path][1]
+        _documents[path] = (stamp, _document((data or b"").decode("utf-8", "replace")))
+    return _documents[path][1]
 
 
-def unit_of(specs, keys, kind):
+def _title(heading, key):
+    title = re.sub(r"^\[?%s\]?(\s*[:\u2013\u2014|-]\s*|\s+|$)" % re.escape(key), "", heading)
+    return "".join(c for c in title if c.isprintable()).strip()[:300]
+
+
+def unit_of(specs, keys, kind, now=None):
     """{"key", "title"} of the one folder below specifications/ that one of the keys names, as an Epic's or a PRD's;
-    None where none does. A key that only begins a longer one (LAMP-4 of LAMP-4-05) does not name that folder, and a key
-    that names two folders names none."""
+    None where none does. A folder is a key's where its name begins with EPIC- or PRD- and the key, and its document's
+    `key:` is that key; where the document has none, the name decides, and a key that only begins a longer one (LAMP-4 of
+    LAMP-4-05) does not name it. A key that names two folders names none, and after a search that stopped at its limit no
+    folder is the only one: no title."""
+    now = time.time() if now is None else now
     prefix, document = ("EPIC", "epic.md") if kind == "epic" else ("PRD", "prd.md")
     keys = [k for k in keys if isinstance(k, str) and KEY_RE.fullmatch(k) and len(k) <= 100]
-    top = os.path.join(specs, "specifications")
-    if not keys or os.path.islink(top):
+    if not keys:
         return None
-    folders = list(_folders(top))
+    held = _found_folders.get(specs)
+    if _stale(held, now, FOLDERS_SECONDS):
+        top = os.path.join(specs, "specifications")
+        folders, whole = ([], True) if os.path.islink(top) else _folders(top)
+        held = _found_folders[specs] = (now, folders, whole)
+    _, folders, whole = held
     for key in keys:
+        begins = re.compile(r"%s-%s(-.*)?" % (prefix, re.escape(key)), re.DOTALL)
         named = re.compile(r"%s-%s(-(?![0-9]+(-|$)).*)?" % (prefix, re.escape(key)), re.DOTALL)
-        found = [path for path in folders if named.fullmatch(os.path.basename(path))]
+        found = []
+        for path in folders:
+            name = os.path.basename(path)
+            if begins.fullmatch(name):
+                own, heading = _read_document(os.path.join(path, document))
+                if own == key if own else named.fullmatch(name):
+                    found.append(heading)
+        if found and not whole:
+            return {"key": key, "title": ""}
         if len(found) == 1:
-            return {"key": key, "title": _title(os.path.join(found[0], document), key)}
+            return {"key": key, "title": _title(found[0], key)}
     return None
+
+
+def _likely(keys, kind):
+    """The unit until the folder is read: its key and no title. An Epic's key is the one that goes on from another of the
+    run's keys; where none does, the run may be on a PRD, and there is none yet."""
+    if kind == "epic":
+        keys = [k for k in keys if any(k.startswith(other + "-") for other in keys)]
+    return {"key": keys[0], "title": ""} if keys else None
+
+
+def _read_units(specs, now):
+    wanted = _wanted[specs]
+    while wanted:
+        query = wanted.pop()
+        try:
+            _units[query] = (now, unit_of(specs, query[1], query[2], now))
+        except Exception:  # what was read before stands
+            pass
+
+
+def _unit_soon(specs, keys, kind, now):
+    """The unit as it was last read, reading again in the background where that is due."""
+    keys = tuple(dict.fromkeys(k for k in keys if isinstance(k, str) and KEY_RE.fullmatch(k) and len(k) <= 100))
+    query = (specs, keys, kind)
+    held = _units.get(query)
+    if keys and _stale(held, now, UNIT_SECONDS):
+        _wanted.setdefault(specs, set()).add(query)
+        _start(_reading, specs, _read_units, now)
+    if held is None:
+        return _likely(keys, kind)
+    return dict(held[1]) if held[1] else None
 
 
 # ==== the sessions ====
@@ -373,6 +458,8 @@ def _agents():
     env = {name: os.environ[name] for name in ENVIRONMENT if name in os.environ}
     try:
         code, out = machine.run_out([program, "agents", "--json"], AGENTS_SECONDS, env=env, cwd=os.path.expanduser("~"))
+    except machine.TooMuch:
+        return None, "claude agents printed more than 4 MB"
     except OSError as error:
         return None, "claude could not be started: %s" % error.strerror
     if code is None:
@@ -407,7 +494,7 @@ def _arguments(pids):
         listed = ",".join(str(pid) for pid in sorted(pids))
         env = {"PATH": os.environ.get("PATH", os.defpath)}
         try:
-            out = machine.run_out([shutil.which("ps") or "/bin/ps", "-ww", "-o", "pid=,args=", "-p", listed],
+            out = machine.run_out([shutil.which("ps") or "/bin/ps", "-ww", "-o", "pid=", "-o", "args=", "-p", listed],
                                   PS_SECONDS, env=env)[1]
         except OSError:
             out = ""
@@ -458,28 +545,53 @@ def _mark(sid, kind):
         return {}
 
 
-def _runs(sid, now):
-    try:
-        records = state.records(sid)
-    except (ValueError, OSError, TypeError):
+def _records(sid):
+    """The run records of a session (specs_git_state.py), each read by itself: a damaged one is passed over, and so is one
+    a re-run left behind."""
+    if not state.SESSION_RE.fullmatch(sid):
         return []
+    folder = os.path.join(state.root(), sid)
+    try:
+        files = os.listdir(folder)
+    except OSError:
+        return []
+    found, earlier = [], {}
+    for file in sorted(files):
+        path = os.path.join(folder, file)
+        if not file.endswith(".json") or file.startswith(".") or not os.path.isfile(path):
+            continue
+        try:
+            record = state.load(sid, None, at=path)
+            if not record or not all(isinstance(record.get(k), str) for k in ("command", "started")):
+                continue
+            if "\0" in str(record.get("specs")):
+                continue
+            for stamp in state.earlier(record):
+                earlier.setdefault((record["command"], stamp), set()).add(path)
+        except Exception:  # JSON nested too deep among them
+            continue
+        found.append((path, record))
+    return [record for path, record in found if not earlier.get((record["command"], record["started"]), set()) - {path}]
+
+
+def _runs(sid, now):
     found = []
-    for _, record in records:
-        command, specs = record.get("command"), record.get("specs")
-        if record.get("protects") is False or not isinstance(command, str):
+    for record in _records(sid):
+        command, specs = record["command"], record.get("specs")
+        if record.get("protects") is False:
             continue  # its person declared it finished or abandoned, or a later start of the command took it over
         try:
-            started = calendar.timegm(time.strptime(record.get("started"), state.STAMP))
-        except (ValueError, TypeError):
+            started = calendar.timegm(time.strptime(record["started"], state.STAMP))
+        except ValueError:
             continue
         command = command.lstrip("/")
         unit = project = None
-        if isinstance(specs, str) and os.path.isabs(specs):
+        if isinstance(specs, str) and os.path.isabs(specs):  # nothing of it is read here: a mount may not answer
             project = _project_soon(specs, now)
             works = sessions.WORKS.get(command)
             keys = record.get("keys") if isinstance(record.get("keys"), list) else []
             if works:
-                unit = unit_of(specs, [record.get("commit_key")] + keys, works)
+                unit = _unit_soon(specs, [record.get("commit_key")] + keys, works, now)
         found.append({"command": command, "started": float(started), "unit": unit, "project": project})
     return found
 
@@ -494,9 +606,9 @@ def _boot_time():
             found = re.search(r"sec = ([0-9]+)", machine.tool("sysctl", "-n", "kern.boottime", timeout=PS_SECONDS))
             at = float(found.group(1)) if found else 0.0
         else:
-            found = re.search(r"^btime ([0-9]+)$", machine._text("proc/stat"), re.MULTILINE)
+            found = re.search(r"^btime ([0-9]+)$", machine.read_below("proc/stat"), re.MULTILINE)
             at = float(found.group(1)) if found else 0.0
-            first = machine.stat_fields(1) if store._in_container() else None
+            first = machine.stat_fields(1) if store.in_container() else None
             if at and first:
                 at += int(first[19]) / os.sysconf("SC_CLK_TCK")
         if not at:
@@ -521,7 +633,8 @@ def look(now, known=()):
         if mark:
             failures[sid] = {"kind": mark.get("kind"), "at": mark.get("at")}
     runs = {sid: found for sid, found in ((sid, _runs(sid, now)) for sid in ids) if found}
-    typed = {e["sessionId"] for e in listed if _typed(e)}
+    # of an id that is listed twice, every entry has to be typed: else a title Claude made up would pass for a name
+    typed = {e["sessionId"] for e in listed} - {e["sessionId"] for e in listed if not _typed(e)}
     booted = _boot_time()
     ends = {}  # last: see the module's docstring
     for sid in ids:
@@ -572,11 +685,11 @@ def selftest():
         return path
 
     def fresh():
-        _projects.clear()
-        _asking.clear()
+        for name in ("_projects", "_asking", "_units", "_reading", "_wanted", "_found_folders"):
+            globals().get(name, {}).clear()
 
     def settle():
-        for thread in list(_asking.values()):
+        for thread in list(_asking.values()) + list(globals().get("_reading", {}).values()):
             thread.join(10)
 
     try:
@@ -604,6 +717,12 @@ def selftest():
             for url in ("/home/ana/x.git", "../x", "file:///home/ana/x", "https://ana:se/cret@h.example/x", "ext::sh -c x",
                         "C:\\x", "", "https:///x"):
                 check("no address for %r" % url, address_of(url) is None, address_of(url))
+
+            for url in ("ana:ghp_TOKEN@h.example/team/x.git", "ana:pa/ss@h.example:team/x", "https://user:p@ss/word@h.example/team/x",
+                        "https://ghp_TO/KEN@h.example/team/x", "https://tok#en@h.example/x", "https://u:12?3@h.example/x"):
+                check("nothing of a credential stays: %r" % url, address_of(url) is None, address_of(url))
+            for url in ("http://h.example:80/team/x", "git://h.example:9418/team/x.git"):
+                check("the usual port is dropped: %s" % url, address_of(url) == "h.example/team/x", address_of(url))
 
             # project.yml
             good = 'id: lantern-1\nname: "Lantern"  # the shop\nkey: LAMP # short\nother: 1\n  id: no\n# id: no\n'
@@ -674,32 +793,63 @@ def selftest():
             fresh()
             check("and is never taken for one without a remote", project_of(broken, 200.0) is None)
 
+            lost = repository(os.path.join(tmp, "lost"), "git@h.example:t/lost.git", [(".dev-workflows/project.yml", yml)])
+            fresh()
+            check("the file is there", project_of(lost, 100.0)["id"] == "p-77")
+            blob = subprocess.run(["git", "-C", lost, "rev-parse", "HEAD:.dev-workflows/project.yml"], check=True,
+                                  stdout=subprocess.PIPE).stdout.decode().strip()
+            os.unlink(os.path.join(lost, ".git", "objects", blob[:2], blob[2:]))
+            got = project_of(lost, 200.0)
+            check("a file that cannot be read: the last project stands", (got or {}).get("id") == "p-77", got)
+            fresh()
+            check("and a project never read stays None", project_of(lost, 200.0) is None, project_of(lost, 200.0))
+
             # the Epic and the PRD
             tree = os.path.join(tmp, "units")
             where = os.path.join(tree, "specifications", "PRD-LAMP-4-shop")
             epic = os.path.join(where, "EPIC-LAMP-4-05-export")
             put(os.path.join(where, "prd.md"), "---\nkey: LAMP-4\n---\n# LAMP-4: The shop\n")
             put(os.path.join(epic, "epic.md"), "---\n# not this\n---\n```\n# nor this\n```\n## nor this\n# [LAMP-4-05] Export of reading lists\n# later\n")
-            got = unit_of(tree, ["LAMP-4", "LAMP-4-05"], "epic")
+            got = unit_of(tree, ["LAMP-4", "LAMP-4-05"], "epic", 1100.0)
             check("the Epic's folder and its heading", got == {"key": "LAMP-4-05", "title": "Export of reading lists"}, got)
-            check("the PRD of the same keys", unit_of(tree, ["LAMP-4-05", "LAMP-4"], "prd") == {"key": "LAMP-4", "title": "The shop"})
-            check("a PRD's key names no Epic", unit_of(tree, ["LAMP-4"], "epic") is None)
+            check("the PRD of the same keys", unit_of(tree, ["LAMP-4-05", "LAMP-4"], "prd", 1200.0) == {"key": "LAMP-4", "title": "The shop"})
+            check("a PRD's key names no Epic", unit_of(tree, ["LAMP-4"], "epic", 1300.0) is None)
             put(os.path.join(epic, "epic.md"), "# Export of lists\n")
             os.utime(os.path.join(epic, "epic.md"), (5, 5))
-            check("a changed document is read again", unit_of(tree, ["LAMP-4-05"], "epic")["title"] == "Export of lists")
+            check("a changed document is read again", unit_of(tree, ["LAMP-4-05"], "epic", 1400.0)["title"] == "Export of lists")
             put(os.path.join(where, "EPIC-LAMP-4-06", "notes.md"), "x")
-            check("a folder of exactly that name, with no epic.md", unit_of(tree, ["LAMP-4-06"], "epic") == {"key": "LAMP-4-06", "title": ""})
+            check("a folder of exactly that name, with no epic.md", unit_of(tree, ["LAMP-4-06"], "epic", 1500.0) == {"key": "LAMP-4-06", "title": ""})
             put(os.path.join(tree, "specifications", "a", "b", "c", "EPIC-LAMP-9", "epic.md"), "# deep\n")
-            check("no deeper than 3 levels", unit_of(tree, ["LAMP-9"], "epic") is None)
+            check("no deeper than 3 levels", unit_of(tree, ["LAMP-9"], "epic", 1600.0) is None)
             put(os.path.join(tmp, "outside", "EPIC-LAMP-8", "epic.md"), "# outside\n")
             os.symlink(os.path.join(tmp, "outside"), os.path.join(tree, "specifications", "link"))
-            check("no link is followed", unit_of(tree, ["LAMP-8"], "epic") is None)
+            check("no link is followed", unit_of(tree, ["LAMP-8"], "epic", 1700.0) is None)
             os.makedirs(os.path.join(where, "EPIC-LAMP-4-07"))
             os.symlink(os.path.join(tmp, "outside", "EPIC-LAMP-8", "epic.md"), os.path.join(where, "EPIC-LAMP-4-07", "epic.md"))
-            check("not for the document either", unit_of(tree, ["LAMP-4-07"], "epic") == {"key": "LAMP-4-07", "title": ""})
+            check("not for the document either", unit_of(tree, ["LAMP-4-07"], "epic", 1800.0) == {"key": "LAMP-4-07", "title": ""})
             os.makedirs(os.path.join(tree, "specifications", "EPIC-LAMP-4-06-copy"))
-            check("a key that names two folders names none", unit_of(tree, ["LAMP-4-06"], "epic") is None)
-            check("keys of another form", unit_of(tree, [None, "..", "*"], "epic") is None and unit_of(os.path.join(tmp, "none"), ["LAMP-4"], "prd") is None)
+            check("a key that names two folders names none", unit_of(tree, ["LAMP-4-06"], "epic", 1900.0) is None)
+            check("keys of another form", unit_of(tree, [None, "..", "*"], "epic", 2000.0) is None and unit_of(os.path.join(tmp, "none"), ["LAMP-4"], "prd", 2100.0) is None)
+
+            numbers = os.path.join(tmp, "numbers")
+            put(os.path.join(numbers, "specifications", "PRD-ACME-1-2024", "prd.md"), "---\nkey: ACME-1\n---\n# ACME-1: 2024\n")
+            put(os.path.join(numbers, "specifications", "PRD-ACME-1-2024", "EPIC-LAMP-4-2027-roadmap", "epic.md"), "---\nkey: 'LAMP-4'  # x\n---\n# Roadmap\n")
+            put(os.path.join(numbers, "specifications", "EPIC-LAMP-4-05-export", "epic.md"), "---\nkey: LAMP-4-05\n---\n# Export\n")
+            put(os.path.join(numbers, "specifications", "EPIC-LAMP-4-06", "epic.md"), "# no key\n")
+            check("a title that begins with a number: the document's key decides", unit_of(numbers, ["LAMP-4"], "epic", 100.0) == {"key": "LAMP-4", "title": "Roadmap"}
+                  and unit_of(numbers, ["ACME-1"], "prd", 100.0) == {"key": "ACME-1", "title": "2024"}, unit_of(numbers, ["LAMP-4"], "epic", 100.0))
+            put(os.path.join(numbers, "specifications", "EPIC-LAMP-7-x", "epic.md"), "---\nkey: LAMP-8\n---\n# Other\n")
+            check("a document with another key is not that folder's", unit_of(numbers, ["LAMP-7"], "epic", 200.0) is None)
+            check("the folder list is kept for a minute", unit_of(numbers, ["LAMP-7"], "epic", 200.0) is None and
+                  put(os.path.join(numbers, "specifications", "EPIC-LAMP-7", "epic.md"), "# Seven\n") is None and
+                  unit_of(numbers, ["LAMP-7"], "epic", 259.0) is None and (unit_of(numbers, ["LAMP-7"], "epic", 260.0) or {}).get("title") == "Seven")
+            globals()["MOST_FOLDERS"], most = 2, MOST_FOLDERS
+            try:
+                fresh()
+                got = unit_of(numbers, ["LAMP-4-05"], "epic", 300.0)
+            finally:
+                globals()["MOST_FOLDERS"] = most
+            check("a search that stopped at its limit calls no key unique", got == {"key": "LAMP-4-05", "title": ""}, got)
 
             # the list, from a stand-in claude
             def claude(script):
@@ -734,7 +884,7 @@ def selftest():
             if not machine.MACOS:
                 with open("/proc/stat") as fh:
                     btime = float(re.search(r"^btime (\d+)", fh.read(), re.M).group(1))
-                check("and btime, on a host", got["booted"] == btime or store._in_container(), got["booted"])
+                check("and btime, on a host", got["booted"] == btime or store.in_container(), got["booted"])
             for words, wanted in ((["claude", "-p"], True), (["claude", "--print", "x"], True), (["claude", "--", "-p"], False),
                                   (["claude", "say -p"], False), (["claude", "--permission-mode"], False), (["-p"], False)):
                 check("a -p run: %r" % words, _is_print(words) is wanted)
@@ -758,6 +908,37 @@ def selftest():
             put(os.path.join(tmp, "config", "sessions", "%d.json" % printer.pid), json.dumps(dict(sessionId="s-2", name="Fix the login", nameSource="user")))
             check("the record is in Claude's folder", look(101.0, [])["typed"] == {"s-1", "s-2"})
             del os.environ["CLAUDE_CONFIG_DIR"]
+
+            record(printer, sessionId="s-2", name="Lawsuit of client Orchard", nameSource="auto")
+            put(answer, json.dumps([entry("s-2", sleeper, "S1D2 tests", status="idle"), entry("s-2", printer, "Lawsuit of client Orchard")]))
+            check("one id in two processes: a title beside a typed name is no typed name", look(101.5, [])["typed"] == set(), look(101.5, [])["typed"])
+            put(answer, json.dumps([entry("s-2", sleeper, "S1D2 tests"), entry("s-2", printer, "S1D3 tests")]))
+            check("typed where each of them is", look(101.6, [])["typed"] == {"s-2"})
+            put(answer, json.dumps(listed))
+
+            # the end mark is read last
+            real_arguments = _arguments
+
+            def meanwhile(pids):
+                store.save("marks", "s-late.end", {"at": 90.0})
+                return real_arguments(pids)
+
+            globals()["_arguments"] = meanwhile
+            try:
+                got = look(101.7, [{"id": "s-late", "pid": ended.pid}])
+            finally:
+                globals()["_arguments"] = real_arguments
+            check("a mark written while the processes are read is seen", got["ends"].get("s-late") == 90.0, got["ends"])
+
+            # ps on macOS
+            asked, real_macos, real_out = [], machine.MACOS, machine.run_out
+            machine.MACOS = True
+            machine.run_out = lambda argv, *a, **k: asked.append(argv) or (0, "  7 claude -p\n")
+            try:
+                got = _arguments({7, 8})
+            finally:
+                machine.MACOS, machine.run_out = real_macos, real_out
+            check("ps gets one -o for each column", asked[0][1:] == ["-ww", "-o", "pid=", "-o", "args=", "-p", "7,8"] and got == {7: ["claude", "-p"]}, (asked, got))
 
             # marks and processes of sessions known before
             store.save("marks", "s-1.end", {"at": 50.0})
@@ -799,6 +980,51 @@ def selftest():
             check("a command that works on nothing has no unit, and a known session has its runs",
                   [(r["command"], r["unit"]) for r in got.get("s-old", [])] == [("ready", None)], got)
             check("a run that no longer protects is left out", len(got["s-2"]) == 1, got)
+
+            # a damaged record is passed over by itself
+            fresh()
+            folder = os.path.join(state.root(), "s-2")
+            run_record("s-2", "/specify", specs="/x\0y")
+            put(os.path.join(folder, "deep.json"), '{"a":' * 100000)
+            put(os.path.join(folder, "odd.json"), json.dumps({"version": 1, "command": "/ready", "started": [1]}))
+            try:
+                got = [r["command"] for r in look(104.5, known)["runs"].get("s-2", [])]
+            except Exception as e:
+                got = e
+            check("damaged run records: the others count", got == ["design"], got)
+            for name in ("specify.json", "deep.json", "odd.json"):
+                os.unlink(os.path.join(folder, name))
+            settle()
+
+            # a specs folder on a mount that does not answer
+            fresh()
+            gate, hung = threading.Event(), []
+            real = {name: getattr(os, name) for name in ("stat", "lstat", "scandir")}
+
+            def hanging(call):
+                def stand_in(path, *a, **k):
+                    if isinstance(path, str) and path.startswith(specs) and not gate.is_set():
+                        hung.append(threading.current_thread())
+                        gate.wait(5)
+                    return call(path, *a, **k)
+                return stand_in
+
+            for name, call in real.items():
+                setattr(os, name, hanging(call))
+            try:
+                began = time.time()
+                got = (look(1000.0, known)["runs"].get("s-2") or [{}])[0]
+                look(2000.0, known)
+                time.sleep(0.2)
+                took, threads = time.time() - began, len(set(hung))
+                check("look returns, and reads nothing of the folder itself", took < 3 and threading.current_thread() not in hung, (took, len(hung)))
+                check("until it was read, a unit has its key and no title", got.get("unit") == {"key": "ORCH-010-02", "title": ""} and got.get("project") is None, got)
+                check("a thread that hangs is not started a second time", threads == 2, threads)
+            finally:
+                gate.set()
+                for name, call in real.items():
+                    setattr(os, name, call)
+            settle()
 
             # what cannot be read
             for name, script, wanted in (("garbage", "echo '{oops'", "no list"), ("no list", "echo '{}'", "no list"),

@@ -219,7 +219,13 @@ def save_servers(servers, now=None):
 
 # ==== this instance, and its files ====
 
-def _in_container():
+def container_name():
+    """AI_CONTAINER_NAME without the ending AI-Containers give it, or ""."""
+    name = os.environ.get("AI_CONTAINER_NAME", "")
+    return name[:-len("-ai-container")] if name.endswith("-ai-container") else name
+
+
+def in_container():
     """As the status line tells a container."""
     return bool(os.environ.get("AI_CONTAINER_NAME") or os.environ.get("DEV_CONTAINER_MODE")
                 or os.path.exists(os.path.join(ROOT, ".dockerenv")) or os.path.exists(os.path.join(ROOT, "run", ".containerenv")))
@@ -236,11 +242,8 @@ def _clean(name):
 def instance():
     """The name one reporter runs under: "host" or the container's, plus a part for a CLAUDE_CONFIG_DIR of its own."""
     name = "host"
-    if _in_container():
-        given = os.environ.get("AI_CONTAINER_NAME", "")
-        if given.endswith("-ai-container"):
-            given = given[:-len("-ai-container")]
-        given = given or socket.gethostname() or "container"
+    if in_container():
+        given = container_name() or socket.gethostname() or "container"
         name = _clean(given) or "container"
         if name != given or name == "host":  # two containers, or a container and the host, must not become one
             name += "-" + _digest(given)

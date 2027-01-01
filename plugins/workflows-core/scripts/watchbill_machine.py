@@ -11,7 +11,8 @@ The reporter's other scripts load it by path.
   Load               sample(now) each round; value() is {"cpu", "memory", "disk", "seenFrom"} in percent, averaged over the
                      last 60 seconds, or None until two readings are there. seenFrom is "vm" where the kernel names the
                      virtual machine of Docker Desktop or OrbStack, whose load is then all that can be seen
-  sessions_memory    the resident memory of the processes and of all below them, each counted once
+  sessions_memory    the resident memory of the processes and of all below them, each counted once; None where the
+                     processes cannot be listed
   SessionsMemory     the same, read in the background every 15 seconds, so that no round waits for it
   run_out            a program run to its end or killed, with all it started
 
@@ -23,10 +24,12 @@ all of a load sample is taken in the background. The macOS side is tested agains
 
 from __future__ import annotations
 
+import errno
 import importlib.util
 import os
 import platform
 import re
+import selectors
 import shutil
 import signal
 import socket
@@ -52,6 +55,7 @@ MACOS = sys.platform == "darwin"
 AVERAGE_SECONDS = 60
 MEMORY_SECONDS = 15   # how often the memory of the sessions is read
 MACOS_SECONDS = 10    # how often a load sample is taken on macOS
+MOST_OUTPUT = 4 * 1024 * 1024  # of a program
 NO_LIMIT = 2 ** 60    # a cgroup v1 without a memory limit holds a number about this large
 TOOLS = {"ps": "/bin/ps", "sysctl": "/usr/sbin/sysctl", "vm_stat": "/usr/bin/vm_stat", "top": "/usr/bin/top"}
 
@@ -75,22 +79,51 @@ def _end_group(process):
         pass
 
 
+class TooMuch(OSError):
+    """A program printed more than is read."""
+
+
+def _output(process, deadline):
+    """All the program prints, or None where it has not closed its output by the deadline; TooMuch past MOST_OUTPUT."""
+    chunks, size = [], 0
+    with selectors.DefaultSelector() as selector:
+        selector.register(process.stdout, selectors.EVENT_READ)
+        while True:
+            left = deadline - time.monotonic()
+            if left <= 0 or not selector.select(left):
+                return None
+            chunk = os.read(process.stdout.fileno(), 1 << 16)
+            if not chunk:
+                return b"".join(chunks)
+            size += len(chunk)
+            if size > MOST_OUTPUT:
+                raise TooMuch(errno.EFBIG, "more than %d bytes of output" % MOST_OUTPUT)
+            chunks.append(chunk)
+
+
 def run_out(argv, timeout, env=None, cwd=None):
     """(exit code, output) of the program; (None, "") where it did not end in `timeout` seconds and was killed with all
-    it started. OSError where it cannot be started."""
+    it started. OSError where it cannot be started, TooMuch where it prints more than 4 MB."""
     process = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                env=env, cwd=cwd, start_new_session=True)
+    deadline, ended = time.monotonic() + timeout, False
     try:
-        out = process.communicate(timeout=timeout)[0]
-    except BaseException as error:
-        _end_group(process)
-        try:
-            process.communicate(timeout=1)
-        except subprocess.TimeoutExpired:  # something that left the group still holds the pipe
-            process.stdout.close()
-            process.wait()
-        if not isinstance(error, subprocess.TimeoutExpired):
-            raise
+        out = _output(process, deadline)
+        if out is not None:
+            try:
+                process.wait(timeout=max(0, deadline - time.monotonic()))
+                ended = True
+            except subprocess.TimeoutExpired:
+                pass
+    finally:
+        if not ended:
+            _end_group(process)
+            try:
+                process.wait(timeout=1)
+            except subprocess.TimeoutExpired:  # the kill does not reach it: it is left behind
+                pass
+        process.stdout.close()
+    if not ended:
         return None, ""
     return process.returncode, out.decode("utf-8", "replace")
 
@@ -105,7 +138,7 @@ def tool(name, *args, timeout=5):
     return out if code == 0 else ""
 
 
-def _text(path, most=1 << 20):
+def read_below(path, most=1 << 20):
     """The start of a file below ROOT, or ""."""
     try:
         with open(os.path.join(ROOT, path), "rb") as fh:
@@ -124,7 +157,7 @@ def _clean(value):
 def machine_name():
     """The name the status line shows, or None: a container has its own host name, which says nothing of the machine."""
     name = _clean(os.environ.get("AI_MACHINE_NAME", "")).split(".")[0]
-    if not name and not store._in_container():
+    if not name and not store.in_container():
         name = _clean(socket.gethostname()).split(".")[0] or _clean(os.uname().nodename).split(".")[0]
     return name or None
 
@@ -133,7 +166,7 @@ def os_name(macos=None):
     if MACOS if macos is None else macos:
         return ("macOS " + platform.mac_ver()[0]).strip()
     found = {}
-    for line in _text("etc/os-release").splitlines():
+    for line in read_below("etc/os-release").splitlines():
         key, _, value = line.partition("=")
         found[key] = _clean(value.strip().strip("\"'"))
     name = re.sub(r"( GNU/Linux| Linux)$", "", found.get("NAME", ""))
@@ -146,7 +179,7 @@ def arch_name(raw):
 
 def _meminfo():
     found = {}
-    for line in _text("proc/meminfo").splitlines():
+    for line in read_below("proc/meminfo").splitlines():
         words = line.split()
         if len(words) > 1 and words[1].isdigit():
             found[words[0].rstrip(":")] = int(words[1]) * 1024
@@ -158,22 +191,20 @@ def _number(text):
 
 
 def _cpu_limit():
-    words = _text("sys/fs/cgroup/cpu.max").split()
+    words = read_below("sys/fs/cgroup/cpu.max").split()
     if not words:
-        words = [_text("sys/fs/cgroup/cpu/cpu.cfs_quota_us").strip(), _text("sys/fs/cgroup/cpu/cpu.cfs_period_us").strip()]
+        words = [read_below("sys/fs/cgroup/cpu/cpu.cfs_quota_us").strip(), read_below("sys/fs/cgroup/cpu/cpu.cfs_period_us").strip()]
     quota, period = (_number(words[0]), _number(words[1])) if len(words) > 1 else (None, None)
     return round(quota / period, 2) if quota and period else None
 
 
 def _memory_limit():
-    limit = _number((_text("sys/fs/cgroup/memory.max") or _text("sys/fs/cgroup/memory/memory.limit_in_bytes")).strip())
+    limit = _number((read_below("sys/fs/cgroup/memory.max") or read_below("sys/fs/cgroup/memory/memory.limit_in_bytes")).strip())
     return limit if limit and limit < NO_LIMIT else None
 
 
 def _container():
-    name = _clean(os.environ.get("AI_CONTAINER_NAME", ""))
-    if name.endswith("-ai-container"):
-        name = name[:-len("-ai-container")]
+    name = _clean(store.container_name())
     found = {"name": name or "container"}
     version = _clean(os.environ.get("AI_CONTAINER_VERSION", ""))
     described = re.fullmatch(r"(v?[0-9]+(?:\.[0-9]+)*)-([0-9]+)-g[0-9a-f]+", version)
@@ -185,14 +216,27 @@ def _container():
     return found
 
 
+_bytes = []
+
+
+def _mac_bytes():
+    """The memory of a Mac, asked until it answers and then kept: machine() must not hold a round up."""
+    if not _bytes:
+        found = _number(tool("sysctl", "-n", "hw.memsize", timeout=1).strip())
+        if not found:
+            return None
+        _bytes.append(found)
+    return _bytes[0]
+
+
 def machine():
     name = machine_name()
     if name is None:
         return None
-    memory = _number(tool("sysctl", "-n", "hw.memsize").strip()) if MACOS else _meminfo().get("MemTotal")
+    memory = _mac_bytes() if MACOS else _meminfo().get("MemTotal")
     found = {"name": name, "os": os_name(), "arch": arch_name(platform.machine()), "cores": os.cpu_count() or 1,
              "memoryBytes": memory or 0}
-    if store._in_container():
+    if store.in_container():
         found["container"] = _container()
     return found
 
@@ -246,14 +290,20 @@ class Load:
     def __init__(self, macos=None):
         self.macos = MACOS if macos is None else macos
         self.samples, self.thread, self.asked = [], None, None
+        self.lock = threading.Lock()  # the round drops old samples while the thread of macOS adds one
         self.seen_from = seen_from(os.uname().release, self.macos)
 
+    def _add(self, sample):
+        with self.lock:
+            self.samples = self.samples + [sample]
+
     def sample(self, now):
-        self.samples = [s for s in self.samples if now - AVERAGE_SECONDS <= s[0] <= now]
+        with self.lock:
+            self.samples = [s for s in self.samples if now - AVERAGE_SECONDS <= s[0] <= now]
         if not self.macos:
             available, total = (_meminfo().get(key) for key in ("MemAvailable", "MemTotal"))
             memory = _percent(total - available, total) if total and available is not None else None
-            self.samples.append((now, cpu_times(_text("proc/stat", 4096)), memory, _disk()))
+            self._add((now, cpu_times(read_below("proc/stat", 4096)), memory, _disk()))
             return
         if self.thread and self.thread.is_alive():
             return
@@ -265,7 +315,7 @@ class Load:
     def _mac(self, now):
         cpu = mac_cpu(tool("top", "-l", "2", "-n", "0", "-s", "1", timeout=15))
         memory = mac_memory(tool("vm_stat"), _number(tool("sysctl", "-n", "hw.memsize").strip()))
-        self.samples = self.samples + [(now, cpu, memory, _disk())]
+        self._add((now, cpu, memory, _disk()))
 
     def value(self):
         samples = list(self.samples)
@@ -289,7 +339,7 @@ class Load:
 
 def stat_fields(pid):
     """The fields of /proc/<pid>/stat from the state on, or None."""
-    fields = _text("proc/%d/stat" % pid, 4096).rpartition(")")[2].split()
+    fields = read_below("proc/%d/stat" % pid, 4096).rpartition(")")[2].split()
     return fields if len(fields) > 21 else None
 
 
@@ -297,7 +347,7 @@ def _processes():
     """{pid: (parent, resident bytes)} of all there is."""
     table = {}
     if MACOS:
-        for line in tool("ps", "-A", "-o", "pid=,ppid=,rss=").splitlines():
+        for line in tool("ps", "-A", "-o", "pid=", "-o", "ppid=", "-o", "rss=").splitlines():
             words = line.split()
             if len(words) == 3 and all(word.isdigit() for word in words):
                 table[int(words[0])] = (int(words[1]), int(words[2]) * 1024)
@@ -329,7 +379,11 @@ def memory_of(table, pids):
 
 
 def sessions_memory(pids):
-    return memory_of(_processes(), pids) if pids else 0
+    """In bytes; None where the processes cannot be listed."""
+    if not pids:
+        return 0
+    table = _processes()
+    return memory_of(table, pids) if table else None
 
 
 class SessionsMemory:
@@ -371,6 +425,12 @@ def selftest():
             fh.write(text)
 
     try:
+        # names that other modules use
+        os.environ["AI_CONTAINER_NAME"] = "lantern-ai-container"
+        check("one cut of -ai-container", getattr(store, "container_name", lambda: None)() == "lantern"
+              and hasattr(store, "in_container") and "read_below" in globals())
+        del os.environ["AI_CONTAINER_NAME"]
+
         # this machine, for real
         load = Load()
         load.sample(time.time())
@@ -428,6 +488,51 @@ def selftest():
                 time.sleep(0.02)
             else:
                 check("with all it started", False, pid)
+
+            # one that the kill does not end is left behind
+            real_end, pidfile = _end_group, os.path.join(tmp, "survivor")
+            globals()["_end_group"] = lambda process: None
+            try:
+                started = time.time()
+                got = run_out(["sh", "-c", 'echo $$ > "$1"; exec sleep 8', "sh", pidfile], 0.3)
+                check("the last wait has its limit", got == (None, "") and time.time() - started < 4, time.time() - started)
+            finally:
+                globals()["_end_group"] = real_end
+                with open(pidfile) as fh:
+                    try:
+                        os.kill(int(fh.read()), signal.SIGKILL)
+                    except OSError:
+                        pass
+
+            # more than is read
+            started = time.time()
+            try:
+                got = run_out(["sh", "-c", "head -c 5000000 /dev/zero; sleep 30"], 10)
+            except OSError as e:
+                got = e
+            check("more than 4 MB is a failure, and the program is stopped", isinstance(got, OSError) and time.time() - started < 5, type(got))
+            check("4 MB are read", len(run_out(["sh", "-c", "head -c 4000000 /dev/zero"], 10)[1]) == 4000000)
+            check("and a tool gives nothing then", tool("head", "-c", "5000000", "/dev/zero") == "")
+
+            # ps on macOS, and a table that cannot be read
+            asked, real_tool = [], tool
+            globals().update(MACOS=True, tool=lambda name, *args, **k: asked.append(args) or "")
+            try:
+                got = sessions_memory([os.getpid()])
+            finally:
+                globals().update(MACOS=sys.platform == "darwin", tool=real_tool)
+            check("ps gets one -o for each column", asked == [("-A", "-o", "pid=", "-o", "ppid=", "-o", "rss=")], asked)
+            check("no process table: no memory, not 0", got is None, got)
+
+            # a sample from before that ends while the samples are pruned
+            load, real_disk = Load(macos=True), _disk
+            load.samples, load.asked = [(0.0, 1.0, 1.0, 1.0)], 1000.0
+            globals().update(tool=lambda *a, **k: "", _disk=lambda: load.sample(1000.0) or 40.0)
+            try:
+                load._mac(1000.0)
+            finally:
+                globals().update(tool=real_tool, _disk=real_disk)
+            check("the pruned sample does not come back", [s[0] for s in load.samples] == [1000.0], load.samples)
 
             # a made-up system
             ROOT = store.ROOT = tmp

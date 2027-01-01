@@ -39,7 +39,7 @@ the one typed inside it ends; where no record is left, the last one has ended.
 
 Every period is measured from what was last seen. Where more than GAP seconds lie between two calls (the machine slept),
 a missing session counts as missing since now, whether the list can be read or not. A `claude -p` run with no usable start
-time is young until read for HELPER_SECONDS ("helpers": {id: first reading}, of those left out). Nothing is reported
+time is young until read for HELPER_SECONDS ("helpers": {id: [first reading, process id]}, of those left out). Nothing is reported
 while blind_since is set. An end is held for END_SECONDS from its "at"; one that is held when more than SLEPT_SECONDS
 lie between two calls is held for SEND_SECONDS more at least ("keep": {id: until}), so that it can still be sent.
 
@@ -137,10 +137,11 @@ def _held(before):
     for sid, session in before["sessions"].items():
         if not (_dict(session) and session.get("id") == sid and all(k in session and fits(session[k]) for k, fits in SESSION.items())):
             return fresh
-    for key in ("keep", "helpers"):
-        times = before.get(key)
-        if not (_dict(times) and all(_number(at) for at in times.values())):
-            return fresh
+    keep, helpers = before.get("keep"), before.get("helpers")
+    if not (_dict(keep) and all(_number(at) for at in keep.values())):
+        return fresh
+    if not (_dict(helpers) and all(isinstance(v, list) and len(v) == 2 and _number(v[0]) and type(v[1]) is int for v in helpers.values())):
+        return fresh
     for end in before["ended"]:
         if not (_dict(end) and _text(end.get("id")) and end.get("how") in ("closed", "crashed") and _number(end.get("at"))):
             return fresh
@@ -323,7 +324,7 @@ def observe(before, seen, now):
     booted, read_at = seen.get("booted"), held["read_at"]
     restarted = read_at is not None and _number(booted) and booted > read_at
     gap = _too_long(called_at, now)
-    helpers = {sid: now if gap else at for sid, at in held["helpers"].items()}
+    helpers = {sid: [now if gap else at, pid] for sid, (at, pid) in held["helpers"].items()}
 
     if not isinstance(agents, list):
         for sid, session in list(old.items()):
@@ -342,8 +343,11 @@ def observe(before, seen, now):
         return held
 
     listed, sessions = _listed(agents), {}
+    # a run that is still left out stays a -p run while it has its process, whether its command line can be read or not
+    known = {pid for sid, (_, pid) in helpers.items() if sid in listed and listed[sid]["pid"] == pid}
+    seen = dict(seen, helper=_of(seen, "helper", set) | known)
     for sid, entry in listed.items():
-        if sid in old or not _helper_run(entry, seen, now, helpers.get(sid, now)):
+        if sid in old or not _helper_run(entry, seen, now, helpers.get(sid, [now])[0]):
             sessions[sid] = _read_session(sid, entry, old.get(sid), seen, now, read_at)
     pids = {entry["pid"] for entry in listed.values()}
     for sid, session in old.items():
@@ -355,7 +359,7 @@ def observe(before, seen, now):
         if how:
             ended = [end for end in ended if end["id"] != sid] + [{"id": sid, "how": how, "at": now}]
     ended = [end for end in ended if not sessions.get(end["id"], {}).get("shown")]  # it runs again
-    helpers = {sid: helpers.get(sid, now) for sid in listed if sid not in sessions}
+    helpers = {sid: [helpers.get(sid, [now])[0], entry["pid"]] for sid, entry in listed.items() if sid not in sessions}
     return {"v": FORM, "sessions": sessions, "ended": _newest(ended), "keep": keep, "helpers": helpers,
             "blind_since": None, "blind_from": None, "read_at": now, "called_at": now}
 
@@ -617,6 +621,15 @@ def selftest():
     check("a command line not read once: still a -p run, and closed", one(unsaid).get("helper") is True and ends(got) == [("a", "closed", T + 15)], got)
     got = step(helped, seen(agent(started=T - 70, pid=11)), T + 10)
     check("another process does not take the flag over", one(got).get("helper") is False, got)
+
+    young = agent(started=T - 20)
+    left = step({}, seen(young, helper={10}), T)
+    got = step(left, seen(young), T + 5)
+    check("a young -p run whose command line is not read once stays left out", got["sessions"] == {}, got)
+    got = rounds(got, seen(young), T + 10, T + 45)
+    check("and is a -p run when its minute is over", one(got).get("helper") is True, got)
+    got = step(left, seen(agent(started=T - 20, pid=11)), T + 5)
+    check("another process is not taken for it", one(got).get("helper") is False, got)
 
     # gone, the process alive
     base = two(agent())
