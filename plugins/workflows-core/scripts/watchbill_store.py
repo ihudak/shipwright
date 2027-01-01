@@ -329,6 +329,12 @@ def names(kind):
     return sorted(found)
 
 
+def written(kind, name):
+    """(when the file was written last, what tells that writing from any other), or None where it is not there."""
+    held = _file(_path(kind, name))
+    return (held.st_mtime, (held.st_ino, held.st_mtime_ns)) if held else None
+
+
 def prune(kind, before, keep=()):
     """Removes the kind's files written before then, what a broken-off save left among them, and says how many. keep: the
     sessions whose files stay, named <session> or <session>.<what>; None where all stay but what broken-off saves left."""
@@ -808,6 +814,19 @@ def selftest():
             for kind in ("logs", "", "..", None):
                 raises("the kind %r is refused" % (kind,), ValueError, lambda: load(kind, "a"))
             raises("a value that is no dict is refused", ValueError, lambda: save("state", "a", [1]))
+
+            # whether a file was written since
+            save("health", "w", {})
+            at_, first = os.path.getmtime(os.path.join(where, "watchbill", "health", "w.json")), written("health", "w")
+            check("when it was written", first[0] == at_ and written("health", "w") == first, first)
+            held = os.open(os.path.join(where, "watchbill", "health", "w.json"), os.O_RDONLY)  # keeps its inode from being used again
+            save("health", "w", {})
+            os.utime(os.path.join(where, "watchbill", "health", "w.json"), ns=(first[1][1],) * 2)
+            check("another writing of the same moment is told from it", written("health", "w") != first, written("health", "w"))
+            os.close(held)
+            check("one that is not there", written("health", "none") is None)
+            raises("a name that is none", ValueError, lambda: written("health", "../x"))
+            drop("health", "w")
 
             # listing and clearing a kind
             os.environ["WATCHBILL_TEST_HOME"] = os.path.join(tmp, "empty-home")

@@ -728,6 +728,10 @@ jobs:
         # Its failure modes are silent: a key sent to another address or through a proxy, or a server that is never tried again. Its servers stand on 127.0.0.1.
         run: python3 plugins/workflows-core/scripts/watchbill_send.py --selftest
 
+      - name: Self-test the goodbye for a Watchbill reporter that is gone
+        # Its failure modes are silent: sessions of a stopped container that stay on the page for days, or those of a living one that are taken off it.
+        run: python3 plugins/workflows-core/scripts/watchbill_gone.py --selftest
+
       - name: Self-test the Watchbill reporter's process
         # Its failure modes are silent: no reporter, two of them, or one that never ends. It starts reporters in homes of its own.
         run: python3 plugins/workflows-core/scripts/watchbill.py --selftest

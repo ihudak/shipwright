@@ -53,7 +53,8 @@ project_of(specs) is the project a specs folder belongs to. Its address is one f
 URL (address_of), or local:<folder name> where there is no remote, and its id is then `addr:` and the SHA-256 of that
 address, with the machine's name added for a folder without a remote. Where .dev-workflows/project.yml stands on origin's
 default branch, as the last fetch left it, that file gives the id, name, key, server and approval, and the other id is
-`was`. Without it the name is the last part of the address without `-specs`, or the part before it where that is just `specs`. git runs through git-read.py, fetches nothing, and is asked once a minute for each folder, and once after a run
+`was`. Without it the name is the last part of the address without `-specs`, or the part before it where that is just
+`specs`. git runs through git-read.py, fetches nothing, and is asked once a minute for each folder, and once after a run
 began there; after a reading that failed, 20 seconds later.
 
 place_of is where a folder lies: the repository's address, or its folder where it has no remote, and its name, the last part

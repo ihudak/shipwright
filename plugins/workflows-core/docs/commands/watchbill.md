@@ -114,6 +114,7 @@ A container has its own processes, so it has its own reporter. With AI-Container
 - **The machine's name.** AI-Containers passes your host's short name into the container as `AI_MACHINE_NAME`. To change it, set it in `sandbox.local.env`. All reporters that give the same name share one card. In another kind of container, set `AI_MACHINE_NAME` yourself.
 - **A restricted container reaches only what is allowed.** Put the server's name into your project's `allowlist-domains.d/custom.txt`, or its address into `allowlist-cidrs.d/custom.txt`, and rebuild.
 - **A name such as `homeserver` may not resolve inside a container.** Connect with the server's IP address there. `localhost` in a container is the container itself.
+- **The session of a stopped container** goes from the page after about 10 minutes, while another container of the group has a session. Else it stands there as **No signal** for 3 days.
 - **On a Mac**, a container sees only the load of Docker's virtual machine. The Mac's own load needs a session that runs on the Mac itself.
 
 ## What each server gets
@@ -150,7 +151,7 @@ Start with `watchbill status`.
 | A session in a container is missing | Connect inside that container group, and see *Containers* above: the allowlist, the server's name and `AI_MACHINE_NAME`. |
 | The Mac shows no load, or that of a virtual machine | Run a session on the Mac itself, outside any container. |
 | `Nothing to send yet: no session is on a project that names this server.` | A team's server. This is expected until a project's `project.yml` names it. |
-| **No signal** on the page | The server heard nothing for 2 minutes: the machine sleeps, is offline or was switched off. It comes back with the machine, or goes after 3 days. |
+| **No signal** on the page | The server heard nothing for 2 minutes: the machine sleeps, is offline or was switched off. It comes back with the machine, or goes after 3 days. For a container see *Containers*. |
 
 - **Status line missing.** `watchbill status` says `Install Shipwright's status line for cost, context and limits: /workflows-core:statusline` where sessions run and none has drawn it.
 - **A container without a name.** It says `This container has no machine name.` and what to set.
