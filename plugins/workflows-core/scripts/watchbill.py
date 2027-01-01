@@ -6,6 +6,8 @@ person's servers which of them run.
                             runs, and is back at once: with nothing printed and exit code 0, whatever happens, since a hook
                             and the status line call it
   watchbill.py run --here   is the reporter, in this process
+  watchbill.py connect <address> | status | disconnect <address>
+                            the person's verbs, which watchbill_connect.py has
   watchbill.py --selftest
 
 `run` starts `run --here` in a session of its own, with the folder / and all streams on the null device. Of the caller's
@@ -80,6 +82,8 @@ if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" 
 # traceback. The reporter itself listens for it later.
 if __name__ == "__main__" and sys.argv[1:2] == ["run"]:
     signal.signal(signal.SIGINT, signal.SIG_IGN)
+elif __name__ == "__main__" and sys.argv[1:2] in (["connect"], ["status"], ["disconnect"]):
+    signal.signal(signal.SIGINT, signal.SIG_DFL)  # until the verb listens itself: no traceback while it is imported
 
 import collections
 import importlib.util
@@ -2617,8 +2621,7 @@ def main(argv):
         os._exit(here())  # no thread that hangs holds the end up
     if argv[:1] == ["--selftest"] and len(argv) <= 2:  # the second word is the self-test's own, for a group of its cases
         return selftest(*argv[1:])
-    print("usage: watchbill.py run [--here] | --selftest", file=sys.stderr)
-    return 2
+    return _load("watchbill_connect").main(argv)  # what a person types
 
 
 if __name__ == "__main__":

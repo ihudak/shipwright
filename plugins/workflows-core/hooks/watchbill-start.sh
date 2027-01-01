@@ -2,7 +2,9 @@
 # Fires at every session start. Where a Watchbill server is connected, notes where this plugin's
 # scripts are (HOME/watchbill/root, which the status line, a copy outside the plugin, reads) and
 # starts the reporter, which ends at once by itself where one runs (scripts/watchbill.py). Where no
-# server is connected it does nothing: no process, no file.
+# server is connected and the launcher HOME/bin/watchbill is there (/workflows-core:watchbill), it
+# notes the root all the same, which the launcher reads, and starts nothing. With neither it does
+# nothing: no process, no file.
 # Prints nothing, since what a SessionStart hook prints goes into the conversation.
 # Always exits 0 — must never block Claude.
 # A shell can hand its options on to every bash it starts (SHELLOPTS, BASHOPTS, GLOBIGNORE): none
@@ -36,7 +38,7 @@ drain() {
 start() {
     # HOME below is the reporter's folder (watchbill_store.py)
     home=${WATCHBILL_TEST_HOME:-~/.claude/dev-workflows}
-    [ -f "$home/watchbill.json" ] || return
+    [ -f "$home/watchbill.json" ] || [ -f "$home/bin/watchbill" ] || return  # a server, or the launcher
     [ "${BASH_VERSINFO[0]:-0}" -ge 5 ] || return
 
     root="${CLAUDE_PLUGIN_ROOT:-}"
@@ -51,6 +53,7 @@ start() {
         printf '%s\n' "$root" > "$dir/watchbill-tmp-root-$$" && mv -f "$dir/watchbill-tmp-root-$$" "$dir/root" || rm -f "$dir/watchbill-tmp-root-$$"
     fi
 
+    [ -f "$home/watchbill.json" ] || return
     command -v python3 || return
     python3 -I -X utf8 "$root/scripts/watchbill.py" run </dev/null
 }
