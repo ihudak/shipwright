@@ -213,10 +213,11 @@ own where its command has none.
 **A command can have every question marked**, as `/product-workflows:update-spec` does. There a question with options that
 carries no mark, by its list or by any text, this one's among them, is marked all the same: on the option that
 the run would answer, `(Recommended — yours to decide: <why>)`, `<why>` what it has read that speaks for it. Where nothing it
-has read does, that is the option which changes least and can be asked about again, and `<why>` says so. The
-hook leaves a mark in these words to the user, at each level. So a sentence that no option is recommended, or that has the
+has read does, that is the option which changes least and can be asked about again, and `<why>` says so, with what would
+have to come first where the text names something. The hook leaves a mark in these words to the user, at each level. So a sentence that no option is recommended, or that has the
 question's text say so, does not hold there, and nothing else about the question changes: a mark that a list has stays as it is, no option is
-added, and none is worded anew. A question whose choices a script gives (the `ask` of its JSON) stands as the script gives it.
+added, and none is worded anew. One question stands as it is given: that which a script words whole, its JSON holding an `ask`
+with `choices` of its own. A script's `recommend`, `recommended` or list of solutions that names none is no such question.
 
 **What a hook answered is never told as the user's.** Such an answer comes with a note, *These answers were
 given by the answer-recommended hook, not by the user in person*; once a compaction has taken the note,

@@ -11,8 +11,8 @@ Needs `workflows-core` 1.214.0. Beside an older one, `/update-spec` says so in o
 
 ### Changed
 
-- **Every question of `/update-spec` that has options recommends one, and says why.** Until now several did not, as whether a change that another Epic made is enough, what became of a request whose Epic no longer exists, or a finding of the review that needs a decision. Where the answer is yours, the option ends in `(Recommended — yours to decide: …)`, and the question reaches you with the recommended answers switched on too.
-- **Where `/update-spec` could not read a branch that may hold a newer version of a document it builds on, it recommends to cancel**, and says what settles that. Before, it recommended nothing.
+- **Every question of `/update-spec` that has options recommends one**, save whether another run of the session, which is still open, is finished. Until now several did not, as whether a change that another Epic made is enough, what became of a request whose Epic no longer exists, or a finding of the review that needs a decision. Where the answer is yours, the option ends in `(Recommended — yours to decide: …)` with the reason, and the question reaches you with the recommended answers switched on too.
+- **Where `/update-spec` could not read a branch that may hold a change to the specification, it recommends to cancel**, and says what settles that. Before, it recommended nothing.
 
 ## [3.150.0] — 2027-01-01
 

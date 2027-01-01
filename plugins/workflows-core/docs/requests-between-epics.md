@@ -97,7 +97,7 @@ Before that last question, an agent holds the work against every other Epic of t
 4. Find a way without the work.
 5. Plan a new Epic for it.
 
-An Epic that has refused this work is passed over. Where the only one that fits is still a draft on a branch, the run names the branch and recommends nothing, since that Epic can be asked only once it is merged. It recommends nothing either where a line in another document of Epic A says already that the work is settled with that Epic, or where two folders have its key. Where the agent could not judge the work, the run says why and asks for a solution in your own words. You can answer in your own words in every other case too.
+An Epic that has refused this work is passed over. Where the only one that fits is still a draft on a branch, the run names the branch and recommends nothing, since that Epic can be asked only once it is merged. (`/product-workflows:update-spec` recommends an answer to every question; here it is marked as yours to decide, and says what would have to come first.) It recommends nothing either where a line in another document of Epic A says already that the work is settled with that Epic, or where two folders have its key. Where the agent could not judge the work, the run says why and asks for a solution in your own words. You can answer in your own words in every other case too.
 
 The run then changes each passage of its document that counts on Epic B for the work, writes the work in as a requirement where Epic A takes it, and adds the lines that stand under [By hand](#by-hand). You see all of it before it is written. A passage in another document of Epic A stays as it is, and the report names it with the command that writes that document.
 
