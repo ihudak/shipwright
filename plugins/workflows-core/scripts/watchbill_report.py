@@ -33,7 +33,8 @@ Where it is in doubt whether a session is a team's, it is left out. A session go
 
   How old a copy is does not go by the time of its reading, but by the commit it was read from (tip), and for the one
   that names the server at most by the time at which that commit came here (moved). One that speaks against the server
-  goes by newest, which watchbill_sessions.py explains. Where one of the two ages is not known, it counts as newer.
+  goes by newest, which watchbill_sessions.py explains. Where the one that names the server has no age, the other counts
+  as newer.
 
 An end goes by the same rule, with the folder and the project of its session. So two clones that disagree keep a project
 from a team until the one with the older copy is fetched, or the newer one is the one that names the server.
@@ -71,9 +72,9 @@ the server has heard of the session for certain, and where the session's last pr
 to another project while the server was away. observed holds an end for ten minutes. A server that is away for longer
 learns from the empty report that the session is gone, and not how it ended.
 
-After a start the folders are read one by one. Where told names a session whose folder is not read yet, a team gets no
-report for START_SECONDS at most, so that the session does not go from its wall and come back; then it gets one without
-the session. The person's own server waits for nothing.
+After a start the folders are read one by one. Where told names a session whose folder is not read yet, also one that has
+ended since, a team gets no report for START_SECONDS at most, so that the session does not go from its wall and come back,
+or go without a word of its crash; then it gets one without the session and its end. The person's own server waits for nothing.
 
 What cannot be sent is left out field by field. A field that the format requires takes the object with it, and no other
 session. Text goes on one line, without control characters, and is cut to the 200 characters that a server keeps. Where
@@ -409,8 +410,7 @@ def _of_team(several, observed, address):
     for copy_ in list(_dict(observed.get("copies")).values()) + _list(observed.get("left")):
         project, tip, newest = (_dict(copy_).get(key) for key in ("project", "tip", "newest"))
         if _dict(project) and not _names(project, address):
-            tip = tip if _between(tip, 0, LAST_TIME) else float("inf")
-            against.append((project, max(tip, newest) if _between(newest, 0, LAST_TIME) else tip))
+            against.append((project, max((age for age in (tip, newest) if _between(age, 0, LAST_TIME)), default=float("inf"))))
     found = []
     for holder in several:
         held, own = _dict(holder.get("project")), _copy_of(holder, observed)
@@ -505,12 +505,13 @@ def _fit(report):
                     holder[name] = holder[name][:SHORT_TEXT].rstrip()
 
 
-def _too_early(shown, observed, told, started, now):
-    """Whether a team's wall still holds a session whose folder this process has not read, shortly after its start."""
+def _too_early(holders, observed, told, started, now):
+    """Whether a team's wall still holds one of these sessions, or ends, whose folder this process has not read, shortly
+    after its start."""
     if not 0 <= now - started < START_SECONDS:
         return False
     named, read = {*told["sessions"], *told["tried"]}, _list(observed.get("read"))
-    return any(_id(s.get("id")) in named and _dict(s.get("project")) and s.get("specs") not in read for s in shown)
+    return any(_id(one.get("id")) in named and _dict(one.get("project")) and one.get("specs") not in read for one in holders)
 
 
 def build(observed, machine, load, statuses, server, reporter, git_name, now, *, servers, told):
@@ -524,7 +525,7 @@ def build(observed, machine, load, statuses, server, reporter, git_name, now, *,
     told, reached = _told(told), []
     if everything:
         reached = _reached(shown, observed, servers)
-    elif _too_early(shown, observed, told, reporter["started"], now):
+    elif _too_early(shown + ends, observed, told, reporter["started"], now):
         return None
     else:
         known = set(told["sessions"] + told["ended"])
@@ -982,14 +983,24 @@ def selftest():
     world.run("a", OLD), world.run("b", NEW)
     check("a commit from a clock that is ahead is no newer than its coming here", world.theirs(3) == [])
 
+    # a copy without an age, as of a clone of one branch alone: it speaks as of its first reading
+    world = two(deleted, other=None)
+    check("a clone without origin's default branch: nothing is told", world.theirs(50) == [])
+    world.gives(OLD, orchard, T + 4.0)
+    check("nor with a commit from before it was read first", world.theirs() == [])
+    world.gives(OLD, orchard, T + 100.0)
+    check("but with the next one", world.theirs() == ["a"])
+    del world.runs["b"]
+    world.restart()
+    world.gives(OLD, orchard, T + 100.0)
+    check("and so it stays", world.theirs(30) == ["a"])
+
     # a folder that holds another repository by now
     world = two()
     world.go(3)
     world.gives(NEW, lantern, 500.0)
     del world.runs["b"]
     check("what the folder said of the one before still counts", [world.theirs() for _ in range(5)] == [[]] * 5)
-    world.gives(NEW, orchard, 100.0, 90.0)
-    check("also with an older clone of it in its place", world.theirs(3) == [])
     for name, over in (("idle", True), ("with its run", False)):
         world = Rounds()
         world.gives(OLD, lantern, 100.0)
@@ -1075,7 +1086,14 @@ def selftest():
     world = restarted()
     del world.runs["a"]
     got = world.go()
-    check("nothing is waited for where the session has ended", got and listed(got) == [] and got["ended"] == [], got)
+    check("it crashed meanwhile: its folder is waited for too", got is None, got)
+    world.gives(OLD, orchard, 100.0)
+    got = world.go()
+    check("read: the team is told of the crash", got and listed(got) == [] and [(e["id"], e["how"]) for e in got["ended"]] == [("a", "crashed")], got)
+    world = restarted()
+    del world.runs["a"]
+    got = [world.go() for _ in range(12)]
+    check("never read: a minute, then a report without it and its end", got[:11] == [None] * 11 and got[11] and listed(got[11]) == [] and got[11]["ended"] == [], got[10:])
 
     # an answer that was lost
     world = Rounds()

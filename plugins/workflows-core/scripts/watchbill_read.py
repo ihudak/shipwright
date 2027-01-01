@@ -41,7 +41,8 @@ project_of(specs) is the project a specs folder belongs to. Its address is one f
 URL (address_of), or local:<folder name> where there is no remote, and its id is then `addr:` and the SHA-256 of that
 address, with the machine's name added for a folder without a remote. Where .dev-workflows/project.yml stands on origin's
 default branch, as the last fetch left it, that file gives the id, name, key, server and approval, and the other id is
-`was`. git runs through git-read.py, fetches nothing, and is asked once a minute for each folder, and once after a run began there.
+`was`. git runs through git-read.py, fetches nothing, and is asked once a minute for each folder, and once after a run
+began there; after a reading that failed, 20 seconds later.
 
 unit_of(specs, keys, kind) finds the Epic or PRD folder of a run's keys below specifications/ and its title.
 
@@ -86,6 +87,7 @@ UNIT_SECONDS = 5      # how often the document of a run's Epic or PRD is looked 
 FOLDERS_SECONDS = 60  # how long the list of a specs tree's folders stands
 USUAL_PORTS = ("", "22", "80", "443", "9418")
 PROJECT_SECONDS = 60  # how long what git said of a specs folder stands
+AGAIN_SECONDS = 20    # when it is asked again after a reading that failed
 ENVIRONMENT = ("PATH", "HOME", "CLAUDE_CONFIG_DIR", "LANG", "TMPDIR")  # all that claude gets: no secret
 PLACES = ("~/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude")
 MOST_PROJECT_BYTES = 16 * 1024
@@ -342,7 +344,8 @@ def _project_soon(specs, now, began=None):
     """The project as it was last read, asking again in the background where that is due: a round never waits. With began,
     when a run began: None until it was read after that, and it is asked for at once."""
     held = _projects.get(specs)
-    if _stale(held, now, PROJECT_SECONDS) or began is not None and held[0] < began <= now:
+    failed = held is not None and held[0] != held[2]
+    if _stale(held, now, AGAIN_SECONDS if failed else PROJECT_SECONDS) or began is not None and held[0] < began <= now:
         _start(_asking, specs, _ask, now)
     if not held or not held[1] or began is not None and held[2] < began:
         return None
@@ -1120,7 +1123,10 @@ def selftest():
                 of_run(110.0), settle()
                 check("it is asked for at once; a reading that fails is none", of_run(115.0)["project"] is None and len(reads) == 2, reads)
                 settle()
+                of_run(129.0), settle()
                 check("and is not tried again in every round", len(reads) == 2, reads)
+                of_run(130.0), settle()
+                check("but after 20 seconds", len(reads) == 3, reads)
                 broken_now = False
                 of_run(171.0), settle()
                 check("read: it has it", (of_run(172.0)["project"] or {}).get("id") == "p-77", reads)

@@ -49,14 +49,14 @@ A Copy is what a specs folder says of its project, whoever works there:
   tip        its age: the commit time of the ref it was read from, or None
   moved      when that ref came to stand there on this machine, or None
   newest     how new it is where it speaks against a server: the latest of its tip, of moved, and of what this folder
-             gave before, since a branch that is put back to an older commit says something newer all the same
+             gave before, since a branch that is put back to an older commit says something newer all the same. Where
+             none of them is known, when it was read first
   since      when the folder was first seen with this repository, where it held another one before, else None
 
 copies holds the last of each folder, at most MOST_COPIES, those read last. What a folder gives now takes the place of
 what it gave before. They outlive the sessions and a restart, and a reading that fails changes none. Where a folder holds
-another repository now, or an older clone of the same one (neither its commit nor the time at which its ref moved is as
-new as what it gave), what it said before is still true, and goes to left, until that folder says something as new of
-that repository. read names the folders that the running process has read.
+another repository now, what it said of the one before is still true, and goes to left, until that folder holds that
+repository again. read names the folders that the running process has read.
 
 The project of a session is that of its folder's copy, in each round anew, also when the run is over: project.yml may
 name no server any more, or another one. Where the folder holds a repository with another address by now, the session
@@ -257,12 +257,6 @@ def _latest(*times):
     return max((time for time in times if time is not None), default=None)
 
 
-def _older(given, before):
-    """Whether what the folder gives is older than what it gave before."""
-    now, then = _latest(given.get("tip"), given.get("moved")), before.get("newest")
-    return then is not None and (now is None or now < then)
-
-
 def _look_at_copies(held, seen, now):
     """Brings the copies in held to what the folders give now. The module's docstring says what a copy is."""
     copies, left, read = held["copies"], held["left"], []
@@ -272,13 +266,11 @@ def _look_at_copies(held, seen, now):
         read.append(specs)
         before, address, tip, at = copies.pop(specs, None), _address(given["project"]), given.get("tip"), given.get("moved")
         moved = before is not None and _address(before["project"]) != address
-        # where no reflog says when the ref moved, an older commit is taken for a branch that was put back
-        other = before is not None and (moved or at is not None and _older(given, before))
-        left = [one for one in left if one["specs"] != specs or _address(one["project"]) != address or _older(given, one)]
-        if other:
+        left = [one for one in left if one["specs"] != specs or _address(one["project"]) != address]
+        if moved:
             left.append(dict(before, specs=specs))
         copies[specs] = {"project": copy.deepcopy(given["project"]), "tip": tip, "moved": at,
-                         "newest": _latest(tip, at, None if other or not before else before.get("newest")),
+                         "newest": _latest(tip, at, None if moved or not before else before.get("newest")) or now,
                          "since": now if moved else before.get("since") if before else None}
     held.update(copies=dict(list(copies.items())[-MOST_COPIES:]), left=left[-MOST_COPIES:], read=read)
 
@@ -1017,10 +1009,10 @@ def selftest():
     check("read while the list is not", said(got) == ("Orchard", 400.0, 400.0, None) and got["read"] == ["/s/Orchard"], got)
     got = step({}, seen(projects={"/s/Orchard": {"project": orchard, "tip": 50.0, "moved": 900.0}}), T)
     check("a ref that moved lately says something new, whatever the commit", said(got) == ("Orchard", 50.0, 900.0, None), got["copies"])
-    for name, tip, when, left in (("a branch that was put back takes its place", 40.0, 901.0, []), ("an older clone in the same place does not", 40.0, 800.0, [901.0]), ("nor does its being back later", 60.0, 899.0, [901.0]),
-                                  ("until one is as new", 950.0, 800.0, [])):
-        got = step(got, seen(projects={"/s/Orchard": {"project": newer, "tip": tip, "moved": when}}), T + 5)
-        check(name, [c["newest"] for c in got["left"]] == left and said(got)[1] == tip, got["left"])
+    got = step(got, seen(projects={"/s/Orchard": {"project": newer, "tip": 40.0, "moved": 800.0}}), T + 5)
+    check("whatever its age, what the folder says now takes the place of what it said", said(got) == ("Orchard 2", 40.0, 900.0, None) and got["left"] == [], got["copies"])
+    got = step(step({}, seen(**copies(None, Orchard=orchard)), T), seen(**copies(None, Orchard=orchard)), T + 5)
+    check("a copy without an age speaks as of its first reading", said(got) == ("Orchard", None, T, None), got["copies"])
     lots = {}
     for i in range(5):
         lots = step(lots, seen(**copies(float(i), **{"%d-%d" % (i, n): orchard for n in range(60)})), T + i)
@@ -1040,7 +1032,7 @@ def selftest():
         got = one(step(moved, seen(agent(), runs={"a": runs.get("a", []) + [record("/specify", T + 24, secret, lantern, "/s/Orchard")]}, **copies(Orchard=lantern)), T + 30))
         check("%s: a new run has those of the new one" % name, (got["project"], got["unit"], got["command"] and got["command"]["name"]) == (lantern, {"key": "LAMP-4-05", "title": "Secret rest"}, "specify"), got)
     got = step(moved, seen(agent(), **copies(50.0, Orchard=newer)), T + 30)
-    check("an older clone of the first one in its place: what was said of it stays", said(got) == ("Orchard 2", 50.0, 50.0, T + 30) and [c["project"] for c in got["left"]] == [orchard, lantern], got["left"])
+    check("the first one is back, as an older clone: what it says now takes the place of what it said", said(got) == ("Orchard 2", 50.0, 50.0, T + 30) and [c["project"] for c in got["left"]] == [lantern], got["left"])
     got = step(moved, seen(agent(), **copies(100.0, Orchard=newer)), T + 30)
     check("the first one is back: what it says now takes the place of what it said", said(got) == ("Orchard 2", 100.0, 100.0, T + 30) and [c["project"] for c in got["left"]] == [lantern], got["left"])
 
