@@ -54,6 +54,7 @@ ADDRESS_RE = re.compile(r"https?://[^/\s\x00-\x1f\x7f][^\s\x00-\x1f\x7f]*")
 KEY_RE = re.compile(r"[!-~]+")  # it goes into an HTTP header
 LEAVE_SECONDS = 60
 LOCKS = "/tmp"
+TEMP = "watchbill-tmp-"  # how a file that is being written is named
 ROOT = "/"  # where the marker files of a container are looked for; the self-test moves it
 
 
@@ -117,7 +118,7 @@ def _folder(path):
 
 def _write(path, text, sync=False):
     """A new file of 0600 beside path, moved over it; where that fails, path is as it was and OSError is raised."""
-    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix="watchbill-tmp-")
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=TEMP)
     try:
         with open(fd, "w", encoding="utf-8") as fh:
             os.fchmod(fd, 0o600)
@@ -229,6 +230,55 @@ def drop(kind, name):
         os.unlink(_path(kind, name))
     except FileNotFoundError:
         pass
+
+
+def _listed(kind):
+    """The kind's folder and the names in it; none where it is not there."""
+    if kind not in KINDS:
+        raise ValueError("not a kind of file: %r" % (kind,))
+    folder = os.path.join(home(), "watchbill", kind)
+    try:
+        return folder, os.listdir(folder)
+    except (FileNotFoundError, NotADirectoryError):
+        return folder, []
+
+
+def _loadable(file):
+    """The name load takes for the file, or None."""
+    name = file[:-len(".json")]
+    return name if file.endswith(".json") and NAME_RE.fullmatch(name) and ".." not in name else None
+
+
+def _file(path):
+    """lstat of a regular file, or None: gone, a folder, a link."""
+    try:
+        held = os.lstat(path)
+    except FileNotFoundError:
+        return None
+    return held if stat.S_ISREG(held.st_mode) else None
+
+
+def names(kind):
+    folder, files = _listed(kind)
+    return sorted(name for file in files for name in [_loadable(file)] if name and _file(os.path.join(folder, file)))
+
+
+def prune(kind, before):
+    """Removes the kind's files written before then, what a broken-off save left among them, and says how many."""
+    folder, files = _listed(kind)
+    removed = 0
+    for file in files:
+        if not (_loadable(file) or file.startswith(TEMP)):
+            continue
+        path = os.path.join(folder, file)
+        held = _file(path)
+        if held and held.st_mtime < before:
+            try:
+                os.unlink(path)
+                removed += 1
+            except FileNotFoundError:
+                pass
+    return removed
 
 
 # ==== one reporter per instance ====
@@ -389,8 +439,8 @@ def selftest():
         with open(path, "rb") as fh:
             return fh.read()
 
-    names = ("WATCHBILL_TEST_HOME", "AI_CONTAINER_NAME", "DEV_CONTAINER_MODE", "CLAUDE_CONFIG_DIR", "HOME")
-    before = {k: os.environ.pop(k, None) for k in names}
+    envs = ("WATCHBILL_TEST_HOME", "AI_CONTAINER_NAME", "DEV_CONTAINER_MODE", "CLAUDE_CONFIG_DIR", "HOME")
+    before = {k: os.environ.pop(k, None) for k in envs}
     root, mask = ROOT, os.umask(0o022)
     mine = "selftest-%d" % os.getpid()
     locks, children = [], []
@@ -499,6 +549,53 @@ def selftest():
             for kind in ("logs", "", "..", None):
                 raises("the kind %r is refused" % (kind,), ValueError, lambda: load(kind, "a"))
             raises("a value that is no dict is refused", ValueError, lambda: save("state", "a", [1]))
+
+            # listing and clearing a kind
+            os.environ["WATCHBILL_TEST_HOME"] = os.path.join(tmp, "empty-home")
+            check("where the folder is not there", names("marks") == [] and prune("marks", 1e12) == 0 and not os.path.exists(home()))
+            os.environ["WATCHBILL_TEST_HOME"] = where
+            folder = os.path.join(where, "watchbill", "marks")
+            for name in ("b.end", "a.end", "a.failure", "new"):
+                save("marks", name, {"at": 1})
+            others = ["note.txt", ".hidden.json", "a..b.json", "-x.json", "a b.json", ".json", "x" * 201 + ".json"]
+            for name in others:
+                put(os.path.join(folder, name), b"{}")
+            put(os.path.join(folder, "watchbill-tmp-old"), b"{")
+            put(os.path.join(folder, "watchbill-tmp-new"), b"{")
+            os.mkdir(os.path.join(folder, "dir.json"))
+            os.symlink(os.path.join(folder, "a.end.json"), os.path.join(folder, "link.json"))
+            check("names are what load takes, sorted, and no folder or link", names("marks") == ["a.end", "a.failure", "b.end", "new"], names("marks"))
+            for name in os.listdir(folder):
+                if name not in ("new.json", "watchbill-tmp-new"):
+                    os.utime(os.path.join(folder, name), (500, 500), follow_symlinks=False)
+            os.utime(os.path.join(folder, "new.json"), (1000, 1000))
+            os.utime(os.path.join(folder, "watchbill-tmp-new"), (1000, 1000))
+            check("nothing written before then: nothing goes", prune("marks", 500) == 0 and len(names("marks")) == 4)
+            got = prune("marks", 1000)
+            check("older files and left-over temporaries go, and are counted", got == 4 and names("marks") == ["new"], (got, names("marks")))
+            check("the rest is left", sorted(os.listdir(folder)) == sorted(others + ["new.json", "watchbill-tmp-new", "dir.json", "link.json"]), os.listdir(folder))
+            for what, call in (("names", lambda: names("logs")), ("prune", lambda: prune("..", 1))):
+                raises(what + " refuses another kind", ValueError, call)
+            save("marks", "gone", {})
+            for lost in ("lstat", "unlink"):
+                save("marks", "gone", {})
+                real = getattr(os, lost)
+
+                def vanishing(path, *a, **k):
+                    if str(path).endswith("gone.json"):
+                        raise FileNotFoundError(2, "gone")
+                    return real(path, *a, **k)
+
+                setattr(os, lost, vanishing)
+                try:
+                    got = prune("marks", 1e12)
+                except OSError as e:
+                    got = e
+                finally:
+                    setattr(os, lost, real)
+                check("a file gone at %s is passed over and not counted" % lost, isinstance(got, int) and os.path.exists(os.path.join(folder, "gone.json")), got)
+                check("and the others go all the same, " + lost, "new" not in names("marks"), names("marks"))
+                save("marks", "new", {})
 
             # a write that fails
             save("state", "full", {"seq": 1})
