@@ -227,7 +227,8 @@ def _mark_counts(at, session):
     no usable startedAt, MARK_SECONDS before its first reading), so that one resumed later is not red by an old mark."""
     if session["busy_at"] is None:
         return at >= session["marks_from"]
-    return at >= session["busy_from"] and at >= session["busy_at"] - MARK_SECONDS
+    since = session["busy_from"]  # None beside a busy_at only in a before that was changed by hand
+    return (since is None or at >= since) and at >= session["busy_at"] - MARK_SECONDS
 
 
 def _read_session(sid, entry, old, seen, now, read_at):
@@ -825,6 +826,15 @@ def selftest():
         except Exception as e:
             got = e
         check("a before that is damaged starts fresh: %s" % (type(value).__name__,), got == fresh, got)
+
+    odd = two(agent())  # each field is one observe could have written, the two together are not
+    odd["sessions"]["a"]["busy_from"] = None
+    try:
+        got = step(odd, seen(agent(status="idle"), failures={"a": {"kind": "x", "at": T + 6}}), T + 10)
+        got = one(got).get("state")
+    except Exception as e:
+        got = e
+    check("busy with no start of the period: no exception, the other half of the rule holds", got == "stopped", got)
 
     # what came from look that is not as it should be
     try:
