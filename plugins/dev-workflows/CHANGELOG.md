@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.109.0] — 2027-01-01
+
+### Changed
+
+- **`/design`: after *Revise this design*, what to change is a question with options.** Until now the run asked for it in plain text, and waited there even where you had nothing to add and the recommended answers were switched on. Where an input of the design changed and the review left nothing open, the run now recommends *Nothing of my own — take up what changed in its inputs*. Everywhere else it recommends *I have changes* and asks you for them. You can also type a change into the question about the finished design, in place of an option; it is then not asked for again. `/implement` names this way for a departure it found while building.
+- **The question comes after the solutions of this Epic's refused requests**, which a run has to settle ahead of every other question on the content. It came before them.
+
 ## [4.108.1] — 2027-01-01
 
 ### Changed

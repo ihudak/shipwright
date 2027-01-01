@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.151.1] — 2027-01-01
+
+### Fixed
+
+- **A replaced criterion or story at the end of a specification had no blank line behind it.** The heading of the new one followed the old text directly; where the file did not end in a line break, the edits were refused, or the line `---` ran into the last sentence (`scripts/spec-items.py`).
+- **The stop of `/update-spec` and `/epics` on a refused request without a solution** now says that the next run asks every question once more, since these two commands keep no session.
+- **The folder of a new Epic no longer ends in half a word** where its title is long, save where a whole word less would leave under half of the 80 bytes.
+- `evidence-check.py --selftest` depends less on how busy the machine is.
+
+### Changed
+
+- The help of `spec-items.py` says what `as <name>` does for one new test case, and for several.
+
 ## [3.151.0] — 2027-01-01
 
 Needs `workflows-core` 1.214.0. Beside an older one, `/update-spec` says so in one line and asks as before.

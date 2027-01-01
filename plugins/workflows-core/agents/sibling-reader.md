@@ -133,6 +133,8 @@ unread: [<copy>, …]
 error: <one line — ERROR only>
 ```
 
+Keep each entry between `{` and `}`, as shown, however long it is: a program reads it so, and refuses a reply in any other form.
+
 An empty list is one you read for and found nothing in, or one your `mode` does not have; `held` is empty too where you got no `requests`. `needs` and `architect` stand in the block only with `needs: wanted`. A text of yours, `what`, `looked_for` and `asked`, always stands between double quotes. Order each list but `held` by what it would cost to find out later: what cannot be built or started first.
 
 ## Hard rules

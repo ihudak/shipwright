@@ -1631,3 +1631,9 @@ On a PHP project with Composer and one with npm, each in a clone of its own.
 - **RELY-OTHER — the same where no Epic holds the work and one fits.** Expect *Ask [[KEY]] instead* recommended, and the question to reach you at `threats` too.
 - **EVERY-QUESTION-MARKED — `/product-workflows:update-spec <EPIC>`** on an Epic with a change to judge, a request whose Epic is gone, and a changed input. Expect exactly one recommended option in each question that has options, save the one on an open run of the session; *yours to decide*, with a reason, in the mark of each that had none before; and none of those taken with the switch on.
 - **UNREAD-BRANCH — the same in a partial clone (`git clone --filter=blob:none`) that has lost its connection after the fetch**, with a `spec/` branch that changes the specification. Expect at the list the line that it could not be read here whether the branch holds a change to the specification, *Cancel* recommended with what settles it, and no automatic answer there.
+
+## The question on what to change — `dev-workflows` 4.109.0
+
+- **REVISE-NOTHING — `/workflows-core:answer-recommended`, then `/dev-workflows:design <EPIC>`** on a finished design whose specification has changed since. Answer *Revise this design*. Expect *Nothing of my own — take up what changed in its inputs* to be taken, and the changed input to be settled next.
+- **REVISE-CHANGES — the same where no input changed.** Expect *I have changes* recommended, and the question to reach you. Give an `- ARD deviation:` line as the change: expect it recorded without a question whether to depart. Once more with the line typed at the question about the finished design: expect no question on what to change.
+- **REVISE-REFUSED — the same on an Epic with a refused request.** Expect the question on its solution first, and the one on what to change after it.

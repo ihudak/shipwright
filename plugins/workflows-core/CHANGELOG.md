@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.214.1] — 2027-01-01
+
+### Fixed
+
+- **The name of a new folder no longer ends in half a word.** A title too long for the 80 bytes of a slug is cut at the end of a word; where that would leave less than half of them, as in a script without spaces, it is still cut inside one. Folders that exist keep their names (`scripts/address.py slug`).
+- **A comparison with sibling Epics whose reply cannot be read now says which entry is at fault**, by its line (`scripts/sibling-epics.py quotes`), and `sibling-reader` is told that a program reads the form it replies in.
+
 ## [1.214.0] — 2027-01-01
 
 Update `product-workflows` to 3.151.0 with it.
