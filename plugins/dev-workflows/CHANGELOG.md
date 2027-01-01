@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [4.107.0] — 2026-12-31
+## [4.107.0] — 2027-01-01
 
 **A refused request keeps the design of the Epic that asked from being finished until it is settled, as it does every other document of that Epic.** `/design` shows you the reason and which other Epic could do the work, and asks for a solution before any question about the content.
 

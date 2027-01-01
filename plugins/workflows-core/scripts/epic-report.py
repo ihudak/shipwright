@@ -33,8 +33,8 @@ a field that holds nothing is left out; false, `no` and 0 are something.
     behind: [{document: D, file, behind_of, step}], copies: [{document, file, branch, by, on, is, why}], every version of its documents beside those that are merged,
     questions: how many its specification leaves open, where its next step is /dev-workflows:implement, accepted: [{document, file, answers: [{of, document, in, by}]}], the answers by which alone a document
     is not behind, changed_waits, notes: [a sentence], follow_ups: {open: how many, first: [Q]}}.
-  below: [{key, title, copies, accepted, changed_waits}] of each Epic that no list holds and no other one took over, where it has one of these: copies with notes alone or a change of the user,
-    a document that is up to date only by an answer, and keys that it waits for since, or no more.
+  below: [{key, title, copies, behind, accepted, changed_waits}] of each Epic that no list holds and no other one took over, where it has one of these: copies with notes alone or a change of the user,
+    a document that is behind, without a step, a document that is up to date only by an answer, and keys that it waits for since, or no more.
   settled: {without_code: [{key, title, notes}], taken_over: [{key, title, by}]}, the Epics that need nothing.
   points: [{id, case, about, epics, cause, line: Q, repo: Q, step}], what is not decided, one for each cause; the `point` of a Wait names one.
   without_epic: {cause, requirements: [{id, text: Q, planned_for, covered_by, step}], partly: [{id, text, planned_for, step}], metrics: [id]}, each requirement not decided by the one cause.
@@ -293,12 +293,13 @@ def row(key, epic, held, owner, above, follow, goal):
 
 
 def still_to_say(key, epic):
-    """What is said below the lists of an Epic in none of them, None for nothing: notes that are not merged, an epic.md that is a change of the user, an answer by which alone a
-    document is up to date, and which keys it waits for since, or no more."""
+    """What is said below the lists of an Epic in none of them, None for nothing: notes that are not merged, an epic.md that is a change of the user, a document that is behind, as of an Epic without
+    code, which needs no command for it, an answer by which alone a document is up to date, and which keys it waits for since, or no more."""
     copies = [{**name, **copy} for name, doc in documents(epic) for copy in doc["copies"] if copy["is"] in ("notes", "change of the user")]
     changed = {name: held for name, held in (epic["changed_waits"] or {}).items() if name != "worded" and held}
     accepted = [{**name, "answers": doc["accepted"]} for name, doc in documents(epic) if doc["accepted"]]
-    return {"key": key, "title": epic["title"], "copies": copies, "accepted": accepted, "changed_waits": changed} if copies or accepted or changed else None
+    behind = [{**name, "behind_of": doc["behind_of"]} for name, doc in documents(epic) if doc["behind"] == "yes"]
+    return {"key": key, "title": epic["title"], "copies": copies, "behind": behind, "accepted": accepted, "changed_waits": changed} if copies or behind or accepted or changed else None
 
 
 def follow_ups(text, first):
@@ -1052,6 +1053,17 @@ def selftest():
         commit(root, {path: held[path] for path in (folder("02") + "implementation.md", folder("02") + "_conformance.md")})
         o = ask(specs=root)
         same(("02" in rows(o), below_of(o).get("02", {}).get("accepted")), (False, [{"document": "specification", "answers": [{"of": key("02"), "document": "epic.md", "in": "design", "by": Q("Ana Ruiz")}]}]), "[DT#11]: and below the lists, once the Epic is done")
+
+        # an Epic without code needs no command, also where its design from earlier is behind
+        root, own_spec = place("behind-below"), folder("07") + "specification.md"
+        commit(root, {up: prd(), folder("07") + "epic.md": epic("07", "code: none")})
+        commit(root, {own_spec: spec("07", ups=(source(root, folder("07") + "epic.md"),))})
+        commit(root, {folder("07") + "design.md": design("07").replace("upstreams: []\n", sources(source(root, own_spec)))})
+        ups = (source(root, folder("07") + "epic.md"),)
+        commit(root, {own_spec: spec("07", "Two", ups=ups)})
+        o = ask(specs=root)
+        same((listed(o), below_of(o).get("07")), ([[], [], []], {"key": key("07"), "title": Q("Orders"), "behind": [{"document": "design", "behind_of": [{"of": key("07"), "document": "specification"}]}]}),
+             "U04/AC10/TC06: below the lists, what is behind what, and no command for it")
 
         # every requirement has its Epic, and nothing is open
         root = place("decided")
