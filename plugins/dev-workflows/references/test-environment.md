@@ -22,13 +22,19 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/test-environment.py" packages --repo '<re
 
 - **Any exit but `0`** → print its line, record it, and go on. The packages then count as not looked at, which §2 names.
 - **No folder counts** → ask nothing. Record each folder that has `tests` and is `unknown`, with its `why`, or that is `missing` or `outdated` and `accepted`, since tests that fail can fail for it.
-- **Otherwise ask once, for all that count together.** The question's text names, for each, the folder and its package manager, and either that nothing is installed, or how many packages are not as the lock file says, with `packages`: each name, the version that is locked, and the one that is installed or *absent*. It says that tests which need them fail for that reason, and say nothing about this change.
+- **Otherwise ask once, for all that count together.** The question's text names, for each, the folder and its package manager, and either that nothing is installed, or how many packages are not as the lock file says, with `packages`: each name, the version that is locked, and the one that is installed or *absent*, and its `why`, where it has one. It says that tests which need them fail for that reason, and say nothing about this change.
 
 ```
 choices: ["Install them now (Recommended)", "I install them myself (you'll be prompted to say when)", "Go on without it", "Cancel"]
 ```
 
-- **Install them now** → *The install*, below. Then make the call again. What is still to be asked about is put once more, with what the install said, and without the first option.
+**Where the run cannot do it**, since a folder that counts has `by_hand`, or an install of this run has not made one of them as locked, the text says why, in the words of `by_hand` or of the install, and names for each folder the command that the project uses, its own documented one, or `composer install`, `npm ci`, `pnpm install --frozen-lockfile` or `yarn install --frozen-lockfile` in that folder. An install with the code of the packages is the user's to start:
+
+```
+choices: ["I install them myself (you'll be prompted to say when) (Recommended)", "Go on without it", "Cancel"]
+```
+
+- **Install them now** → *The install*, below. Then make the call again. What is still to be asked about is put once more, by the second array.
 - **I install them myself** → ask in plain text to be told when it is done, then make the call again, and ask again where something is still not as locked. This is the answer for a project whose packages are installed in a container, or by a command of its own.
 - **Go on without it** → record each folder with what it lacks, and keep the answer: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/test-environment.py" keep --repo '<repo>' --lock '<lock>'`, `--lock` once for each folder that the question named. This clone is then not asked about them again before a lock file or what is installed changes.
 - **Cancel** → what the command says, and that packages which this run has installed stay installed.
@@ -37,8 +43,8 @@ choices: ["Install them now (Recommended)", "I install them myself (you'll be pr
 
 Every install here is the lockfile-exact one of `${CLAUDE_PLUGIN_ROOT}/references/install-time-code.md`: its table's *Install exactly the lockfile* column, from the folder of the lock file, for the folders the question named and no other, and in every other respect as that reference runs an install, with no package allowed.
 
-1. **First a snapshot of the tracked files**, `t=$(command mktemp -t dw-env-tracked-XXXXXX) && { python3 "${CLAUDE_PLUGIN_ROOT}/scripts/tree-snapshot.py" snapshot --dir '<repo>' --tracked >| "$t" && printf '%s\n' "$t" || { command rm -f -- "$t"; false; }; }`, which prints the path of the file that holds it. Where that fails, install nothing, show its error, and ask again without the first option. `--tracked` leaves untracked files out, since every file an install makes that git does not ignore would read as a change.
-2. **Then each install**, `(builtin cd -- '<repo>/<folder>' && <that command>)`, a `'` in a path written `'\''`, and after it each of the project's own install scripts that it skipped, as that reference's *The project's own install scripts* and its paragraph on Composer run one; a script that installs or rebuilds packages is named and not run. Record each command with its result, what was skipped, as its *Name what was skipped* says — in a clone never installed, each package with install-time code a `restored unbuilt` entry with its rebuild command — and any `GIT-UNCHECKED: ` line, word for word. An install that fails leaves its folder as it is: say so with its error.
+1. **First a snapshot of the tracked files**, `t=$(command mktemp -t dw-env-tracked-XXXXXX) && { python3 "${CLAUDE_PLUGIN_ROOT}/scripts/tree-snapshot.py" snapshot --dir '<repo>' --tracked >| "$t" && printf '%s\n' "$t" || { command rm -f -- "$t"; false; }; }`, which prints the path of the file that holds it. Where that fails, install nothing, show its error, and ask by the second array. `--tracked` leaves untracked files out, since every file an install makes that git does not ignore would read as a change.
+2. **Then each install**, `(builtin cd -- '<repo>/<folder>' && <that command>)`, a `'` in a path written `'\''`, and after it each of the project's own install scripts that it skipped, as that reference's *The project's own install scripts* and its paragraph on Composer run one; a script that installs or rebuilds packages is named and not run. Record each command with its result, what was skipped, as its *Name what was skipped* says — in a clone never installed, each package with install-time code a `restored unbuilt` entry with its rebuild command — and any `GIT-UNCHECKED: ` line, word for word. An install that fails can leave its folder empty, since some clear it first: say so with its error.
 3. **Then test that no tracked file changed**: `( n=$(command mktemp -t dw-env-tracked-XXXXXX) && trap 'command rm -f -- "$n"' EXIT && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/tree-snapshot.py" snapshot --dir '<repo>' --tracked >| "$n" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/tree-snapshot.py" compare '<the first file>' "$n" )`, and remove the first file, `command rm -f -- '<the first file>'`. **The run stops** where the comparison fails, since nobody knows then; where an entry's `changed` is `true`, which the install or a script of the project changed, a change of the user's from before being in both; and where it prints `head`, the install having moved HEAD. The stop names each such path, with its `note` where it has one, both places of HEAD, the branch the run has cut, if any, and that the files and HEAD stay as the install left them.
 
 ## §2 Tests that fail before the change
@@ -53,7 +59,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/test-environment.py" failures --repo '<re
 - **`ask` is false** → nothing is asked. Where `failing` is not `0`, print one line and keep it for the report: `<failing> of <total> tests fail before this change, each accepted earlier in this clone.`
 - **`ask` is true** → ask. The question's text opens with the counts, `<failing> of <total> tests fail before this run has changed anything`, and gives, each where there is one:
   - the tests in `new` and how many more there are, and `unnamed`, as a suite that only its exit status speaks for; of `known`, how many were accepted before;
-  - **the likely reason**, what is known and no guess: each `WHY: ` line of the block's `### Notes`; what §1 recorded, a folder gone on without, `unknown` or not looked at, and a Composer plugin that an install of this run did not load, with the command that loads it; and, where `elsewhere` of §1 names a lock file, that nobody has compared it. Where none of these says anything, that the reason is not known;
+  - **the likely reason**, what is known and no guess: each `WHY: ` line of the block's `### Notes`; what §1 recorded, a folder gone on without, `unknown` or not looked at; and, where `elsewhere` of §1 names a lock file, that nobody has compared it. Where none of these says anything, that the reason is not known;
   - that the change is then measured against the `passing` tests alone.
 
 Where `most` is true, more tests fail than pass, and hardly anything would be measured:
