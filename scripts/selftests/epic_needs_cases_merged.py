@@ -414,6 +414,32 @@ def group_merged_content(tmp):
     repo.here({"bell.txt": None}, "feat/a", True, "chore: take it back")
     same(lands(repo, one), rule5_NO, "a first build of two commits on an open pull request, whose recorded second one is taken back on the branch")
 
+    repo = shop_of(tmp)
+    builds = []
+    for files, title in (({"alert.txt": "a\n"}, KEYED + " (#7)"), ({"bell.txt": "b\n"}, "[ACME-7-01] Ring a bell (#8)"), ({"bell.txt": None}, None)):
+        builds.append(built(repo, files=files))
+        if title:
+            repo.squash("feat/a", title)
+    same(lands(repo, *builds), tip, "a build that only removes what the one before it brought, in an open pull request")
+
+    repo = shop_of(tmp)
+    one = built(repo, files={"alert.txt": "a\n", "list.txt": "one\ntwo\nthree\nfour\n"})
+    repo.there({"list.txt": "zero\none\ntwo\nthree\n"}, message="chore: go on")
+    repo._far()
+    repo.git("switch", "-q", "--no-track", "-C", "feat/a", "origin/feat/a", where=repo.far)
+    Repo.now[0] += 60
+    repo.git("merge", "-q", "--no-edit", "origin/main", where=repo.far)
+    repo.git("push", "-q", "origin", "HEAD:refs/heads/feat/a", where=repo.far)
+    repo.there({"alert.txt": None, "list.txt": "zero\none\ntwo\nthree\n", "typo.txt": "t\n"}, "feat/a", message="chore: take it back")
+    repo.squash("feat/a", "Fix a typo")
+    same(lands(repo, one), tip, "taken back beside other work, behind a merge of the default branch that changed the same file")
+
+    repo = shop_of(tmp)
+    one = built(repo, files={"alerts/__init__.py": "", "alerts/main.py": "alert()\n"})
+    repo.here({"alerts/__init__.py": None, "alerts/main.py": None, "fix/__init__.py": "", "fix/other.py": "mend 1 2 3\n"}, "feat/a", True, "chore: take it back")
+    repo.squash("feat/a", "Fix a typo")
+    same(lands(repo, one), tip, "taken back beside other work, an empty file of which looks like one of the work under another name")
+
     typo = {"typo.txt": "t\n"}
     for what, first, at_once in (("a build", {}, True), ("a build, and then the rest,", {}, False), ("the recorded second commit of two", {"card.txt": "c\n"}, True)):
         repo = shop_of(tmp)
