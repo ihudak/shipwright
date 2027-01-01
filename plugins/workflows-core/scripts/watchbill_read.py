@@ -53,7 +53,7 @@ project_of(specs) is the project a specs folder belongs to. Its address is one f
 URL (address_of), or local:<folder name> where there is no remote, and its id is then `addr:` and the SHA-256 of that
 address, with the machine's name added for a folder without a remote. Where .dev-workflows/project.yml stands on origin's
 default branch, as the last fetch left it, that file gives the id, name, key, server and approval, and the other id is
-`was`. git runs through git-read.py, fetches nothing, and is asked once a minute for each folder, and once after a run
+`was`. Without it the name is the last part of the address without `-specs`, or the part before it where that is just `specs`. git runs through git-read.py, fetches nothing, and is asked once a minute for each folder, and once after a run
 began there; after a reading that failed, 20 seconds later.
 
 place_of is where a folder lies: the repository's address, or its folder where it has no remote, and its name, the last part
@@ -332,7 +332,10 @@ def _read_copy(folder):
             raise
     if shared:
         return {"project": dict(shared, was=own, address=address), "tip": tip, "moved": moved}
-    name = address.rpartition("/")[2] if "/" in address else address.partition(":")[2] or address
+    host, *parts = address.split("/")
+    name = parts[-1] if parts else host.partition(":")[2] or host
+    if name.lower() == "specs" and len(parts) > 1:  # many owners call it just that
+        name = parts[-2]
     name = "".join(c for c in name if c.isprintable())
     if name.endswith("-specs"):
         name = name[:-len("-specs")]
@@ -1058,6 +1061,11 @@ def selftest():
             check("without project.yml", made[0] == {"id": wanted, "name": "lantern", "address": "h.example/team/lantern-specs"}, made[0])
             check("the three forms give one id", ids == [wanted] * 3, ids)
             yml = "id: p-77\nname: Orchard shop\nkey: ORCH\n"
+            for i, (url, wanted) in enumerate((("https://github.com/orchard/specs", "orchard"), ("git@h.example:clients/bookstore/specs.git", "bookstore"), ("git@h.example:clients/bookstore/Specs", "bookstore"),
+                                               ("git@h.example:lantern-specs/specs", "lantern"), ("git@h.example:specs/specs", "specs"), ("https://h.example/specs", "specs"), ("https://h.example:8443/specs", "specs"),
+                                               ("git@h.example:orchard/my-specs", "my"), ("git@h.example:orchard/specs-old", "specs-old"))):
+                got = _read_copy(repository(os.path.join(tmp, "name%d" % i), url, default=None))["project"]
+                check("the name of a project without an identity: %s" % url, got["name"] == wanted and got["address"] == address_of(url), got)
             specs = repository(os.path.join(tmp, "orchard"), "git@h.example:team/orchard-specs.git", [(".dev-workflows/project.yml", yml)])
             got = project_of(specs, 100.0)
             check("project.yml on the default branch", got == {"id": "p-77", "name": "Orchard shop", "key": "ORCH", "address": "h.example/team/orchard-specs",

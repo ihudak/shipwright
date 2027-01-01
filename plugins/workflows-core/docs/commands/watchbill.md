@@ -152,7 +152,7 @@ Start with `watchbill status`.
 | `Nothing to send yet: no session is on a project that names this server.` | A team's server. This is expected until a project's `project.yml` names it. |
 | **No signal** on the page | The server heard nothing for 2 minutes: the machine sleeps, is offline or was switched off. It comes back with the machine, or goes after 3 days. |
 
-- **Status line missing.** `watchbill status` says `Install Shipwright's status line for folders, cost and limits: /workflows-core:statusline` where sessions run and none has drawn it.
+- **Status line missing.** `watchbill status` says `Install Shipwright's status line for cost, context and limits: /workflows-core:statusline` where sessions run and none has drawn it.
 - **A container without a name.** It says `This container has no machine name.` and what to set.
 - **A key on the screen.** Where you typed a key as an argument, into Claude, or saw `That looks like a key`, revoke it under **Keys** and make a new one.
 

@@ -86,8 +86,8 @@ or go without a word of its crash; then it gets one without the session and its 
 What cannot be sent is left out field by field. A field that the format requires takes the object with it, and no other
 session. Text goes on one line, without control characters, and is cut to the 200 characters that a server keeps. Where
 the report is larger than a server takes, the largest details go first, then the ends of summaries and titles, then the
-longest names of repositories. The one thing that depends on the system is the time zone, in which a person reads
-`Usage limit until 21:00`.
+longest names of repositories. Nothing depends on the system's time zone: a reason says `Usage limit`, and until when stands
+in the details' limits, where the one that is full is always among them.
 
 --selftest exits 0 when every case passes and 1 otherwise. It holds each report it makes against the contract's schema,
 a copy of which stands in fixtures/ with where it is from. Python standard library only, 3.9 on, Linux and macOS.
@@ -102,7 +102,6 @@ import json
 import os
 import re
 import sys
-import time
 import unicodedata
 from datetime import datetime, timezone
 
@@ -134,7 +133,6 @@ SHORT_TEXT = 60      # of a summary and a title in a report that is too large
 START_SECONDS = 60   # how long a team's wall waits for the folders after a start
 MOST_TEXT = 200      # what a server keeps of a text or a name; the contract lets more through
 QUIET_SECONDS = 600  # how long a team's server is told that no session is left
-DAY = 86400
 LAST_TIME = 253402300799  # the end of the year 9999
 
 BREAK_RE = re.compile(r"[\t\n\v\f\r\x85\u2028\u2029]+")
@@ -150,7 +148,6 @@ LIMIT = "rate_limit"
 FAILURES = dict({word: "Error from the API" for word in ("server_error", "invalid_request", "model_not_found", "max_output_tokens",
                                                          "billing_error", "account_on_hold")},
                 **{word: "Needs a new sign-in" for word in ("authentication_failed", "oauth_org_not_allowed", "cloud_credential_error")})
-MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
 LIMITS = (("five_hour", "5h"), ("seven_day", "7d"), ("spend_limit", "spend"))  # named as the status line names them
 
 # what moves all the time while a session works: no reason to send a report before its minute is over
@@ -335,14 +332,7 @@ def _limits(snapshot, now):
     return [limit for limit in found.values() if limit[2] is None or limit[2] > now]
 
 
-def _clock(at, now):
-    """The time of day where the person is, with the day where it is not within a day."""
-    local = time.localtime(at)
-    hour = "%02d:%02d" % (local.tm_hour, local.tm_min)
-    return hour if at - now < DAY else "%d %s, %s" % (local.tm_mday, MONTHS[local.tm_mon - 1], hour)
-
-
-def _reason(session, limits, now):
+def _reason(session):
     """Why it waits for its person or has stopped. It can tell of a person's limits, so it stands in no other field."""
     if session.get("state") == "needs-you":
         return _text(session.get("reason"))
@@ -351,8 +341,7 @@ def _reason(session, limits, now):
         return ""
     if failure != LIMIT:
         return FAILURES.get(failure, "Error")
-    resets = [at for _, percent, at, _ in limits if percent >= 100 and at is not None]
-    return "Usage limit until " + _clock(max(resets), now) if resets else "Usage limit"
+    return "Usage limit"  # until when, a page says from the details, in the zone of who looks: a container has one of its own
 
 
 def _details(session, snapshot, limits):
@@ -363,6 +352,9 @@ def _details(session, snapshot, limits):
         return _dict(given.get(part)).get(name)
 
     typed = session.get("typed") is True
+    if len(limits) > MOST_LISTED:  # what a session waits for is among those that are sent
+        full = [limit for limit in limits if limit[1] >= 100][:MOST_LISTED]
+        limits = full + [limit for limit in limits if limit[1] < 100][:MOST_LISTED - len(full)]
     return _kept({
         "repo": _repo(session.get("here")),
         "folder": _text(session.get("folder")) or _text(of("workspace", "current_dir")),
@@ -385,7 +377,7 @@ def _details(session, snapshot, limits):
         "account": _text(snapshot.get("account")) or _text(snapshot.get("route")),  # as the status line draws it
         "plan": _text(snapshot.get("plan")),
         "limits": [_kept({"name": name, "percent": percent, "resetsAt": _time(at), "note": note})
-                   for name, percent, at, note in limits[:MOST_LISTED]],
+                   for name, percent, at, note in limits],
         "claudeVersion": _text(given.get("version")),
         "shipwrightVersion": _text(snapshot.get("shipwright")),
         "name": _text(session.get("name")) if typed else "",
@@ -396,7 +388,7 @@ def _details(session, snapshot, limits):
 
 def _private(session, snapshot, now):
     limits = _limits(snapshot, now)
-    return _kept({"reason": _reason(session, limits, now), "place": _named(session)[0], "details": _details(session, snapshot, limits)})
+    return _kept({"reason": _reason(session), "place": _named(session)[0], "details": _details(session, snapshot, limits)})
 
 
 def _machine(machine, load):
@@ -1317,44 +1309,38 @@ def selftest():
     check("when the command ended", got.get("command", {}).get("endedAt") == "2027-01-01T10:39:55Z", got)
 
     # ---- the reason ----
-    zone = os.environ.get("TZ")
-
     def reason(now=T, limits=None, usage=(), **more):
+        """(the reason, {limit: when it starts again} of those at 100 % in the details)."""
         status = snapshot(usage=list(usage), input=status_input(rate_limits=limits if limits is not None else {}))
         got = first(made(observed(session(**more)), own, now=now, statuses={"a": status}))
-        return got.get("reason")
+        return got.get("reason"), {limit["name"]: limit.get("resetsAt") for limit in got.get("details", {}).get("limits", ()) if limit["percent"] == 100}
 
-    try:
-        os.environ["TZ"] = "UTC"
-        time.tzset()
-        nine, full_one = T + 37200, {"used_percentage": 100, "resets_at": T + 37200}  # 21:00
-        hit = dict(state="stopped", failure="rate_limit")
-        for name, limits, usage, wanted in (
-                ("its reset", {"five_hour": full_one}, (), "Usage limit until 21:00"),
-                ("the later of two", {"five_hour": dict(full_one, resets_at=T + 60), "seven_day": full_one}, (), "Usage limit until 21:00"),
-                ("one that is not full", {"five_hour": dict(full_one, used_percentage=99.9)}, (), "Usage limit"),
-                ("one that names none", {"five_hour": {"used_percentage": 100}}, (), "Usage limit"),
-                ("one that is over", {"five_hour": dict(full_one, resets_at=T - 60)}, (), "Usage limit"),
-                ("a full one of the plan usage", {}, [{"name": "7d-opus", "percent": 101, "resets_at": nine, "note": ""}], "Usage limit until 21:00"),
-                ("a reset days away", {"seven_day": dict(full_one, resets_at=nine + 3 * 86400)}, (), "Usage limit until 4 January, 21:00"),
-                ("damaged limits", {"five_hour": 3, "seven_day": {"used_percentage": "100", "resets_at": []}}, [None, {"name": None, "percent": 100, "resets_at": nine}], "Usage limit")):
-            check("a usage limit with " + name, reason(limits=limits, usage=usage, **hit) == wanted, reason(limits=limits, usage=usage, **hit))
-        os.environ["TZ"] = "UTC-1"
-        time.tzset()
-        check("in the time of the person's machine", reason(limits={"five_hour": full_one}, **hit) == "Usage limit until 22:00", reason(limits={"five_hour": full_one}, **hit))
-    finally:
-        os.environ.pop("TZ", None)
-        if zone is not None:
-            os.environ["TZ"] = zone
-        time.tzset()
+    nine, full_one = T + 37200, {"used_percentage": 100, "resets_at": T + 37200}
+    at_nine = "2027-01-01T21:00:00Z"
+    hit = dict(state="stopped", failure="rate_limit")
+    many = [{"name": "window %d" % i, "percent": 5, "resets_at": nine, "note": ""} for i in range(30)]
+    for name, limits, usage, wanted in (
+            ("its reset", {"five_hour": full_one}, (), {"5h": at_nine}),
+            ("two that are full", {"five_hour": dict(full_one, resets_at=T + 60), "seven_day": full_one}, (), {"5h": "2027-01-01T10:41:00Z", "7d": at_nine}),
+            ("one that is not full", {"five_hour": dict(full_one, used_percentage=99.9)}, (), {}),
+            ("one that names no reset", {"five_hour": {"used_percentage": 100}}, (), {"5h": None}),
+            ("one that is over", {"five_hour": dict(full_one, resets_at=T - 60)}, (), {}),
+            ("a full one of the plan usage", {}, [{"name": "7d-opus", "percent": 101, "resets_at": nine, "note": ""}], {"7d-opus": at_nine}),
+            ("a full one behind more than are sent", {}, many + [{"name": "7d-opus", "percent": 100, "resets_at": nine, "note": ""}], {"7d-opus": at_nine}),
+            ("damaged limits", {"five_hour": 3, "seven_day": {"used_percentage": "100", "resets_at": []}}, [None, {"name": None, "percent": 100, "resets_at": nine}], {})):
+        got = reason(limits=limits, usage=usage, **hit)
+        check("a usage limit says no time, which would be that of the reporter's zone: " + name, got[0] == "Usage limit", got)
+        check("the full limit and its reset stand in the details: " + name, got[1] == wanted, got)
+    got = first(made(observed(session(**hit)), own, statuses={"a": snapshot(usage=many, input=status_input(rate_limits={}))}))["details"]["limits"]
+    check("no more than a server takes, in their order", [limit["name"] for limit in got] == ["window %d" % i for i in range(20)], got)
     got = first(made(observed(session(**hit)), own, statuses={}))
     check("a usage limit with no snapshot", got.get("reason") == "Usage limit", got)
     for word, wanted in (("server_error", "Error from the API"), ("invalid_request", "Error from the API"), ("max_output_tokens", "Error from the API"), ("model_not_found", "Error from the API"),
                          ("billing_error", "Error from the API"), ("account_on_hold", "Error from the API"), ("authentication_failed", "Needs a new sign-in"),
                          ("oauth_org_not_allowed", "Needs a new sign-in"), ("cloud_credential_error", "Needs a new sign-in"), ("unknown", "Error"), ("", "Error"), ("rm -rf x", "Error"), (None, None)):
-        check("stopped by %r" % word, reason(state="stopped", failure=word) == wanted, reason(state="stopped", failure=word))
-    check("why it needs its person", reason(state="needs-you", reason="Has a question") == "Has a question")
-    check("one that works has no reason", reason(state="working", reason="Has a question", failure="unknown") is None)
+        check("stopped by %r" % word, reason(state="stopped", failure=word)[0] == wanted, reason(state="stopped", failure=word))
+    check("why it needs its person", reason(state="needs-you", reason="Has a question")[0] == "Has a question")
+    check("one that works has no reason", reason(state="working", reason="Has a question", failure="unknown")[0] is None)
 
     # ---- the own server ----
     got = made(observed(session(state="needs-you", reason="Has a question"), session("b", project=lantern, typed=True, name="S1D2P1 x", title="", kind="background"),

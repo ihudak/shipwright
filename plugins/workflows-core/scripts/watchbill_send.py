@@ -19,7 +19,7 @@ Line(server, version, *, number, trying, accepted, outdated, clock=time.time, wa
   number() -> int                 the next seq; asked anew for each report that is to go out, so that none repeats one
   trying(address, report)         right before a report goes out, as it does, its seq in it. Neither is called before the
                                   connection stands, so not for a server that is not reached
-  accepted(address, report, at)   after an answer 200 that is not stale
+  accepted(address, report, at)   after an answer 200 that is not stale; health() says so already
   outdated(address)               a report came back stale: the owner has to take a new reporter id
   put(report, at=None)            the newest report that waits; takes the place of one that waits already, also where a try
                                   is under way: what goes out is the newest one at the moment when the connection stands.
@@ -661,14 +661,14 @@ class Line(threading.Thread):
                 self._failed(STALE)
                 return "no", 0
             answered_at = self._clock()
-            self._accepted(self._address, sent, answered_at)
             # the ids that we sent and the words of the format alone: nothing else of the server's is kept
             named = {p.get("id") for p in sent.get("projects", ())}
             status_of = {p["id"]: p["status"] for p in value["projects"] if isinstance(p, dict)
                          and isinstance(p.get("id"), str) and p["id"] in named and p.get("status") in STATUSES}
-            self._fails, self._hold = 0, 0.0
             with self._lock:
                 self._ok_at, self._error, self._status = answered_at, None, status_of
+            self._accepted(self._address, sent, answered_at)  # who is told of it finds it in health() already
+            self._fails, self._hold = 0, 0.0
             self._settle(serial)
             return "accepted", 0
         if status == 400 and _versions(value) is not None and VERSION not in _versions(value):
@@ -890,6 +890,7 @@ def selftest():
     class Owner:
         def __init__(self, address, clock=None, key=KEY, random=lambda: 0.0, seconds=3, fresh=float("inf"), **calls):
             self.seq, self.tried, self.times, self.taken, self.stale, self.waited = 0, [], [], [], [], []
+            self.known = []  # the health at each call of accepted
             self.clock = clock
 
             def rolled():  # asked for with each wait, so once for each try that failed
@@ -913,6 +914,7 @@ def selftest():
             self.tried.append((address, sent))
 
         def accepted(self, address, sent, at):
+            self.known.append(self.line.health())
             self.taken.append((address, sent, at))
 
         def gaps(self, many, times=None):
@@ -996,6 +998,7 @@ def selftest():
         check("accepted gets what went out", owner.taken[0][:2] == (server.address + "/base", sent), owner.taken)
         health = owner.health()
         check("health after it", health == {"ok_at": owner.taken[0][2], "error": None, "status": {ORCHARD: "member"}}, health)
+        check("and already when the owner is told of it", owner.known == [health], owner.known)
         owner.line.put(report("b"))
         check("each try a new seq", until(lambda: len(server.got) == 2) and server.seqs() == [1, 2], server.seqs())
         time.sleep(0.05)
@@ -1362,7 +1365,7 @@ def selftest():
             until(lambda: len(calls) > 2)
             check("%s fails: a failed try" % name, [round(b - a) for a, b in zip(calls, calls[1:])][:2] == [5, 10]
                   and owner.line.is_alive() and owner.error() == "The reporter has an error (RuntimeError)"
-                  and owner.health()["ok_at"] is None, (calls[:3], owner.health()))
+                  and (owner.health()["ok_at"] is not None) is (name == "accepted"), (calls[:3], owner.health()))  # the server did take it
             check("%s fails: sent or not" % name, (len(server.got) >= sends) if sends else not server.got, len(server.got))
             owner.end()
 

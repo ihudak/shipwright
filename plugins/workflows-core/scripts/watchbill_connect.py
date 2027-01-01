@@ -627,7 +627,7 @@ def status(args, bill, send, now=None):
             return False
 
     if running and shown and not any(drawn(sid) for sid in shown):
-        say("Install Shipwright's status line for folders, cost and limits: /workflows-core:statusline")
+        say("Install Shipwright's status line for cost, context and limits: /workflows-core:statusline")
     if store.in_container() and not _plain(os.environ.get("AI_MACHINE_NAME", "")):
         say("This container has no machine name. Set AI_MACHINE_NAME to the name of your machine: with AI-Containers in its"
             " sandbox.local.env, else in the container's environment. Then start the container again.")
@@ -1256,7 +1256,7 @@ def selftest():
 
         check("status with a living reporter", until(seen) and living[0] == 0 and server.address in living[1] and "Receives everything" in living[1]
               and "The reporter runs, version 1.0.0. It sees 1 session." in living[1], living)
-        check("it asks for the status line, where no session has a snapshot", "/workflows-core:statusline" in living[1], living)
+        check("it asks for the status line, where no session has a snapshot", "Install Shipwright's status line for cost, context and limits: /workflows-core:statusline\n" in living[1], living)
         check("and names no session", "secret plans" not in living[1] and KEY[:8] not in living[1], living)
         home.write("watchbill/status/a.json", {"at": 1})
         check("no such line once one has", "/workflows-core:statusline" not in home.run("status")[1])

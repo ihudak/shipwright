@@ -665,9 +665,9 @@ class Reporter:
                 self._put(one, made, basis.now)
 
     def _may_go(self, one):
-        """Whether the last report, and the last try of the line's, were long enough ago."""
-        now = self.steady()
-        return all(at is None or now - at >= 0.9 * ROUND_SECONDS for at in (one.put_at and one.put_at[1], one.tried_at))
+        """Whether the last report went out long enough ago. One that was put and did not go out yet, while the line connects
+        or waits, counts for nothing: a newer one takes its place."""
+        return one.tried_at is None or self.steady() - one.tried_at >= 0.9 * ROUND_SECONDS
 
     def _put(self, one, made, at):
         """Under the lock."""
@@ -1536,11 +1536,27 @@ def selftest(group=None):
         r._round()
         check("and 5 seconds after it the change goes", len(line.puts) == many + 2 and line.puts[-1][1] and line.puts[-1][0] - tried >= 5, line.puts[many:])
 
+    def not_tried_yet():
+        """A server that takes long to connect: what was put for it and never tried gives way to what is newer, and to nothing else."""
+        state = {"now": "busy"}
+        r, clock = reporter(lambda *_: seen(busy("a", state["now"])), OWN)
+        goes(r, 60, clock)
+        line = r.servers[OWN[0]].line
+        line.away = True
+        clock.go(10)
+        many = len(line.puts)
+        for status, wanted in (("idle", "done"), ("busy", "working"), ("idle", "done")):
+            state["now"] = status
+            r._round()
+            clock.go(1.5)
+            check("a round soon after a put that was not tried: the newer one takes its place", line.waits and line.waits["sessions"][0]["state"] == wanted, line.puts[many:])
+        check("and nothing is taken back", len(line.puts) == many + 3 and all(report for _, report, _ in line.puts[many:]), line.puts[many:])
+
     def at_once():
         r, clock = reporter(lambda *_: seen("a"), OWN)
         goes(r, 20, clock)
         one, before = r.servers[OWN[0]], r.basis
-        one.put_at, one.tried_at = (clock.at, clock.up), clock.up
+        one.tried_at = clock.up
         clock.go(4.4)
         soon = r._may_go(one)
         clock.go(0.15)
@@ -2622,7 +2638,7 @@ def selftest(group=None):
     groups = {"a-day": (a_day,),
               "lines": (no_goodbye_loop, a_line_that_is_busy, leaves_while_away, a_lock_without_a_version, a_reading_hangs, another_scope_while_it_reads),
               "hooks": (hooks,),
-              "rest": (times_of_reports, at_once, sleeps, errors, full_disk, damaged_state, few_writes, reads_once_more, a_new_id, ends_early, what_is_read, small_parts)}
+              "rest": (times_of_reports, not_tried_yet, at_once, sleeps, errors, full_disk, damaged_state, few_writes, reads_once_more, a_new_id, ends_early, what_is_read, small_parts)}
     def case(run, *args):
         try:
             run(*args)
