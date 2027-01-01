@@ -9,13 +9,21 @@ with CLAUDE_CONFIG_DIR; a self-test sets WATCHBILL_TEST_HOME, which stands for t
 
   HOME/watchbill.json                 {"servers": [{"address", "key", "receives"}]}; there only while a server is connected
   HOME/watchbill/<kind>/<name>.json   kind: state, health, marks or status
-  /tmp/watchbill-<uid>-<instance>.lock    flock-ed by the running reporter; holds its version and process id
-  /tmp/watchbill-<uid>-<instance>.leave   a request to that reporter to end, ignored after a minute
+  /tmp/watchbill-<uid>-<home8>-<instance>.lock    flock-ed by the running reporter; one line, its version and process id
+  /tmp/watchbill-<uid>-<home8>-<instance>.leave   a request to that reporter to end, ignored after a minute
+
+<uid> is the user's number and <home8> the first 8 hex digits of the SHA-256 of the real path of HOME, the path's bytes
+with nothing after them; <instance> is what instance() gives. So two homes never share a lock. lock_path(instance) gives
+the first of the two.
 
 A file is written beside its target and moved over it: 0600, in a folder of 0700, and nothing of the old file is kept. A
 write that fails raises OSError and leaves the old file. A read of a file that is missing or damaged gives None, or no
 server, and never raises. The locks stand in /tmp whatever TMPDIR says, since a hook and a shell can have different ones,
 and a container's /tmp is its own. No message holds a key.
+
+The lock is its process's until release() or the process's end. A program it starts by exec does not get it; a child made
+by a bare fork does, and keeps it after its parent has ended, so the reporter forks no child that stays. A lock file that
+is removed or replaced under its holder lets a second reporter in: the holder asks still_held() each round.
 
 --selftest exits 0 when every case passes and 1 otherwise. Python standard library only, 3.9 on, Linux and macOS.
 """
@@ -50,9 +58,11 @@ KINDS = ("state", "health", "marks", "status")
 RECEIVES = ("everything", "work")
 MOST_SERVERS = 3
 NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,199}")
-ADDRESS_RE = re.compile(r"https?://[^/\s\x00-\x1f\x7f][^\s\x00-\x1f\x7f]*")
+# printable ASCII alone; no user or password (@ before the path), no query and no fragment
+ADDRESS_RE = re.compile(r"([Hh][Tt][Tt][Pp][Ss]?)://([A-Za-z0-9._%\[\]-][A-Za-z0-9._%\[\]:-]*)(/[!-\"$->@-\[\]-~]*)?")
 KEY_RE = re.compile(r"[!-~]+")  # it goes into an HTTP header
 LEAVE_SECONDS = 60
+TEMP_SECONDS = 60  # a file being written for longer than this was left behind
 LOCKS = "/tmp"
 TEMP = "watchbill-tmp-"  # how a file that is being written is named
 ROOT = "/"  # where the marker files of a container are looked for; the self-test moves it
@@ -144,10 +154,11 @@ def _server(entry):
     address, key, receives = entry.get("address"), entry.get("key"), entry.get("receives")
     if not isinstance(address, str) or not isinstance(key, str) or receives not in RECEIVES:
         return None
-    address = address.rstrip("/")
-    if not ADDRESS_RE.fullmatch(address) or not KEY_RE.fullmatch(key):
+    parts = ADDRESS_RE.fullmatch(address.rstrip("/"))
+    if not parts or not KEY_RE.fullmatch(key):
         return None
-    return {"address": address, "key": key, "receives": receives}
+    scheme, host, path = parts.groups()
+    return {"address": scheme.lower() + "://" + host.lower() + (path or ""), "key": key, "receives": receives}
 
 
 def connected():
@@ -155,7 +166,28 @@ def connected():
     return os.path.isfile(_config())
 
 
-def servers():
+def _sweep(before=None):
+    """Removes what a broken-off save_servers left in HOME, which holds keys: written before then, or all of it."""
+    try:
+        files = os.listdir(home())
+    except OSError:
+        return
+    for file in files:
+        path = os.path.join(home(), file)
+        held = _file(path) if file.startswith(TEMP) else None
+        if held and (before is None or held.st_mtime < before):
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+
+
+def _left_over(now):
+    return (time.time() if now is None else now) - TEMP_SECONDS
+
+
+def servers(now=None):
+    _sweep(_left_over(now))
     held = (_read(_config()) or {}).get("servers")
     found = {}
     for entry in held if isinstance(held, list) else []:
@@ -165,7 +197,7 @@ def servers():
     return list(found.values())[:MOST_SERVERS]
 
 
-def save_servers(servers):
+def save_servers(servers, now=None):
     """Writes the servers; with none, removes the file, so that nothing runs where no server is connected."""
     if not isinstance(servers, list) or len(servers) > MOST_SERVERS:
         raise ValueError("servers are a list of at most %d" % MOST_SERVERS)
@@ -174,6 +206,7 @@ def save_servers(servers):
         raise ValueError("server %d needs an http or https address, a key, and receives: %s" % (kept.index(None) + 1, " or ".join(RECEIVES)))
     if len({server["address"] for server in kept}) != len(kept):
         raise ValueError("two servers have one address")
+    _sweep(_left_over(now) if kept else None)
     if not kept:
         try:
             os.unlink(_config())
@@ -192,6 +225,10 @@ def _in_container():
                 or os.path.exists(os.path.join(ROOT, ".dockerenv")) or os.path.exists(os.path.join(ROOT, "run", ".containerenv")))
 
 
+def _digest(text):
+    return hashlib.sha256(os.fsencode(text)).hexdigest()[:8]
+
+
 def _clean(name):
     return re.sub(r"\.{2,}", ".", re.sub(r"[^A-Za-z0-9._-]+", "-", name)).lstrip("._-")[:64]
 
@@ -203,10 +240,15 @@ def instance():
         given = os.environ.get("AI_CONTAINER_NAME", "")
         if given.endswith("-ai-container"):
             given = given[:-len("-ai-container")]
-        name = _clean(given) or _clean(socket.gethostname()) or "container"
+        given = given or socket.gethostname() or "container"
+        name = _clean(given) or "container"
+        if name != given or name == "host":  # two containers, or a container and the host, must not become one
+            name += "-" + _digest(given)
     config = os.environ.get("CLAUDE_CONFIG_DIR")
     if config:
-        name += "-" + hashlib.sha256(os.fsencode(os.path.normpath(config))).hexdigest()[:8]
+        config = os.path.realpath(config)
+        if config != os.path.realpath(os.path.join(os.path.expanduser("~"), ".claude")):
+            name += "-" + _digest(config)
     return name
 
 
@@ -239,7 +281,7 @@ def _listed(kind):
     folder = os.path.join(home(), "watchbill", kind)
     try:
         return folder, os.listdir(folder)
-    except (FileNotFoundError, NotADirectoryError):
+    except OSError:  # not there, or not to be read
         return folder, []
 
 
@@ -250,17 +292,22 @@ def _loadable(file):
 
 
 def _file(path):
-    """lstat of a regular file, or None: gone, a folder, a link."""
+    """lstat of a regular file, or None: gone, a folder, a link, or not to be looked at."""
     try:
         held = os.lstat(path)
-    except FileNotFoundError:
+    except OSError:
         return None
     return held if stat.S_ISREG(held.st_mode) else None
 
 
 def names(kind):
     folder, files = _listed(kind)
-    return sorted(name for file in files for name in [_loadable(file)] if name and _file(os.path.join(folder, file)))
+    found = []
+    for file in files:
+        name, path = _loadable(file), os.path.join(folder, file)
+        if name and _file(path) and os.access(path, os.R_OK):
+            found.append(name)
+    return sorted(found)
 
 
 def prune(kind, before):
@@ -276,7 +323,7 @@ def prune(kind, before):
             try:
                 os.unlink(path)
                 removed += 1
-            except FileNotFoundError:
+            except OSError:
                 pass
     return removed
 
@@ -284,86 +331,153 @@ def prune(kind, before):
 # ==== one reporter per instance ====
 
 def _at(instance, end):
-    return os.path.join(LOCKS, "watchbill-%d-%s.%s" % (os.getuid(), _named(instance), end))
+    return os.path.join(LOCKS, "watchbill-%d-%s-%s.%s" % (os.getuid(), _digest(os.path.realpath(home())), _named(instance), end))
 
 
-def _own(path, flags):
-    """A descriptor of the file at path, or None: none there, a link, no regular file, not this user's, or with a second name."""
-    try:
-        fd = os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
-    except OSError:
-        return None
-    held = os.fstat(fd)
-    if stat.S_ISREG(held.st_mode) and held.st_uid == os.getuid() and held.st_nlink == 1:
-        return fd
-    os.close(fd)
+def lock_path(instance):
+    """Where the instance's lock stands; the module's docstring gives the form."""
+    return _at(instance, "lock")
+
+
+def _unfit(held):
+    """Why the file of these facts is no lock file of this user's, or None."""
+    if stat.S_ISLNK(held.st_mode):
+        return "is a link"
+    if not stat.S_ISREG(held.st_mode):
+        return "is no plain file"
+    if held.st_uid != os.getuid():
+        return "belongs to somebody else"
     return None
 
 
-def _json_of(fd):
+def _own(path, flags):
+    """(descriptor, None) of the file at path, or (None, why not) in words for a person."""
     try:
-        value = json.loads(os.pread(fd, 4096, 0).decode("utf-8"))
+        fd = os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    except OSError as error:
+        try:
+            why = _unfit(os.lstat(path))
+        except OSError:
+            why = None
+        return None, "%s %s" % (path, why or "cannot be opened: %s" % error.strerror)
+    held = os.fstat(fd)
+    why = _unfit(held) or ("has a second name" if held.st_nlink > 1 else None)  # taking the lock writes into it
+    if why:
+        os.close(fd)
+        return None, "%s %s" % (path, why)
+    return fd, None
+
+
+def _same(path, fd):
+    """Whether the open file is the one at path."""
+    try:
+        there, held = os.lstat(path), os.fstat(fd)
+    except OSError:
+        return False
+    return (there.st_dev, there.st_ino) == (held.st_dev, held.st_ino)
+
+
+def _json_of(fd):
+    """The object on the file's first line, or None."""
+    try:
+        value = json.loads(os.pread(fd, 4096, 0).split(b"\n")[0].decode("utf-8"))
     except (OSError, ValueError, RecursionError):
         return None
     return value if isinstance(value, dict) else None
 
 
 def _flock(fd, how, tries=1):
+    """None where the lock is had, else the error of the last try."""
     for left in range(tries, 0, -1):
         try:
             fcntl.flock(fd, how | fcntl.LOCK_NB)
-            return True
-        except OSError:
-            if left > 1:
-                time.sleep(0.02)
-    return False
+            return None
+        except OSError as error:
+            if left == 1:
+                return error
+            time.sleep(0.02)
 
 
 class Lock:
-    """The lock of one instance's reporter. The process holds it until release() or its end, however it ends."""
+    """The lock of one instance's reporter. The process holds it until release() or its end, however it ends.
+
+    why: after a take() that was False, None where another reporter holds the lock, else the reason in words for a person.
+    """
 
     def __init__(self, instance):
         self.path, self.leave = _at(instance, "lock"), _at(instance, "leave")
-        self.fd = None
+        self.fd = self.version = self.why = None
+
+    def still_held(self):
+        """False where the lock was not taken, or its file is gone or another one: the reporter asks each round."""
+        return self.fd is not None and _same(self.path, self.fd)
 
     def take(self, version):
-        """True where this process holds the lock now. False where another does, or the path cannot be trusted."""
-        fd = self.fd
-        if fd is None:
-            fd = _own(self.path, os.O_RDWR | os.O_CREAT)
+        """True where this process holds the lock now. False where another does, or it cannot be had: see why."""
+        self.why = None
+        if self.fd is not None and not self.still_held():
+            self._close()
+        if self.fd is None:
+            if not self._acquire():
+                return False
+            self._forget_request()  # it was for the holder before
+        self.version = version
+        line = (json.dumps({"version": version, "pid": os.getpid()}) + "\n").encode("ascii")
+        try:
+            os.fchmod(self.fd, 0o600)
+            # written before the file is cut, so that a full disk can use the block that is there
+            if os.pwrite(self.fd, line, 0) == len(line):
+                os.ftruncate(self.fd, len(line))
+        except OSError:
+            pass  # the lock is held all the same; holder() has what can be read
+        return True
+
+    def _acquire(self):
+        for _ in range(3):
+            fd, self.why = _own(self.path, os.O_RDWR | os.O_CREAT)
             if fd is None:
                 return False
             # tried again: holder() holds the lock for a moment while it looks
-            if not _flock(fd, fcntl.LOCK_EX, tries=5):
+            error = _flock(fd, fcntl.LOCK_EX, tries=5)
+            if _same(self.path, fd):  # else it was removed or replaced, and this lock would keep nobody out
+                if error is None:
+                    self.fd = fd
+                    return True
                 os.close(fd)
+                if not isinstance(error, BlockingIOError):
+                    self.why = "%s cannot be locked: %s" % (self.path, error.strerror)
                 return False
-            self.fd = fd
-            self._forget_request()  # it was for the holder before
-        try:
-            os.fchmod(fd, 0o600)
-            os.ftruncate(fd, 0)
-            os.pwrite(fd, json.dumps({"version": version, "pid": os.getpid()}).encode("ascii"), 0)
-        except OSError:
-            pass  # the lock is held all the same; status has no version to show
-        return True
+            os.close(fd)
+        self.why = "%s was removed or replaced again and again" % self.path
+        return False
 
     def asked_to_leave(self, now=None):
-        fd = _own(self.leave, os.O_RDONLY)
+        fd, _ = _own(self.leave, os.O_RDONLY)
         if fd is None:
             return False
         try:
-            at = (_json_of(fd) or {}).get("at")
+            request = _json_of(fd) or {}
         finally:
             os.close(fd)
-        now = time.time() if now is None else now
-        return isinstance(at, (int, float)) and now - LEAVE_SECONDS <= at <= now + LEAVE_SECONDS  # no sum with at: it can be too large
+        at, now = request.get("at"), time.time() if now is None else now
+        if not isinstance(at, (int, float)) or request.get("version") == self.version:
+            return False
+        return now - LEAVE_SECONDS <= at <= now + LEAVE_SECONDS  # no sum with at: it can be too large
 
     def release(self):
         if self.fd is None:
             return
-        self._forget_request()
+        if self.still_held():  # else the request may be for the one who holds the new file
+            self._forget_request()
+        try:
+            os.ftruncate(self.fd, 0)
+        except OSError:
+            pass
+        self._close()
+
+    def _close(self):
         os.close(self.fd)
-        self.fd = None
+        self.fd = self.version = None
 
     def _forget_request(self):
         try:
@@ -373,18 +487,28 @@ class Lock:
 
 
 def holder(instance):
-    """{"version", "pid"} of the running reporter, or None where nobody holds the lock."""
-    fd = _own(_at(instance, "lock"), os.O_RDONLY)
-    if fd is None:
-        return None
+    """{"version", "pid"} of the running reporter, both None where the lock is held and cannot be read; None where
+    nobody holds it."""
+    path, unread = _at(instance, "lock"), {"version": None, "pid": None}
     try:
-        if _flock(fd, fcntl.LOCK_SH):
-            return None  # closing it lets go
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return None
+    except OSError:
+        try:
+            return None if _unfit(os.lstat(path)) else unread
+        except FileNotFoundError:
+            return None
+        except OSError:
+            return unread
+    try:
+        if _unfit(os.fstat(fd)) or _flock(fd, fcntl.LOCK_SH) is None:
+            return None  # no lock of this user's, or nobody's; closing it lets go
         value = _json_of(fd) or {}
     finally:
         os.close(fd)
     version, pid = value.get("version"), value.get("pid")
-    return {"version": version, "pid": pid} if isinstance(version, str) and isinstance(pid, int) else None
+    return {"version": version, "pid": pid} if isinstance(version, str) and isinstance(pid, int) else unread
 
 
 def ask_to_leave(instance, version, now=None):
@@ -403,6 +527,11 @@ spec.loader.exec_module(store)
 print(store.Lock(sys.argv[2]).take("1.0.0"), flush=True)
 sys.stdin.read()
 """
+
+# the same, with a program of its own started by exec, which lives as long as stdin is open
+PARENT = CHILD.replace("sys.stdin.read()\n", "import subprocess\n"
+                       "print(subprocess.Popen([sys.executable, '-I', '-c', 'import sys; sys.stdin.read()'], close_fds=False).pid, flush=True)\n"
+                       "sys.stdin.read()\n")
 
 
 def selftest():
@@ -445,16 +574,19 @@ def selftest():
     mine = "selftest-%d" % os.getpid()
     locks, children = [], []
 
-    def lock_path(name, end="lock"):
-        return "/tmp/watchbill-%d-%s.%s" % (os.getuid(), name, end)
+    def digest(text):
+        return hashlib.sha256(os.fsencode(text)).hexdigest()[:8]
+
+    def at(name, end="lock"):
+        return "/tmp/watchbill-%d-%s-%s.%s" % (os.getuid(), digest(os.path.realpath(home())), name, end)
 
     def lock(suffix):
         """An instance of this run's own, whose files are removed at the end."""
-        locks.append(mine + suffix)
-        return locks[-1]
+        locks.extend(at(mine + suffix, end) for end in ("lock", "leave"))
+        return mine + suffix
 
-    def child(name):
-        p = subprocess.Popen([sys.executable, "-I", "-c", CHILD, here, name], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    def child(name, code=CHILD):
+        p = subprocess.Popen([sys.executable, "-I", "-c", code, here, name], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         children.append(p)
         return p, p.stdout.readline().strip()
 
@@ -500,10 +632,36 @@ def selftest():
             for name, given in (("a fourth server", [one, two, three, four]), ("two with one address", [one, dict(two, address="https://one.example")]),
                                 ("no list", one), ("an entry that is no dict", ["x"]), ("no key", [dict(one, key="")]), ("a key with a line break", [dict(one, key="k-secret-1\nx")]),
                                 ("another receives", [dict(one, receives="all")]), ("an address of another scheme", [dict(one, address="file:///etc")]),
-                                ("an address with no host", [dict(one, address="https:///")]), ("an address with a space", [dict(one, address="https://a b")])):
+                                ("an address with no host", [dict(one, address="https:///")]), ("an address with a space", [dict(one, address="https://a b")]),
+                                ("an address with a user", [dict(one, address="https://me@x.example")]), ("with a password", [dict(one, address="https://me:k-secret-2@x.example")]),
+                                ("an address with a question", [dict(one, address="https://x.example/a?b=1")]), ("with a mark", [dict(one, address="https://x.example/#a")]),
+                                ("an address that is not ASCII", [dict(one, address="https://\u00fc.example")]), ("a path that is not ASCII", [dict(one, address="https://x.example/\u00fc")]),
+                                ("a backslash", [dict(one, address="https://x.example\\@y")]), ("a port with no host", [dict(one, address="https://:80")]),
+                                ("two that differ in case alone", [dict(one, address="https://X.example"), dict(two, address="HTTPS://x.example/")])):
                 said = raises(name + " raises ValueError", ValueError, lambda: save_servers(given))
                 check(name + ": no key in the message", "k-secret" not in said, said)
             check("and nothing of it is saved", read(config) == kept)
+            save_servers([dict(one, address="HTTPS://Box.Example:8443/Watch@Bill/"), dict(two, address="http://[::1]:80")])
+            check("scheme and host are kept in lower case, the path as it is", [s["address"] for s in servers()] == ["https://box.example:8443/Watch@Bill", "http://[::1]:80"], servers())
+
+            # what a broken-off save_servers left behind
+            def left(name, age):
+                put(os.path.join(where, name), b'{"servers": "k-secret-3"}')
+                os.utime(os.path.join(where, name), (now - age, now - age))
+                return os.path.join(where, name)
+
+            now = 2000000.0
+            for what, call in (("servers()", lambda: servers(now)), ("save_servers", lambda: save_servers([one], now))):
+                old, new, other = left("watchbill-tmp-old", 61), left("watchbill-tmp-new", 59), left("other-tmp", 999)
+                call()
+                check(what + " removes what was left over a minute ago, and no more", not os.path.exists(old) and os.path.exists(new) and os.path.exists(other),
+                      os.listdir(where))
+            save_servers([], now)
+            check("with no server left, all of it goes", not os.path.exists(new) and os.path.exists(other), os.listdir(where))
+            os.remove(other)
+            left("watchbill-tmp-old", 10 ** 7)
+            servers()
+            check("the time is now where none is given, for servers too", not os.path.exists(os.path.join(where, "watchbill-tmp-old")))
             good = json.dumps(one)
             for name, data in (("half a file", b'{"servers": [{"addr'), ("no JSON", b"\xff\x00"), ("a list", b"[1]"), ("servers that are no list", b'{"servers": 3}'),
                                ("a deep nest", b"[" * 200000)):
@@ -597,6 +755,45 @@ def selftest():
                 check("and the others go all the same, " + lost, "new" not in names("marks"), names("marks"))
                 save("marks", "new", {})
 
+            for name in ("locked", "open"):
+                save("marks", name, {})
+            locked = os.path.join(folder, "locked.json")
+            for call in ("lstat", "unlink"):
+                real = getattr(os, call)
+
+                def refusing(path, *a, **k):
+                    if str(path) == locked:
+                        raise PermissionError(13, "not yours")
+                    return real(path, *a, **k)
+
+                setattr(os, call, refusing)
+                try:
+                    got = prune("marks", 1e12), names("marks")
+                except OSError as e:
+                    got = e
+                finally:
+                    setattr(os, call, real)
+                check("what may not be touched at %s is passed over, and the rest goes" % call,
+                      isinstance(got, tuple) and os.path.exists(locked) and "open" not in got[1] and (call == "lstat") == ("locked" not in got[1]), got)
+                save("marks", "open", {})
+            os.chmod(locked, 0)
+            if not os.access(locked, os.R_OK):  # root may read it all the same
+                check("names pass over what may not be read", names("marks") == ["open"], names("marks"))
+            os.chmod(locked, 0o600)
+            listdir = os.listdir
+
+            def shut(path):
+                raise PermissionError(13, "not yours")
+
+            os.listdir = shut
+            try:
+                got = names("marks"), prune("marks", 1e12)
+            except OSError as e:
+                got = e
+            finally:
+                os.listdir = listdir
+            check("a folder that may not be read holds nothing", got == ([], 0), got)
+
             # a write that fails
             save("state", "full", {"seq": 1})
             folder = os.path.join(where, "watchbill", "state")
@@ -625,12 +822,19 @@ def selftest():
             check("an AI container goes by its name", instance() == "webshop-48213", instance())
             os.environ["AI_CONTAINER_NAME"] = "../a b\n" + "x" * 300
             check("a name of any shape makes a name to save by", NAME_RE.fullmatch(instance()) and ".." not in instance() and len(instance()) <= 100, instance())
+            for given, wanted in (("a b", "a-b-" + digest("a b")), ("a-b", "a-b"), ("x" * 70 + "-ai-container", "x" * 64 + "-" + digest("x" * 70)),
+                                  ("host", "host-" + digest("host")), ("///", "container-" + digest("///"))):
+                os.environ["AI_CONTAINER_NAME"] = given
+                check("%r keeps apart from others" % given[:12], instance() == wanted, (instance(), wanted))
             del os.environ["AI_CONTAINER_NAME"]
             hostname = socket.gethostname
             socket.gethostname = lambda: "box.example"
             try:
                 os.environ["DEV_CONTAINER_MODE"] = "open"
                 check("DEV_CONTAINER_MODE makes a container, named by its host name", instance() == "box.example", instance())
+                socket.gethostname = lambda: "host"
+                check("a container whose host name is host is not the host", instance() == "host-" + digest("host"), instance())
+                socket.gethostname = lambda: "box.example"
                 del os.environ["DEV_CONTAINER_MODE"]
                 for marker in (".dockerenv", os.path.join("run", ".containerenv")):
                     put(os.path.join(ROOT, marker), b"")
@@ -646,27 +850,43 @@ def selftest():
             second = instance()
             check("each CLAUDE_CONFIG_DIR is its own instance", re.fullmatch(r"host-[0-9a-f]{8}", first) and re.fullmatch(r"host-[0-9a-f]{8}", second) and first != second, (first, second))
             check("a slash at its end makes no other one", same == first, (first, same))
+            real_dir, usual = os.path.join(tmp, "config-real"), os.path.join(os.environ["HOME"], ".claude")
+            os.makedirs(real_dir)
+            os.makedirs(usual)
+            os.symlink(real_dir, os.path.join(tmp, "config-link"))
+            os.symlink(usual, os.path.join(tmp, "usual-link"))
+            got = []
+            for given in (real_dir, os.path.join(tmp, "config-link"), usual, usual + "/", os.path.join(tmp, "usual-link")):
+                os.environ["CLAUDE_CONFIG_DIR"] = given
+                got.append(instance())
+            check("a link to a config folder is the same instance", got[0] == got[1] == "host-" + digest(os.path.realpath(real_dir)), got)
+            check("~/.claude, by any way there, adds nothing", got[2:] == ["host"] * 3, got)
             del os.environ["CLAUDE_CONFIG_DIR"]
 
             # the lock
             name = lock("-a")
-            check("no lock file: nobody holds it", holder(name) is None and not os.path.exists(lock_path(name)))
+            check("no lock file: nobody holds it", holder(name) is None and not os.path.exists(at(name)))
+            check("its path, as the status line will ask it", lock_path(name) == at(name), lock_path(name))
             own = Lock(name)
+            check("not held before it is taken", own.still_held() is False)
             tmpdir = os.environ.get("TMPDIR")
             os.environ["TMPDIR"] = tmp
             check("the lock is taken", own.take("1.2.3") is True)
             os.environ.pop("TMPDIR")
             if tmpdir is not None:
                 os.environ["TMPDIR"] = tmpdir
-            check("in /tmp whatever TMPDIR says, 0600", mode(lock_path(name)) == 0o600)
+            check("in /tmp whatever TMPDIR says, 0600", mode(at(name)) == 0o600)
             check("its holder is told", holder(name) == {"version": "1.2.3", "pid": os.getpid()}, holder(name))
             check("taking it again is fine", own.take("1.2.3") is True)
-            check("another may not have it", Lock(name).take("2") is False)
+            check("it is still held", own.still_held() is True and own.why is None)
+            other = Lock(name)
+            check("another may not have it, and needs no reason", other.take("2") is False and other.why is None and other.still_held() is False, other.why)
             _, got = child(name)
             check("nor another process", got == b"False", got)
             own.release()
             own.release()
-            check("released: nobody holds it", holder(name) is None)
+            check("released: nobody holds it", holder(name) is None and own.still_held() is False)
+            check("and the file is left empty", read(at(name)) == b"")
             first, got = child(name)
             check("another process takes it", got == b"True" and holder(name) == {"version": "1.0.0", "pid": first.pid}, (got, holder(name)))
             check("a second take is False", own.take("1.2.3") is False)
@@ -674,9 +894,114 @@ def selftest():
             first.wait()
             check("and True after the holder is killed", own.take("1.2.3") is True)
             own.release()
+            parent, got = child(name, PARENT)
+            kid = int(parent.stdout.readline())
+            parent.kill()
+            parent.wait()
+            os.kill(kid, 0)  # it lives on
+            check("a program started by exec does not keep its killed holder's lock", got == b"True" and own.take("1.2.3") is True, got)
+            own.release()
+            parent.stdin.close()
+            parent.stdout.read()  # until that program has ended
+
+            # a lock file that goes away
+            own.take("1")
+            os.remove(at(name))
+            check("the file gone: no longer held", own.still_held() is False)
+            other = Lock(name)
+            check("another takes the new one", other.take("1") is True and other.still_held() is True)
+            check("and the first is not held with another file there", own.still_held() is False)
+            check("nor can it be taken back", own.take("1") is False and own.why is None, own.why)
+            ask_to_leave(name, "2")
+            own.release()
+            check("the first, as it goes, leaves the other's request", os.path.exists(at(name, "leave")) and other.asked_to_leave() is True)
+            other.release()
+            own.take("1")
+            os.remove(at(name))
+            check("taking it again finds the file gone and makes another", own.take("1") is True and own.still_held() is True and os.path.isfile(at(name)))
+            own.release()
+            flock = fcntl.flock
+            for times, wanted in ((1, True), (99, False)):
+                count = [0]
+
+                def cleaner(fd, how):
+                    if count[0] < times:
+                        count[0] += 1
+                        os.remove(at(name))
+                    flock(fd, how)
+
+                fcntl.flock = cleaner
+                try:
+                    got = own.take("1")
+                finally:
+                    fcntl.flock = flock
+                check("the file removed under the lock %d times over" % times, got is wanted and own.still_held() is wanted and (own.why is None) is wanted, (got, own.why))
+                own.release()
+
+            def no_locks(fd, how):
+                raise OSError(37, "No locks available")
+
+            fcntl.flock = no_locks
+            try:
+                got = own.take("1")
+            finally:
+                fcntl.flock = flock
+            check("a lock that cannot be had says why", got is False and own.why == at(name) + " cannot be locked: No locks available", own.why)
+
+            # held, and not readable
+            unknown = {"version": None, "pid": None}
+            own.take("1")
+            for data in (b"", b"{", b"[1]\n", b'{"version": 1, "pid": "x"}\n'):
+                put(at(name), data)
+                check("held and unreadable, %r" % data, holder(name) == unknown, holder(name))
+            put(at(name), b"x" * 500)
+            calls, pwrite, ftruncate = [], os.pwrite, os.ftruncate
+            os.pwrite = lambda *a: calls.append("write") or pwrite(*a)
+            os.ftruncate = lambda *a: calls.append("cut") or ftruncate(*a)
+            try:
+                own.take("1.2.3")
+            finally:
+                os.pwrite, os.ftruncate = pwrite, ftruncate
+            check("the content is written before the file is cut", calls == ["write", "cut"] and holder(name) == {"version": "1.2.3", "pid": os.getpid()}, (calls, holder(name)))
+
+            def no_room(*_):
+                raise OSError(28, "No space left on device")
+
+            os.pwrite = no_room
+            try:
+                got = own.take("9")
+            finally:
+                os.pwrite = pwrite
+            check("a full disk: held all the same, with what was there", got is True and holder(name) == {"version": "1.2.3", "pid": os.getpid()}, holder(name))
+            opened = os.open
+
+            def no_files(*_):
+                raise OSError(24, "Too many open files")
+
+            os.open = no_files
+            try:
+                got = holder(name)
+            finally:
+                os.open = opened
+            check("a lock file that cannot be opened may be held", got == unknown, got)
+            own.release()
+
+            # each home has its own locks
+            os.environ["WATCHBILL_TEST_HOME"] = os.path.join(tmp, "second-home")
+            os.makedirs(home())
+            second_home = Lock(lock("-a"))
+            os.environ["WATCHBILL_TEST_HOME"] = where
+            own.take("1")
+            check("two homes never share a lock", second_home.take("1") is True and second_home.path != own.path, second_home.path)
+            second_home.release()
+            os.symlink(where, os.path.join(tmp, "home-link"))
+            os.environ["WATCHBILL_TEST_HOME"] = os.path.join(tmp, "home-link")
+            check("a link to a home is that home", lock_path(name) == own.path, lock_path(name))
+            os.environ["WATCHBILL_TEST_HOME"] = where
+            own.release()
 
             # a glance at the holder, made while the lock is being taken
-            glance = os.open(lock_path(name), os.O_RDONLY)
+            glance = os.open(at(name), os.O_RDONLY)
             fcntl.flock(glance, fcntl.LOCK_SH)
             timer = threading.Timer(0.02, os.close, (glance,))
             timer.start()
@@ -688,39 +1013,52 @@ def selftest():
             check("nobody asked", own.asked_to_leave(now) is False)
             ask_to_leave(name, "2.0.0", now)
             check("asked", own.asked_to_leave(now + 1) is True and own.asked_to_leave(now + 59) is True)
-            check("the request is 0600", mode(lock_path(name, "leave")) == 0o600)
+            check("the request is 0600", mode(at(name, "leave")) == 0o600)
             check("a request older than a minute is ignored", own.asked_to_leave(now + 61) is False)
             own.release()
-            check("the holder removes it as it goes", not os.path.exists(lock_path(name, "leave")))
+            check("the holder removes it as it goes", not os.path.exists(at(name, "leave")))
             ask_to_leave(name, "2.0.0", now)
-            check("one who does not hold the lock takes no request away", Lock(name).release() is None and os.path.exists(lock_path(name, "leave")))
+            check("one who does not hold the lock takes no request away", Lock(name).release() is None and os.path.exists(at(name, "leave")))
             check("a request left over goes when the lock is taken", own.take("2.0.0") is True and own.asked_to_leave(now) is False)
+            ask_to_leave(name, "2.0.0", now)
+            check("a request of the holder's own version is ignored", own.asked_to_leave(now) is False)
             ask_to_leave(name, "3.0.0")
             check("the time is now where none is given", own.asked_to_leave() is True)
             for data in (b"", b"{", b"[]", b'{"at": "x"}', b'{"at": NaN}', b'{"at": 1%s}' % (b"0" * 400)):
-                put(lock_path(name, "leave"), data)
+                put(at(name, "leave"), data)
                 check("a damaged request is ignored, %r" % data, own.asked_to_leave(now) is False)
-            os.remove(lock_path(name, "leave"))
+            os.remove(at(name, "leave"))
             put(os.path.join(tmp, "request"), json.dumps({"version": "9", "at": now}).encode())
-            os.symlink(os.path.join(tmp, "request"), lock_path(name, "leave"))
+            os.symlink(os.path.join(tmp, "request"), at(name, "leave"))
             check("a request that is a link is ignored", own.asked_to_leave(now) is False)
             own.release()
 
             # a lock path somebody prepared
             name = lock("-link")
-            target = os.path.join(tmp, "target")
+            # beside the locks: a second name cannot be given across file systems
+            fd, target = tempfile.mkstemp(dir="/tmp", prefix="watchbill-selftest-")
+            os.close(fd)
+            locks.append(target)
             put(target, b"untouched")
-            os.symlink(target, lock_path(name))
-            check("a link is refused", Lock(name).take("1") is False and holder(name) is None and read(target) == b"untouched", read(target))
-            os.remove(lock_path(name))
-            os.link(target, lock_path(name))
+
+            def refused(why):
+                got = Lock(name)
+                return got.take("1") is False and got.why == "%s %s" % (at(name), why)
+
+            os.mkdir(at(name))
+            check("a folder is refused", refused("is no plain file") and holder(name) is None)
+            os.rmdir(at(name))
+            os.symlink(target, at(name))
+            check("a link is refused", refused("is a link") and holder(name) is None and read(target) == b"untouched", read(target))
+            os.remove(at(name))
+            os.link(target, at(name))
             if os.stat(target).st_nlink == 2:
-                check("a second name of another file is refused", Lock(name).take("1") is False and read(target) == b"untouched")
-            os.remove(lock_path(name))
-            os.mkfifo(lock_path(name))
-            check("a pipe is refused, without waiting", Lock(name).take("1") is False and holder(name) is None)
-            os.remove(lock_path(name))
-            put(lock_path(name), b"theirs")
+                check("a second name of another file is refused", refused("has a second name") and read(target) == b"untouched")
+            os.remove(at(name))
+            os.mkfifo(at(name))
+            check("a pipe is refused, without waiting", refused("is no plain file") and holder(name) is None)
+            os.remove(at(name))
+            put(at(name), b"theirs")
             fstat = os.fstat
 
             def theirs(fd):
@@ -730,10 +1068,10 @@ def selftest():
 
             os.fstat = theirs
             try:
-                got = Lock(name).take("1")
+                got = refused("belongs to somebody else")
             finally:
                 os.fstat = fstat
-            check("another's file is refused, and left alone", got is False and read(lock_path(name)) == b"theirs", got)
+            check("another's file is refused, and left alone", got is True and read(at(name)) == b"theirs", got)
             for bad in ("", "a/b", "..", None):
                 raises("no lock under the name %r" % (bad,), ValueError, lambda: Lock(bad))
                 raises("no request under the name %r" % (bad,), ValueError, lambda: ask_to_leave(bad, "1"))
@@ -742,12 +1080,11 @@ def selftest():
             if p.poll() is None:
                 p.kill()
                 p.wait()
-        for name in locks:
-            for end in ("lock", "leave"):
-                try:
-                    os.remove(lock_path(name, end))
-                except OSError:
-                    pass
+        for path in locks:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
         ROOT = root
         os.umask(mask)
         for k, v in before.items():
