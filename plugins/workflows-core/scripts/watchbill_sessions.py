@@ -5,7 +5,8 @@
 
 The reporter's other scripts load it by path. It is the judgment alone, with watchbill_repos.py for the repository: it reads
 no file and no clock, starts nothing, and changes nothing it was handed. observe(before, seen, now) takes what it returned
-last ({} at first) and what watchbill_read.look() gives, and returns:
+last ({} at first) and what watchbill_read.look() gives, and returns what follows. last_ends(before, marks) says how the
+sessions of a reporter that is gone have ended.
 
   {"sessions": {id: Session}, "ended": [{"id", "how": "closed"|"crashed", "at", "project", "specs", "sure"}], "blind_since": float|None,
    "copies": {specs folder: Copy}, "left": [Copy and its "specs"], "read": [specs folder],
@@ -446,6 +447,19 @@ def _with(ended, session, how, now):
 
 def _newest(ended):
     return sorted(ended, key=lambda end: end["at"])[-MOST_ENDS:]
+
+
+def last_ends(before, marks):
+    """(the ends that one who is gone leaves, what it had seen as observe would take it). before: what observe gave it last;
+    marks: {session id: when its end mark was written}. The ends are those it had noted itself, and that of each session that
+    it has told of and that left a mark in its present stay."""
+    held = _held(before)
+    ended = held["ended"]
+    for sid, session in held["sessions"].items():
+        mark = marks.get(sid)
+        if session["shown"] and _number(mark) and mark > session["listed_from"]:  # as _gone has it
+            ended = _with(ended, session, "closed", mark)
+    return _newest(ended), held
 
 
 def observe(before, seen, now):
@@ -1114,6 +1128,24 @@ def selftest():
     except Exception as e:
         got = e
     check("busy with no start of the period: no exception, the other half of the rule holds", got == "stopped", got)
+
+    # the ends that one who is gone leaves
+    orchard = {"id": "p", "name": "Orchard", "address": "x/orchard"}
+    run = dict(design, project=orchard, specs="/specs", unit={"key": "ORCH-1", "title": "", "found": True})
+    was = two(agent(), agent("b", pid=11), runs={"a": [run]}, projects={"/specs": {"project": orchard, "tip": T, "moved": None}})
+    was = step(was, seen(agent(), agent("b", pid=11), agent("c", pid=12), runs={"a": [run]}, projects={"/specs": {"project": orchard, "tip": T, "moved": None}}), T + 10)
+    was["ended"] = [{"id": "a", "how": "crashed", "at": T - 900, "project": None, "specs": "", "sure": False}, {"id": "x", "how": "crashed", "at": T + 8, "project": None, "specs": "", "sure": False}]
+    kept = copy.deepcopy(was)
+    got, held = last_ends(was, {"a": T + 11, "b": T - 1, "c": T + 11, "x": T + 11, "y": T, "d": "x"})
+    check("those it had noted, and of each session that it has told of and that left a mark in this stay", got == [
+        {"id": "x", "how": "crashed", "at": T + 8, "project": None, "specs": "", "sure": False}, {"id": "a", "how": "closed", "at": T + 11, "project": orchard, "specs": "/specs", "sure": True}], got)
+    check("and what it had seen, which is not changed", held == was == kept, held)
+    was["sessions"]["a"]["waits"] = True
+    check("as observe makes them: none of a folder that was not read yet", [end["project"] for end in last_ends(was, {"a": T + 11})[0] if end["id"] == "a"] == [None])
+    for bad in (None, 3, {"v": 1, "sessions": {"a": 3}, "ended": []}):
+        got, held = last_ends(bad, {"a": T + 11})
+        check("what it had seen is damaged: no end", got == [] and held["sessions"] == {}, got)
+    check("a mark that is none", last_ends(kept, {"b": "x", "a": None})[0] == [kept["ended"][0], kept["ended"][1]])
 
     # what came from look that is not as it should be
     try:

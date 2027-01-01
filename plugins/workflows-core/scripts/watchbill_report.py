@@ -8,6 +8,7 @@ server gets. It is the judgment alone: it reads no file and no clock, starts not
 
   build(...)                  the report for one server, or None where that server must get nothing
   goodbye(reporter, ended)    the smallest last report, where build gives none
+  ends_for(server, ends, observed, told)    which ends the server may hear of, for both
   tried(told, report)         what the server may have, before each try to send that report
   remember(told, report, now) what the server has, once it accepted that report: build needs both the next time
   encode(report)              the report as it is sent, in bytes; nothing else writes one
@@ -550,6 +551,17 @@ def _too_early(holders, observed, told, started, now):
     return any(_id(one.get("id")) in named and _dict(one.get("project")) and one.get("specs") not in read for one in holders)
 
 
+def ends_for(server, ends, observed, told):
+    """Those of the ends that the server may hear of: its person's own all of them, a team's those of its sessions that it
+    has heard of for certain. build goes by it, and whoever says goodbye for a reporter that is gone."""
+    ends = [end for end in ends if isinstance(end, dict)]
+    if server.get("receives") == "everything":
+        return ends
+    told = _told(told)
+    known = set(told["sessions"] + told["ended"])
+    return [end for end in _of_team(ends, observed, server.get("address")) if _id(end.get("id")) in known]
+
+
 def build(observed, machine, load, statuses, server, reporter, git_name, now, *, servers, told):
     """The report for the one server, or None where it must get nothing. The module's docstring says what each argument is."""
     observed = _dict(observed)
@@ -564,9 +576,8 @@ def build(observed, machine, load, statuses, server, reporter, git_name, now, *,
     elif _too_early(shown + ends, observed, told, reporter["started"], now):
         return None
     else:
-        known = set(told["sessions"] + told["ended"])
         shown = _of_team(shown, observed, server.get("address"))
-        ends = [end for end in _of_team(ends, observed, server.get("address")) if _id(end.get("id")) in known]
+    ends = ends_for(server, ends, observed, told)
 
     entries, projects = [], {}  # projects: {id: (what makes this copy the newest, the project)}
     for session in sorted(shown, key=_heard, reverse=True):
@@ -612,8 +623,8 @@ def build(observed, machine, load, statuses, server, reporter, git_name, now, *,
 
 def goodbye(reporter, ended=()):
     """The smallest last report, for where build has none to give. reporter is as build takes it, with the "scope" of its
-    other reports to this server beside it: one that got `everything` and is told `work` forgets the machine. ended: ends
-    of sessions, as observe gives them, that the server has heard of."""
+    other reports to this server beside it: one that got `everything` and is told `work` forgets the machine. ended: what
+    ends_for gives."""
     return {"v": VERSION, "projects": [], "sessions": [], "ended": _ends(ended),
             "reporter": {"id": reporter["id"], "seq": reporter["seq"], "version": _text(reporter["version"]),
                          "scope": "everything" if reporter.get("scope") == "everything" else "work", "bye": True}}
@@ -876,6 +887,7 @@ def selftest():
         if report is not None:
             wrong = fault(report)
             check("a server takes the report", wrong is None, wrong)
+            check("its ends are those that ends_for gives to whoever asks", report["ended"] == _ends(ends_for(server, _list(now_observed.get("ended")), now_observed, told)), report["ended"])
             check("no report, of no scope, holds the specs folder", "FOLDER-OF-SPECS" not in json.dumps(report), report)
         return report
 

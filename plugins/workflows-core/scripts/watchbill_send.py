@@ -30,7 +30,8 @@ Line(server, version, *, number, trying, accepted, outdated, clock=time.time, wa
                                   nothing sent, and breaks off a try that is under way
   health()                        {"ok_at": float | None, "error": str | None, "status": {project id: status}}
 
-The four calls come from the line's own thread, with no lock of the line held. An exception in one counts as a failed try.
+The four calls come from the line's own thread, with no lock of the line held. An exception in one counts as a failed try,
+but for Kept from number or trying: then the report is dropped, and a last one ends the line at once.
 A report that was put is not changed: what goes out is a copy with its seq. clock, wait(event, seconds), random,
 seconds, the time of one call, and fresh are for the self-test.
 
@@ -159,6 +160,10 @@ class _Failed(Exception):
 
 class _Withdrawn(Exception):
     """The connection stands, and there is no report that may go out: no try that failed."""
+
+
+class Kept(Exception):
+    """number() or trying() raises it where the report is not to go out after all: it is dropped, and that is no failure."""
 
 
 class _Theirs(Exception):
@@ -554,6 +559,9 @@ class Line(threading.Thread):
                 sent = dict(report, reporter=dict(report["reporter"], seq=self._number()))
                 self._trying(self._address, sent)
                 body = reports.encode(sent)
+            except Kept:
+                self._settle(serial)
+                raise _Withdrawn() from None
             except BaseException as error:
                 raise _Theirs(type(error).__name__) from None
             finally:
@@ -1605,6 +1613,31 @@ def selftest():
             check("%s whose try slept is not sent" % name, not server.got and owner.health()["error"] is None, owner.health())
             owner.line.finish(None, 0)
 
+    def kept_back():
+        """The owner says, once the connection stands, that the report is not to go out."""
+        for name in ("number", "trying"):
+            keeps = [True]
+
+            def says(*args):
+                if keeps:
+                    raise Kept()
+                return 1
+
+            server = Server()
+            owner = Owner(server.address, **{name: says})
+            start = time.monotonic()
+            check("the last report, kept by %s: over at once" % name, owner.line.finish(report("end"), 5) is False and time.monotonic() - start < 1 and not server.got, time.monotonic() - start)
+            owner = Owner(server.address, **{name: says})
+            owner.line.put(report("a"))
+            time.sleep(0.1)
+            check("one that waits, kept by %s: it goes, and that is no failure" % name, not server.got and not owner.waited and owner.health()["error"] is None and owner.line.is_alive(), (len(server.got), owner.waited, owner.health()))
+            keeps.clear()
+            time.sleep(0.05)
+            check("and is not tried again", not server.got, marks_of(server))
+            owner.line.put(report("b"))
+            check("the next one goes", until(lambda: marks_of(server) == ["b"], 1), marks_of(server))
+            owner.end()
+
     def ends_unsaid():
         """a line that ends with nothing sent"""
         release = threading.Event()
@@ -1748,7 +1781,7 @@ def selftest():
         with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
             cases = [(run,) for run in (
                 addresses, taken, newest, waits, refusals, rolled_back, redirects, odd_answers, stale_answers, failing_calls,
-                hanging, versions_dripping, lookups, last_reports, slow_calls, jumps, too_old, ends_unsaid, one_lookup, versions, damaged_key, https)]
+                hanging, versions_dripping, lookups, last_reports, slow_calls, jumps, too_old, kept_back, ends_unsaid, one_lookup, versions, damaged_key, https)]
             cases += [(dripping, name, drip) for name, drip in (
                 ("silent", None), ("a dripping status line", (b"", b"HTTP/1.1 200 OK\r\n" * 20)),
                 ("a dripping body", (HEAD, b" " * 400)),

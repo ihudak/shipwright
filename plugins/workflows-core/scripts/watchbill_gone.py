@@ -22,9 +22,10 @@ taken for gone. It comes back by itself: its next report is stale to the server,
 
 For each server in the gone one's state file that is connected now it says goodbye under that id with the next seq, as any
 line sends (watchbill_send.py), with the key and the scope that the configuration has now. Not where the health file says
-that the goodbye was taken ("byes"), and not where nothing was ever sent under that id. With it go, as closed, the ends of
-the sessions that the server has from that instance and that left an end mark. Right before it goes out the health file is
-looked at once more.
+that the goodbye was taken ("byes"), and not where nothing was ever sent under that id. With it go the ends that the gone
+one had noted, and as closed those of its sessions that left an end mark, by the rule that holds for its own reports: a team
+hears of an end only where the session was its own to the last (ends_for in watchbill_report.py). Right before the goodbye
+goes out the health file is looked at once more.
 
 In the state file of the gone one each server's entry then has, beside id, seq and told:
 
@@ -34,8 +35,8 @@ In the state file of the gone one each server's entry then has, beside id, seq a
 The seq is written before a goodbye goes out. An instance that lives, or starts again under its name, writes the file anew
 without the two. After a goodbye that failed, no other one is tried at that server until the next look.
 
-The state and health files of an instance go where neither was written for KEEP_SECONDS, but never this reporter's own, nor
-those of an instance whose lock can be seen held.
+The state and health files of an instance go where neither was written for KEEP_SECONDS and this reporter saw them stand
+still for GONE_SECONDS, as above, but never its own, nor those of an instance whose lock can be seen held.
 
 --selftest exits 0 when every case passes and 1 otherwise. Python standard library only, 3.9 on, Linux and macOS.
 """
@@ -76,17 +77,13 @@ def _time(value):
     return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
-class _Kept(Exception):
-    """This goodbye is not to go out."""
-
-
 class Others:
     """The module's docstring says what it does."""
 
     def __init__(self, instance, version, store, send, clock, steady, aside, note):
         self.instance, self.version, self.store, self.send = instance, version, store, send
         self.clock, self.steady, self.aside, self.note = clock, steady, aside, note
-        self.still = {}  # {instance: (which health file it has, since when that one stands: steady)}
+        self.still = {}  # {(instance, what of it): (which writing, since when that one stands: steady)}
         self.fails = {}  # {(instance, address, id): (how often its goodbye failed, when the next try may come: steady)}
         self.ticked = self.looked_at = self.thread = None
 
@@ -108,19 +105,25 @@ class Others:
         for name in names:
             try:
                 which = self.store.written("health", name)
-                if name not in still or still[name][0] != which:
-                    still[name] = which, self.steady()
-                elif self.steady() - still[name][1] >= GONE_SECONDS and self.store.holder(name) is None:
+                if self._stands(still, (name, "health"), which) and self.store.holder(name) is None:
                     self._part(name, which, servers, down)
             except Exception as error:  # one that cannot be read keeps nobody else waiting
                 self.note(error)
-        for known, name_of in ((still, lambda key: key), (self.fails, lambda key: key[0])):
-            for key in [key for key in known if name_of(key) not in names]:
+        every = {name for kind in KINDS for name in self.store.names(kind)} - {self.instance}
+        for name in every:
+            try:
+                self._tidy(name, still)
+            except OSError as error:
+                self.note(error)
+        for known in (still, self.fails):
+            for key in [key for key in known if key[0] not in every]:
                 del known[key]
-        try:
-            self._tidy()
-        except OSError as error:
-            self.note(error)
+
+    def _stands(self, still, what, which):
+        """Whether this reporter has seen it stand still for GONE_SECONDS."""
+        if what not in still or still[what][0] != which:
+            still[what] = which, self.steady()
+        return self.steady() - still[what][1] >= GONE_SECONDS
 
     def _part(self, name, which, servers, down):
         """Says goodbye for the one that is gone, to each server that has heard of it and where that is still to be done."""
@@ -150,13 +153,14 @@ class Others:
         """What the state file holds of the server, or an empty one."""
         return _dict(_dict(_dict(state).get("servers")).get(address))
 
-    def _tidy(self):
-        before = self.clock() - KEEP_SECONDS
-        for name in {name for kind in KINDS for name in self.store.names(kind)} - {self.instance}:
-            times = [held[0] for held in (self.store.written(kind, name) for kind in KINDS) if held]
-            if times and max(times) < before and self.store.holder(name) is None:
-                for kind in KINDS:
-                    self.store.drop(kind, name)
+    def _tidy(self, name, still):
+        """Removes its files where they are old. Their age alone says nothing after a long sleep: who lives has not written
+        them either."""
+        which = tuple(self.store.written(kind, name) for kind in KINDS)
+        old = all(held is None or held[0] < self.clock() - KEEP_SECONDS for held in which)
+        if self._stands(still, (name, "files"), which) and old and self.store.holder(name) is None:
+            for kind in KINDS:
+                self.store.drop(kind, name)
 
 
 class _Leaving:
@@ -170,7 +174,7 @@ class _Leaving:
         """Whether the server has it, or needs it no more."""
         reports = self.others.send.reports
         reporter = {"id": self.ident, "seq": self.seq, "version": self.others.version, "scope": server["receives"]}
-        last = reports.goodbye(reporter, self._ends())
+        last = reports.goodbye(reporter, self._ends(server))
         if reports.refused(last):
             last = reports.goodbye(reporter)
         line = self.others.send.Line(server, self.others.version, clock=self.others.clock, number=self._number, trying=self._trying,
@@ -179,21 +183,18 @@ class _Leaving:
         line.finish(last, SEND_SECONDS)
         return self.done
 
-    def _ends(self):
-        """The ends of those sessions that the server has from this instance, by what it accepted last, and that left a mark:
-        whoever else runs a session under the same id by now has told the server so."""
-        state = _dict(self.store.load("state", self.name))
-        known = _dict(_dict(state.get("observed")).get("sessions"))
-        told = _dict(self.others.entry(state, self.address).get("told")).get("sessions")
-        for sid in told if isinstance(told, list) else ():
-            session = _dict(known.get(sid)) if isinstance(sid, str) else {}
+    def _ends(self, server):
+        """The ends that the server may hear of, by the rule that holds for a reporter's own report (ends_for): of a session
+        that left an end mark, and what the one that is gone had noted itself."""
+        state, marks = _dict(self.store.load("state", self.name)), {}
+        for sid in _dict(_dict(state.get("observed")).get("sessions")):
             try:
-                at = _time(_dict(self.store.load("marks", sid + ".end")).get("at")) if session else None
+                marks[sid] = _dict(self.store.load("marks", sid + ".end")).get("at")
             except ValueError:  # an id that can name no file
-                continue
-            since = _time(session.get("listed_from"))
-            if at is not None and since is not None and at > since:  # an older one is of an earlier stay under this id
-                yield {"id": sid, "how": "closed", "at": at}
+                pass
+        reports = self.others.send.reports
+        ends, observed = reports.sessions.last_ends(state.get("observed"), marks)
+        return reports.ends_for(server, ends, observed, self.others.entry(state, self.address).get("told"))
 
     def write(self, **fields):
         """Notes this in the state file of the one that is gone. False where that cannot be, where it lives, and where
@@ -221,7 +222,7 @@ class _Leaving:
     def _trying(self, _, sent):
         if not self.write():  # also where the disk is full: it would be said again and again
             self.done = "bye_at" in self.others.entry(self.store.load("state", self.name), self.address)  # another reporter was faster
-            raise _Kept()
+            raise self.others.send.Kept()
 
     def _accepted(self, _, sent, at):
         told = self.others.entry(self.store.load("state", self.name), self.address).get("told")
@@ -236,9 +237,10 @@ class _Leaving:
 # ==== selftest ====
 
 def selftest():
-    import json
     import shutil
+    import socket
     import tempfile
+    import time
 
     def load(name):
         spec = importlib.util.spec_from_file_location(name, os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py"))
@@ -308,7 +310,7 @@ def selftest():
             self.accepted(self.server["address"], report, clock.at)
             return True
 
-    send.Line = Line
+    real_line, send.Line = send.Line, Line
     temp = tempfile.mkdtemp(prefix="watchbill-gone-")
     store.LOCKS = os.path.join(temp, "locks")
     os.mkdir(store.LOCKS)
@@ -337,8 +339,18 @@ def selftest():
             each()
             clock.go(5)
 
-    def session(sid, **more):
-        return dict({"id": sid, "shown": True, "listed_from": START - 5000}, **more)
+    def project(server=None, name="orchard"):
+        return dict({"id": "p-" + name, "name": name.capitalize(), "key": "wbp_" + name, "address": "git.example.com/team/%s-specs" % name}, **({"server": server["address"]} if server else {}))
+
+    def observed(sids, of=None, tip=START - 9000):
+        """What the one that is gone had seen last: these sessions since START - 5000, each in a run on the project."""
+        entries = [{"sessionId": sid, "pid": 100 + i, "kind": "interactive", "status": "busy", "name": "", "cwd": "/home/ana/x", "startedAt": (START - 7200) * 1000} for i, sid in enumerate(sids)]
+        seen = {"agents": entries, "why": None, "alive": {entry["pid"] for entry in entries}, "helper": set(), "typed": set(), "ends": {}, "failures": {}, "runs": {}, "projects": {}, "booted": START - 90000}
+        if of:
+            seen["projects"] = {"/specs": {"project": of, "tip": tip, "moved": None}}
+            seen["runs"] = {sid: [{"command": "design", "started": START - 6000, "project": of, "specs": "/specs", "unit": {"key": "ORCH-010-02", "title": "Reading lists", "found": True}}] for sid in sids}
+        sessions = send.reports.sessions
+        return sessions.observe(sessions.observe({}, seen, START - 5000), seen, START - 4995)
 
     def writes_health(name, **more):
         store.save("health", name, dict({"at": clock.at, "ended": None, "byes": {}}, **more))
@@ -348,7 +360,7 @@ def selftest():
         servers = {OWN["address"]: {"id": IDS["own"], "seq": 41, "told": {"sessions": list(sessions), "ended": [], "empty_since": None, "tried": {}}}}
         for address, entry in entries.items():
             servers[{"own": OWN, "team": TEAM}.get(address, {"address": "https://" + address})["address"]] = entry
-        store.save("state", name, {"observed": {"v": 1, "sessions": {sid: session(sid) for sid in sessions}}, "servers": {a: e for a, e in servers.items() if e is not None}})
+        store.save("state", name, {"observed": observed(sessions, project(TEAM)), "servers": {a: e for a, e in servers.items() if e is not None}})
         writes_health(name, **health)
         wall.seqs[OWN["address"], IDS["own"]] = 41
 
@@ -494,6 +506,54 @@ def selftest():
         ended = {server["address"]: [(end["id"], end["how"], end["at"]) for end in report["ended"]] for server, report in wall.taken}
         check("the sessions that left an end mark go as closed: not one of an earlier stay, or with none", ended.get(OWN["address"]) == [("a", "closed", "2027-01-01T10:39:00Z"), ("b", "closed", "2027-01-01T10:39:10Z")], ended)
         check("a team hears of those alone that it has", ended.get(TEAM["address"]) == [("b", "closed", "2027-01-01T10:39:10Z")], ended)
+
+        # what a team hears of an end is what build would tell it
+        def moves(held, sid):
+            held["sessions"][sid].update(project=project(name="lantern"), specs="/lantern")
+            held["copies"]["/lantern"] = {"project": project(name="lantern"), "tip": START - 9000, "moved": None, "newest": START - 9000, "since": None}
+            held["read"].append("/lantern")
+
+        def clones(held, sid):
+            held["copies"]["/clone"] = {"project": project(), "tip": START - 100, "moved": None, "newest": START - 100, "since": None}
+
+        for name, change, wanted in (("is the team's", lambda held, sid: None, True), ("had moved to a private project", moves, False), ("may be of another repository", lambda held, sid: held["sessions"][sid].update(sure=False), False),
+                                     ("had no project any more", lambda held, sid: held["sessions"][sid].update(project=None), False), ("waited for its folder to be read", lambda held, sid: held["sessions"][sid].update(waits=True), False),
+                                     ("is of a project that no longer names the team, as a newer clone says", clones, False)):
+            home()
+            gone(team={"id": IDS["team"], "seq": 7, "told": {"sessions": ["a"]}})
+            state = store.load("state", "lantern-2")
+            change(state["observed"], "a")
+            store.save("state", "lantern-2", state)
+            store.save("marks", "a.end", {"at": START - 60})
+            one = others()
+            rounds(GONE_SECONDS + 70, one)
+            ended = {server["address"]: [end["id"] for end in report["ended"]] for server, report in wall.taken}
+            check("the end of a session that %s: whether the team hears of it" % name, ended == {OWN["address"]: ["a"], TEAM["address"]: ["a"] if wanted else []} and not one.faults, (ended, one.faults))
+
+        # what it had noted itself, and could not tell any more
+        home()
+        gone(sessions=("a", "b"), team={"id": IDS["team"], "seq": 7, "told": {"sessions": ["a", "b"]}})
+        state = store.load("state", "lantern-2")
+        of = state["observed"]["sessions"]["b"]
+        for sid, how, at, more in (("b", "crashed", START - 30, {}), ("c", "closed", START - 20, {}), ("d", "crashed", START - 10, {"project": project(name="lantern")})):
+            state["observed"]["ended"].append(dict({"id": sid, "how": how, "at": at, "project": of["project"], "specs": of["specs"], "sure": True}, **more))
+        del state["observed"]["sessions"]["b"]
+        store.save("state", "lantern-2", state)
+        store.save("marks", "a.end", {"at": START - 60})
+        rounds(GONE_SECONDS + 70, others())
+        ended = {server["address"]: [(end["id"], end["how"]) for end in report["ended"]] for server, report in wall.taken}
+        check("the ends that it had noted go too, a crash as one", ended.get(OWN["address"]) == [("a", "closed"), ("b", "crashed"), ("c", "closed"), ("d", "crashed")], ended)
+        check("a team hears of those that are its own and that it knows", ended.get(TEAM["address"]) == [("a", "closed"), ("b", "crashed")], ended)
+        home()
+        gone()
+        for bad in (3, {"v": 1, "sessions": {"a": {"x": 1}}, "ended": [3]}, None):
+            wall.seqs.clear()
+            store.save("state", "lantern-2", {"observed": bad, "servers": {OWN["address"]: {"id": IDS["own"], "seq": 41, "told": {"sessions": ["a"]}}}})
+            wall.taken.clear()
+            one = others()
+            rounds(GONE_SECONDS + 70, one)
+            check("what it had seen is damaged: a goodbye without ends", len(ids()) == 1 and wall.taken[0][1]["ended"] == [] and not one.faults, (wall.taken, one.faults))
+
         home()
         gone(sessions=("../x", "a"))
         store.save("marks", "a.end", {"at": "x"})
@@ -547,7 +607,7 @@ def selftest():
                 Line.between = Line.late = staticmethod(lambda: None)
                 if same:
                     Line.between = staticmethod(lambda: setattr(leaving[0], "seq", 41))
-                second.still["lantern-2"] = (store.written("health", "lantern-2"), clock.up - GONE_SECONDS)
+                second.still["lantern-2", "health"] = (store.written("health", "lantern-2"), clock.up - GONE_SECONDS)
                 second.tick([OWN, TEAM])
                 Line.between = staticmethod(lambda: None)
 
@@ -628,15 +688,17 @@ def selftest():
         lock = store.Lock("lantern-5")
         lock.take("1.0.0")
         one = others()
-        rounds(5, one)
-        check("after 7 days both files of an instance go: not this one's own, one written since, or one that holds its lock",
+        rounds(GONE_SECONDS - 10, one)
+        check("old files of those that may live stay, as after a sleep of a week", len(files()) == 10, files())
+        rounds(80, one)
+        check("after 7 days both files of an instance go, once this one has seen them stand still: not this one's own, one written since, or one that holds its lock",
               files() == ["lantern-1", "lantern-1", "lantern-3", "lantern-3", "lantern-4", "lantern-4", "lantern-5", "lantern-5"], files())
         lock.release()
         rounds(70, one)
         check("the last one once its lock is free", "lantern-5" not in files(), files())
         store.save("state", "lantern-6", {})
         os.utime(os.path.join(store.home(), "watchbill", "state", "lantern-6.json"), (clock.at - 8 * 86400,) * 2)
-        rounds(70, one)
+        rounds(GONE_SECONDS + 70, one)
         check("also one that has a state file alone", "lantern-6" not in files(), files())
         for name in ("lantern-3", "lantern-4"):
             for kind in KINDS:
@@ -644,6 +706,50 @@ def selftest():
         rounds(70, one)
         check("and nothing is kept of those that are gone from here", not one.still and not one.fails, (one.still, one.fails))
         check("with no fault", not one.faults, one.faults)
+
+        home()
+        for name in ("lantern-2", "lantern-3"):
+            gone(name, own=None)
+            aged(name, 8)
+        one = others()
+        rounds(100, one)
+        clock.at += 9 * 86400  # the machine sleeps, and the others are as long about waking up as they can be
+        rounds(55, one)
+        writes_health("lantern-2")
+        os.utime(os.path.join(store.home(), "watchbill", "health", "lantern-2.json"), (clock.at,) * 2)
+        rounds(GONE_SECONDS + 130, one)
+        check("after a long sleep the files of one that lives stay, and those of one that does not go", files() == ["lantern-2", "lantern-2"], files())
+
+        # ---- a goodbye that is not to go out any more ----
+        home()
+        gone()
+        listening = socket.create_server(("127.0.0.1", 0))
+        here = {"address": "http://127.0.0.1:%d" % listening.getsockname()[1], "key": KEY, "receives": "everything"}
+        state = store.load("state", "lantern-2")
+        state["servers"] = {here["address"]: state["servers"][OWN["address"]]}
+        store.save("state", "lantern-2", state)
+        one = others()
+        rounds(GONE_SECONDS, one, servers=(here,))
+        which = store.written("health", "lantern-2")
+        writes_health("lantern-2", ended="x")  # right after it was taken for gone
+        send.Line = real_line
+        try:
+            began = time.monotonic()
+            one._part("lantern-2", which, [here], set())
+            took = time.monotonic() - began
+        finally:
+            send.Line = Line
+        listening.setblocking(False)
+        calls = []
+        try:
+            while True:
+                calls.append(listening.accept()[0])
+        except BlockingIOError:
+            pass
+        for call in calls:
+            call.close()
+        listening.close()
+        check("a goodbye that is not to go out any more ends at once, with one connection at most", took < 1 and len(calls) <= 1 and entry(server=here)["seq"] == 41, (took, len(calls)))
 
         # ---- its threads ----
         home()
