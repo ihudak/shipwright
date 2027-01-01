@@ -54,6 +54,7 @@ It answers only where each question of the dialog has **exactly one** recommende
 - before a review that ended in BLOCK is passed after all, also with a fix that the run has drafted, since no review reads that fix;
 - unless you [switched that on too](#threats): before a threat is dropped, given to another Epic or to the architect, or its risk accepted (save, in `/design`, one that a line of the documents or of the code makes impossible, as a second agent found: it is written down as not arising, with that line);
 - before what another run or Epic asks for is taken in where that is in doubt, before a [request of another Epic](../requests-between-epics.md) is accepted, as asked or with a change, or refused, before another Epic is asked for something or told that its design has to change, and before a decision of an ARD is changed or upheld;
+- before a request of your own Epic that was refused gets a solution, and before work that your Epic leaves to one that does not hold it is given to somebody or taken in; and to say whether a change is enough, or what became of a request whose Epic no longer exists or whose work a check could not tell from the code ([After a refusal](../requests-between-epics.md#after-a-refusal));
 - for the profile a proposal is priced against and for the hours of its packages, and before `/brd-reconcile` turns down or puts off a change your customer asked for;
 - where the answer needs a text from you;
 - before a download of more than a gigabyte;
@@ -63,7 +64,7 @@ It answers only where each question of the dialog has **exactly one** recommende
 
 It works on every question Claude asks in that session, also outside the commands of this plugin family.
 
-**One answer about another Epic is taken**: where yours rests on something that the other Epic's document does not hold, and the run proposes to settle the point in your own document, *settle it here as proposed*. It asks nothing of the other Epic, and stands in the pull request.
+**One answer about another Epic is taken**: where your document says something of the other Epic's work that the document of that Epic does not bear out, and the run proposes to settle the point in your own document, *settle it here as proposed*. It asks nothing of the other Epic, and stands in the pull request.
 
 ### Threats
 

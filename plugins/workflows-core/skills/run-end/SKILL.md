@@ -15,7 +15,7 @@ A script makes these four writes. You word what goes into them, put the question
 
 ## 1. Look first
 
-Make this call where your run resolved a folder and a resume pointer or a follow-up is due, or where it keeps a run folder. In the same turn, read what you need below: `feedback.md` where feedback is due, `followups.md` where the run found something to follow up. Both can be made while the maintenance agent still works.
+Make this call where your run resolved a folder and a resume pointer or a follow-up is due, or where it keeps a run folder. In the same turn, read what you need below: `feedback.md` where feedback is due, `followups.md` where the run found something to follow up; where that is only a decision that an Epic relies on, what §2 says of it is enough. Both can be made while the maintenance agent still works.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-git.py" --specs "${SPECS_PATH-}" tail look --command /<name> --started <stamp> --input - <<'EOF'
@@ -65,7 +65,9 @@ With no such signal, `entries` is `[]`. Under `--skip-feedback` with no defect, 
 
 `{"items": [{"line": "<the task line, without its box>", "note": {"heading": …, "body": …}, "folder": …, "level": …}]}`
 
-`followups.md` says what becomes a follow-up, how a line reads, when one stands there already, and how to ask. Compare with what `look` gave, ask its question over the items of the folders that are `writable`, and pass what the user approved. Items of a folder that is not `writable`, and all of them on a run with no folder, go in without being asked about: the script writes none, says so, and hands them back for the report. `note`, `folder` and `level` are left out where an item has none of its own; `"unit_folder"` and `"unit_level"` stand beside `items` where your command names one folder for all. Where the user cancels, the part is `{"items": [], "cancelled": true}`. Where nothing qualifies, there is no part and no word about it.
+`followups.md` says what becomes a follow-up, how a line reads, when one stands there already, and how to ask. Compare with what `look` gave, ask its question over the items of the folders that are `writable`, and pass what the user approved. Items of a folder that is not `writable`, and all of them on a run with no folder, go in without being asked about: the script writes none, says so, and hands them back for the report. `note`, `folder` and `level` are left out where an item has none of its own; `"unit_folder"` and `"unit_level"` stand beside `items` where your command names one folder for all. Where the user cancels, the part is `{"items": [], "cancelled": true}`, save where a decision of the next paragraph goes in all the same. Where nothing qualifies, there is no part and no word about it.
+
+**A decision that an Epic relies on, for the architect to make, goes in without a question**, as `{"line": …, "folder": …, "level": "epic", "key": …}`: `line` as it stands in an entry of `architect` that your run's `brief` gave, `folder` and `key` those of that Epic. Leave it out only where an open line that `look` gave for that folder asks for the same decision, for the same PRD and the same document; a ticked line never counts. It is no row of the question: where it is all there is, ask nothing, and where the user picks some of the others, it goes in with them. Where the user cancels the others, `items` holds these decisions alone, without `cancelled`, which the script takes only with no item, and you print `follow-ups: the others were not written — the preview was cancelled` right behind what the call's `print` holds.
 
 ### `cost`
 
@@ -87,7 +89,7 @@ No part on a run that resolved no folder: it writes no pointer.
 
 ## 3. What comes back
 
-- **`print`**: print each entry, in order, as it stands, as your next output, and nothing else for these steps. Where your command's report repeats one of these lines, take it from here.
+- **`print`**: print each entry, in order, as it stands, as your next output, and nothing else for these steps but the one line that §2 gives for a cancelled preview. Where your command's report repeats one of these lines, take it from here.
 - **`report`**: text that no file took. Put each into your run's output, whole, in a fence.
 - **`ask`**, where it is not `null`: this session left cost entries without a unit. Print `ask.print`, and ask whether they belong to this one, with `ask.choices`. On *Move it*, make the same call with `tail cost-relocate` in place of `tail finish` and `ask.move` as its input; where its `kept` is not empty, say of each file that it stays, and why.
 - **`failed`** needs nothing: its lines are in `print`. No step here ever ends a run.

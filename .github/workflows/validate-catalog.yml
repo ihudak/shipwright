@@ -388,6 +388,14 @@ jobs:
         # these lines too. Repositories are built at run time.
         run: python3 plugins/workflows-core/scripts/epic-requests.py --selftest
 
+      - name: Self-test what an Epic does with work that nobody holds
+        # It says which work an Epic leaves to nobody, holds each quotation of the agent that judges it
+        # against its document, and puts the solutions in their order, for the document commands. Its failure
+        # modes are silent: a quotation that stands nowhere taken for one, an Epic that has refused asked once
+        # more, work called judged though an Epic was left out, or an answer of an earlier session kept after
+        # the other Epic has answered anew. The replies of the agent are texts in the self-test.
+        run: python3 plugins/workflows-core/scripts/epic-fit.py --selftest
+
       - name: Self-test the reader of proposals on threats
         # It holds what an agent proposes on threats against the brief the agent was sent, for the design
         # and the architecture. Its failure modes are silent: a finding's id shown to a person, a proposal
