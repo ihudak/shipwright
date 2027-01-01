@@ -1,5 +1,6 @@
-# the rules files: a person's own ignore file can leave out every .claude/, and a new rules file would go unseen
+# the rules files: a person's own ignore file can leave out every .claude/, and a new rules file would go unseen; the rest of it stays out
 !/.claude/
+/.claude/*
 !/.claude/rules/
 !/.claude/rules/**
 

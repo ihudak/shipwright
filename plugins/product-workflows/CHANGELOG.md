@@ -11,7 +11,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 - **A replaced criterion or story at the end of a specification had no blank line behind it.** The heading of the new one followed the old text directly; where the file did not end in a line break, the edits were refused, or the line `---` ran into the last sentence (`scripts/spec-items.py`).
 - **The stop of `/update-spec` and `/epics` on a refused request without a solution** now says that the next run asks every question once more, since these two commands keep no session.
-- **The folder of a new Epic no longer ends in half a word** where its title is long.
+- **The folder of a new Epic no longer ends in half a word** where its title is long, save where a whole word less would leave under half of the 80 bytes.
 - `evidence-check.py --selftest` depends less on how busy the machine is.
 
 ### Changed
