@@ -545,10 +545,6 @@ class Brief:
         except S.Stop:
             self.say("The agent's reply could not be read, so what %s leaves to others is not known." % self.view.asker)
             return out
-        if not re.search(r"(?m)^[ \t]*needs[ \t]*:", reply):
-            self.say("The agent's reply has no list `needs`, so what %s leaves to others is not known." % self.view.asker)
-        elif re.search(r"(?m)^[ \t]*needs[ \t]*:[ \t]*(?:[^\[\s]|\r?\n[ \t]*-[ \t]+[^{\s])", reply):
-            self.say("The list `needs` of the agent's reply is not in its form, so what %s leaves to others is not known." % self.view.asker)
         rows = S.quoted(reply, whole=True)
         for where, what, said, entry in rows:
             if where in out:
@@ -557,6 +553,11 @@ class Brief:
                     out[where].append(known[id(entry)])
                 if what:
                     known[id(entry)].setdefault(what, said)
+        lists = re.findall(r"(?ms)^[ \t]*needs[ \t]*:(.*?)(?=^[ \t]*\w+[ \t]*:|^[ \t]*(?:`{3}|~{3})|\Z)", reply)
+        if not lists:
+            self.say("The agent's reply has no list `needs`, so what %s leaves to others is not known." % self.view.asker)
+        elif not out["needs"] and any(re.sub(r"#.*|\s", "", held) not in ("", "[]") for held in lists):
+            self.say("The list `needs` of the agent's reply is not in its form, so what %s leaves to others is not known." % self.view.asker)
         return out
 
     def place(self, said, key, branch=None):
@@ -1638,8 +1639,14 @@ def group_epic_fit_brief(t, bench):
                ([(None, "`Somebody has to keep the prices`", "The agent quotes no words of ACME-7-01 for it.")], [R.shown(HISTORY)]), "a found need without a quotation is named: " + what)
     got = bench.brief(bench.begun(), "status: OK\nneeds:\n  - id: n1\n    named: ACME-7-02\narchitect: []\n")
     t.same((got["needs"], got["report"]), ([], ["The list `needs` of the agent's reply is not in its form, so what ACME-7-01 leaves to others is not known."]), "a list in another form of YAML")
-    for what, head in (("a remark behind the colon", "needs:  # what is left"), ("something else there", "needs: see below")):
-        t.same(bench.brief(bench.begun(), _found(_need()).replace("needs:", head))["report"], ["The list `needs` of the agent's reply is not in its form, so what ACME-7-01 leaves to others is not known."], "a list that cannot be read: " + what)
+    unread, entry = ["The list `needs` of the agent's reply is not in its form, so what ACME-7-01 leaves to others is not known."], _need()
+    for what, text in (("a remark behind the colon", "needs:  # what is left\n" + entry), ("something else there", "needs: see below\n" + entry), ("the list on one line", "needs: [%s]\n" % entry.strip()[2:]), ("an entry behind a remark", "needs:\n  # one\n\n  - id: n1\n    named: ACME-7-02\n"),
+                       ("a dash alone", "needs:\n  -\n    id: n1\n")):
+        got = bench.brief(bench.begun(), "status: OK\n%sarchitect: []\n" % text)
+        t.same((bool(got["needs"]), got["report"]), (False, unread), "a list that cannot be read: " + what)
+    for what, text in (("words on it ahead of the block", "needs: one entry, below\n\n```yaml\n%s```\n" % _found(entry)), ("a remark ahead of the entry", _found("  # one\n" + entry))):
+        got = bench.brief(bench.begun(), text)
+        t.same((len(got["needs"]), got["report"]), (1, []), "a list that is read: " + what)
     t.same([bench.brief(bench.begun(), "status: OK\nneeds: []%s\narchitect: []\n" % more)["report"] for more in ("", "  # none")], [[], []], "an empty list")
     for what, reply in (("another form", "I found nothing."), ("no list `needs`", "status: OK\nclaims: []\n")):
         got = bench.brief(bench.begun(), reply)
