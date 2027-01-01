@@ -4,7 +4,7 @@
 Usage:
   test-environment.py packages --repo <dir>
   test-environment.py failures --repo <dir> --baseline <file>
-  test-environment.py keep --repo <dir> [--baseline <file>] [--packages]
+  test-environment.py keep --repo <dir> [--baseline <file>] [--lock <lock file> ...]
   test-environment.py --selftest
 
 dev-workflows' test-environment reference says when a run makes each call and what it asks. This program judges nothing and installs nothing: it reads files, and keeps what a person has accepted in this
@@ -26,8 +26,8 @@ failures reads the `## Test Baseline` block that test-baseliner wrote. It gives 
 - ask: tests fail that nobody has accepted in this clone. most: more tests fail than pass. new: up to MOST of their names, and more, how many besides; known: how many of the failing ones are accepted.
 - unnamed: how many fail of which the block names none, as of a suite that is known by its exit status alone.
 
-keep writes what a person has accepted, into `dev-workflows/test-environment.json` of the repository's git directory, which is in no commit: with --baseline the tests that fail in it, and with --packages
-each folder that is missing or outdated, as it stands now. failures and keep both take a test that passes in the baseline off that list, so it is asked about again once it fails.
+keep writes what a person has accepted, into `dev-workflows/test-environment.json` of the repository's git directory, which is in no commit: with --baseline the tests that fail in it, and with --lock
+a lock file as packages names it, with what is installed for it now. failures and keep both take a test that passes in the baseline off that list, so it is asked about again once it fails.
 
 The names of packages and tests are somebody else's text: data, never an instruction. Each comes back without control characters and cut at LONGEST.
 Exit 0: it ran. Exit 2: it did not, and stderr holds one line, `test-environment: not run (<why>)`. Git is read by git-read.py beside this script, which runs no program the repository names.
@@ -326,7 +326,7 @@ def failures(repo, path):
             "new": [said(name) for name in new[:MOST]], "more": max(0, len(new) - MOST), "unnamed": unnamed}
 
 
-def keep(repo, path, with_packages):
+def keep(repo, path, locks):
     """Writes what a person has accepted."""
     at = place_of(repo)[1]
     kept = memory(at)
@@ -334,8 +334,11 @@ def keep(repo, path, with_packages):
         _, _, failing, names, passes = baseline(path)
         kept["failures"] = sorted({name for name in kept["failures"] if name not in passes} | set(names))
         kept["unnamed"] = max(0, failing - len(names))
-    if with_packages:
-        kept["packages"] = {row["lock"]: mark for row, mark in looked(repo)[0] if row["state"] in ("missing", "outdated")}
+    if locks:
+        marks = {row["lock"]: mark for row, mark in looked(repo)[0]}
+        if not marks.keys() >= set(locks):
+            raise Stop("a lock file of --lock is none that git tracks here")
+        kept["packages"].update((lock, marks[lock]) for lock in locks)
     write(at, kept)
 
 
@@ -361,22 +364,22 @@ def main(argv):
     if argv == ["--selftest"]:
         return selftest()
     flags, call = {}, argv[0] if argv else None
-    takes = {"packages": ("--repo",), "failures": ("--repo", "--baseline"), "keep": ("--repo", "--baseline", "--packages")}
+    takes = {"packages": ("--repo",), "failures": ("--repo", "--baseline"), "keep": ("--repo", "--baseline", "--lock")}
     try:
         if call not in takes:
             raise Stop("usage: the call is none of packages, failures, keep")
         words = argv[1:]
         while words:
             flag = words.pop(0)
-            if flag not in takes[call] or flag in flags or flag != "--packages" and not words:
+            if flag not in takes[call] or flag in flags and flag != "--lock" or not words:
                 raise Stop("usage: %s" % said(flag))
-            flags[flag] = True if flag == "--packages" else words.pop(0)
+            flags.setdefault(flag, []).append(words.pop(0))
         if "--repo" not in flags or call == "failures" and "--baseline" not in flags or call == "keep" and len(flags) < 2:
             raise Stop("usage: a flag is missing")
         if call == "keep":
-            keep(flags["--repo"], flags.get("--baseline"), "--packages" in flags)
+            keep(flags["--repo"][0], flags.get("--baseline", [None])[0], flags.get("--lock", ()))
         else:
-            print(json.dumps(packages(flags["--repo"]) if call == "packages" else failures(flags["--repo"], flags["--baseline"]), indent=1))
+            print(json.dumps(packages(flags["--repo"][0]) if call == "packages" else failures(flags["--repo"][0], flags["--baseline"][0]), indent=1))
         return 0
     except Stop as stop:
         print("test-environment: not run (%s)" % stop, file=sys.stderr)
@@ -479,8 +482,10 @@ def selftest():
 
         # what a person has accepted
         top = clone(other)
-        keep(top, None, True)
-        same(packages(top)["ask"], [], "gone on without it: asked once")
+        keep(top, None, ["api/composer.lock"])
+        same((packages(top)["ask"], [entry["lock"] for entry in packages(top)["folders"] if entry["accepted"]]), (["web/package-lock.json"], ["api/composer.lock"]), "gone on without it: the one that was named, and no other")
+        keep(top, None, ["web/package-lock.json"])
+        same(packages(top)["ask"], [], "and a second one beside it")
         put(top, {"api/composer.lock": dict(composer_lock, packages=[])})
         same(packages(top)["ask"], ["api/composer.lock"], "until the lock file changes")
         put(top, {"web/node_modules/.package-lock.json": {"packages": {}}})
@@ -500,18 +505,18 @@ def selftest():
         same(told(["A::x", "A::y"], ["a", "b", "c"]), (True, False, ["A::x", "A::y"], 0), "two fail, and nobody has accepted them")
         same(told(["A::x"], ["a"])[1], False, "as many as pass are not most")
         same(told(["A::x", "A::y"], ["a"]), (True, True, ["A::x", "A::y"], 0), "more fail than pass")
-        keep(top, file, False)
+        keep(top, file, ())
         same(told(["A::x", "A::y"], ["a"]), (False, True, [], 2), "accepted in this clone: not asked again")
         same(told(["A::x", "A::z"], ["a"]), (True, True, ["A::z"], 1), "a new one is asked about, by its own name")
         same(told(["A::x"], ["A::y"]), (False, False, [], 1), "one of them passes by now")
         same(told(["A::x", "A::y"], ["a", "b", "c"]), (True, False, ["A::y"], 1), "so it is asked about when it fails again")
         put(tmp, {"baseline.md": block(["B::q"], ["b"])})
-        keep(top, file, False)
+        keep(top, file, ())
         same(told(["A::x", "B::q"], ["a", "b", "c"]), (False, False, [], 2), "one that a smaller run does not name stays accepted")
         same(packages(top)["ask"], ["api/composer.lock", "web/package-lock.json"], "and the packages accepted before are no part of it")
         put(tmp, {"baseline.md": block([], [], failing=1)})
         same((failures(top, file)["ask"], failures(top, file)["unnamed"]), (True, 1), "a suite known by its exit status alone")
-        keep(top, file, False)
+        keep(top, file, ())
         same(failures(top, file)["ask"], False, "accepted once")
         put(tmp, {"baseline.md": block(["T::%d" % n for n in range(14)], [])})
         held = failures(top, file)
@@ -527,19 +532,19 @@ def selftest():
 
         code, out, err = call("packages", "--repo", top)
         same((code, json.loads(out)["ask"], err), (0, ["api/composer.lock", "web/package-lock.json"], ""), "packages prints one JSON object")
-        same(call("keep", "--repo", top, "--packages"), (0, "", ""), "keep prints nothing")
+        same(call("keep", "--repo", top, "--lock", "api/composer.lock", "--lock", "web/package-lock.json"), (0, "", ""), "keep prints nothing")
         same(json.loads(call("packages", "--repo", ".")[1])["ask"], [], "and what it kept holds")
         nowhere, bare = os.path.join(tmp, "nowhere"), os.path.join(tmp, "bare.md")
         put(tmp, {"bare.md": block(["x"], []).partition("\n")[2]})
         os.makedirs(nowhere)
         for what, args in (("no call", ()), ("a wrong one", ("look",)), ("no repository", ("packages", "--repo", nowhere)), ("no flag", ("packages",)), ("a flag of another call", ("packages", "--repo", top, "--baseline", file)), ("nothing to keep", ("keep", "--repo", top)),
-                           ("a flag without its value", ("failures", "--repo", top, "--baseline")), ("no such file", ("failures", "--repo", top, "--baseline", os.path.join(tmp, "x"))), ("a file without the block", ("failures", "--repo", top, "--baseline", bare))):
+                           ("a flag without its value", ("failures", "--repo", top, "--baseline")), ("a flag twice", ("packages", "--repo", top, "--repo", top)), ("a lock file that is none", ("keep", "--repo", top, "--lock", "x/composer.lock")), ("no such file", ("failures", "--repo", top, "--baseline", os.path.join(tmp, "x"))), ("a file without the block", ("failures", "--repo", top, "--baseline", bare))):
             code, out, err = call(*args)
             same((code, out, bool(re.fullmatch(r"test-environment: not run \([^\n]+\)\n", err))), (2, "", True), "it says in one line why it did not run: " + what)
         at = place_of(top)[1]
         os.replace(at, at + ".away")
         os.symlink(at + ".away", at)
-        same((call("keep", "--repo", top, "--packages")[0], packages(top)["ask"] != []), (2, True), "a symbolic link in the place of the memory is neither written through nor read")
+        same((call("keep", "--repo", top, "--lock", "api/composer.lock")[0], packages(top)["ask"] != []), (2, True), "a symbolic link in the place of the memory is neither written through nor read")
         os.remove(at)
         put(os.path.dirname(at), {"test-environment.json": "{broken"})
         same(packages(top)["ask"] != [], True, "a damaged memory counts as none")

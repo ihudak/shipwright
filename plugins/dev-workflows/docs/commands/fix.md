@@ -1,6 +1,6 @@
 # /fix
 
-Fixes a bug that is already known, in delivered work, with the discipline [`/implement`](implement.md) applies and none of its feature machinery: a test baseline, a regression test written from the bug before the fix, the fix, an Opus review with triage, each regression test checked red on the unfixed code and green with the fix, the suite verified against the baseline, and a commit with a consent-gated push and pull request. It asks one question before its first edit.
+Fixes a bug that is already known, in delivered work, with the discipline [`/implement`](implement.md) applies and none of its feature machinery: a test baseline, a regression test written from the bug before the fix, the fix, an Opus review with triage, each regression test checked red on the unfixed code and green with the fix, the suite verified against the baseline, and a commit with a consent-gated push and pull request. It asks one question before its first edit, and another where packages are not installed as the lock files say or where tests fail already.
 
 It does not classify, plan, explore, fan out, resume a stopped run, stash, or run any agent that edits documentation, instructions or memory. **[`/implement`](implement.md) also runs your lint, your type-check and your build; `/fix` runs none of them**, beyond what the repro and the tests build themselves, and its report says so: the checks on your pull request say whether those pass. A fix that changes behaviour a specification or design states, or behaviour beyond the reported defect, is not `/fix`'s: it is handed to [`/implement`](implement.md) ([When a fix is not small](#when-a-fix-is-not-small)).
 
@@ -95,7 +95,7 @@ Then the one question, whose text lists every item with its located cause, the f
 
 `choices: ["Fix it (Recommended)", "Cancel"]`
 
-A free-text answer may drop items, add one, which is located first, revise a brief, name another branch or ask to cut from where HEAD stands, and the question is asked again with the revision. Nothing in the repository changes before **Fix it**. From there on the run keeps notes in a temporary file of its own, which it reads again if the conversation is compacted; a stopped run is not resumed from them.
+A free-text answer may drop items, add one, which is located first, revise a brief, name another branch or ask to cut from where HEAD stands, and the question is asked again with the revision. Nothing in the repository changes before **Fix it**, save packages that you had the run install. From there on the run keeps notes in a temporary file of its own, which it reads again if the conversation is compacted; a stopped run is not resumed from them.
 
 ### Phase 3 — Baseline, then branch
 

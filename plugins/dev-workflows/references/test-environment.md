@@ -18,9 +18,11 @@ These shared references load by part — `escalation-rules`, `finding-triage`, `
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/test-environment.py" packages --repo '<repo>'
 ```
 
+**What counts** is each folder in `ask`; before a repro, each one that is `missing` or `outdated` and not `accepted`, also without tests.
+
 - **Any exit but `0`** → print its line, record it, and go on. The packages then count as not looked at, which §2 names.
-- **`ask` is empty** → ask nothing. Record each folder that has `tests` and is `unknown`, with its `why`, or that is `missing` or `outdated` and `accepted`, since tests that fail can fail for it.
-- **Otherwise ask once, for all of `ask` together.** Before a repro, each folder that is `missing` or `outdated` and not `accepted` counts, also one without tests. The question's text names, for each, the folder and its package manager, and either that nothing is installed, or how many packages are not as the lock file says, with `packages`: each name, the version that is locked, and the one that is installed or *absent*. It says that tests which need them fail for that reason, and say nothing about this change.
+- **No folder counts** → ask nothing. Record each folder that has `tests` and is `unknown`, with its `why`, or that is `missing` or `outdated` and `accepted`, since tests that fail can fail for it.
+- **Otherwise ask once, for all that count together.** The question's text names, for each, the folder and its package manager, and either that nothing is installed, or how many packages are not as the lock file says, with `packages`: each name, the version that is locked, and the one that is installed or *absent*. It says that tests which need them fail for that reason, and say nothing about this change.
 
 ```
 choices: ["Install them now (Recommended)", "I install them myself (you'll be prompted to say when)", "Go on without it", "Cancel"]
@@ -28,12 +30,12 @@ choices: ["Install them now (Recommended)", "I install them myself (you'll be pr
 
 - **Install them now** → *The install*, below. Then make the call again. What is still to be asked about is put once more, with what the install said, and without the first option.
 - **I install them myself** → ask in plain text to be told when it is done, then make the call again, and ask again where something is still not as locked. This is the answer for a project whose packages are installed in a container, or by a command of its own.
-- **Go on without it** → record each folder with what it lacks, for the report. Where a person gave this answer, and no hook, keep it: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/test-environment.py" keep --repo '<repo>' --packages`. This clone is then not asked again before a lock file or what is installed changes.
-- **Cancel** → what the command says.
+- **Go on without it** → record each folder with what it lacks, and keep the answer: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/test-environment.py" keep --repo '<repo>' --lock '<lock>'`, `--lock` once for each folder that the question named. This clone is then not asked about them again before a lock file or what is installed changes.
+- **Cancel** → what the command says, and that packages which this run has installed stay installed.
 
 ### The install
 
-Every install here is the lockfile-exact one of `${CLAUDE_PLUGIN_ROOT}/references/install-time-code.md`: its table's *Install exactly the lockfile* column, from the folder of the lock file, for the folders the question named and no other, and in every other respect as that reference runs an install, with no package allowed. A row that reads `none` there installs nothing, and the question leaves the first option out where no folder has another row.
+Every install here is the lockfile-exact one of `${CLAUDE_PLUGIN_ROOT}/references/install-time-code.md`: its table's *Install exactly the lockfile* column, from the folder of the lock file, for the folders the question named and no other, and in every other respect as that reference runs an install, with no package allowed.
 
 1. **First a snapshot of the tracked files**, `t=$(command mktemp -t dw-env-tracked-XXXXXX) && { python3 "${CLAUDE_PLUGIN_ROOT}/scripts/tree-snapshot.py" snapshot --dir '<repo>' --tracked >| "$t" && printf '%s\n' "$t" || { command rm -f -- "$t"; false; }; }`, which prints the path of the file that holds it. Where that fails, install nothing, show its error, and ask again without the first option. `--tracked` leaves untracked files out, since every file an install makes that git does not ignore would read as a change.
 2. **Then each install**, `(builtin cd -- '<repo>/<folder>' && <that command>)`, a `'` in a path written `'\''`, and after it each of the project's own install scripts that it skipped, as that reference's *The project's own install scripts* and its paragraph on Composer run one; a script that installs or rebuilds packages is named and not run. Record each command with its result, what was skipped, as its *Name what was skipped* says — in a clone never installed, each package with install-time code a `restored unbuilt` entry with its rebuild command — and any `GIT-UNCHECKED: ` line, word for word. An install that fails leaves its folder as it is: say so with its error.
@@ -41,7 +43,7 @@ Every install here is the lockfile-exact one of `${CLAUDE_PLUGIN_ROOT}/reference
 
 ## §2 Tests that fail before the change
 
-**Where.** As soon as a capture comes back `OK` or `PARTIAL`, before anything is edited, on the block that the run will go on with. A capture of any other `Status` is the command's own to act on. `<the file>` holds the whole `## Test Baseline` block; a run that holds the block alone writes it into a `command mktemp` file for this call, and removes that file after the question.
+**Where.** As soon as a capture comes back `OK` or `PARTIAL`, before anything is edited, on the block that the run will go on with. A capture of any other `Status` is the command's own to act on. `<the file>` holds the whole `## Test Baseline` block; a run that holds the block alone writes it into a `command mktemp` file, and removes that file once the answer is acted on. Nothing of the block is recorded before this section lets the run go on with it.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/test-environment.py" failures --repo '<repo>' --baseline '<the file>'
@@ -67,10 +69,12 @@ choices: ["Go on — these tests failed before this change (Recommended)", "I re
 ```
 
 - **I repair it** → ask in plain text to be told when it is done, then begin again at §1, and capture once more. No count ends this: the user does, with one of the two other answers. **No run repairs a service itself** (`${CLAUDE_PLUGIN_ROOT}/references/context-management.md`, *The test command known from before*): where a `WHY: ` line names a database or another service, say which one the tests could not reach.
-- **Go on**, in either array → keep it where a person gave this answer, and no hook: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/test-environment.py" keep --repo '<repo>' --baseline '<the file>'`. This clone is then asked about a further failing test alone. The same tests stay the baseline's failures, so none counts as a regression of this change.
-- **Cancel** → what the command says.
+- **Go on**, in either array → keep it: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/test-environment.py" keep --repo '<repo>' --baseline '<the file>'`. This clone is then asked about a further failing test alone. The same tests stay the baseline's failures, so none counts as a regression of this change.
+- **Cancel** → what the command says, and that packages which this run has installed stay installed.
 
-**The report names it ahead of its test results, whatever was answered**: `<failing> of <total> tests failed before this change`, with who accepted it, now or earlier in this clone, and the reason where one is known. So does the pull request, in the same words, where tests are spoken of.
+Where `keep` exits otherwise than `0`, print its line and go on: the next run asks again.
+
+**One line says it all, `Before this change: …`**, composed once the run goes on, and left out where no test failed and every package was as locked: `<failing> of <total> tests failed`, whether that was accepted now or earlier in this clone, and the reason where one is known; and each folder whose packages were not as locked or not compared. **The report has it ahead of its test results**, where its command says. So has the pull request, in the run's own words: never a `WHY: ` line there, nor any other line that a tool printed (`${CLAUDE_PLUGIN_ROOT}/references/code-handoff.md` §2.7).
 
 ## §3 What a clone remembers
 
