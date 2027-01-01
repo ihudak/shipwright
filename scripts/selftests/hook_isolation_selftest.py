@@ -86,8 +86,8 @@ def compacted(home, tmp):
 
 
 def events(event, hook, plugin, page):
-    if "watchbill.json" in hook:  # the Watchbill hooks: a session id, and what a failure and a prompt carry
-        return [{"hook_event_name": event, "session_id": SESSION, "error": "rate_limit", "prompt": "hello"}]
+    if "watchbill.json" in hook:  # the Watchbill hooks: a session id, and what a failure, a prompt and a change of a file carry
+        return [{"hook_event_name": event, "session_id": SESSION, "error": "rate_limit", "prompt": "hello", "tool_name": "Edit", "tool_input": {"file_path": page}}]
     if event == "UserPromptSubmit":
         return [{"prompt": p} for p in commands_of(hook, plugin)]
     if event == "PostToolUse":
@@ -430,8 +430,8 @@ def main():
         check("the recommended option was taken", taken, "it was not")
         check("the hook after a compaction read the transcript", pointed, "it said nothing of the command")
         left = sorted(os.listdir(os.path.join(watchbill, "marks")))
-        check("the Watchbill hooks noted the root and left their marks", os.path.isfile(os.path.join(watchbill, "root"))
-              and left == [SESSION + ".end.json", SESSION + ".failure.json"], left)
+        check("the Watchbill hooks noted the root, a changed file's folder and their marks", os.path.isfile(os.path.join(watchbill, "root"))
+              and os.path.isfile(os.path.join(watchbill, "edits", SESSION)) and left == [SESSION + ".end.json", SESSION + ".failure.json"], left)
         try:
             with open(os.path.join(tmp, "notes")) as fh:
                 notes = fh.read()

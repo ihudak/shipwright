@@ -40,6 +40,12 @@ Where it is in doubt whether a session is a team's, it is left out. A session go
 An end goes by the same rule, with the folder and the project of its session. So two clones that disagree keep a project
 from a team until the one with the older copy is fetched, or the newer one is the one that names the server.
 
+Everybody who shares the project reads a session's `repo`, also on a server that receives everything. So it is the
+repository of the run that gave the session its project (repo in watchbill_sessions.py), and nothing where that is not
+known. The one where the session works now stands in the details, and in `repo` where the session has no project, since its
+person alone sees it then. A name that is a path, an address or nothing to look at is left out: a server would refuse the
+whole report.
+
 build takes:
   observed   what watchbill_sessions.observe returns. Nothing is told while blind_since is set or no list was read yet
   machine    what watchbill_machine.machine() gives, or None
@@ -79,8 +85,9 @@ or go without a word of its crash; then it gets one without the session and its 
 
 What cannot be sent is left out field by field. A field that the format requires takes the object with it, and no other
 session. Text goes on one line, without control characters, and is cut to the 200 characters that a server keeps. Where
-the report is larger than a server takes, the largest details go first, then the ends of summaries and titles. The one
-thing that depends on the system is the time zone, in which a person reads `Usage limit until 21:00`.
+the report is larger than a server takes, the largest details go first, then the ends of summaries and titles, then the
+longest names of repositories. The one thing that depends on the system is the time zone, in which a person reads
+`Usage limit until 21:00`.
 
 --selftest exits 0 when every case passes and 1 otherwise. It holds each report it makes against the contract's schema,
 a copy of which stands in fixtures/ with where it is from. Python standard library only, 3.9 on, Linux and macOS.
@@ -96,6 +103,7 @@ import os
 import re
 import sys
 import time
+import unicodedata
 from datetime import datetime, timezone
 
 # Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
@@ -131,6 +139,9 @@ LAST_TIME = 253402300799  # the end of the year 9999
 
 BREAK_RE = re.compile(r"[\t\n\v\f\r\x85\u2028\u2029]+")
 CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f\ud800-\udfff\ufeff]")  # halves of a character too, and U+FEFF, a blank to a browser
+
+# what Unicode says can be passed over where it cannot be shown (Default_Ignorable_Code_Point): no category of its own has all
+IGNORABLE_RE = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2065\u3164\ufe00-\ufe0f\uffa0\ufff0-\ufff8\U000e0000-\U000e0fff]")
 
 KINDS = ("interactive", "background")
 STATES = ("working", "needs-you", "done", "stopped")
@@ -177,6 +188,29 @@ def _text(value):
     if not isinstance(value, str):
         return ""
     return CONTROL_RE.sub("", BREAK_RE.sub(" ", value)).strip()[:MOST_TEXT].rstrip()
+
+
+def _unseen(character):
+    """Whether nothing of the character is to be seen: a control or format character, or one that Unicode does not know yet."""
+    return unicodedata.category(character) in ("Cc", "Cf", "Cn") or bool(IGNORABLE_RE.match(character))
+
+
+def _name(value):
+    """The text, or "" where nothing of it is to be seen. U+2800 is a blank in the writing of the blind."""
+    text = _text(value)
+    return text if any(not (_unseen(c) or c.isspace() or c == "\u2800") for c in text) else ""
+
+
+def _is_place(name):
+    """Whether it looks like a path or an address, and no name."""
+    seen = "".join(c for c in name if not _unseen(c)).strip()
+    return bool(re.search(r"[/\\:]", name)) or seen.startswith("~") or seen in (".", "..")
+
+
+def _repo(value):
+    """The name of a repository, or "" where it is none: a server refuses the whole report for one."""
+    name = _name(value)
+    return "" if _is_place(name) else name
 
 
 def _address(value):
@@ -243,7 +277,7 @@ def _named(session):
 
 def _command(session):
     command = _dict(session.get("command"))
-    name, started, ended = _text(command.get("name")), _time(command.get("started")), _time(command.get("ended"))
+    name, started, ended = _name(command.get("name")), _time(command.get("started")), _time(command.get("ended"))
     if not name or started is None or _flag(command.get("works")) is None:
         return None
     if ended is None and command.get("ended") is not None:
@@ -265,7 +299,9 @@ def _shared(session, project):
     if not summary and command and key and title:
         summary = _text("%s, %s" % (command["name"], title))  # never Claude's title, and never a reason
     found["summary"] = summary
-    found.update(_kept({"project": project, "epic": _kept({"key": key, "title": title}) if key else None, "command": command}))
+    # once it has a project, others can read it: then only the repository of the run that gave it the project
+    repo = _repo(session.get("repo") if project else session.get("here"))
+    found.update(_kept({"project": project, "repo": repo, "epic": _kept({"key": key, "title": title}) if key else None, "command": command}))
     return found
 
 
@@ -328,6 +364,7 @@ def _details(session, snapshot, limits):
 
     typed = session.get("typed") is True
     return _kept({
+        "repo": _repo(session.get("here")),
         "folder": _text(session.get("folder")) or _text(of("workspace", "current_dir")),
         "addedFolders": [folder for folder in map(_text, _list(of("workspace", "added_dirs"))) if folder][:MOST_LISTED],
         "branch": _text(snapshot.get("branch")),
@@ -491,19 +528,24 @@ def encode(report):
 
 def _fit(report):
     """Makes the report as small as a server takes it: first without the largest details, one after the other, so that one
-    odd session does not cost the others; then with the start of each summary and title alone."""
-    size = len(encode(report))
-    sizes = sorted(((len(encode(s["details"])), i) for i, s in enumerate(report["sessions"]) if "details" in s), reverse=True)
-    for length, i in sizes:
-        if size <= MOST_BYTES:
-            return
-        del report["sessions"][i]["details"]
-        size -= length
-    if size > MOST_BYTES:
+    odd session does not cost the others; then with the start of each summary and title alone; then without the longest
+    names of repositories, since the start of one can be the name of another."""
+    def without(field):
+        """Whether it is small enough once the largest of these fields are gone."""
+        size = len(encode(report))
+        for length, i in sorted(((len(encode(s[field])), i) for i, s in enumerate(report["sessions"]) if field in s), reverse=True):
+            if size <= MOST_BYTES:
+                break
+            del report["sessions"][i][field]
+            size -= length
+        return size <= MOST_BYTES
+
+    if not without("details"):
         for session in report["sessions"]:
             for holder, name in ((session, "summary"), (session.get("epic", {}), "title")):
                 if name in holder:
                     holder[name] = holder[name][:SHORT_TEXT].rstrip()
+        without("repo")
 
 
 def _too_early(holders, observed, told, started, now):
@@ -604,7 +646,7 @@ def changed(before, report):
 # all that a team may get. build does not use it: what it puts in by mistake is found here
 TEAM = {"v": {}, "reporter": {"id": {}, "seq": {}, "version": {}, "scope": {}, "bye": {}}, "gitName": {},
         "projects": {"id": {}, "name": {}, "key": {}, "approval": {}},
-        "sessions": {"id": {}, "kind": {}, "state": {}, "since": {}, "startedAt": {}, "summary": {}, "project": {},
+        "sessions": {"id": {}, "kind": {}, "state": {}, "since": {}, "startedAt": {}, "summary": {}, "project": {}, "repo": {},
                      "epic": {"key": {}, "title": {}}, "command": {"name": {}, "works": {}, "startedAt": {}, "endedAt": {}}},
         "ended": {"id": {}, "how": {}, "at": {}}}
 
@@ -632,16 +674,21 @@ def _real(value):
 
 
 def _all_names(report):
-    """(path, name) of each name that must not be blank."""
+    """(path, name) of each name of which something has to be left when spaces are taken off."""
     machine = report.get("machine", {})
     for path, holder in (("machine", machine), ("machine.container", machine.get("container", {}))):
         if holder:
             yield path + ".name", holder["name"]
     for i, project in enumerate(report["projects"]):
         yield "projects[%d].name" % i, project["name"]
+
+
+def _read_at_a_glance(report):
+    """(path, name) of each name of which something has to be seen."""
     for i, session in enumerate(report["sessions"]):
-        if "command" in session:
-            yield "sessions[%d].command.name" % i, session["command"]["name"]
+        for path, holder, name in ((".command.name", session.get("command", {}), "name"), (".repo", session, "repo"), (".details.repo", session.get("details", {}), "repo")):
+            if name in holder:
+                yield "sessions[%d]%s" % (i, path), holder[name]
 
 
 def _times(report):
@@ -680,6 +727,11 @@ def refused(report):
     for path, name in _all_names(report):
         if not _text(name):
             return path + " is blank"
+    for path, name in _read_at_a_glance(report):
+        if not _name(name):
+            return path + " is blank"
+        if path.endswith("repo") and _is_place(name):
+            return path + " is a path or an address, and no name"
     for path, at in _times(report):
         if not _real(at):
             return path + " is a time that does not exist"
@@ -782,7 +834,8 @@ def selftest():
         return dict({"id": sid, "kind": "interactive", "pid": 42424, "folder": "/home/ana/MARK-" + sid, "state": "working", "reason": "", "failure": None,
                      "since": T - 60, "started": T - 3600, "readings": 2, "shown": True, "gone_since": None, "busy": True, "busy_from": T - 60,
                      "busy_at": T, "listed_from": T - 3600, "marks_from": T - 3600, "helper": False, "name": "", "typed": False,
-                     "title": "MARK title of " + sid, "command": command(), "unit": unit, "project": orchard, "specs": "/home/ana/FOLDER-OF-SPECS/" + sid, "sure": True, "waits": False, "timely": []}, **more)
+                     "title": "MARK title of " + sid, "command": command(), "unit": unit, "project": orchard, "specs": "/home/ana/FOLDER-OF-SPECS/" + sid, "sure": True, "waits": False, "timely": [],
+                     "repo": "orchard-app", "here": "MARK-here", "work": [], "followed": T, "newest": None}, **more)
 
     def end(sid, at=T, how="closed", project=orchard):
         return {"id": sid, "how": how, "at": at, "project": project, "specs": "/home/ana/FOLDER-OF-SPECS/" + sid, "sure": True}
@@ -848,7 +901,7 @@ def selftest():
         "v": 1, "reporter": {"id": "4c1a8f3e-92d7-4b05-bc6e-27a0f5d1983b", "seq": 7, "version": "1.213.0", "scope": "work"}, "gitName": "Ana",
         "projects": [{"id": "p-orchard", "name": "Orchard", "key": "wbp_orchard", "approval": "admin"}],
         "sessions": [{"id": "a", "kind": "interactive", "state": "working", "since": "2027-01-01T10:39:00Z", "startedAt": "2027-01-01T09:40:00Z",
-                      "summary": "design, Export of reading lists", "project": "p-orchard", "epic": {"key": "ORCH-010-02", "title": "Export of reading lists"},
+                      "summary": "design, Export of reading lists", "project": "p-orchard", "repo": "orchard-app", "epic": {"key": "ORCH-010-02", "title": "Export of reading lists"},
                       "command": {"name": "design", "works": True, "startedAt": "2027-01-01T10:30:00Z"}}],
         "ended": []}, got)
     everywhere = observed(session(state="needs-you", reason="MARK reason"), session("b", project=lantern, unit={"key": "MARK-1", "title": "MARK"}),
@@ -860,7 +913,7 @@ def selftest():
     check("the marked report holds its sessions", listed(got) == ["a", "e", "f"] and [e["id"] for e in got["ended"]] == ["g"], got)
     check("nothing private is anywhere in it", not re.search("MARK|424|home.example|addr:|everything", text), text)
     full = json.dumps(made(everywhere, own))
-    for word in ("MARK-workstation", "MARK-branch", "MARK-account", "MARK-gone", "MARK reason", "MARK title of a", "Lantern MARK", "42.4242", "42420003", "MARK-board"):
+    for word in ("MARK-workstation", "MARK-here", "MARK-branch", "MARK-account", "MARK-gone", "MARK reason", "MARK title of a", "Lantern MARK", "42.4242", "42420003", "MARK-board"):
         check("though it was there to be found: " + word, word.lower() in full.lower())
 
     later = {"new": "MARK", "host": {"name": "MARK"}}
@@ -1318,7 +1371,7 @@ def selftest():
           [("a", "p-orchard"), ("b", "addr:MARK-lantern"), ("c", "p-bookstore"), ("d", None)], got["sessions"])
     check("all ends", got["ended"] == [{"id": "h", "how": "crashed", "at": "2027-01-01T10:39:50Z"}, {"id": "g", "how": "closed", "at": "2027-01-01T10:40:00Z"}], got["ended"])
     everything = {
-        "folder": "/home/ana/MARK-a", "addedFolders": ["/home/ana/MARK-specs"], "branch": "MARK-branch", "worktree": "MARK-tree", "linesAdded": 42425, "linesRemoved": 42426,
+        "folder": "/home/ana/MARK-a", "repo": "MARK-here", "addedFolders": ["/home/ana/MARK-specs"], "branch": "MARK-branch", "worktree": "MARK-tree", "linesAdded": 42425, "linesRemoved": 42426,
         "uncommittedAdded": 42421, "uncommittedRemoved": 42422, "contextPercent": 42.5, "contextWindow": 424200, "tokensIn": 42423, "tokensOut": 42424, "costUsd": 42.4242,
         "model": "MARK-Opus", "effort": "MARK-high", "thinking": False, "agent": "MARK-agent", "account": "MARK-account", "plan": "MARK-plan", "claudeVersion": "MARK-2.1.358", "shipwrightVersion": "MARK-1.212.1",
         "title": "MARK title of a", "runningMs": 4242000,
@@ -1329,9 +1382,9 @@ def selftest():
     known = set(schema["$defs"]["Report"]["properties"]["sessions"]["items"]["properties"]["details"]["properties"])
     check("and of the contract's details only the name of one without a name is not there", known - set(everything) == {"name"}, known - set(everything))
     check("what a session says itself", a.get("reason") == "Has a question" and b["kind"] == "background" and b["place"] == {"screen": 1, "desktop": 2, "order": "P1 x"}
-          and b["details"] == {"folder": "/home/ana/MARK-b", "name": "S1D2P1 x"}, (a, b))
-    check("one with nothing but a folder", d == {"id": "d", "kind": "interactive", "state": "working", "since": "2027-01-01T10:39:00Z", "startedAt": "2027-01-01T09:40:00Z", "summary": "",
-                                                "details": {"folder": "/home/ana/MARK-d"}}, d)
+          and b["details"] == {"folder": "/home/ana/MARK-b", "repo": "MARK-here", "name": "S1D2P1 x"}, (a, b))
+    check("one with nothing but a folder", d == {"id": "d", "kind": "interactive", "state": "working", "since": "2027-01-01T10:39:00Z", "startedAt": "2027-01-01T09:40:00Z", "summary": "", "repo": "MARK-here",
+                                                "details": {"folder": "/home/ana/MARK-d", "repo": "MARK-here"}}, d)
     check("no machine, no load, no name", not {"machine", "gitName"} & set(made(observed(), own, machine=None, git_name=None)) and "load" not in made(observed(), own, load=None)["machine"])
     got = made(observed(), own, load=dict(load, sessionsMemoryBytes=None), git_name=" \n")
     check("the memory of the sessions is not known", got["machine"]["load"] == {k: v for k, v in load.items() if k != "sessionsMemoryBytes"} and "gitName" not in got, got)
@@ -1352,7 +1405,7 @@ def selftest():
 
     # a snapshot that is missing, old, damaged or of another account
     bare = dict(session(), name="")
-    least = {"folder": "/home/ana/MARK-a", "title": "MARK title of a"}
+    least = {"folder": "/home/ana/MARK-a", "repo": "MARK-here", "title": "MARK title of a"}
     for name, status in (("missing", None), ("of the process before", snapshot(at=T - 3602)), ("with no time", snapshot(at=None)), ("with another time", snapshot(at="now")),
                          ("no dict", [1]), ("empty", {})):
         got = first(made(observed(bare), own, statuses={"a": status}))
@@ -1445,6 +1498,34 @@ def selftest():
     got = made(observed(session(), session("b", project=dict(orchard, server=3))))
     check("a damaged copy of the same project is a doubt", got is None, got)
 
+    # ---- the repository ----
+    for name, more, theirs_, mine_ in (("the run's for who shares the project, and that of now for its person", {}, "orchard-app", "orchard-app"),
+                                       ("none of the run: nothing stands in for it", dict(repo=""), None, None)):
+        given = observed(session(**more))
+        theirs, mine = first(made(given)), first(made(given, own))
+        check("the repository: %s" % name, (theirs.get("repo"), mine.get("repo"), mine["details"].get("repo")) == (theirs_, mine_, "MARK-here") and "details" not in theirs, (theirs, mine))
+    for name, more in (("no project", dict(project=None)), ("a project that cannot be sent", dict(project=dict(orchard, name="")))):
+        got = first(made(observed(session(**more)), own))
+        check("a session with %s has the one of now" % name, got.get("repo") == got["details"]["repo"] == "MARK-here" and "project" not in got, got)
+    for name in ("bookstore-api", "My Notes (old)", ".github", "...", "a~b", "x" * 200, "\u4e66\u5e97", "\u200fx"):
+        got = made(observed(session(repo=name, here=name)), own)
+        check("a name that is one: %.20r" % name, (first(got).get("repo"), first(got)["details"].get("repo")) == (name, name), first(got))
+    for name in ("", " ", None, 3, ["x"], "/home/ana/x", "x/", "/", "team\\x", "git@git.example.com:x", "C:", "https://x", "~", "~marko", " ~marko", "\u200b~marko", ".", "..", " .. ", "\u2060..", "\u202a~x", "\ufe0f.",
+                 "\u200b", "\u200b\u200d", "\u2800", "\u3164", "\xad", "\u034f\u115f", "\U000e0020\U000e01ef", "\u2800 \ufe0f", "\U000e0fff"):
+        for server in (own, team):
+            got = first(made(observed(session(repo=name, here=name)), server))
+            check("no name is left out, and costs no report: %r" % (name,), got.get("id") == "a" and "repo" not in got and "repo" not in got.get("details", {}), got)
+        if isinstance(name, str) and name.strip():
+            base = made(observed(session()), own)
+            for at in (("sessions", 0, "repo"), ("sessions", 0, "details", "repo")):
+                got = refused(spoiled(base, at, name))
+                check("the net finds it: %r in %s" % (name, at[-2]), str(got).startswith("sessions[0]%s.repo is " % (".details" if "details" in at else "")) and (name not in str(got) or name in (".", "..")), got)
+    for name in ("\u200b", "\u2800\u3164"):
+        got = first(made(observed(session(command=command(name=name)))))
+        check("a command of which nothing is to be seen is left out: %r" % name, got.get("id") == "a" and "command" not in got, got)
+        got = refused(spoiled(made(observed(session())), ("sessions", 0, "command", "name"), name))
+        check("and the net finds it: %r" % name, got == "sessions[0].command.name is blank", got)
+
     # ---- too much ----
     many = [session("s%03d" % i, since=T - 1000 + i, busy_at=None, project=elsewhere("p-%d" % (i % 90))) for i in range(300)]
     for server in (own, team):
@@ -1471,7 +1552,7 @@ def selftest():
     check("more than a server takes: the largest details go, and no session", len(got["sessions"]) == 200 and len(encode(got)) <= 1024 * 1024
           and all("details" in s for s in got["sessions"][::2]) and any("details" in s for s in got["sessions"][1::2]), len(encode(got)))
     full, face = "k" * 290, "\U0001f600" * 200
-    many = [session("%s%03d" % (full, i), typed=True, name=face, title="", command=command(name=face), unit={"key": full, "title": face}, project=elsewhere("%s%03d" % (full, i % 100), name=face, key=full))
+    many = [session("%s%03d" % (full, i), typed=True, name=face, title="", repo="r" * 100, here=face, command=command(name=face), unit={"key": full, "title": face}, project=elsewhere("%s%03d" % (full, i % 100), name=face, key=full))
             for i in range(200)]
     ends = [end("%s%03d" % (full, i), project=many[i % 100]["project"]) for i in range(200, 700)]
     crowd = observed(*many, ended=ends)
@@ -1481,6 +1562,13 @@ def selftest():
 
     got = made(crowd, told={"sessions": [e["id"] for e in ends]})
     check("the largest report there can be for a team still goes whole", (len(got["sessions"]), len(got["ended"]), len(got["projects"]), lengths(got)) == (200, 500, 100, {200}), lengths(got))
+    check("with the longest name that a repository gets where most of them are", {s["repo"] for s in got["sessions"]} == {"r" * 100})
+    got = made(dict(crowd, sessions={sid: dict(s, repo=face) for sid, s in crowd["sessions"].items()}), told={"sessions": [e["id"] for e in ends]})
+    check("with longer ones still, the start of each summary and title", lengths(got) == {60} and {s["repo"] for s in got["sessions"]} == {face}, lengths(got))
+    got = made(dict(crowd, sessions={sid: dict(s, name="S1D1P1 " + face, repo=face if i % 2 else "r%d" % i) for i, (sid, s) in enumerate(crowd["sessions"].items())}), own)
+    kept = {s["repo"] for s in got["sessions"] if "repo" in s}
+    check("and on the own server the longest of them go, one after the other", lengths(got) == {60} and {"r%d" % i for i in range(0, 200, 2)} < kept and face in kept
+          and sum("repo" not in s for s in got["sessions"]) > 10 and len(encode(got)) <= 1024 * 1024, (len(encode(got)), len(kept)))
     got = made(dict(crowd, sessions={sid: dict(s, name="S1D1P1 " + face) for sid, s in crowd["sessions"].items()}), own)
     check("the own server's: no details, and the start of each summary and title", lengths(got) == {60} and not any("details" in s for s in got["sessions"]) and len(encode(got)) <= 1024 * 1024, len(encode(got)))
     most = MOST_BYTES

@@ -27,7 +27,7 @@ Files below HOME/watchbill, both named after the instance and written as they ch
 
   state    {"observed", "servers": {address: {"id", "seq", "told"}}}: what the next reporter goes on with. Each server knows
            the reporter under an id and a seq of its own. It is written before a report goes out, and for the times of
-           reading alone only once a minute, while there are sessions
+           reading and the counts of changes alone only once a minute, while there are sessions
   health   for a person who asks why nothing is on the wall, at least once a minute while the reporter lives:
            {"version", "pid", "started", "at": when it was written, "ended": why the reporter ended | None,
             "sessions": how many are shown, "waiting": how many of them need their person,
@@ -322,10 +322,11 @@ class _Server:
 
 
 def _without_times(observed):
-    """What observe returns, without the times of reading, which are others in every round."""
+    """What observe returns, without the times of reading, which are others in every round, and the counts of changes, which
+    nobody is told of."""
     found = {name: value for name, value in observed.items() if name not in ("read_at", "called_at")}
     if isinstance(found.get("sessions"), dict):
-        found["sessions"] = {sid: {name: value for name, value in session.items() if name != "busy_at"} if isinstance(session, dict) else session
+        found["sessions"] = {sid: {name: value for name, value in session.items() if name not in ("busy_at", "followed", "work")} if isinstance(session, dict) else session
                              for sid, session in found["sessions"].items()}
     return found
 
@@ -576,7 +577,7 @@ class Reporter:
             load["sessionsMemoryBytes"] = memory
         if self.pruned_at is None or self.passed(self.pruned_at, PRUNE_SECONDS):
             self.pruned_at = self.moment()
-            for kind in ("marks", "status"):
+            for kind in ("marks", "status", "edits"):
                 store.prune(kind, now - OLD_SECONDS, observed["sessions"])
             for kind in ("state", "health"):  # those of other instances stay
                 store.prune(kind, now - OLD_SECONDS, None)
@@ -695,8 +696,8 @@ class Reporter:
 
     def _save_state(self, always=True):
         """Under the lock, so that no older state is written over a newer one. With always=False only where more has changed
-        than the times of reading, and about once a minute while there are sessions: what observe makes of a restart goes by
-        those times."""
+        than the times of reading and the counts of changes, and about once a minute while there are sessions: what observe
+        makes of a restart goes by those times."""
         servers = {address: {"id": one.id, "seq": one.seq, "told": one.told} for address, one in self.servers.items()}
         servers, observed = dict(self.known, **servers), self.observed
         lasting = servers, _without_times(observed)
@@ -1821,6 +1822,19 @@ def selftest(group=None):
             written.clear()
             goes(r, 180, clock)
             check("without a session and with nothing new, it is not written", not states(), written)
+
+            # a file is changed in every round
+            def changing(at, known):
+                times = [at - 5 * i for i in range(int(at - START) // 5, -1, -1)]
+                return seen("a", project=ORCHARD, changes={"a": [times, ["/dev/api"] * len(times)]}, places={"/dev/api": [at, at, "repository x", "bookstore-api"]})
+
+            r, clock = reporter(changing, OWN)
+            goes(r, 30, clock)
+            r.servers[OWN[0]].line.away = True
+            written.clear()
+            goes(r, 600, clock)
+            held = store.load("state", "host")["observed"]["sessions"]["a"]
+            check("nor in each round for a change more in the same repository", 9 <= len(states()) <= 13 and held["repo"] == "bookstore-api" and held["work"][0]["repos"]["repository x"][1] > 80, (states(), held))
         finally:
             store.save = real
 
@@ -2052,6 +2066,11 @@ def selftest(group=None):
         now = {"read": seen("a", sleeper)}
         r, clock = reporter(lambda *_: now["read"], OWN)
         store.save("status", "a", {"at": START, "input": {"model": {"display_name": "Opus"}}, "branch": "feat/reading-lists"})
+        os.makedirs(os.path.join(store.home(), "watchbill", "edits"))
+        for name in ("a", "a.old", "b", "b.old"):
+            path = os.path.join(store.home(), "watchbill", "edits", name)
+            open(path, "w").close()
+            os.utime(path, (START - 90000, START - 90000))
         for name in ("a.end", "b.end", "b.failure"):
             store.save("marks", name, {"at": 1})
             os.utime(os.path.join(store.home(), "watchbill", "marks", name + ".json"), (START - 90000, START - 90000))
@@ -2074,6 +2093,7 @@ def selftest(group=None):
               and sorted(n for n in os.listdir(os.path.dirname(asked)) if n.startswith(("watchbill-tmp-", "root"))) == ["root"],
               (os.listdir(asked), os.listdir(os.path.dirname(asked))))
         check("old marks of sessions that are gone go", store.names("marks") == ["a.end"] and store.names("status") == ["a"], store.names("marks"))
+        check("and what they have changed", sorted(os.listdir(os.path.join(store.home(), "watchbill", "edits"))) == ["a", "a.old"], store.names("edits"))
         for kind in ("state", "health"):
             check("what a broken-off save of the %s left goes, and nothing else there" % kind, sorted(os.listdir(os.path.join(store.home(), "watchbill", kind)))
                   == ["host.json"] * (kind == "state") + ["old-container.json", "watchbill-tmp-new"], os.listdir(os.path.join(store.home(), "watchbill", kind)))
@@ -2185,7 +2205,7 @@ def selftest(group=None):
         full = {"PATH": top + os.pathsep + os.environ.get("PATH", os.defpath), "HOME": top, "WATCHBILL_TEST_HOME": wb, "CLAUDE_PLUGIN_ROOT": plugin}
         stubbed, no_jq = dict(full, PATH=stubs), dict(full, PATH=tools)
         marks, root, runs = os.path.join(wb, "watchbill", "marks"), os.path.join(wb, "watchbill", "root"), wb + ".run"
-        calls = (("start",), ("mark", "end"), ("mark", "failure"), ("mark", "prompt"))
+        calls = (("start",), ("mark", "end"), ("mark", "failure"), ("mark", "prompt"), ("mark", "edit"))
         event = json.dumps({"session_id": "s-1", "error": "rate_limit", "error_details": SECRET, "prompt": SECRET, "reason": "clear"}).encode()
 
         def read(path):
@@ -2267,6 +2287,64 @@ def selftest(group=None):
         took = [hook_of(dict(stubbed, WATCHBILL_TEST_HOME=top, **handed), *call, given=event) for call in calls]
         check("handed options: with no server all are silent", all(map(silent, took)), took)
 
+        # a change of a file
+        edits = os.path.join(wb, "watchbill", "edits")
+
+        def change(sid="s-1", path="/home/ana/orchard-app/src/" + SECRET, key="file_path", **more):
+            """What Claude Code says of one, with a file's whole text in it, which can look like a path."""
+            text = '{"file_path": "/home/ana/%s/x", "session_id": "s-9"}\n' % SECRET
+            return json.dumps(dict({"session_id": sid, "cwd": "/home/ana/orchard-app", "hook_event_name": "PostToolUse", "tool_name": "Edit",
+                                    "tool_response": {"originalFile": text * 5}, "tool_input": {"new_string": text, key: path}}, **more)).encode() + b"\n"
+
+        def lines(name="s-1"):
+            return [json.loads(line) for line in read(os.path.join(edits, name)).splitlines()] if os.path.exists(os.path.join(edits, name)) else []
+
+        began = time.time()
+        took = hook_of(full, "mark", "edit", given=change())
+        check("a change: when, and the folder, and nothing else of it", silent(took) and [line[1:] for line in lines()] == [["/home/ana/orchard-app/src"]]
+              and began - 0.01 <= lines()[0][0] <= time.time() + 0.01, (took, lines()))
+        check("its file is 0600, its folder 0700", (os.stat(os.path.join(edits, "s-1")).st_mode & 0o777, os.stat(edits).st_mode & 0o777) == (0o600, 0o700))
+        for name, given, wanted in (("a notebook", change(path="/n/x.ipynb", key="notebook_path"), "/n"), ("a path from where the session stands", change(path="src/x"), "/home/ana/orchard-app/src"),
+                                    ("a name alone", change(path="x"), "/home/ana/orchard-app"), ("a file in the root", change(path="/x"), "/"), ("an odd name", change(path='/a/\u00e9 "\n\x1f/x'), '/a/\u00e9 "\n\x1f')):
+            before = lines()
+            check("a change: " + name, silent(hook_of(full, "mark", "edit", given=given)) and [line[1] for line in lines()[len(before):]] == [wanted], lines()[len(before):])
+        before = all_files(), lines()
+        for name, env, given in (("no jq, so nobody can tell which of the texts is the path", no_jq, change()), ("no path", full, change(path="")), ("a path that is none", full, change(path=3)), ("no input of a tool", full, event),
+                                 ("nothing", full, b""), ("no JSON", full, b'"file_path": "/x/y"'), ("a list", full, b"[1]"), ("no folder to count from", full, change(path="x", cwd=None)),
+                                 ("nor a whole one", full, change(path="x", cwd="y")), ("a session id that leads elsewhere", full, change("../s-1")), ("none", full, change(None)), ("a folder of 1000 characters", full, change(path="/%s/x" % ("d" * 1000)))):
+            check("no change is noted: " + name, silent(hook_of(env, "mark", "edit", given=given)) and (all_files(), lines()) == before, (all_files(), lines()[len(before[1]):]))
+        took = hook_of(dict(full, SHELLOPTS="errexit:nounset:noglob:noclobber:xtrace", BASHOPTS="nullglob:failglob"), "mark", "edit", given=change())
+        check("a change, handed options", silent(took) and len(lines()) == len(before[1]) + 1, took)
+        for what in ("pipe", "link", "folder"):
+            path = os.path.join(edits, "s-" + what)
+            os.mkfifo(path) if what == "pipe" else os.symlink(os.path.join(wb, "elsewhere"), path) if what == "link" else os.mkdir(path)
+            check("a %s in the file's place is left alone" % what, silent(hook_of(full, "mark", "edit", given=change("s-" + what))) and not os.path.exists(os.path.join(wb, "elsewhere")))
+        in_time(lambda: ([("a change takes under 30 ms: %s" % label, min(hook_of(env, "mark", "edit", given=change(path="/a/" + "x" * 200, more="y" * 50000))[0] for _ in range(5)) < 0.03, label)
+                          for label, env in (("with a server", full), ("without", dict(full, WATCHBILL_TEST_HOME=top)))], []))
+
+        # a dozen subagents at a time, while the file gets long
+        with open(os.path.join(edits, "s-2"), "w") as fh:
+            fh.write("".join("[%d, \"/before\"]\n" % i for i in range(930)))
+        threads = [threading.Thread(target=lambda n=n: [hook_of(full, "mark", "edit", given=change("s-2", "/agent-%d/change-%d/x" % (n, i))) for i in range(10)]) for n in range(12)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        older, newer = lines("s-2.old"), lines("s-2")
+        check("side by side: each line is whole, and none is lost", sorted(line[1] for line in older + newer) == sorted(["/before"] * 930 + ["/agent-%d/change-%d" % (n, i) for n in range(12) for i in range(10)]),
+              (len(older), len(newer)))
+        check("at a thousand the file is the older half", 1000 <= len(older) < 1100 and older[:930] == [[i, "/before"] for i in range(930)], len(older))
+        with open(os.path.join(edits, "s-2"), "w") as fh:
+            fh.write("".join("[%d, \"/then\"]\n" % i for i in range(999)))
+        hook_of(full, "mark", "edit", given=change("s-2"))
+        check("at the next thousand that half goes", len(lines("s-2.old")) == 1000 and lines("s-2.old")[0] == [0, "/then"] and not os.path.exists(os.path.join(edits, "s-2")), all_files())
+        with open(os.path.join(edits, "s-2"), "w") as fh:
+            fh.write("".join("[%d, \"/then\"]\n" % i for i in range(1090)))  # the hook that had to move it was ended
+        for _ in range(10):
+            hook_of(full, "mark", "edit", given=change("s-2"))
+        check("or a hundred later", len(lines("s-2.old")) == 1100 and not os.path.exists(os.path.join(edits, "s-2")), len(lines("s-2")))
+        shutil.rmtree(edits)
+
         # a hook reads its input away: a caller that writes a large prompt is not left with a broken pipe
         def write(env, call, given):
             child = subprocess.Popen([BASH, os.path.join(HOOKS, "watchbill-%s.sh" % call[0]), *call[1:]], env=env, stdin=subprocess.PIPE,
@@ -2283,7 +2361,7 @@ def selftest(group=None):
 
         os.unlink(os.path.join(marks, "s-1.end.json"))
         for size in (100, 200000, 5000000):
-            large = json.dumps({"session_id": "s-1", "error": "rate_limit", "prompt": "x" * size}).encode()
+            large = json.dumps({"session_id": "s-1", "error": "rate_limit", "prompt": "x" * size, "tool_input": {"file_path": "/a/b"}}).encode()
             for label, env in (("no server", dict(full, WATCHBILL_TEST_HOME=top)), ("a server", full), ("no python3, no jq", no_jq)):
                 for call in calls:
                     got = write(env, call, large)
@@ -2318,7 +2396,8 @@ def selftest(group=None):
         long = json.dumps({"session_id": "s-1", "error": "rate_limit", "prompt": "x" * 20000}).encode() + b"\n"
         os.unlink(runs)
         check("an input whose end never comes: no hook waits for it", all_left_open(*[(env, call, given) for env in (without, full, no_jq) for call in calls[:3] for given in (event, long)],
-                                                                                    (without, calls[3], event), (without, calls[3], long)), results)
+                                                                                    (without, calls[3], event), (without, calls[3], long), (without, calls[4], event), (full, calls[4], change("s-5")), (full, calls[4], change("s-5", more="x" * 20000))), results)
+        check("and a change is noted", len(lines("s-5")) == 2, lines("s-5"))
         check("the reporter is asked for and the marks are written all the same", read(runs) == "run\n" * 2 and sorted(os.listdir(marks)) == ["s-1.end.json", "s-1.failure.json"], os.listdir(marks))
         check("a prompt takes the failure mark then too", all_left_open((full, calls[3], event)) and os.listdir(marks) == ["s-1.end.json"], (results, os.listdir(marks)))
         listed = subprocess.run(["ps", "-A", "-ww", "-o", "args="], stdout=subprocess.PIPE).stdout.decode("utf-8", "replace")
@@ -2332,12 +2411,15 @@ def selftest(group=None):
             return [("the start does its work first, and reads the input away after that", waits, child.returncode)], []
 
         in_time(work_first)
+        check("a change with a large text is noted", [line[1] for line in lines()] == ["/a"] * 3, lines())
         hook_of(full, "mark", "failure", given=event)
         got = write(full, ("mark", "prompt"), large)
         check("a large prompt takes the failure mark", got == (False, 0, b"") and "s-1.failure.json" not in os.listdir(marks), (got, os.listdir(marks)))
         shutil.rmtree(marks)
         open(marks, "w").close()  # a file where the folder belongs
-        results = [hook_of(env, "mark", which, given=event) for env in (full, no_jq) for which in ("end", "failure", "prompt")]
+        shutil.rmtree(edits)
+        open(edits, "w").close()
+        results = [hook_of(env, "mark", which, given=event) for env in (full, no_jq) for which in ("end", "failure", "prompt")] + [hook_of(full, "mark", "edit", given=change())]
         check("where nothing can be written the marks are silent", all(map(silent, results)), results)
         shutil.rmtree(os.path.join(wb, "watchbill"))
         open(os.path.join(wb, "watchbill"), "w").close()
@@ -2372,12 +2454,71 @@ def selftest(group=None):
         home.list()
         check("after the end mark the session is gone, and not as one that crashed", until(lambda: sids(server.last()) == []), server.last())
 
+    def repositories():
+        """From the hook on a change to what each server is told of where a session works: a person's own, and a team's, which
+        must not hear of what is done beside the team's command."""
+        if OLD_BASH or not shutil.which("jq"):
+            return
+        own, team = Server(), Server()
+        home = Home([own, (team, "work", KEY)])
+        env = dict(home.env, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+
+        def repository(name, **files):
+            path = os.path.join(home.top, "dev", "clone-of-" + name)
+            os.makedirs(os.path.join(path, ".dev-workflows"))
+            for file, text in files.items():
+                with open(os.path.join(path, ".dev-workflows", file + ".yml"), "w") as fh:
+                    fh.write(text)
+            for words in (("init", "-q", "-b", "main"), ("add", "-A"), ("-c", "user.name=Ana", "-c", "user.email=ana@example.com", "-c", "maintenance.auto=false", "commit", "-q", "--allow-empty", "-m", "x"),
+                          ("remote", "add", "origin", "git@git.example.com:ana/%s.git" % name), ("update-ref", "refs/remotes/origin/main", "HEAD")):
+                subprocess.run(["git", "-C", path, *words], env=env, check=True, stdout=subprocess.DEVNULL)
+            return path
+
+        specs = repository("orchard-specs", project="id: p-orchard\nname: Orchard\nkey: ORCH\nserver: %s\n" % team.address)
+        api, private = repository("bookstore-api"), repository("private-client")
+
+        def changes(folder, times):
+            given = json.dumps({"session_id": "a", "cwd": "/", "tool_input": {"file_path": os.path.join(folder, "x")}}).encode()
+            threads = [threading.Thread(target=hook_of, args=(env, "mark", "edit"), kwargs={"given": given}) for _ in range(times)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+
+        def told(server):
+            """(what others may read, what the person alone may) of the last report."""
+            session = ((server.last() or {}).get("sessions") or [{}])[0]
+            return session.get("repo"), session.get("details", {}).get("repo")
+
+        home.list(agent("a", cwd=specs))
+        home.run()
+        check("before a command the session's folder, for its person alone", until(lambda: told(own) == ("orchard-specs",) * 2) and not team.got, (told(own), team.last()))
+        changes(private, 3)
+        check("or where it changes files", until(lambda: told(own) == ("private-client",) * 2), told(own))
+        record = os.path.join(home.home, "specs-git", "a", "design.json")
+        os.makedirs(os.path.dirname(record))
+        with open(record, "w") as fh:
+            json.dump({"version": 1, "session": "a", "command": "/design", "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "specs": specs, "keys": []}, fh)
+        check("a command of the team's: it is told of the session's folder, and not of what was changed before", until(lambda: told(team)[0] == "orchard-specs") and until(lambda: told(own) == ("orchard-specs", "private-client")),
+              (told(own), told(team)))
+        changes(api, 5)
+        check("then where the command makes its changes", until(lambda: told(team)[0] == "bookstore-api" and told(own) == ("bookstore-api",) * 2), (told(own), told(team)))
+        os.unlink(record)
+        check("the command is over", until(lambda: "endedAt" in team.last()["sessions"][0].get("command", {})) and told(team)[0] == "bookstore-api", team.last())
+        changes(private, 12)
+        check("what is changed after it is for the person alone", until(lambda: told(own)[1] == "private-client") and told(own)[0] == "bookstore-api", told(own))
+        before = len(team.got)
+        check("the team hears of it in no report, and of no folder", until(lambda: len(team.got) > before + 1) and "private-client" not in json.dumps(team.reports()) and home.top not in json.dumps(team.reports())
+              and told(team) == ("bookstore-api", None), team.last())
+        check("with no fault", home.file("health")["fault"] is None, home.file("health"))
+
     # ---- all of them ----
     # the cases in this process change its environment and its modules, so they run one after another; each group of them
     # runs in a process of its own, beside the others and the cases that start reporters
     groups = {"a-day": (a_day,),
               "lines": (no_goodbye_loop, a_line_that_is_busy, leaves_while_away, a_lock_without_a_version, a_reading_hangs, another_scope_while_it_reads),
-              "rest": (times_of_reports, sleeps, errors, full_disk, damaged_state, few_writes, reads_once_more, a_new_id, ends_early, what_is_read, small_parts, hooks)}
+              "hooks": (hooks,),
+              "rest": (times_of_reports, sleeps, errors, full_disk, damaged_state, few_writes, reads_once_more, a_new_id, ends_early, what_is_read, small_parts)}
     def case(run, *args):
         try:
             run(*args)
@@ -2394,7 +2535,7 @@ def selftest(group=None):
             children = {name: subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__), "--selftest", name], stdin=subprocess.DEVNULL,
                                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for name in groups}
             beside = [(outlives_its_caller,), (a_change_arrives,), (killed_hard,), (no_session,), (a_session_comes_late,), (signals, signal.SIGTERM), (signals, signal.SIGINT), (signals, signal.SIGHUP), (a_logout,),
-                      (newer_version,), (an_old_one_that_stays,), (no_lock,), (no_list,), (claude_hangs,), (other_servers,), (from_a_hook,)]
+                      (newer_version,), (an_old_one_that_stays,), (no_lock,), (no_list,), (claude_hangs,), (other_servers,), (from_a_hook,), (repositories,)]
             threads = [threading.Thread(target=case, args=one, daemon=True) for one in beside]
             for thread in threads:
                 thread.start()

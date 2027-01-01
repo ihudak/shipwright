@@ -306,6 +306,11 @@
                 "pattern": "^(?!\\.{1,2}$)[!-~]{1,300}$",
                 "description": "1 to 300 visible ASCII characters without spaces, and not . or .."
               },
+              "repo": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
               "epic": {
                 "type": "object",
                 "required": [
@@ -384,6 +389,11 @@
                   "folder": {
                     "type": "string",
                     "maxLength": 10000
+                  },
+                  "repo": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
                   },
                   "addedFolders": {
                     "type": "array",

@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# Leaves the marks the Watchbill reporter cannot see by itself, one file for each in
-# HOME/watchbill/marks. The argument says which hook calls:
-#   end      SessionEnd: <session>.end.json, {"at"}
-#   failure  StopFailure: <session>.failure.json, {"at", "kind"}; of the input's words only `error`
-#   prompt   UserPromptSubmit: removes <session>.failure.json
+# Leaves what the Watchbill reporter cannot see by itself in HOME/watchbill. The argument says which
+# hook calls:
+#   end      SessionEnd: marks/<session>.end.json, {"at"}
+#   failure  StopFailure: marks/<session>.failure.json, {"at", "kind"}; of the input's words only `error`
+#   prompt   UserPromptSubmit: removes marks/<session>.failure.json
+#   edit     PostToolUse of a tool that changes a file, a subagent's too: a line more in edits/<session>,
+#            [when, the file's folder] as JSON; never the file's name or content. At 1000 lines the file
+#            becomes edits/<session>.old, in place of the one before, so that the last 1000 stay.
 # Where no Watchbill server is connected it does nothing: no program, no file. No Python: a plugin's
-# SessionEnd hook has 1.5 seconds. Without jq a pattern finds the two values.
+# SessionEnd hook has 1.5 seconds. Without jq a pattern finds the two values of a mark, and no change is
+# noted, since what a file holds can look like its path.
 # Prints nothing, since what a UserPromptSubmit hook prints goes into the conversation.
 # Always exits 0 — must never block Claude.
 # A shell can hand its options on to every bash it starts (SHELLOPTS, BASHOPTS, GLOBIGNORE): none
@@ -55,17 +59,22 @@ if [ "$which" = prompt ]; then
     [ -e "${found[0]:-}" ] || leave
 fi
 
-# The input holds the prompt or the failure's message: it goes to no file and no argument. A session's
-# end has a second in all, so there the wait for a caller that leaves the pipe open is shorter.
+# The input holds the prompt, the failure's message or a file's text: it goes to no file and no argument.
+# A session's end has a second in all, so there the wait for a caller that leaves the pipe open is shorter.
+# Of a change jq alone reads it: a pattern is not asked, and it runs after each change of each agent.
 input="" bound=1
 [ "$which" = end ] && bound=0.5
-IFS= read -r -t "$bound" -N 4096 input || more=""
+[ "$which" = edit ] || IFS= read -r -t "$bound" -N 4096 input || more=""
 
 # ask <jq's program>: the first line that it makes of the input, in $answer
 ask() {
     local from started status
-    exec {from}< <(printf '%s' "$input"; [ -n "$more" ] && exec cat)
-    started=$!
+    if [ -n "$input" ]; then
+        exec {from}< <(printf '%s' "$input"; [ -n "$more" ] && exec cat)
+        started=$!
+    else
+        exec {from}<&0
+    fi
     IFS= read -r -t 1 answer < <(exec jq -rn "input | $1" <&"$from")
     status=$?
     started+=" $!"
@@ -73,7 +82,35 @@ ask() {
     [ "$status" -gt 128 ] && kill $started
 }
 
-sid="" kind=""
+# note <session> <line>. A dozen hooks can write at once, those of a command's subagents: each line goes
+# out in one write, and the hook whose line has the number moves the file, so that no two do.
+note() {
+    local file="$home/watchbill/edits/$1" lines number
+    umask 077
+    [ -d "${file%/*}" ] || mkdir -p "${file%/*}"
+    # a pipe there would be waited for, and a link leads somewhere else
+    { [ -L "$file" ] || [ -e "$file" ] && [ ! -f "$file" ]; } && return
+    printf '%s\n' "$2" >> "$file" || return
+    mapfile -t lines < "$file"
+    for (( number = ${#lines[@]}; number > 0; number-- )); do
+        [ "${lines[number - 1]}" = "$2" ] && break
+    done
+    # a hook that was ended right here leaves it to the one a hundred lines later
+    (( number >= 1000 && number % 100 == 0 )) && mv -f "$file" "$file.old"
+}
+
+sid="" kind="" answer=""
+if [ "$which" = edit ]; then
+    type -P jq || leave
+    ask '. as $in | (.tool_input | objects | .file_path // .notebook_path | strings | select(. != "")) as $file
+        | (if $file | startswith("/") then $file else "\($in.cwd | strings)/\($file)" end) | select(startswith("/"))
+        | (split("/")[:-1] | join("/") | if . == "" then "/" else . end) as $folder
+        | "\($in.session_id | strings)\u001f\([now, $folder] | tojson)"'
+    sid="${answer%%$'\x1f'*}" line="${answer#*$'\x1f'}"
+    # a longer line might not go out in one write
+    [[ $sid =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$ ]] && (( ${#line} <= 1000 )) && note "$sid" "$line"
+    leave
+fi
 if type -P jq; then
     ask '[.session_id, .error] | map(if type == "string" then . else "" end) | join("\u001f")'
     sid="${answer%%$'\x1f'*}"

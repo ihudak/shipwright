@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""watchbill_store.py — every file the Watchbill reporter keeps: the servers it reports to, its state, marks, snapshots
-and health, and the lock that keeps one reporter running per instance.
+"""watchbill_store.py — every file the Watchbill reporter keeps or reads from the hooks: the servers it reports to, its
+state, marks, snapshots, notes of changes and health, and the lock that keeps one reporter running per instance.
 
   watchbill_store.py --selftest
 
@@ -9,6 +9,8 @@ with CLAUDE_CONFIG_DIR; a self-test sets WATCHBILL_TEST_HOME, which stands for t
 
   HOME/watchbill.json                 {"servers": [{"address", "key", "receives"}]}; there only while a server is connected
   HOME/watchbill/<kind>/<name>.json   kind: state, health, marks or status
+  HOME/watchbill/edits/<session>      a line for each change of a file, which a hook writes (hooks/watchbill-mark.sh), and
+                                      <session>.old the thousand lines before. lines() reads on where it stopped last
   HOME/watchbill/root                 one line, the plugin's folder, which the SessionStart hook writes
   HOME/watchbill/asked/<name>         when the status line last started the reporter, for one machine and config folder
   /tmp/watchbill-<uid>-<home8>-<instance>.lock    flock-ed by the running reporter; one line, its version and process id
@@ -57,6 +59,9 @@ if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" 
         pass  # the script runs as it is
 
 KINDS = ("state", "health", "marks", "status")
+LINES = ("edits",)  # kinds whose files hold lines and not JSON; only hooks write them
+OLD = ".old"        # the ending of the older half of such a file
+MOST_READ = 4 << 20  # bytes of one in one go; a hook lets it grow to a quarter of that
 RECEIVES = ("everything", "work")
 MOST_SERVERS = 3
 NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,199}")
@@ -287,7 +292,7 @@ def drop(kind, name):
 
 def _listed(kind):
     """The kind's folder and the names in it; none where it is not there."""
-    if kind not in KINDS:
+    if kind not in KINDS + LINES:
         raise ValueError("not a kind of file: %r" % (kind,))
     folder = os.path.join(home(), "watchbill", kind)
     try:
@@ -296,10 +301,13 @@ def _listed(kind):
         return folder, []
 
 
-def _loadable(file):
-    """The name load takes for the file, or None."""
-    name = file[:-len(".json")]
-    return name if file.endswith(".json") and NAME_RE.fullmatch(name) and ".." not in name else None
+def _loadable(kind, file):
+    """The name load or lines takes for the file, or None."""
+    if kind in LINES:
+        name = None if file.startswith(TEMP) else file[:-len(OLD)] if file.endswith(OLD) else file
+    else:
+        name = file[:-len(".json")] if file.endswith(".json") else None
+    return name if name and NAME_RE.fullmatch(name) and ".." not in name else None
 
 
 def _file(path):
@@ -313,11 +321,11 @@ def _file(path):
 
 def names(kind):
     folder, files = _listed(kind)
-    found = []
+    found = set()
     for file in files:
-        name, path = _loadable(file), os.path.join(folder, file)
+        name, path = _loadable(kind, file), os.path.join(folder, file)
         if name and _file(path) and os.access(path, os.R_OK):
-            found.append(name)
+            found.add(name)
     return sorted(found)
 
 
@@ -327,7 +335,7 @@ def prune(kind, before, keep=()):
     folder, files = _listed(kind)
     removed = 0
     for file in files:
-        name = _loadable(file)
+        name = _loadable(kind, file)
         if not (name or file.startswith(TEMP)) or name and (keep is None or name in keep or name.rpartition(".")[0] in keep):
             continue
         path = os.path.join(folder, file)
@@ -339,6 +347,44 @@ def prune(kind, before, keep=()):
             except OSError:
                 pass
     return removed
+
+
+def _lines_of(path, before):
+    """(which file it is, where its last whole line ends, the lines after the place that before has for it), or None."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        return None
+    try:
+        held = os.fstat(fd)
+        if not stat.S_ISREG(held.st_mode):
+            return None
+        which = held.st_dev, held.st_ino
+        start = before.get(which, 0)
+        if start and (start > held.st_size or os.pread(fd, 1, start - 1) != b"\n"):
+            start = 0  # a new file can get the number of one that is gone
+        data = os.pread(fd, MOST_READ, start) if held.st_size > start else b""
+    except OSError:
+        return None
+    finally:
+        os.close(fd)
+    end = data.rfind(b"\n") + 1
+    return which, start + end, data[:end].split(b"\n")[:-1]
+
+
+def lines(kind, name, before=None):
+    """(the whole lines that came since before, as bytes, where this reading stopped). before: where the last one did, or
+    None for all there is. The hooks move the file to its older half while it is read, so the file is read first: one that
+    is moved then is read on from the same place."""
+    if kind not in LINES:
+        raise ValueError("not a kind of file with lines: %r" % (kind,))
+    path, found, at = os.path.join(home(), "watchbill", kind, _named(name)), [], {}
+    for path in (path, path + OLD):
+        held = _lines_of(path, {**(before or {}), **at})
+        if held:
+            at[held[0]] = held[1]
+            found = held[2] + found
+    return found, at
 
 
 def tidy(before):
@@ -798,6 +844,56 @@ def selftest():
             got = prune("marks", 1e12, None)
             check("with no session named, only what broken-off saves left goes", got == 1 and sorted(os.listdir(folder)) == [name for name in there if name != "watchbill-tmp-old"], (got, os.listdir(folder)))
             prune("marks", 1e12)
+
+            # the files that hold lines, which hooks write
+            edits = os.path.join(where, "watchbill", "edits")
+            check("no file, no lines", lines("edits", "s-1") == ([], {}) and not os.path.exists(edits))
+            path = os.path.join(edits, "s-1")
+            put(path, b"1\n2\n3")
+            got, at_ = lines("edits", "s-1")
+            check("the whole lines, and not one that is being written", got == [b"1", b"2"], got)
+            with open(path, "ab") as fh:
+                fh.write(b"3\n4\n")
+            got, at_ = lines("edits", "s-1", at_)
+            check("the next time what came since", got == [b"33", b"4"], got)
+            got, at_ = lines("edits", "s-1", at_)
+            check("and nothing where nothing came", got == [], got)
+            with open(path, "ab") as fh:
+                fh.write(b"5\n")
+            os.rename(path, path + ".old")
+            put(path, b"6\n")
+            got, at_ = lines("edits", "s-1", at_)
+            check("a file that was moved to be the older half is read on there, and its lines come first", got == [b"5", b"6"], got)
+            with open(path + ".old", "ab") as fh:
+                fh.write(b"5b\n")  # from a hook that had it open
+            got, at_ = lines("edits", "s-1", at_)
+            check("where a hook can still write", got == [b"5b"], got)
+            os.rename(path, path + ".old")
+            got, at_ = lines("edits", "s-1", at_)
+            check("moved, and no new one yet", got == [], got)
+            check("all there is, for who has read nothing", lines("edits", "s-1")[0] == [b"6"])
+            put(path, b"longer\n")
+            at_ = {(os.stat(path).st_dev, os.stat(path).st_ino): 5}
+            check("another file that has the number of one that is gone is read from its start", lines("edits", "s-1", at_)[0] == [b"6", b"longer"], lines("edits", "s-1", at_))
+            check("and so is one that is shorter", lines("edits", "s-1", {key: 99 for key in at_})[0] == [b"6", b"longer"])
+            os.remove(path)
+            os.remove(path + ".old")
+            os.mkfifo(path)
+            os.symlink(config, path + ".old")
+            check("a pipe is not waited for, and a link not followed", lines("edits", "s-1") == ([], {}))
+            os.remove(path)
+            os.remove(path + ".old")
+            raises("a name that is none", ValueError, lambda: lines("edits", "../x"))
+            raises("another kind holds no lines", ValueError, lambda: lines("marks", "a"))
+            for what, call in (("load", lambda: load("edits", "a")), ("save", lambda: save("edits", "a", {})), ("drop", lambda: drop("edits", "a"))):
+                raises("and %s is not for lines" % what, ValueError, call)
+            for name in ("s-1", "s-1.old", "s-2", "s-3.old", "s-4", "watchbill-tmp-x"):
+                put(os.path.join(edits, name), b"1\n")
+                os.utime(os.path.join(edits, name), (500, 500))
+            os.utime(os.path.join(edits, "s-4"), (1000, 1000))
+            check("whose lines there are", names("edits") == ["s-1", "s-2", "s-3", "s-4"], names("edits"))
+            got = prune("edits", 1000, ("s-1",))
+            check("old ones go like the marks, both halves, and those of a session that is kept stay", got == 3 and sorted(os.listdir(edits)) == ["s-1", "s-1.old", "s-4"], (got, os.listdir(edits)))
             save("marks", "new", {})
             os.utime(os.path.join(folder, "new.json"), (1000, 1000))
             top = os.path.join(home(), "watchbill")

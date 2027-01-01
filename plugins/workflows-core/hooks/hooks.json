@@ -1,5 +1,5 @@
 {
-  "description": "workflows-core plugin hooks — session-wide completion and test-run notification, the status line's refresh at session start, a word where skill descriptions are missing, the way back to a command's text after a compaction, the recommended answers where they are switched on, and, where a Watchbill server is connected, the start of its reporter and the marks of a session's end and failure, shared by every plugin that depends on this one",
+  "description": "workflows-core plugin hooks — session-wide completion and test-run notification, the status line's refresh at session start, a word where skill descriptions are missing, the way back to a command's text after a compaction, the recommended answers where they are switched on, and, where a Watchbill server is connected, the start of its reporter, the marks of a session's end and failure and a note of each folder in which a session changes a file, shared by every plugin that depends on this one",
   "hooks": {
     "SessionStart": [
       {
@@ -58,6 +58,16 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/test-notify.sh\""
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/watchbill-mark.sh\" edit",
+            "timeout": 2
           }
         ]
       }
