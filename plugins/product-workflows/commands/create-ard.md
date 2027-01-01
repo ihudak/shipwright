@@ -1117,7 +1117,7 @@ The ARD files stand in the feature folder, as Phase 5 left them. Set each one's 
 
 **Check the inputs once more**, by *Before each dispatch of `ard-reviewer`* (Phase 5), before the stamp below: a change taken in here is an edit after the last review, reported as Phase 5 reports one, and so is what its second paragraph brings.
 
-**Then the gate for what came after the last one**: what `workflows-core:grilling-technique`'s *What comes after the last gate has a gate of its own, before the handoff* names is put to the user here, or, with the recommended answers off, named in the text of the handoff's question.
+**Then the gate for what came after the last one** (`workflows-core:grilling-technique`, *What comes after the last gate has a gate of its own, before the handoff*).
 
 **Stamp each ARD file written, and on a refine each one Phase 2 compared with its record, changed or not** — else its record would name the older copies, and every later run would ask about them again — before anything stages it — save on `prd_outside` (Phase 0), which records nothing (Phase 2): execute `document-lineage` `record` §5 step 2 against it with Phase 2's capture, and, where that phase ran `upstream-check` and the run went on past it, accept into it with that check's file as the same step says.
 

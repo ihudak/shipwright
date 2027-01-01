@@ -9,7 +9,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ### Fixed
 
-- **`/specify`, `/update-spec`, `/create-prd`, `/update-prd` and `/create-ard` ask about what came after the last confirmation** before the handoff, where the recommended answers are on: an assumption, a test case that says what its criterion leaves open, and a change to words you had confirmed. Needs `workflows-core` 1.216.0.
+- **`/specify`, `/update-spec`, `/create-prd`, `/update-prd` and `/create-ard` ask about what came after the last confirmation** before the handoff, where the recommended answers are on: an assumption, a test case that says what its criterion leaves open, and a change to words you had confirmed. With those answers off, the text of the handoff's question names them, as until now only `/specify`'s did. Needs `workflows-core` 1.216.0.
 
 ## [3.151.1] — 2027-01-01
 

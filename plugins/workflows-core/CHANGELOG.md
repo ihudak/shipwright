@@ -9,7 +9,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ### Fixed
 
-- **With the recommended answers on, what a run assumes after its last confirmation is now put to you.** The text of the handoff's question listed it, but the hook answers that question, so nobody saw it before the pull request. It has a question of its own before the handoff, with no recommended answer, and none where there is nothing of the kind (`grilling-technique`).
+- **With the recommended answers on, what a run assumes after its last confirmation is now put to you.** The text of the handoff's question listed it, but the hook answers that question, so nobody saw it before the pull request. It has a question of its own before the handoff, with no recommended answer, and none where there is nothing of the kind (`grilling-technique`). With those answers off, the text of the handoff's question names them, as until now only `/specify`'s did.
 - **A question that opens a decision a second time lists every case the decision has to cover**, and offers one rule for all of them (`escalation-rules`).
 - **The read of a review's questions against the Rules of the ARD is saved** where the command keeps a run folder, also for findings on the threat review.
 
