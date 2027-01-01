@@ -23,8 +23,9 @@ unset GLOBIGNORE
 
 # The input is read away before an end: where nobody reads it, Claude Code's write of a large prompt
 # fails with a broken pipe. Each read has a bound, since a caller can leave the pipe open. But a read
-# with a bound looks at the clock at each character, 2.4 seconds for 5 MB. So after the first 4096 a
-# copy of this shell reads on without one, a dot for each piece, and the bound is on the wait for a dot.
+# with a bound looks at the clock at each character, which takes seconds for 5 MB. So after the first
+# 4096 a copy of this shell reads on without one, a dot for each piece, and the bound is on the wait for
+# a dot.
 # No program is started, save before bash 4, which has no `read -N`.
 drain() {
     if [ "${BASH_VERSINFO[0]:-0}" -lt 4 ]; then
