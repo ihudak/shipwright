@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.215.0] — 2027-01-01
+
+**Your Claude Code sessions, of every machine, can be seen on one page.** [Watchbill](https://github.com/ihudak/shipwright-watchbill) is a server that you host yourself. This release adds the reporter, which tells it what runs on your machine. [How to connect a machine](docs/commands/watchbill.md).
+
+**Until you connect a server, nothing changes**: no reporter runs and nothing is sent. Restart Claude Code after the update.
+
+### Added
+
+- **`/workflows-core:watchbill`** sets up the terminal command `watchbill`, with `connect`, `status` and `disconnect`. The API key is typed into that command alone, never into Claude.
+- **A reporter**, one for each home, container and config folder. It tells your own server all of each session, and a team's server only the sessions of projects that name it: no folder, branch, cost, limits or machine. A later release writes the file by which a project names a server.
+- **Two hooks**: `watchbill-start` starts the reporter at a session's start, and `watchbill-mark` notes the folders of changed files, a session's end and its failure. With no server connected they start no reporter and note nothing.
+
+### Changed
+
+- **The status line**, where a server is connected, keeps for the reporter a snapshot of what Claude Code hands it, and starts the reporter where it is missing. Where you edited yours, `/workflows-core:statusline` installs the new one.
+
 ## [1.214.0] — 2027-01-01
 
 Update `product-workflows` to 3.151.0 with it.

@@ -27,6 +27,8 @@ Installs the vendored script to a stable per-user path (`~/.claude/dev-workflows
 
 **A long session draws as fast as a new one.** Every value on the four lines below the identity line is one Claude Code hands the script, or comes from `git` in the working folder or, where you switch it on, from your account (*Usage limits*, below); a value Claude Code does not hand over leaves its segment out. Of the session's transcript, which can grow to hundreds of megabytes, a render reads the first 256 KB alone, for the time the session started. `✏️ +120 -30 lines` counts the lines Claude added and removed in the session, as Claude Code counts them, and is left out while both are 0; the `+`/`-` pair without the pencil is what `git diff` shows in the working folder.
 
+Where a [Watchbill server is connected](watchbill.md), each draw also keeps a snapshot of what Claude Code handed over, for the reporter, and starts it where it may be missing ([what is kept](../reference/watchbill.md#what-is-kept-on-your-machine)).
+
 ## Updates
 
 The installed script is a copy, so a plugin update does not change it by itself. The plugin's [`statusline-refresh` hook](../reference/hooks.md) closes that gap: at every session start it compares the installed copy with the script the installed plugin version ships, and where they differ, and nobody edited the installed one, it puts the new one in place, keeping the old one as `statusline-command.sh.prev`. So after a `claude plugin update` of `workflows-core` and a restart, the new status line arrives with nothing to re-run.

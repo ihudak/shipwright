@@ -19,6 +19,7 @@
 | make a folder of exported design frames readable | [`/frames`](commands/frames.md) |
 | see what a command grounds on, and how to turn a source off | [Grounding sources](reference/grounding.md) |
 | know why a run asks about a secret before it commits, or took something out of a file | [A question about what a commit adds](reference/environment.md#a-question-about-what-a-commit-adds) |
+| see on one page which sessions run where and which one needs you | [`/watchbill`](commands/watchbill.md) |
 | understand what a run cost | [Session cost](reference/session-cost.md) |
 
 ## Commands
@@ -33,6 +34,7 @@
 - [`/prompt-brainstorm`](commands/prompt-brainstorm.md) — log a correction, then hand off to `superpowers:brainstorming` to redesign it together, where that skill is installed.
 - [`/prompt-grill-me`](commands/prompt-grill-me.md) — log a correction, then grill the fix inline with a bounded interrogation.
 - [`/statusline`](commands/statusline.md) — install the plugin family's multi-line status line into your Claude Code settings.
+- [`/watchbill`](commands/watchbill.md) — set up the terminal command that connects this machine to a Watchbill server, which shows which sessions run here.
 
 ## Reference
 
@@ -41,11 +43,12 @@
 - [Skills](reference/references.md#skills) — the 15 bundled skills, `address`, `agent-file`, `epic-needs`, `epic-requests`, `forge`, `model-routing`, `opened-pr`, `origin-url`, `reference`, `run-end`, `sibling-epics`, `specs-git`, `threat-reply`, `waiting-versions` and `weakness-classes`: what each is for, and whether it is user-invocable.
 - [Environment](reference/environment.md) — every environment variable this plugin reads, and what it configures, and the three run flags — `--skip-costs`, `--skip-feedback` and `--enforce-model` — whose defaults three of them set.
 - [Grounding sources](reference/grounding.md) — every source the family's authoring commands ground on — shipped docs, the architecture repository and the team's decision records, mounted code, design frames — what turns each on, its status line and its off switch.
-- [Hooks](reference/hooks.md) — the six hooks this plugin bundles, and why they live here rather than in a pipeline plugin.
+- [Hooks](reference/hooks.md) — the eight hooks this plugin bundles, and why they live here rather than in a pipeline plugin.
+- [Watchbill](reference/watchbill.md) — the terminal command, the reporter, and what it keeps on your machine and for how long.
 - [Session cost](reference/session-cost.md) — how a run's dollar cost is computed, attributed, and persisted.
 - [Session feedback](reference/session-feedback.md) — what `/feedback` and the three `/prompt*` commands record, and where it lands.
 - [What an Epic needs](reference/what-an-epic-needs.md) — the rules by which an Epic needs a command, is ready to be built, waits for another one or is out of date, the lines in an `epic.md` that say for whom it waits, and what is not decided.
 
 ## Status
 
-This plugin ships 10 slash commands, 17 agents, and 51 reference files. Most of what it carries is not a command: it is the shared corpus and the agents the sibling plugins in this family — `dev-workflows`, `product-workflows`, `docs-workflows` and `security-workflows` — read and dispatch, kept here so more than one plugin can depend on one copy. All four declare it, which is what makes it shared rather than merely reused.
+This plugin ships 11 slash commands, 17 agents, and 51 reference files. Most of what it carries is not a command: it is the shared corpus and the agents the sibling plugins in this family — `dev-workflows`, `product-workflows`, `docs-workflows` and `security-workflows` — read and dispatch, kept here so more than one plugin can depend on one copy. All four declare it, which is what makes it shared rather than merely reused.

@@ -93,6 +93,7 @@ flowchart TD
         diagnose["/diagnose-session"]:::core
         epicreport["/epic-report"]:::core
         answer["/answer-recommended"]:::core
+        wall["/watchbill"]:::core
         statusline["/workflows-core:statusline"]:::core
         maint["/vuln · /dev-workflows:upgrade"]:::dev
         aftermerge["/workflows-core:after-merge"]:::core

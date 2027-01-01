@@ -1,0 +1,48 @@
+# Watchbill reference
+
+The facts behind [`/watchbill`](../commands/watchbill.md), which says how to connect a machine. What a server receives, field by field, is in [What is sent to whom](https://github.com/ihudak/shipwright-watchbill/blob/main/docs/what-is-sent.md).
+
+## The terminal command
+
+| Command | What it does |
+|---|---|
+| `watchbill connect <address>` | Asks what the server gets and for its API key, tries the key, saves both. Run it again to change either. |
+| `watchbill status` | Shows the servers, and whether the reporter runs and what it sees. |
+| `watchbill disconnect <address>` | Takes the server and its key off this machine, and tells the server. With one server the address can be left out. |
+
+It runs in a terminal alone: `connect` refuses where there is none, so that no key passes through Claude. Three servers at most.
+
+## The reporter
+
+One process for each home, container and `CLAUDE_CONFIG_DIR` of its own. A session start starts it, and so does a draw of the status line, which also brings it back where it is gone. It reads what runs about every 5 seconds, from `claude agents --json`, and tells each server on a change, and about once a minute else. It ends after 5 minutes without a session, and says goodbye to its servers.
+
+No session, hook or draw of the status line waits for the network. Calls have 10 seconds. A server that is away is tried again, at most every 5 minutes.
+
+**Network.** `https` is checked against the name of the address. `http` goes only to this machine and to home-network addresses. No redirect is followed, and no proxy is used. The key goes to its own server alone.
+
+## What is kept on your machine
+
+Everything is below `~/.claude/dev-workflows/`, which does not move with `CLAUDE_CONFIG_DIR`. The files are readable by you alone. With no server connected and the command not set up, none of this is written and nothing runs.
+
+| File or folder | What it holds | How long |
+|---|---|---|
+| `watchbill.json` | Each server's address, its API key and what it receives. | Until you disconnect the server. |
+| `watchbill/status/` | For each session, all that Claude Code hands the status line, with the branch, changed lines, account, plan and usage limits. | A day after a session is gone. |
+| `watchbill/edits/` | For each session, the time and folder of each change of a file: no file's name, no content. The last 1,000 to 2,000. | A day after a session is gone and cannot be resumed with an open command. |
+| `watchbill/marks/` | When a session ended, and what kind of failure stopped it. | A day after a session is gone. |
+| `watchbill/state`, `watchbill/health` | The sessions and projects the reporter has seen, what each server has, and how each server answers. No key. | While it runs; those of a gone container, a day. |
+| `watchbill/root`, `watchbill/asked/` | Where the plugin is, and when the status line last started the reporter. | Until the last server is disconnected; `root` stays. |
+| `bin/watchbill` | The command, which [`/watchbill`](../commands/watchbill.md) writes. | Until you remove it. |
+
+The snapshot in `watchbill/status/` is written at each draw once any server is connected, also where only a team's is, and none of it is sent to a team. A usage limit's note can be an amount of money. Old files are removed by a running reporter. After you disconnect the last server, all of `watchbill/` but `root` is removed.
+
+The reporter also keeps two lock files in `/tmp`.
+
+## What the hooks do
+
+[Hooks](hooks.md) describes the two: `watchbill-start` at a session's start, and `watchbill-mark`, which notes changes of files, prompts, ends and failures. Where no server is connected they do nothing, save that a set-up command has `watchbill-start` note where the plugin is.
+
+## Variables
+
+- `AI_MACHINE_NAME`: the machine's name on the page. Without it the reporter uses the short host name, and in a container no name at all.
+- `CLAUDE_CONFIG_DIR`: a session of a config folder of its own gets a reporter of its own. The files above stay under `~/.claude/`.
