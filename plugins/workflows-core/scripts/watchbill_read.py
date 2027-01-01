@@ -132,6 +132,7 @@ def _load(name):
 machine = _load("watchbill_machine")
 store = machine.store
 sessions = _load("watchbill_sessions")
+repos = sessions.repos
 git_read = _load("git-read")
 state = _load("specs_git_state")
 state.root = lambda: os.path.join(store.home(), "specs-git")  # HOME as the reporter has it; a self-test moves it
@@ -591,13 +592,13 @@ def _repository_of(top):
     home = os.path.realpath(os.path.expanduser("~"))
     if "/" in address and len(address) < 300:  # one that was cut has lost its name
         name = address.rpartition("/")[2]
-        return [sessions.REPOSITORY + address, "" if tree == home and name == os.path.basename(home) else name]
+        return [repos.REPOSITORY + address, "" if tree == home and name == os.path.basename(home) else name]
     if own != common:  # a worktree
         tree = os.path.dirname(common) if os.path.basename(common).startswith(".") else common
     name = os.path.basename(tree)
     if tree == common and name.endswith(".git"):
         name = name[:-len(".git")]
-    return [sessions.REPOSITORY + common, "" if tree == home else name]
+    return [repos.REPOSITORY + common, "" if tree == home else name]
 
 
 def place_of(folder, now, since):
@@ -646,9 +647,9 @@ def _look_for_places(sid, folders, changes, runs, now):
     began = max((run["started"] + 1 for run in runs), default=0)
     times, changed = changes
     # a change waits for its place no longer than PLACED_SECONDS: those of the last rounds need one that is new enough
-    hour, lately = (bisect.bisect_right(times, now - seconds) for seconds in (sessions.HOUR, 2 * sessions.PLACED_SECONDS))
+    hour, lately = (bisect.bisect_right(times, now - seconds) for seconds in (repos.HOUR, 2 * repos.PLACED_SECONDS))
     wanted = dict.fromkeys(changed[hour:lately], 0)
-    wanted.update((folder, max(at - sessions.PLACED_SECONDS, began if at >= began else 0)) for at, folder in zip(times[lately:], changed[lately:]))
+    wanted.update((folder, max(at - repos.PLACED_SECONDS, began if at >= began else 0)) for at, folder in zip(times[lately:], changed[lately:]))
     for folder in folders:
         if isinstance(folder, str) and os.path.isabs(folder) and "\0" not in folder:
             wanted[folder] = max(wanted.get(folder, 0), began)
@@ -1380,10 +1381,10 @@ def selftest():
             alone = repository(os.path.join(shop, "orchard-app"))
             os.makedirs(os.path.join(api, "src", "deep"))
             os.makedirs(os.path.join(shop, "notes", "old"))
-            remote = [sessions.REPOSITORY + "h.example/team/bookstore-api", "bookstore-api"]
+            remote = [repos.REPOSITORY + "h.example/team/bookstore-api", "bookstore-api"]
             check("a repository is its address, and the last part of it", place(os.path.join(api, "src", "deep")) == place(api) == remote, place(api))
             check("no password in it", "secret" not in json.dumps(place(api)))
-            check("without a remote its folder", place(alone) == [sessions.REPOSITORY + os.path.join(alone, ".git"), "orchard-app"], place(alone))
+            check("without a remote its folder", place(alone) == [repos.REPOSITORY + os.path.join(alone, ".git"), "orchard-app"], place(alone))
             for name, url, wanted in (("a folder as its remote", os.path.join(tmp, "x", "private.git"), "orchard-app"), ("no path in its remote", "https://h.example", "orchard-app"),
                                       ("what can be a password in it", "https://ana:pa/ss@h.example/x", "orchard-app"), ("a remote whose name is cut", "https://h.example/" + "x" * 300, "orchard-app"),
                                       ("one in the other form", "git@h.example:team/orchard.app.git", "orchard.app")):
@@ -1500,7 +1501,7 @@ def selftest():
                 check("after that the one that is changed", asks(10062.0) == [api], asked)
                 run_record("s-1", "/design", started=time.strftime(state.STAMP, time.gmtime(10070)))
                 check("when a run begins the session's folder, and that of its specs", asks(10072.0) == sorted((alone, specs)), asked)
-                check("whose owner says which repositories others may read of", seen_at(10073.0)["places"].get(specs, [None] * 3)[2] == sessions.REPOSITORY + "h.example/team/orchard-specs", _places.get(specs))
+                check("whose owner says which repositories others may read of", seen_at(10073.0)["places"].get(specs, [None] * 3)[2] == repos.REPOSITORY + "h.example/team/orchard-specs", _places.get(specs))
                 noted("s-1", [10073, api])
                 check("and one that is changed in it", asks(10074.0) == [api], asked)
                 check("once", asks(10079.0) == [], asked)
