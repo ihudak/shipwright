@@ -178,6 +178,8 @@ def group_u45_accepted_without_sources(tmp):
     made.specs.on_main(("mv", os.path.dirname(at("03")), moved), ("commit", "-q", "-m", "docs: another name"), who=("Cem Aydin", "cem@example.invalid"))
     facts, specs, _ = seen(made.specs)
     same(_Lineage(facts, specs, "", set()).answered_by(moved + "/" + DESIGN, spec, now), "Bea Holm", "who gave the answer, and not who renamed the folder since, whose name holds spaces and a colon")
+    made.specs.git("config", "diff.renames", "false")
+    same(_Lineage(facts, specs, "", set()).answered_by(moved + "/" + DESIGN, spec, now), "Bea Holm", "also where the user's git is set to follow no renames")
 
     whole = Repo(tempfile.mkdtemp(dir=tmp))
     files = dict(epics_of("03"), **{spec: spec_text("03")})

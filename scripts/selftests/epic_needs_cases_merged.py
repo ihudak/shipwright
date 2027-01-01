@@ -414,6 +414,28 @@ def group_merged_content(tmp):
     repo.here({"bell.txt": None}, "feat/a", True, "chore: take it back")
     same(lands(repo, one), rule5_NO, "a first build of two commits on an open pull request, whose recorded second one is taken back on the branch")
 
+    typo = {"typo.txt": "t\n"}
+    for what, first, at_once in (("a build", {}, True), ("a build, and then the rest,", {}, False), ("the recorded second commit of two", {"card.txt": "c\n"}, True)):
+        repo = shop_of(tmp)
+        if first:
+            repo.here(first, "feat/a", True, "feat: begin")
+        one = built(repo)
+        for files in [{"alert.txt": None, **typo}] if at_once else [{"alert.txt": None}, typo]:
+            repo.here(files, "feat/a", True, "chore: take it back")
+        same(lands(repo, one), rule5_NO, "%s taken back beside other work, in an open pull request" % what)
+        repo.squash("feat/a", "Fix a typo")
+        same(lands(repo, one), tip, "%s taken back beside other work, and that squashed" % what)
+
+    for what, undo in (("squashed and reverted", True), ("never merged", False)):
+        repo = shop_of(tmp)
+        one = built(repo)
+        if undo:
+            repo.revert(repo.squash("feat/a", KEYED + " (#7)"))
+            repo.catch_up()
+        again = built(repo, "feat/b")
+        repo.squash("feat/b", "Save alerts again")
+        same(lands(repo, one, again), rule5_YES, "a later build with the same text as an earlier one that was %s, squashed" % what)
+
     repo = shop_of(tmp)
     one = built(repo)
     same(lands(repo, one, one), rule5_NO, "two entries that name the same commit")

@@ -1158,13 +1158,14 @@ def group_little_is_left(tmp):
         repo.git("update-ref", "-d", ORIGIN + "feat/a")
         same(lands(repo, one), bare, "AC09/TC32 and TC41: and with nothing left of it here but the commit before the review, squashed " + what)
 
-    repo = shop_of(tmp)
-    one = built(repo)
-    repo.there({"alert.txt": None, "bell.txt": "after the review\n"}, "feat/a")
-    repo.git("fetch", "-q", "origin")
-    repo.squash("feat/a", "Save alerts (#3)")
-    repo.drop("feat/a")
-    same(lands(repo, one), yes, "its file got another name in the review, and the branch here stands behind what was merged")
+    for after, want, what in (("a\n", yes, "its file got another name in the review"), ("after the review\n", open_("no clone", "tip"), "its file went in the review and another one came, which a take-back beside other work looks like")):
+        repo = shop_of(tmp)
+        one = built(repo)
+        repo.there({"alert.txt": None, "bell.txt": after}, "feat/a")
+        repo.git("fetch", "-q", "origin")
+        repo.squash("feat/a", "Save alerts (#3)")
+        repo.drop("feat/a")
+        same(lands(repo, one), want, what + ", and the branch here stands behind what was merged")
 
     repo = shop_of(tmp)
     one = built(repo)
@@ -1347,6 +1348,8 @@ def group_little_is_left(tmp):
     for call in (("checkout", "-q", "--orphan", "fresh"), ("commit", "-q", "-m", "[ACME-7-01] A new history"), ("push", "-q", "--force", "origin", "HEAD:refs/heads/main")):
         repo.git(*call, where=repo.far)
     same(lands(repo, one), open_("no clone", "compared"), "AC09/TC34: a default branch with a history of its own, with which git compares nothing, and a commit there that names the key")
+    with patched(told=lambda tri: [point.on_server for point in tri.points]):
+        same(lands(repo, one), [True], "and the server still has the branch, so the look on it says to delete that one too")
 
     repo = shop_of(tmp)
     one = built(repo, files={"list.txt": "one\ntwo\nthree\nfour\n"})

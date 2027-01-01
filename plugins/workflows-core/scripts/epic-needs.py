@@ -1518,6 +1518,15 @@ class Clone:
             return None
         return self._paths(self.out("diff-tree", "-r", "-z", "--name-only", "--no-renames", "--ignore-submodules=none", made.parents[0], made.id, "--"))
 
+    def paths_between(self, one, other):
+        """The paths in which two commits differ, a renamed file by both of its names; None where git cannot tell."""
+        return self._kept(self._paths, self.out("diff-tree", "-r", "-z", "--name-only", "--no-renames", "--ignore-submodules=none", one, other, "--"))
+
+    def renamed(self, one, other):
+        """The paths of <one> that <other> holds under another name."""
+        said = (self.out("diff-tree", "-r", "-z", "-M", "--diff-filter=R", "--name-status", one, other, "--") or "").split("\0")
+        return frozenset(said[1::3])
+
     def paths_since(self, works, before):
         """The paths that the commits change on which the commits <works> are built, those left out that <before> holds, None for none of them; None where git cannot tell."""
         said = self.out("log", "--format=", "-z", "--diff-merges=separate", "--name-only", "--no-renames", "--ignore-submodules=none", *works, *(["^" + before] if before else []), "--")
@@ -1624,9 +1633,9 @@ class _Merge:
 
     def works(self, block):
         """([the commits by which the work of an entry is compared], [those set aside], whether the limit left some out, or git did not list them all): of each branch that shows the work its tip and the newest
-        WORKS others that go on from the recorded commit by first parents, and then that one itself. Left out are the commits of earlier entries, and each that holds what one of those does, or what _is_bare
-        says. Set aside is each later one that holds what a commit of the branch before the recorded one does: it can take the recorded work back whole, or be a state of a build of several commits, so it is
-        no evidence that the work came, and hides_a_merge says whether it leaves the answer open."""
+        WORKS others that go on from the recorded commit by first parents, and then that one itself. Left out are, but for the recorded one itself, the commits of earlier entries and each that holds what one of those does, and what _is_bare
+        says. Set aside is each later one that holds, of what the recorded one changed, what a commit of the branch before it does (_goes_back): it can take the recorded work back, or be a state of a build of
+        several commits, so it is no evidence that the work came, and hides_a_merge says whether it leaves the answer open."""
         if block not in self._works:
             self._works[block] = self._find_works(block)
         return self._works[block]
@@ -1644,12 +1653,28 @@ class _Merge:
             found += line_on[:WORKS + 1]
         before = {self.commit(other) for other in self.earlier(block)} - {None, commit}
         bare = {self._tree(one) for one in before} - {None}
-        works = [work for work in dict.fromkeys([*found, commit]) if work not in before and self._tree(work) not in bare and not self._is_bare(block, work)]
+        works = [work for work in dict.fromkeys([*found, commit]) if (work == commit or work not in before and self._tree(work) not in bare) and not self._is_bare(block, work)]
         cut = self.clone.forked(self.ref, commit)
-        line = self.clone.out("log", "--first-parent", "--format=%T", commit, "^" + cut, "--") if cut else None
-        stood = set((line or "").split()[1:])  # without the recorded commit's own; empty where the default branch holds that one
-        aside = [work for work in works if work != commit and self._tree(work) in stood]
+        line = self.clone.out("log", "--first-parent", "--format=%H", commit, "^" + cut, "--") if cut else None
+        stood = [*(line or "").split()[1:], cut] if line else []  # the states before the recorded one; none where the default branch holds that one
+        aside = [work for work in works if work != commit and self._goes_back(commit, work, stood)]
         return [work for work in works if work not in aside], aside, left_out or line is None
+
+    def _goes_back(self, commit, work, stood):
+        """Whether <work>, a commit behind the recorded <commit>, holds of all that this one changed since one of the states <stood> what that state does, whatever else it changes. A file that it has renamed is
+        changed and not taken back. True where git does not say."""
+        since = self.clone.paths_between(commit, work)
+        if since is None:
+            return True
+        for state in stood if since else ():
+            built = self.clone.paths_between(state, commit)
+            if built is None:
+                return True
+            if built and built <= since:
+                left = self.clone.paths_between(state, work)
+                if left is None or built.isdisjoint(left) and built.isdisjoint(self.clone.renamed(commit, work)):
+                    return True
+        return False
 
     def hides_a_merge(self, block):
         """Whether a commit that works() sets aside can hide that the work came: it adds nothing to the default branch, or to a commit there that has the key in its subject, or git could not compare it. One
@@ -1927,7 +1952,7 @@ TO_DEEPEN = "Fetch the whole history of this repository"
 TO_DEEPEN_THE_SPECS = "Fetch the whole history of the specs repository"
 TO_ASK = "Have the clone of this repository ask its server which branch is the default one"
 TO_LOOK = "Look on the server whether this code was merged"
-TO_LOOK_AND_DELETE = "Look on the server whether this code was merged, and delete its branch there if it was and nobody works on it"  # a title is enough then
+TO_LOOK_AND_DELETE = "Look on the server whether this code was merged, and delete its branch there, which implementation.md names, if it was and nobody works on it"  # a title is enough then
 TO_UPDATE = "Update Git to version 2.38 or newer"
 TO_PUSH = "Commit and push the implementation record"
 TO_MERGE = "Merge the code"

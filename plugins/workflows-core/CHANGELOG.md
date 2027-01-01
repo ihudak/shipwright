@@ -15,12 +15,12 @@ Update `dev-workflows` to 4.109.1 and `product-workflows` to 3.151.2 with it. No
 
 - **No longer merged** is an Epic that counted as merged only by one of these:
   - a branch of the recorded name without the recorded commit: somebody had just begun it, an earlier build had left it, or it was amended or rebased since, and git does not tell one from another;
-  - a commit on the Epic's branch that takes the work back, or the squashed commit of an earlier build on the same branch;
+  - a commit on the Epic's branch that takes the work back, also beside other changes, or the squashed commit of an earlier build on the same branch;
   - a title that merged an earlier build, where your clone lacks the commit of the later one;
   - a title alone, where the fetch failed, so that no server said that the branch is gone, and your clone still holds some of the work;
   - a title alone, where a merge brought the commit with that title and was reverted later.
 - **Merged now** is an Epic whose work was squashed under a title without its key and whose branch has gone on since, and one whose code was taken back by a revert that came with a merge, where that merge was reverted in turn.
-- **Not decided, and no longer *not merged***, is an Epic whose branch was amended or rebased after its entry in `implementation.md`, while the server still has that branch and your clone an older state of it, one whose branch was brought back to an earlier text of its own that the default branch already holds, and one with more work, or more commits that name its key, than the program compares: the last commit of the branch and the newest twenty others, and the newest five titles.
+- **Not decided, and no longer *not merged***, is an Epic whose branch was amended or rebased after its entry in `implementation.md`, while the server still has that branch and your clone an older state of it, one whose work was taken back on its branch beside something that the default branch already holds, one whose files were replaced by others in the review and whose merge names no key, and one with more work, or more commits that name its key, than the program compares: the last commit of the branch and the newest twenty others, and the newest five titles.
 
 [When code counts as merged](docs/reference/what-an-epic-needs.md#when-code-counts-as-merged) holds the rules, and the cases in which `/dev-workflows:conformance` gives another answer.
 
