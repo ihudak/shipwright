@@ -7,6 +7,7 @@ The reporter's other scripts load it by path. Here it is decided which of a mach
 server gets. It is the judgment alone: it reads no file and no clock, starts nothing, and changes nothing it was handed.
 
   build(...)                  the report for one server, or None where that server must get nothing
+  goodbye(reporter)           the smallest last report, where build gives none
   tried(told, report)         what the server may have, before each try to send that report
   remember(told, report, now) what the server has, once it accepted that report: build needs both the next time
   encode(report)              the report as it is sent, in bytes; nothing else writes one
@@ -572,6 +573,14 @@ def build(observed, machine, load, statuses, server, reporter, git_name, now, *,
         report.update(_kept({"machine": _machine(machine, load)}))
     _fit(report)
     return report
+
+
+def goodbye(reporter):
+    """The smallest last report, for where build has none to give. reporter is as build takes it, with the "scope" of its
+    other reports to this server beside it: one that got `everything` and is told `work` forgets the machine."""
+    return {"v": VERSION, "projects": [], "sessions": [], "ended": [],
+            "reporter": {"id": reporter["id"], "seq": reporter["seq"], "version": _text(reporter["version"]),
+                         "scope": "everything" if reporter.get("scope") == "everything" else "work", "bye": True}}
 
 
 def _steady(report):
@@ -1335,6 +1344,11 @@ def selftest():
         got = made(observed(session()), server, reporter=dict(reporter, bye=True, seq=0))
         check("a goodbye", got["reporter"].get("bye") is True and got["reporter"]["seq"] == 0, got)
         check("and none", "bye" not in made(observed(session()), server, reporter=dict(reporter, bye=False))["reporter"])
+    for scope, given in (("everything", dict(reporter, scope="everything")), ("work", dict(reporter, scope="work")), ("work", reporter)):
+        got = goodbye(given)
+        check("the smallest goodbye: " + scope, fault(got) is None and got == {"v": 1, "reporter": {"id": reporter["id"], "seq": 7, "version": "1.213.0", "scope": scope, "bye": True},
+                                                                              "projects": [], "sessions": [], "ended": []}, (fault(got), got))
+    check("told and remembered as any report", remember(tried({"sessions": ["a"]}, goodbye(reporter)), goodbye(reporter), T)["sessions"] == [])
 
     # a snapshot that is missing, old, damaged or of another account
     bare = dict(session(), name="")

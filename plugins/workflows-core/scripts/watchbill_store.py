@@ -319,12 +319,14 @@ def names(kind):
     return sorted(found)
 
 
-def prune(kind, before):
-    """Removes the kind's files written before then, what a broken-off save left among them, and says how many."""
+def prune(kind, before, keep=()):
+    """Removes the kind's files written before then, what a broken-off save left among them, and says how many. keep: the
+    sessions whose files stay, named <session> or <session>.<what>."""
     folder, files = _listed(kind)
     removed = 0
     for file in files:
-        if not (_loadable(file) or file.startswith(TEMP)):
+        name = _loadable(file)
+        if not (name or file.startswith(TEMP)) or name and (name in keep or name.rpartition(".")[0] in keep):
             continue
         path = os.path.join(folder, file)
         held = _file(path)
@@ -743,6 +745,15 @@ def selftest():
             got = prune("marks", 1000)
             check("older files and left-over temporaries go, and are counted", got == 4 and names("marks") == ["new"], (got, names("marks")))
             check("the rest is left", sorted(os.listdir(folder)) == sorted(others + ["new.json", "watchbill-tmp-new", "dir.json", "link.json"]), os.listdir(folder))
+            kept = ("s-1",)
+            for name in ("s-1", "s-1.end", "s-1.failure", "s-2.end", "s-10.end", "s-3.x"):
+                save("marks", name, {})
+            put(os.path.join(folder, "watchbill-tmp-s-1"), b"{")
+            got = prune("marks", 1e12, kept)
+            check("the files of the sessions that are kept stay, and no others", names("marks") == ["s-1", "s-1.end", "s-1.failure"] and got == 6, (got, names("marks")))
+            prune("marks", 1e12)
+            save("marks", "new", {})
+            os.utime(os.path.join(folder, "new.json"), (1000, 1000))
             for what, call in (("names", lambda: names("logs")), ("prune", lambda: prune("..", 1))):
                 raises(what + " refuses another kind", ValueError, call)
             save("marks", "gone", {})

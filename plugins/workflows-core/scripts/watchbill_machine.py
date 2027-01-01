@@ -15,6 +15,7 @@ The reporter's other scripts load it by path.
                      processes cannot be listed
   SessionsMemory     the same, read in the background every 15 seconds, so that no round waits for it
   run_out            a program run to its end or killed, with all it started
+  end_running        ends what run_out has running, before the process itself ends
 
 Linux reads /proc and /sys/fs/cgroup, macOS asks sysctl, vm_stat, ps and top; top takes more than a second, so on macOS
 all of a load sample is taken in the background. The macOS side is tested against made-up output alone.
@@ -79,6 +80,19 @@ def _end_group(process):
         pass
 
 
+_running, _ending = set(), False  # what run_out has running; whether the process that holds this module ends
+
+
+def end_running():
+    """Ends what run_out has running, with all it started, and lets it start nothing more: for a process that ends itself.
+    It takes no lock: a signal's handler calls it too."""
+    global _ending
+    _ending = True
+    for process in list(_running):
+        if process.returncode is None:
+            _end_group(process)
+
+
 class TooMuch(OSError):
     """A program printed more than is read."""
 
@@ -104,9 +118,14 @@ def _output(process, deadline):
 def run_out(argv, timeout, env=None, cwd=None):
     """(exit code, output) of the program; (None, "") where it did not end in `timeout` seconds and was killed with all
     it started. OSError where it cannot be started, TooMuch where it prints more than 4 MB."""
+    if _ending:
+        raise OSError(errno.ECANCELED, "the process ends")
     process = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                env=env, cwd=cwd, start_new_session=True)
     deadline, ended = time.monotonic() + timeout, False
+    _running.add(process)
+    if _ending:  # end_running came before it was in there
+        _end_group(process)
     try:
         out = _output(process, deadline)
         if out is not None:
@@ -116,6 +135,7 @@ def run_out(argv, timeout, env=None, cwd=None):
             except subprocess.TimeoutExpired:
                 pass
     finally:
+        _running.discard(process)
         if not ended:
             _end_group(process)
             try:
@@ -512,6 +532,33 @@ def selftest():
                 got = e
             check("more than 4 MB is a failure, and the program is stopped", isinstance(got, OSError) and time.time() - started < 5, type(got))
             check("4 MB are read", len(run_out(["sh", "-c", "head -c 4000000 /dev/zero"], 10)[1]) == 4000000)
+
+            # a process that ends takes with it what it runs
+            pidfile, ended = os.path.join(tmp, "ends"), []
+            runs = threading.Thread(target=lambda: ended.append(run_out(["sh", "-c", 'sleep 30 & echo $! > "$1"; wait', "sh", pidfile], 20)), daemon=True)
+            runs.start()
+            deadline = time.time() + 5
+            while not (os.path.exists(pidfile) and os.path.getsize(pidfile)) and time.time() < deadline:
+                time.sleep(0.02)
+            end_running()
+            runs.join(5)
+            with open(pidfile) as fh:
+                pid = int(fh.read())
+            try:
+                while time.time() < deadline + 5:
+                    os.kill(pid, 0)
+                    time.sleep(0.02)
+                gone = False
+            except ProcessLookupError:
+                gone = True
+            check("end_running ends a program with all it started", ended and gone, ended)
+            try:
+                got = run_out(["sh", "-c", "sleep 30"], 5)
+            except OSError as error:
+                got = error.errno
+            check("and nothing starts any more", got == errno.ECANCELED, got)
+            globals()["_ending"] = False
+            check("nothing is left in the list", not _running and run_out(["sh", "-c", "echo a"], 5) == (0, "a\n"), _running)
             check("and a tool gives nothing then", tool("head", "-c", "5000000", "/dev/zero") == "")
 
             # ps on macOS, and a table that cannot be read

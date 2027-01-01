@@ -13,22 +13,27 @@ watchbill_report.py, for encode.
                                   say. version is the reporter's own, as for Line
   Line(server, version, ...)      a daemon thread, one for each server, so that one that hangs holds up no other
 
-Line(server, version, *, number, trying, accepted, outdated, clock=time.time, wait=None, random=random.random, seconds=10)
+Line(server, version, *, number, trying, accepted, outdated, clock=time.time, wait=None, random=random.random, seconds=10,
+     fresh=120)
   server                          as watchbill_store.servers() gives it: {"address", "key", "receives"}
   number() -> int                 the next seq; asked anew for each try, so that no try repeats one
   trying(address, report)         before each try, with the report as it goes out, its seq in it
   accepted(address, report, at)   after an answer 200 that is not stale
   outdated(address)               a report came back stale: the owner has to take a new reporter id
-  put(report)                     the newest report that waits; takes the place of one that waits already. put(None): no
+  put(report, at=None)            the newest report that waits; takes the place of one that waits already. put(None): no
                                   report waits any more, and one whose try is under way does not go out either, unless it
-                                  has begun to
+                                  has begun to. at: when what it says was true, now where nothing is given
   finish(report, seconds)         the last report: tried at once, again while it may still help, for seconds at most;
-                                  whether it was accepted. The line ends with it
+                                  whether it was accepted. The line ends with it. finish(None, 0) ends the line with
+                                  nothing sent, and breaks off a try that is under way
   health()                        {"ok_at": float | None, "error": str | None, "status": {project id: status}}
 
 The four calls come from the line's own thread, with no lock of the line held. An exception in one counts as a failed try.
-A report that was put is not changed: what goes out is a copy with its seq. clock, wait(event, seconds), random and
-seconds, the time of one call, are for the self-test.
+A report that was put is not changed: what goes out is a copy with its seq. clock, wait(event, seconds), random,
+seconds, the time of one call, and fresh are for the self-test.
+
+A report goes out within FRESH_SECONDS of its `at`, or never: where the machine slept, or the owner has put nothing since,
+it is dropped, and the line waits for the next one. It is asked about once more when the connection stands.
 
 Where a report is not accepted:
 
@@ -95,6 +100,7 @@ MOST_ANSWER = 64 * 1024
 FIRST_WAIT, LONGEST_WAIT = 5, 300
 REFUSED_KEY_WAIT = 300
 AFTER_DROP_WAIT = 30
+FRESH_SECONDS = 120  # a report that was true longer ago than this is not sent: two minutes are what a server waits for one
 VERSIONS_WAIT = 600  # until a line that stopped for the versions asks again
 LOOKUP_AGAIN = 300   # a lookup older than this is given up, and another one begins
 MOST_ABANDONED = 3   # threads of given-up lookups, for one name
@@ -126,6 +132,16 @@ UPDATE = "The server does not take version %d of the report: the server or this 
 STALE = "The server knows newer reports of this machine: this reporter starts anew"
 REFUSED = {400: "The server refused a report", 403: "The server refused a report as a call of another website",
            413: "The server refused a report as too large", 415: "The server refused the form of a report"}
+
+
+def _load(name):
+    spec = importlib.util.spec_from_file_location(name, os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+reports = _load("watchbill_report")  # at the start, not with the first report: an update can take the folder away
 
 _getaddrinfo = socket.getaddrinfo  # the self-test puts stand-ins here and below
 _context = ssl.create_default_context
@@ -428,34 +444,31 @@ class Line(threading.Thread):
     """The line to one server: see the module's docstring."""
 
     def __init__(self, server, version, *, number, trying, accepted, outdated,
-                 clock=time.time, wait=None, random=randomness.random, seconds=CALL_SECONDS):
+                 clock=time.time, wait=None, random=randomness.random, seconds=CALL_SECONDS, fresh=FRESH_SECONDS):
         super().__init__(name="watchbill-line-%d" % next(_numbers), daemon=True)
         self._address, self._key = server["address"], server["key"]
         self._version = version
         self._number, self._trying, self._accepted, self._outdated = number, trying, accepted, outdated
         self._clock, self._sleeper, self._random, self._seconds = clock, wait or threading.Event.wait, random, seconds
         self._lock, self._wake, self._done = threading.Lock(), threading.Event(), threading.Event()
-        self._pending, self._serial = None, 0   # the report that waits, and how many were put
+        self._fresh = fresh
+        self._pending, self._serial = None, 0   # (the report that waits, when it was true), and how many were put
         self._withdrawn = 0                     # up to which of them they were taken back
-        self._final = self._current = None      # (the last report, its deadline); the _Call under way
+        self._final = self._current = None      # (the last report, when it was true, its deadline); the _Call under way
         self._fails, self._hold, self._held_at = 0, 0.0, clock()
         self._closed, self._last_ok = False, False   # closed: the server takes no report of this version, for now
         self._ok_at, self._error, self._status = None, None, {}
 
     # ==== for the owner ====
 
-    def put(self, report):
+    def put(self, report, at=None):
         with self._lock:
             if self._final is None:
-                self._pending, self._serial = report, self._serial + 1
+                self._pending = None if report is None else (report, self._clock() if at is None else at)
+                self._serial += 1
                 if report is None:
                     self._withdrawn = self._serial
         self._wake.set()
-
-    def _stands(self, serial):
-        """Whether the report of this number may still go out."""
-        with self._lock:
-            return self._final is None and serial > self._withdrawn
 
     def health(self):
         with self._lock:
@@ -466,7 +479,7 @@ class Line(threading.Thread):
             return False
         with self._lock:
             if self._final is None:
-                self._final = (report, time.monotonic() + seconds)
+                self._final = (report, self._clock(), time.monotonic() + seconds)
                 if self._current:
                     self._current.cut()  # its report is older than this one
             closed = self._closed
@@ -483,10 +496,12 @@ class Line(threading.Thread):
             while True:
                 with self._lock:
                     self._wake.clear()
-                    final, report, serial = self._final, self._pending, self._serial
+                    if self._pending and not self._is_fresh(self._pending[1]):
+                        self._pending = None  # the machine slept, or nothing newer came for long
+                    final, waits, serial = self._final, self._pending, self._serial
                 if final:
                     return self._send_last(*final)
-                if report is None and not self._closed:
+                if waits is None and not self._closed:
                     self._sleeper(self._wake, None)
                     continue
                 left = self._remaining()
@@ -495,9 +510,17 @@ class Line(threading.Thread):
                 elif self._closed:
                     self._ask_again()
                 else:
-                    self._attempt(report, serial)
+                    self._attempt(*waits, serial)
         finally:
             self._done.set()
+
+    def _is_fresh(self, at):
+        return abs(self._clock() - at) <= self._fresh  # a clock that was set back says nothing of the age
+
+    def _stands(self, at, serial):
+        """Whether the report may still go out: it is asked right before that. serial is its number, None for the last one."""
+        with self._lock:
+            return self._is_fresh(at) and (serial is None or self._final is None and serial > self._withdrawn)
 
     def _remaining(self):
         """How long no try is to be made. It goes by the clock, which runs on while the machine sleeps."""
@@ -522,21 +545,21 @@ class Line(threading.Thread):
             if self._final is None:  # else finish has said that the last report does not go out
                 self._closed, self._error = False, None
 
-    def _send_last(self, report, deadline):
+    def _send_last(self, report, at, deadline):
         while not self._closed:
             if deadline <= time.monotonic():
                 return
-            outcome, pause = self._attempt(report, None, deadline)
+            outcome, pause = self._attempt(report, at, None, deadline)
             self._last_ok = outcome == "accepted"
             if outcome != "again" or pause >= deadline - time.monotonic():
                 return
             time.sleep(pause)
 
-    def _attempt(self, report, serial, until=None):
+    def _attempt(self, report, at, serial, until=None):
         """One try, of the report that waits or, with serial None, of the last one, which is over by until.
         ("accepted" | "again" | "no", how long the last report waits for another try)."""
         try:
-            return self._try(report, serial, until)
+            return self._try(report, at, serial, until)
         except BaseException as error:  # a call of the owner's, or a fault here: the thread goes on
             return self._failed("The reporter has an error (%s)" % type(error).__name__)
 
@@ -553,19 +576,19 @@ class Line(threading.Thread):
             if serial == self._serial:
                 self._pending = None
 
-    def _try(self, report, serial, until):
+    def _try(self, report, at, serial, until):
         if not PRINTABLE_RE.fullmatch(self._key):  # no header takes it: only a new line, with a new key, can send
             self._failed(BAD_KEY, REFUSED_KEY_WAIT)
             return "no", 0
         number = self._number()
         sent = dict(report, reporter=dict(report["reporter"], seq=number))
         self._trying(self._address, sent)
-        body = _encode(sent)
+        body = reports.encode(sent)
         headers = {"Authorization": "Bearer " + self._key, "Content-Type": "application/json", "User-Agent": _agent(self._version)}
         seconds = self._seconds if until is None else min(self._seconds, until - time.monotonic())
         if seconds <= 0:  # the calls of the owner's took all of it
             return "no", 0
-        call = _Call(seconds, None if serial is None else lambda: self._stands(serial))
+        call = _Call(seconds, lambda: self._stands(at, serial))
         with self._lock:
             if serial is not None and self._final:  # finish came meanwhile
                 call.end()
@@ -593,15 +616,15 @@ class Line(threading.Thread):
                 self._settle(before)  # what waited has the old id; what the owner put during the call stays
                 self._failed(STALE)
                 return "no", 0
-            at = self._clock()
-            self._accepted(self._address, sent, at)
+            answered_at = self._clock()
+            self._accepted(self._address, sent, answered_at)
             # the ids that we sent and the words of the format alone: nothing else of the server's is kept
             named = {p.get("id") for p in sent.get("projects", ())}
             status_of = {p["id"]: p["status"] for p in value["projects"] if isinstance(p, dict)
                          and isinstance(p.get("id"), str) and p["id"] in named and p.get("status") in STATUSES}
             self._fails, self._hold = 0, 0.0
             with self._lock:
-                self._ok_at, self._error, self._status = at, None, status_of
+                self._ok_at, self._error, self._status = answered_at, None, status_of
             self._settle(serial)
             return "accepted", 0
         if status == 400 and _versions(value) is not None and VERSION not in _versions(value):
@@ -626,21 +649,6 @@ class Line(threading.Thread):
             after = _retry_after(answered.get("Retry-After"))
             return self._failed(TOO_MANY, after, after)
         return self._failed(_status_words(status))
-
-
-def _encode(report):
-    """watchbill_report.encode: nothing else writes a report."""
-    global _report
-    if _report is None:
-        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "watchbill_report.py")
-        spec = importlib.util.spec_from_file_location("watchbill_report_for_send", path)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        _report = module
-    return _report.encode(report)
-
-
-_report = None
 
 
 # ==== selftest ====
@@ -836,14 +844,14 @@ def selftest():
             event.wait(0.005)
 
     class Owner:
-        def __init__(self, address, clock=None, key=KEY, random=lambda: 0.0, seconds=3, **calls):
+        def __init__(self, address, clock=None, key=KEY, random=lambda: 0.0, seconds=3, fresh=float("inf"), **calls):
             self.seq, self.tried, self.times, self.taken, self.stale = 0, [], [], [], []
             self.clock = clock
             extra = {"clock": clock, "wait": clock.wait} if clock else {}
             mine = {"number": self.number, "trying": self.trying, "accepted": self.accepted, "outdated": self.stale.append}
             mine.update(calls)
             self.line = Line({"address": address, "key": key, "receives": "work"}, "1.2.3", random=random, seconds=seconds,
-                             **mine, **extra)
+                             fresh=fresh, **mine, **extra)
             self.line.start()
             said.extend((repr(self.line), str(self.line), self.line.name))
 
@@ -932,7 +940,7 @@ def selftest():
               and headers.get("User-Agent") == "watchbill-reporter/1.2.3" and headers.get("Host") == "127.0.0.1:%d" % server.port
               and "Origin" not in headers and "Cookie" not in headers, sorted(headers))
         sent = owner.tried[0][1]
-        check("the body is encode of what is tried", got["body"] == _encode(sent) and sent["reporter"]["seq"] == 1
+        check("the body is encode of what is tried", got["body"] == reports.encode(sent) and sent["reporter"]["seq"] == 1
               and owner.tried[0][0] == server.address + "/base", got["body"])
         check("what was put is not changed", json.dumps(first) == before, first)
         check("accepted gets what went out", owner.taken[0][:2] == (server.address + "/base", sent), owner.taken)
@@ -1469,6 +1477,68 @@ def selftest():
         check("set back, no wait grows", len(server.got) == 3, len(server.got))
         owner.end()
 
+    def too_old():
+        """a report that waited too long"""
+        server, clock = Server([(500, {}, {}), (500, {}, {}), OK]), Still()
+        owner = Owner(server.address, clock, fresh=FRESH_SECONDS)
+        owner.line.put(report("a"))
+        owner.error()
+        clock.at += FRESH_SECONDS
+        check("as old as it may be: sent", until(lambda: len(server.got) == 2, 1), len(server.got))
+        time.sleep(0.05)
+        clock.at += 1
+        time.sleep(0.05)
+        clock.at += 100000
+        time.sleep(0.05)
+        check("older, as after a sleep: never sent", len(server.got) == 2 and len(owner.tried) == 2, marks_of(server))
+        owner.line.put(report("b"))
+        check("and the next one goes at once", until(lambda: owner.taken, 1) and marks_of(server) == ["a", "a", "b"], marks_of(server))
+        owner.line.put(report("c"), clock.at - FRESH_SECONDS - 1)
+        time.sleep(0.05)
+        check("its age counts from when it was true", len(server.got) == 3 and owner.line.is_alive(), marks_of(server))
+        owner.line.put(report("d"), clock.at + FRESH_SECONDS + 1)
+        time.sleep(0.05)
+        check("nor is one sent from before the clock was set back", len(server.got) == 3, marks_of(server))
+        owner.end()
+
+        # the machine sleeps while the connection is made
+        for name, last in (("a report", False), ("the last report", True)):
+            server, clock = Server(), Still()
+            opened, late = gate()
+            names["sleeps%d.test" % last] = late
+            owner = Owner("http://sleeps%d.test:%d" % (last, server.port), clock, fresh=FRESH_SECONDS)
+            if last:
+                thread = threading.Thread(target=owner.line.finish, args=(report(), 3), daemon=True)
+                thread.start()
+            else:
+                owner.line.put(report())
+            until(lambda: "sleeps%d.test" % last in asked)
+            clock.at += 30000
+            opened.set()
+            time.sleep(0.1)
+            check("%s whose try slept is not sent" % name, not server.got and owner.health()["error"] is None, owner.health())
+            owner.line.finish(None, 0)
+
+    def ends_unsaid():
+        """a line that ends with nothing sent"""
+        release = threading.Event()
+
+        def held(got):
+            release.wait(5)
+            return OK
+
+        server = Server(held)
+        owner = Owner(server.address)
+        owner.line.put(report("a"))
+        until(lambda: server.got)
+        owner.line.put(report("b"))
+        start = time.monotonic()
+        check("finish(None, 0) is back at once", owner.line.finish(None, 0) is False and time.monotonic() - start < 0.2)
+        owner.line.join(2)
+        release.set()
+        time.sleep(0.05)
+        check("and the line ends with nothing more sent", not owner.line.is_alive() and marks_of(server) == ["a"] and not owner.taken, marks_of(server))
+
     def one_lookup():
         """the name that was checked is the address that is used"""
         server = Server()
@@ -1592,7 +1662,7 @@ def selftest():
         with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
             cases = [(run,) for run in (
                 addresses, taken, newest, waits, refusals, rolled_back, redirects, odd_answers, stale_answers, failing_calls,
-                hanging, versions_dripping, lookups, last_reports, slow_calls, jumps, one_lookup, versions, damaged_key, https)]
+                hanging, versions_dripping, lookups, last_reports, slow_calls, jumps, too_old, ends_unsaid, one_lookup, versions, damaged_key, https)]
             cases += [(dripping, name, drip) for name, drip in (
                 ("silent", None), ("a dripping status line", (b"", b"HTTP/1.1 200 OK\r\n" * 20)),
                 ("a dripping body", (HEAD, b" " * 400)),
