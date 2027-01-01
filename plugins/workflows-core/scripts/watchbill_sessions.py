@@ -368,6 +368,8 @@ def _read_session(sid, entry, old, seen, copies, parted, now, read_at):
                       "busy": False, "busy_from": None, "busy_at": None, "command": None, "unit": None, "project": None, **LATER,
                       "followed": None if read_at is None else [read_at, read_at],  # it was not in the list then
                       **repos.back(parted, sid, entry["pid"], started, read_at)}
+    if old is not None and (old["pid"], old["started"]) != (entry["pid"], started):  # closed and resumed, and no reading saw it gone
+        session["work"] = repos.closed(session["work"])
     if old is None or old["gone_since"] is not None or old["pid"] != entry["pid"]:
         session["listed_from"] = now
     if old is None or old["pid"] != entry["pid"]:
@@ -478,6 +480,8 @@ def observe(before, seen, now):
         for sid, session in old.items():  # the run records are there all the same: a new run can be of another project
             if _records(_of(seen, "runs", dict).get(sid)):
                 _command_of(session, seen["runs"][sid], copies, now)
+                if session["pid"] not in _of(seen, "alive", set):  # closed, and perhaps resumed in a process that no list shows yet
+                    session["work"] = repos.closed(session["work"])
                 repos.follow(session, _records(seen["runs"][sid]), seen, now)
         _renew(old.values(), copies)
         held.update(ended=_newest(ended), keep=keep, helpers=helpers, called_at=now, parted=repos.part(held["parted"], before, old, seen, now))

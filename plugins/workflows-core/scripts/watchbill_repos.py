@@ -38,8 +38,9 @@ Whose a change is
   of an inner command and the next reading, while no reporter ran, or while the machine slept is nobody's. Where that, or
   what the file of changes has lost, may have been the first change of a command in another repository, nobody knows the
   first one, and so it is with a command whose beginning was not seen: then its specs alone make the family. The same holds
-  for a command that had changed no other repository when its session was closed, once the session is resumed: private work
-  can begin there as well.
+  for a command that had changed no other repository when its session was closed, once the session is resumed in another
+  process: private work can begin there as well. The process tells it, its id and its start, whether a reading saw the
+  session gone or not.
 
 Where a folder lies
   For repo only as git said it after the command began, and within PLACED_SECONDS of the change, or where git could say
@@ -401,13 +402,18 @@ def part(parted, before, sessions, seen, now):
     return dict(sorted(kept.items(), key=lambda item: item[1]["at"])[-MOST_PARTED:])
 
 
+def closed(work):
+    """The Works of a session whose process is another one now, or gone: a first change that was not made until then, nobody
+    knows from now on."""
+    return [dict(one, first="") if one["first"] is None else one for one in work]
+
+
 def back(parted, sid, pid, started, read_at):
-    """The fields of a session that was gone; none of one that was not. In another process it was closed meanwhile: what its
-    commands have not changed until then, nobody knows from now on."""
+    """The fields of a session that was gone; none of one that was not. In another process it was closed meanwhile."""
     one = parted.get(sid)
     if one is None:
         return {}
-    work = one["work"] if one["process"] == [pid, started] else [dict(work, first="" if work["first"] is None else work["first"]) for work in one["work"]]
+    work = one["work"] if one["process"] == [pid, started] else closed(one["work"])
     followed = one["followed"] and [one["followed"][0], one["followed"][1] if read_at is None else read_at]  # it was not in the list then
     return {"work": work, "followed": followed, "newest": one["newest"]}
 
@@ -434,8 +440,8 @@ def selftest():
     orchard, lantern = {"id": "o", "name": "Orchard", "address": "h/orchard"}, {"id": "l", "name": "Lantern", "address": "h/lantern"}
     epic = {"key": "ORCH-010-02", "title": "Export of reading lists"}
 
-    def agent(cwd="/w/a", started=T - 1000):
-        return {"sessionId": "a", "pid": 10, "kind": "interactive", "cwd": cwd, "name": "", "startedAt": int(started * 1000), "status": "busy"}
+    def agent(cwd="/w/a", started=T - 1000, pid=10):
+        return {"sessionId": "a", "pid": pid, "kind": "interactive", "cwd": cwd, "name": "", "startedAt": int(started * 1000), "status": "busy"}
 
     def seen(*agents, **more):
         return dict({"agents": list(agents), "why": None, "alive": {10}, "helper": set(), "typed": set(), "ends": {}, "failures": {}, "runs": {}, "booted": T - 100000}, **more)
@@ -1180,6 +1186,47 @@ def selftest():
     day.go(2)
     day.change(SECRET, 3)
     check("a change right before the end that no reading saw may have been the first", day.go(3) == "", day.repo)
+
+    # the same where no reading saw the session gone: then its process tells it
+    def unseen(hours=0, blind=0, **more):
+        """Open when it was last read, with nothing changed yet. Then so many hours with no reporter, and rounds in which the list could not be read."""
+        day = Days()
+        day.start()
+        day.go(2)
+        day.now += hours * 3600
+        if hours:
+            day.places = {}
+        day.go(blind, 5, agents=None, alive=set())
+        day.more = more
+        return day
+
+    other, away = {"started": T + 20}, {"started": T + 30 * 3600 + 11}
+    for name, make, given in (("between two readings", lambda: unseen(**other), {}), ("between two readings, which its process id alone tells", lambda: unseen(pid=11), {}),
+                              ("while the list could not be read", lambda: unseen(blind=3, **other), {}), ("while the reporter was away for a day", lambda: unseen(30, **away), {}),
+                              ("after the machine was switched off with the session open", lambda: unseen(30, **away), {"booted": T + 30 * 3600}),
+                              ("after that, and the list cannot be read at first", lambda: unseen(30, 2, **away), {"booted": T + 30 * 3600})):
+        for when, rounds in (("later", 2), ("before it is read", 0)):
+            day = make()
+            day.go(rounds, **given)
+            day.change(SECRET, 3)
+            check("resumed %s, for private work %s: nothing of that" % (name, when), (day.go(3, **given), day.here) == ("", "secret"), (day.repo, day.here))
+            day.change(API)
+            check("but what has the owner of its specs, resumed %s, %s" % (name, when), day.go(2, **given) == "bookstore-api", day.repo)
+    day = unseen()
+    day.change(SECRET, 3)
+    check("resumed for private work while the list cannot be read", day.go(3, agents=None, alive=set()) == "", day.repo)
+    day.more = other
+    check("and when it can be read again", (day.go(2), day.here) == ("", "secret"), (day.repo, day.here))
+    for name, hours in (("the reporter alone was started anew", 0.1), ("the reporter alone was away for a day", 30), ("nothing but the list was missing", 0)):
+        day = unseen(hours)
+        day.go(3, **({} if hours else {"agents": None}))
+        day.change(APP)
+        check("%s: the first change is still to come" % name, day.go(2) == "orchard-app", day.repo)
+        day.places = {}
+        day.now += hours * 3600
+        day.go()
+        day.change(LIB, 9)
+        check("%s: and stays known" % name, day.go(3) == "orchard-lib", day.repo)
     day = Days()
     day.start()
     day.go(2)
