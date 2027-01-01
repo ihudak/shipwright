@@ -9,7 +9,7 @@ last ({} at first) and what watchbill_read.look() gives, and returns:
 
   {"sessions": {id: Session}, "ended": [{"id", "how": "closed"|"crashed", "at", "project", "specs", "sure"}], "blind_since": float|None,
    "copies": {specs folder: Copy}, "left": [Copy and its "specs"], "read": [specs folder],
-   "v", "read_at", "called_at", "blind_from", "keep", "helpers"}
+   "v", "read_at", "called_at", "blind_from", "keep", "helpers", "parted"}
 
 The whole of it holds only what JSON holds, so it is stored and comes back as `before` after a restart. A `before` that
 is damaged or of another form gives a fresh start. A Session:
@@ -36,7 +36,7 @@ is damaged or of another form gives a fresh start. A Session:
              of the start, or the key of the run's Epic or PRD was found there. Else no team is told of the session
   timely     [[command, when it started]] of its runs, as far as they are open, for which that is so
   waits      whether a new run began in that folder, which was not read since
-  repo, here, work, followed, newest    in which repository it works: watchbill_repos.py
+  repo, here, held, work, followed, newest    in which repository it works: watchbill_repos.py, which also keeps parted
 
 A failure mark counts for a done or stopped session as _mark_counts says. A missing session is closed at once where its
 end mark is newer than its present stay, or its process now runs another session (`/clear`); a `claude -p` run that never
@@ -186,7 +186,7 @@ def _copy(value):
 
 def _held(before):
     """A copy of what observe returned last, or a fresh start where it is not that."""
-    fresh = dict({key: None for key in TIMES}, v=FORM, sessions={}, ended=[], keep={}, helpers={}, copies={}, left=[], read=[])
+    fresh = dict({key: None for key in TIMES}, v=FORM, sessions={}, ended=[], keep={}, helpers={}, copies={}, left=[], read=[], parted={})
     if not (_dict(before) and before.get("v") == FORM and _dict(before.get("sessions")) and isinstance(before.get("ended"), list)):
         return fresh
     if not all(key in before and _optional(before[key], _number) for key in TIMES):
@@ -206,6 +206,8 @@ def _held(before):
             return fresh
     copies, left = before.get("copies", {}), before.get("left", [])
     if not (_dict(copies) and all(map(_copy, copies.values())) and isinstance(left, list) and all(_copy(one) and _text(one.get("specs")) for one in left)):
+        return fresh
+    if not repos.are_parted(before.get("parted", {})):
         return fresh
     try:
         held = copy.deepcopy(before)
@@ -355,7 +357,7 @@ def _mark_counts(at, session):
     return (since is None or at >= since) and at >= session["busy_at"] - MARK_SECONDS
 
 
-def _read_session(sid, entry, old, seen, copies, now, read_at):
+def _read_session(sid, entry, old, seen, copies, parted, now, read_at):
     """The session as the list has it now."""
     background = entry.get("kind") == "background"
     started = entry.get("startedAt")
@@ -364,7 +366,8 @@ def _read_session(sid, entry, old, seen, copies, now, read_at):
     same = old is not None and old["pid"] == entry["pid"]  # a command line that cannot be read once changes nothing
     session = old or {"id": sid, "state": None, "reason": "", "failure": None, "since": None, "readings": 0, "shown": False,
                       "busy": False, "busy_from": None, "busy_at": None, "command": None, "unit": None, "project": None, **LATER,
-                      "followed": None if read_at is None else [read_at, read_at]}  # it was not in the list then
+                      "followed": None if read_at is None else [read_at, read_at],  # it was not in the list then
+                      **repos.back(parted, sid)}
     if old is None or old["gone_since"] is not None or old["pid"] != entry["pid"]:
         session["listed_from"] = now
     if old is None or old["pid"] != entry["pid"]:
@@ -453,6 +456,7 @@ def observe(before, seen, now):
     keep = {end["id"]: keep[end["id"]] for end in ended if end["id"] in keep}
     _look_at_copies(held, seen, now)
     old, agents, copies = held["sessions"], seen.get("agents"), held["copies"]
+    before = dict(old)
     booted, read_at = seen.get("booted"), held["read_at"]
     restarted = read_at is not None and _number(booted) and booted > read_at
     gap = _too_long(called_at, now)
@@ -476,7 +480,7 @@ def observe(before, seen, now):
                 _command_of(session, seen["runs"][sid], copies, now)
                 repos.follow(session, _records(seen["runs"][sid]), seen, now)
         _renew(old.values(), copies)
-        held.update(ended=_newest(ended), keep=keep, helpers=helpers, called_at=now)
+        held.update(ended=_newest(ended), keep=keep, helpers=helpers, called_at=now, parted=repos.part(held["parted"], before, old, seen, now))
         return held
 
     listed, sessions = _listed(agents), {}
@@ -485,7 +489,7 @@ def observe(before, seen, now):
     seen = dict(seen, helper=_of(seen, "helper", set) | known)
     for sid, entry in listed.items():
         if sid in old or not _helper_run(entry, seen, now, helpers.get(sid, [now])[0]):
-            sessions[sid] = _read_session(sid, entry, old.get(sid), seen, copies, now, read_at)
+            sessions[sid] = _read_session(sid, entry, old.get(sid), seen, copies, held["parted"], now, read_at)
     pids = {entry["pid"] for entry in listed.values()}
     for sid, session in old.items():
         if sid in listed:
@@ -499,7 +503,8 @@ def observe(before, seen, now):
     _renew(sessions.values(), copies)
     helpers = {sid: [helpers.get(sid, [now])[0], entry["pid"]] for sid, entry in listed.items() if sid not in sessions}
     return {"v": FORM, "sessions": sessions, "ended": _newest(ended), "keep": keep, "helpers": helpers,
-            "copies": copies, "left": held["left"], "read": held["read"], "blind_since": None, "blind_from": None, "read_at": now, "called_at": now}
+            "copies": copies, "left": held["left"], "read": held["read"], "blind_since": None, "blind_from": None, "read_at": now, "called_at": now,
+            "parted": repos.part(held["parted"], before, sessions, seen, now)}
 
 
 # ==== selftest ====

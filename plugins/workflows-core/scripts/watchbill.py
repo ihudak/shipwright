@@ -562,8 +562,9 @@ class Reporter:
         """All that a round reads: (the specs folders' projects, what observe gives, the snapshots of the status line, the
         load, why the list cannot be read). It runs in a thread of its own, one at a time."""
         before = self.observed
-        known, ended = before.get("sessions"), before.get("ended")
-        seen = self.read.look(now, (list(known.values()) if isinstance(known, dict) else []) + (ended if isinstance(ended, list) else []))
+        known, ended, parted = before.get("sessions"), before.get("ended"), before.get("parted")
+        seen = self.read.look(now, (list(known.values()) if isinstance(known, dict) else []) + (ended if isinstance(ended, list) else [])
+                              + [{"id": sid, "parted": True} for sid in (parted if isinstance(parted, dict) else ())])
         observed = self.sessions.observe(before, seen, now)
         shown, statuses = [s for s in observed["sessions"].values() if s["shown"]], {}
         for session in shown:
@@ -577,8 +578,8 @@ class Reporter:
             load["sessionsMemoryBytes"] = memory
         if self.pruned_at is None or self.passed(self.pruned_at, PRUNE_SECONDS):
             self.pruned_at = self.moment()
-            for kind in ("marks", "status", "edits"):
-                store.prune(kind, now - OLD_SECONDS, observed["sessions"])
+            for kind in ("marks", "status", "edits"):  # of a session that can come back, what it has changed stays
+                store.prune(kind, now - OLD_SECONDS, {*observed["sessions"], *(observed["parted"] if kind == "edits" else ())})
             for kind in ("state", "health"):  # those of other instances stay
                 store.prune(kind, now - OLD_SECONDS, None)
             store.tidy(now - OLD_SECONDS)
@@ -1613,7 +1614,7 @@ def selftest(group=None):
         for name, state in (("no JSON", b"{\"observed"), ("a list", b"[]"), ("other kinds", {"observed": [1], "servers": [2]}), ("servers that are none", {"servers": {OWN[0]: 3}}),
                             ("no id", {"servers": {OWN[0]: {"seq": 4}}}), ("another id", {"servers": {OWN[0]: dict(good, id="../x")}}), ("a seq that is none", {"servers": {OWN[0]: dict(good, seq="4")}}),
                             ("a seq that is true", {"servers": {OWN[0]: dict(good, seq=True)}}), ("one without room", {"servers": {OWN[0]: dict(good, seq=2 ** 53 - 1)}}),
-                            ("sessions that are none", {"observed": {"v": 1, "sessions": [1], "ended": 3}})):
+                            ("sessions that are none", {"observed": {"v": 1, "sessions": [1], "ended": 3, "parted": 3}})):
             r, clock = reporter(lambda *_: seen("a"), OWN, state=state)
             goes(r, 30, clock)
             line = r.servers[OWN[0]].line
@@ -2068,7 +2069,9 @@ def selftest(group=None):
         r, clock = reporter(lambda *_: now["read"], OWN)
         store.save("status", "a", {"at": START, "input": {"model": {"display_name": "Opus"}}, "branch": "feat/reading-lists"})
         os.makedirs(os.path.join(store.home(), "watchbill", "edits"))
-        for name in ("a", "a.old", "b", "b.old"):
+        once = r.sessions.observe({}, dict(seen("p", project=ORCHARD), projects={}), START - 20)
+        r.observed = r.sessions.observe(once, dict(seen(), alive=set()), START - 10)  # p was closed while its run was open
+        for name in ("a", "a.old", "b", "b.old", "p"):
             path = os.path.join(store.home(), "watchbill", "edits", name)
             open(path, "w").close()
             os.utime(path, (START - 90000, START - 90000))
@@ -2094,7 +2097,7 @@ def selftest(group=None):
               and sorted(n for n in os.listdir(os.path.dirname(asked)) if n.startswith(("watchbill-tmp-", "root"))) == ["root"],
               (os.listdir(asked), os.listdir(os.path.dirname(asked))))
         check("old marks of sessions that are gone go", store.names("marks") == ["a.end"] and store.names("status") == ["a"], store.names("marks"))
-        check("and what they have changed", sorted(os.listdir(os.path.join(store.home(), "watchbill", "edits"))) == ["a", "a.old"], store.names("edits"))
+        check("and what they have changed", sorted(os.listdir(os.path.join(store.home(), "watchbill", "edits"))) == ["a", "a.old", "p"], store.names("edits"))
         for kind in ("state", "health"):
             check("what a broken-off save of the %s left goes, and nothing else there" % kind, sorted(os.listdir(os.path.join(store.home(), "watchbill", kind)))
                   == ["host.json"] * (kind == "state") + ["old-container.json", "watchbill-tmp-new"], os.listdir(os.path.join(store.home(), "watchbill", kind)))
@@ -2502,10 +2505,22 @@ def selftest(group=None):
             json.dump({"version": 1, "session": "a", "command": "/implement", "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "specs": specs, "keys": []}, fh)
         check("a command of the team's: it is told of the session's folder, and not of what was changed before", until(lambda: told(team)[0] == "orchard-specs") and until(lambda: told(own) == ("orchard-specs", "private-client")),
               (told(own), told(team)))
-        changes(api, 5)
+        changes(api, 7)
         check("then where the command makes its changes", until(lambda: told(team)[0] == "bookstore-api" and told(own) == ("bookstore-api",) * 2), (told(own), told(team)))
         changes(private, 12)
         check("it is broken off, which nobody can see, and private work begins: that is for the person alone", until(lambda: told(own) == ("bookstore-api", "private-client")) and told(team)[0] == "bookstore-api", (told(own), told(team)))
+        home.list()
+        hook_of(env, "mark", "end", given=b'{"session_id": "a"}')
+        check("the session is closed with its command open", until(lambda: sids(own.last()) == [] and sids(team.last()) == []), (own.last(), team.last()))
+        home.list(agent("a", cwd=specs, startedAt=int(time.time() * 1000)))
+        check("resumed: the team reads the same name as before", until(lambda: told(team)[0] is not None) and told(team)[0] == "bookstore-api", told(team))
+        memory, before, many = os.path.join(home.user, ".claude", "projects", "orchard", "memory"), told(own), len(own.got)
+        os.makedirs(memory)
+        for words in (("init", "-q", "-b", "main"), ("remote", "add", "origin", "git@git.example.com:ana/dotfiles.git")):
+            subprocess.run(["git", "-C", os.path.join(home.user, ".claude"), *words], env=env, check=True, stdout=subprocess.DEVNULL)
+        changes(memory, 30)
+        check("files below Claude Code's own folder, which the person keeps in git, are nobody's work", until(lambda: len(own.got) > many + 2) and told(own) == before and "dotfiles" not in json.dumps(own.reports()),
+              (before, told(own)))
         os.unlink(record)
         check("the command is over", until(lambda: "endedAt" in team.last()["sessions"][0].get("command", {})) and told(team)[0] == "bookstore-api", team.last())
         changes(private, 3)

@@ -835,7 +835,7 @@ def selftest():
                      "since": T - 60, "started": T - 3600, "readings": 2, "shown": True, "gone_since": None, "busy": True, "busy_from": T - 60,
                      "busy_at": T, "listed_from": T - 3600, "marks_from": T - 3600, "helper": False, "name": "", "typed": False,
                      "title": "MARK title of " + sid, "command": command(), "unit": unit, "project": orchard, "specs": "/home/ana/FOLDER-OF-SPECS/" + sid, "sure": True, "waits": False, "timely": [],
-                     "repo": "orchard-app", "here": "MARK-here", "work": [], "followed": [T, T], "newest": None}, **more)
+                     "repo": "orchard-app", "here": "MARK-here", "held": None, "work": [], "followed": [T, T], "newest": None}, **more)
 
     def end(sid, at=T, how="closed", project=orchard):
         return {"id": sid, "how": how, "at": at, "project": project, "specs": "/home/ana/FOLDER-OF-SPECS/" + sid, "sure": True}
@@ -846,7 +846,7 @@ def selftest():
         copies = {one["specs"]: {"project": one["project"], "tip": T - 5000, "moved": None, "newest": T - 5000, "since": None}
                   for one in [*several, *(ended if isinstance(ended, list) else ())] if isinstance(one, dict) and isinstance(one.get("project"), dict) and isinstance(one["specs"], str)}
         return dict({"copies": copies, "left": [], "read": list(copies), "v": 1, "sessions": {s["id"]: s for s in several}, "ended": [], "blind_since": None, "blind_from": None,
-                     "read_at": T, "called_at": T, "keep": {}, "helpers": {}}, **more)
+                     "read_at": T, "called_at": T, "keep": {}, "helpers": {}, "parted": {}}, **more)
 
     def snapshot(**more):
         return dict({"at": T - 5, "branch": "MARK-branch", "added": 42421, "removed": 42422, "account": "MARK-account", "plan": "MARK-plan", "route": "", "shipwright": "MARK-1.212.1",

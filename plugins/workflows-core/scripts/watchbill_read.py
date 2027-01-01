@@ -36,6 +36,9 @@ that observe last returned of both: the folder of a session that has just ended 
             them. One that is gone by now keeps what it was. Git is asked again for a folder that was changed a minute after
             its answer, for each of them once a run has begun after it, and else after PLACE_SECONDS; in the background, for
             each session and each specs folder in a thread of its own
+  gone      those of these folders that were not there when they were looked up last
+  open      {id: [[command, when it started]]} of the run records of the sessions that were closed, {"id", "parted": True}
+            among the known. Of those nothing else is read
   booted    when the system started; in a container, its first process
 
 The list is read first, then the processes, and the end marks last: the other way round, a session that ends between two
@@ -53,10 +56,11 @@ default branch, as the last fetch left it, that file gives the id, name, key, se
 `was`. git runs through git-read.py, fetches nothing, and is asked once a minute for each folder, and once after a run
 began there; after a reading that failed, 20 seconds later.
 
-place_of is where a folder lies: the repository's address, or its folder where it has no remote, and its name, the
-last part of the one or the other; a worktree has those of its repository. For a folder in no repository the last part of its
-path stands for it. The name is "" where it would be that of the person's home folder, which mostly is their user name, or
-where there is none. Whether it may be sent is not judged here.
+place_of is where a folder lies: the repository's address, or its folder where it has no remote, and its name, the last part
+of the one or the other; a worktree has those of its repository. For a folder in no repository the last part of its path
+stands for it. The person's home folder in git is no repository here, and its name, which mostly is their user name, is "".
+What lies below Claude Code's own folder, ~/.claude or CLAUDE_CONFIG_DIR, is marked (OWN in watchbill_repos.py). Whether a
+name may be sent is not judged here.
 
 unit_of(specs, keys, kind) finds the Epic or PRD folder of a run's keys below specifications/ and its title.
 
@@ -82,6 +86,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.parse
 
 # Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
 # the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
@@ -534,6 +539,7 @@ def _unit_soon(specs, keys, kind, now, project=None):
 _changed = {}  # a session's id: (where its file was read to, when it changed something, the folders of these changes)
 _places = {}   # a folder: (when git was asked, what it gave last [what tells the place from others, its name] or None, when that was)
 _tops = {}     # the top folder of a repository: (when git was asked, what it said: [what tells it from others, its name], or None)
+_gone = set()  # the folders that were not there when they were looked up last
 _unplaced = {}  # a session's id, or a specs folder: {a folder that is still to be looked up: how old an answer may be}
 _placing = {}  # the same: the thread that asks
 
@@ -579,8 +585,28 @@ def _drawn(sid):
     return [at, folder] if type(at) in (int, float) and isinstance(folder, str) and os.path.isabs(folder) and "\0" not in folder else None
 
 
+def _is(path, other):
+    """Whether the two real paths are one folder; on a Mac upper and lower case can differ."""
+    return path.casefold() == other.casefold()
+
+
+def _home():
+    return os.path.realpath(os.path.expanduser("~"))
+
+
+def _is_own(real):
+    """Whether the real path lies in Claude Code's own folder."""
+    for folder in (os.path.join(os.path.expanduser("~"), ".claude"), os.environ.get("CLAUDE_CONFIG_DIR")):
+        if folder and (real + "/").casefold().startswith(os.path.realpath(folder).casefold() + "/"):
+            return True
+    return False
+
+
 def _repository_of(top):
-    """What place_of gives for the folder top, in which a repository's .git stands. An exception where git does not read it."""
+    """[what tells the repository from others, its name] of the one whose .git stands in the folder top, or [] where that is
+    the person's home folder or a worktree of it. An exception where git does not read it."""
+    if _is(top, _home()):
+        return []
     read, address, _ = _repository(top)
     if read is None:
         raise git_read.NotRun("git finds no repository")
@@ -589,16 +615,14 @@ def _repository_of(top):
     if code or len(said) != 4:
         raise git_read.NotRun("git does not say where the repository is")
     tree, own, common = (os.path.realpath(os.path.join(top, path)) for path in said[:3])
-    home = os.path.realpath(os.path.expanduser("~"))
-    if "/" in address and len(address) < 300:  # one that was cut has lost its name
-        name = address.rpartition("/")[2]
-        return [repos.REPOSITORY + address, "" if tree == home and name == os.path.basename(home) else name]
     if own != common:  # a worktree
         tree = os.path.dirname(common) if os.path.basename(common).startswith(".") else common
+    if _is(tree, _home()):
+        return []
+    if "/" in address and len(address) < 300:  # one that was cut has lost its name
+        return [repos.REPOSITORY + address, urllib.parse.unquote(address.rpartition("/")[2])]
     name = os.path.basename(tree)
-    if tree == common and name.endswith(".git"):
-        name = name[:-len(".git")]
-    return [repos.REPOSITORY + common, "" if tree == home else name]
+    return [repos.REPOSITORY + common, name[:-len(".git")] if tree == common and name.endswith(".git") else name]
 
 
 def place_of(folder, now, since):
@@ -608,18 +632,19 @@ def place_of(folder, now, since):
     if not os.path.isdir(folder):
         return None
     real = os.path.realpath(folder)
-    top = _top_of(real)
-    if top is None:
-        alone = real in ("/", os.path.realpath(os.path.expanduser("~")))
-        return ["folder " + real, "" if alone else os.path.basename(os.path.normpath(folder))], now
-    at, place = _tops.get(top) or (None, None)
-    if at is None or at > now or (at < since if place else now - at >= AGAIN_SECONDS):
-        try:
-            at, place = _tops[top] = now, _repository_of(top)
-        except Exception:
-            _tops[top] = now, None
-            raise
-    return (place, at) if place else None
+    top, at, place = _top_of(real), now, []
+    if top is not None:
+        at, place = _tops.get(top) or (None, None)
+        if at is None or at > now or (at < since if place is not None else now - at >= AGAIN_SECONDS):
+            try:
+                at, place = _tops[top] = now, _repository_of(top)
+            except Exception:
+                _tops[top] = now, None
+                raise
+        if place is None:
+            return None
+    key, name = place or ("folder " + real, "" if real == "/" or _is(real, _home()) else os.path.basename(os.path.normpath(folder)))
+    return [repos.OWN + key if _is_own(real) else key, name], at
 
 
 def _ask_places(sid, now):
@@ -628,6 +653,10 @@ def _ask_places(sid, now):
             found = place_of(folder, now, since)
         except Exception:
             found = None
+        if found or os.path.isdir(folder):
+            _gone.discard(folder)
+        else:
+            _gone.add(folder)
         _, held, at = _places.get(folder) or (None, None, None)
         _places[folder] = (found[1], *found) if found else (now, held, at)
 
@@ -792,25 +821,46 @@ def _records(sid):
     return [record for path, record in found if not earlier.get((record["command"], record["started"]), set()) - {path}]
 
 
-def _runs(sid, now):
+def _open_runs(sid):
+    """[(command, when it started, its record)] of those of the session that are open."""
     found = []
     for record in _records(sid):
-        command, specs = record["command"], record.get("specs")
         if record.get("protects") is False:
             continue  # its person declared it finished or abandoned, or a later start of the command took it over
         try:
-            started = calendar.timegm(time.strptime(record["started"], state.STAMP))
+            found.append((record["command"].lstrip("/"), float(calendar.timegm(time.strptime(record["started"], state.STAMP))), record))
         except ValueError:
-            continue
-        command = command.lstrip("/")
-        unit = project = None
+            pass
+    return found
+
+
+_still = {}  # the id of a session that was closed: (when its folder of records changed last, what is open there)
+
+
+def _still_open(sid):
+    """[[command, when it started]] of the open runs of a session that was closed, or None where that cannot be told."""
+    try:
+        at = os.stat(os.path.join(state.root(), sid)).st_mtime_ns
+    except (FileNotFoundError, NotADirectoryError):
+        return []
+    except OSError:
+        return None
+    if (_still.get(sid) or (None,))[0] != at:
+        _still[sid] = at, [[command, started] for command, started, _ in _open_runs(sid)]
+    return _still[sid][1]
+
+
+def _runs(sid, now):
+    found = []
+    for command, started, record in _open_runs(sid):
+        unit, project, specs = None, None, record.get("specs")
         if isinstance(specs, str) and os.path.isabs(specs):  # nothing of it is read here: a mount may not answer
             project = _project_soon(specs, now, began=started + 1)  # a record's time is in whole seconds
             works = sessions.WORKS.get(command)
             keys = record.get("keys") if isinstance(record.get("keys"), list) else []
             if works:
                 unit = _unit_soon(specs, [record.get("commit_key")] + keys, works, now, project)
-        found.append({"command": command, "started": float(started), "unit": unit, "project": project,
+        found.append({"command": command, "started": started, "unit": unit, "project": project,
                       "specs": specs if isinstance(specs, str) else ""})
     return found
 
@@ -851,6 +901,7 @@ def look(now, known=()):
     agents, why = _agents()
     listed = agents or []
     known = [s for s in known if isinstance(s, dict)]
+    closed, known = [s["id"] for s in known if s.get("parted") and isinstance(s.get("id"), str)], [s for s in known if not s.get("parted")]
     pids = {e["pid"] for e in listed} | {s["pid"] for s in known if type(s.get("pid")) is int and 0 < s["pid"] < 2 ** 31}
     alive = {pid for pid in pids if _running(pid)}
     helper = {pid for pid, words in _arguments(alive).items() if pid in alive and _is_print(words)} if alive else set()
@@ -868,16 +919,21 @@ def look(now, known=()):
     drawn = {sid: found for sid, found in ((sid, _drawn(sid)) for sid in living) if found}
     runs = {sid: found for sid, found in ((sid, _runs(sid, now)) for sid in ids) if found}
     runs_read = [until, now + time.monotonic() - began]
+    open_ = {sid: found for sid, found in ((sid, _still_open(sid)) for sid in closed if sid not in living) if found is not None}
     wanted = {folder for sid, folder in living.items() for folder in _look_for_places(
         sid, [folder, drawn.get(sid, [None, None])[1]], changes[sid], runs.get(sid, ()), now)}
     for specs in {run["specs"] for found in runs.values() for run in found}:  # in a thread of its own: it may be on a mount that does not answer
         wanted.update(_look_for_places(specs, [specs], [[], []], [run for found in runs.values() for run in found if run["specs"] == specs], now))
     places = {folder: [asked, learned, *place] for folder, (asked, place, learned) in list(_places.items()) if place and folder in wanted}
+    gone = wanted & _gone
     for sid in set(_changed) - set(living):
         del _changed[sid]
+    for sid in set(_still) - set(closed):
+        del _still[sid]
     if len(_places) > MOST_PLACES:
         for folder in set(_places) - wanted:
             del _places[folder]
+        _gone.intersection_update(wanted)
     folders = [run["specs"] for found in runs.values() for run in found] + [s.get("specs") for s in known]
     projects = _copies(folders, now)
     # of an id that is listed twice, every entry has to be typed: else a title Claude made up would pass for a name
@@ -889,7 +945,7 @@ def look(now, known=()):
         if isinstance(at, (int, float)):
             ends[sid] = at
     return {"agents": agents, "why": why, "alive": alive, "helper": helper, "typed": typed, "ends": ends,
-            "failures": failures, "runs": runs, "projects": projects, "changes": changes, "drawn": drawn, "runs_read": runs_read, "places": places, "booted": booted}
+            "failures": failures, "runs": runs, "projects": projects, "changes": changes, "drawn": drawn, "runs_read": runs_read, "places": places, "gone": gone, "open": open_, "booted": booted}
 
 
 # ==== selftest ====
@@ -934,7 +990,7 @@ def selftest():
         return path
 
     def fresh():
-        for name in ("_projects", "_asking", "_units", "_reading", "_wanted", "_found_folders", "_changed", "_places", "_tops", "_unplaced", "_placing"):
+        for name in ("_projects", "_asking", "_units", "_reading", "_wanted", "_found_folders", "_changed", "_places", "_tops", "_gone", "_unplaced", "_placing", "_still"):
             globals().get(name, {}).clear()
 
     def settle():
@@ -1413,15 +1469,49 @@ def selftest():
             check("the home folder has none", place(user) == ["folder " + user, ""], place(user))
             os.symlink(user, os.path.join(shop, "me"))
             check("nor by another path", place(os.path.join(shop, "me"))[1] == "", place(os.path.join(shop, "me")))
-            os.makedirs(os.path.join(user, "garden"))
-            check("a folder in it has its own", place(os.path.join(user, "garden"))[1] == "garden")
+            os.environ["HOME"] = os.path.join(tmp, "USER")
+            check("nor where it is written otherwise, as a Mac finds it all the same", place(user) == ["folder " + user, ""], place(user))
+            os.environ["HOME"] = user
+            garden = os.path.join(user, "garden")
+            os.makedirs(garden)
+            check("a folder in it has its own", place(garden) == ["folder " + garden, "garden"], place(garden))
             git(user, "init", "-q", "-b", "main")
-            check("nor as a repository", place(user)[1] == place(os.path.join(user, "garden"))[1] == "", place(user))
-            git(user, "remote", "add", "origin", "git@h.example:ana/dotfiles.git")
-            check("save where its remote has another name", place(user)[1] == "dotfiles", place(user))
-            git(user, "remote", "set-url", "origin", "git@h.example:ana/user.git")
-            check("and not the same", place(user)[1] == "", place(user))
+            git(user, "commit", "-q", "--allow-empty", "-m", "x")
+            git(user, "worktree", "add", "-q", os.path.join(shop, "trees", "of-home"))
+            for url in (None, "git@h.example:ana/dotfiles.git", "git@h.example:ana/User.git"):
+                if url:
+                    git(user, "remote", "remove", "origin") if url.endswith("User.git") else None
+                    git(user, "remote", "add", "origin", url)
+                got = [place(folder) for folder in (user, garden, os.path.join(shop, "trees", "of-home"))]
+                check("with the home folder in git, origin %s, each is a folder in no repository" % url,
+                      got == [["folder " + user, ""], ["folder " + garden, "garden"], ["folder " + os.path.join(shop, "trees", "of-home"), "of-home"]], got)
+            inner = repository(os.path.join(user, "orchard-app"))
+            check("and a repository below it is one", place(inner) == [repos.REPOSITORY + os.path.join(inner, ".git"), "orchard-app"], place(inner))
             shutil.rmtree(os.path.join(user, ".git"))
+
+            # Claude Code's own folder
+            claudes, other = os.path.join(user, ".claude"), os.path.join(tmp, "config")
+            memory = os.path.join(claudes, "projects", "orchard", "memory")
+            os.makedirs(memory)
+            os.makedirs(os.path.join(other, "projects"))
+            check("below Claude Code's own folder a place is marked", place(memory) == ["own folder " + memory, "memory"], place(memory))
+            git(claudes, "init", "-q", "-b", "main")
+            git(claudes, "remote", "add", "origin", "git@h.example:ana/dotfiles.git")
+            check("in a repository too", place(memory) == place(claudes) == ["own repository h.example/ana/dotfiles", "dotfiles"], place(memory))
+            os.symlink(memory, os.path.join(shop, "memory"))
+            check("and by another path", place(os.path.join(shop, "memory"))[0].startswith("own "), place(os.path.join(shop, "memory")))
+            os.environ["CLAUDE_CONFIG_DIR"] = other
+            check("the one that CLAUDE_CONFIG_DIR names beside it", [place(folder)[0][:4] for folder in (os.path.join(other, "projects"), memory)] == ["own ", "own "], place(other))
+            del os.environ["CLAUDE_CONFIG_DIR"]
+            check("and no other", place(os.path.join(other, "projects"))[0].startswith("folder "), place(os.path.join(other, "projects")))
+            os.makedirs(claudes + "-notes")
+            check("nor one whose name begins like it", place(claudes + "-notes")[0].startswith("folder "), place(claudes + "-notes"))
+            shutil.rmtree(os.path.join(claudes, ".git"))
+
+            for url, wanted in (("https://h.example/team/My%20App.git", "My App"), ("https://h.example/team/b%C3%BCcher", "b\u00fccher"), ("https://h.example/team/a%2Fb", "a/b"), ("https://h.example/team/100%", "100%")):
+                git(alone, "remote", "add", "origin", url)
+                check("a name as it is read: %s" % url, place(alone)[1] == wanted and place(alone)[0].endswith(url.rpartition("/")[2].replace(".git", "")), place(alone))
+                git(alone, "remote", "remove", "origin")
             broken = repository(os.path.join(shop, "broken"))
             put(os.path.join(broken, ".git", "config"), "[oops\n")
             check("a repository that git does not read is not taken for a folder", place(broken) == "git does not read it", place(broken))
@@ -1517,7 +1607,9 @@ def selftest():
                 check("it is not asked for in every round", asks(10807.0) == [] and asks(10830.0) == [away], asked)
                 noted("s-1", [10831, os.path.join(shop, "never")])
                 asks(10832.0)
-                check("one that was never there has no place", os.path.join(shop, "never") not in seen_at(10837.0)["places"])
+                got = seen_at(10837.0)
+                check("one that was never there has no place", os.path.join(shop, "never") not in got["places"], got["places"])
+                check("which folders were not there when they were looked up", got["gone"] == {away, os.path.join(shop, "never")}, got["gone"])
                 globals()["place_of"], real_repository, asked_of = real_place, _repository_of, []
                 globals()["_repository_of"] = lambda top: asked_of.append(top) or real_repository(top)
                 noted("s-1", *[[10840, folder] for folder in (api, src, os.path.join(api, "src", "deep"), broken, os.path.join(broken, ".git"))])
@@ -1544,6 +1636,28 @@ def selftest():
                 globals()["place_of"] = real_place
                 settle()
             shutil.rmtree(os.path.join(state.root(), "s-1"))
+            put(answer, json.dumps(listed))
+
+            # the runs of a session that was closed
+            fresh()
+            record_of = os.path.join(state.root(), "s-closed")
+            run_record("s-closed", "/implement", started="1970-01-01T01:00:00Z", keys=["ORCH-010-02"])
+            run_record("s-closed", "/ready", protects=False)
+            away = [{"id": "s-closed", "parted": True}, {"id": "s-2", "parted": True}, {"id": "s-nothing", "parted": True}, {"id": "../x", "parted": True}]
+            put(answer, json.dumps([entry("s-1", sleeper)]))
+            got = look(11000.0, away)
+            check("the open runs of each", got["open"] == {"s-closed": [["implement", 3600.0]], "s-2": [["design", 50.0]], "s-nothing": [], "../x": []}, got["open"])
+            check("and nothing else of them", "s-closed" not in got["runs"] and "s-closed" not in got["changes"] and got["projects"] == {} and not _asking, (got["runs"], got["projects"]))
+            reads, real_records = [], _records
+            globals()["_records"] = lambda sid: reads.append(sid) or real_records(sid)
+            try:
+                check("they are read again only where something has changed there", look(11005.0, away)["open"] == got["open"] and "s-closed" not in reads, reads)
+                os.unlink(os.path.join(record_of, "implement.json"))
+                check("as when the record is gone", look(11010.0, away)["open"]["s-closed"] == [] and "s-closed" in reads, reads)
+            finally:
+                globals()["_records"] = real_records
+            shutil.rmtree(record_of)
+            check("or its folder", look(11015.0, away)["open"]["s-closed"] == [])
             put(answer, json.dumps(listed))
 
             # a damaged record is passed over by itself
