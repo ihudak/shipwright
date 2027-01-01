@@ -572,7 +572,7 @@ def case_names(m, tmp):
                          ("\u0308a", 0), ("a\u200db", 0), ("a\u202eb", 0), ("a/b", 0), (b"a\xff".decode("utf-8", "surrogateescape"), 0)):
         same(m.in_class(name), bool(inside), "names: %s" % ascii(name))
     for title, slug in (("Acme reporting \u2014 business requirements", "acme-reporting-business-requirements"), ("Zahlungsausl\u00f6sung \u2014 Anforderungen", "zahlungsausl\u00f6sung-anforderungen"), ("1\ufe0f\u20e3 Orders", "1-orders"),
-                        ("O\u0308l", "\u00f6l"), ("\u00f6" * 41, "\u00f6" * 40), ("a" * 79 + " b", "a" * 79), ("The " + "word " * 15 + "longer", "the" + "-word" * 15), ("a " + "b" * 78 + " c", "a-" + "b" * 78), ("a " + "b" * 79, "a"), ("\u3164 \u2026", ""), ("--x--", "x"), ("../it's $(id)", "it-s-id")):
+                        ("O\u0308l", "\u00f6l"), ("\u00f6" * 41, "\u00f6" * 40), ("a" * 79 + " b", "a" * 79), ("The " + "word " * 15 + "longer", "the" + "-word" * 15), ("a " + "b" * 78 + " c", "a-" + "b" * 78), ("a " + "b" * 79, "a-" + "b" * 78), ("API " + "\u6ce8" * 30, "api-" + "\u6ce8" * 25), ("a" * 40 + " " + "b" * 50, "a" * 40), ("\u3164 \u2026", ""), ("--x--", "x"), ("../it's $(id)", "it-s-id")):
         same(m.slug(title), slug, "names: the slug of %s" % ascii(title))
         check(not slug or m.in_class(slug), "names: a slug is in the class", slug)
     reserved = "brd grounding interview dev-workflows design attachments revisions bundle-20261225 customer-sent-20261225 bundle-copy".split() + ["Doc screenshots"]
@@ -652,7 +652,7 @@ def case_one_place(m, tmp):
 
 ACCENT = "a path's accent"  # caught only where the file system keeps the two ways to write an accent apart
 MUTANTS = (  # a name; the case that must catch it; the text, found once; what stands in its place
-    ("a slug cut in the middle of a word", "names", 'and "-" in cut else cut', 'and "-" in cut and False else cut'),
+    ("a slug cut in the middle of a word", "names", 'whole if len(whole.encode()) >= 40 else cut', 'cut'),
     ("a longer key taken", "absent", 'elif c and c[1] == key and (not kind or c[0] == kind):', 'elif c and (not kind or c[0] == kind):'),
     ("the kind left out", "found", 'elif c and c[1] == key and (not kind or c[0] == kind):', 'elif c and c[1] == key:'),
     ("the old layout tried first", "legacy", '        if kept or unread:\n            return kept, doubtful, level == 2', '        if unread:\n            return kept, doubtful, level == 2'),

@@ -1861,11 +1861,12 @@ b64d() { printf '%s' "$1" | base64 -d 2>/dev/null || printf '%s' "$1" | base64 -
 # added is still read, but not git-ignored. A main checkout holds ignored second copies of the
 # tree and a person's own notes, and a gate that reads those goes red for a reason that is not the
 # tree being checked. Anywhere else (outside a work tree, as the selftest's fixture copies are, or
-# below its top level) it walks the directory.
+# below its top level), and where git cannot list the files, it walks the directory.
 repo_grep() {
   local root="$1" pat="$2" leave="${3:-}" top
   top="$(git -C "$root" rev-parse --show-toplevel 2>/dev/null || true)"
-  if [ -n "$top" ] && [ "$(cd "$top" && pwd -P)" = "$(cd "$root" && pwd -P)" ]; then
+  if [ -n "$top" ] && [ "$(cd "$top" && pwd -P)" = "$(cd "$root" && pwd -P)" ] \
+    && git -C "$root" ls-files -co --exclude-standard >/dev/null 2>&1; then
     (cd "$root" && git ls-files -z -co --exclude-standard | tr '\0' '\n' \
       | awk -v leave="$leave" '{ n = $0; sub(/.*\//, "", n) } leave == "" || n != leave' \
       | tr '\n' '\0' | xargs -0 grep -HEinIs -- "$pat" 2>/dev/null)
@@ -4916,6 +4917,8 @@ with open(sys.argv[1], "w", encoding="utf-8") as fh:
       "git init -q . && printf '%s\n' \"\$(b64d \$FOREIGN_IDENTITY_SAMPLE_B64)\" >> $PLUGIN_REL/docs/README.md"
     expect_pass_after "a git-ignored file naming the other organisation is accepted" \
       "git init -q . && printf 'ignored-copy/\n' > .gitignore && mkdir ignored-copy && printf '%s\n' \"\$(b64d \$FOREIGN_IDENTITY_SAMPLE_B64)\" > ignored-copy/page.md"
+    expect_fail "a page naming the other organisation is rejected where git cannot list the files" 14 \
+      "git init -q . && printf 'broken' > .git/index && printf '%s\n' \"\$(b64d \$FOREIGN_IDENTITY_SAMPLE_B64)\" >> $PLUGIN_REL/docs/README.md"
   else
     printf 'skip  check 14 work-tree scope cases: git not found\n'
   fi

@@ -1386,6 +1386,11 @@ def _misread(text):
     return len(found) != len(re.findall(r"\bquote:\s*(?!null\b)\S", re.sub(r'"(?:[^"\\]|\\.)*"', '""', text))) or any(what not in QUOTED.get(where, (what,)) for where, what, _, _ in found)
 
 
+def _unclosed(text):
+    """Whether a quotation mark of an entry has no partner: one inside a quotation that was not written `\\"`."""
+    return len(re.findall(r'(?<!\\)(?:\\\\)*"', text)) % 2 == 1
+
+
 def _entries(text):
     """(the line it begins at, the name of its list and its text) of each entry of a reply."""
     top, at = "", 1
@@ -1411,7 +1416,7 @@ def quotes(index_path, reply, own):
     text, bad, limits = _reply(reply), [], []
     found = quoted(text)
     if _misread(text):
-        raise Stop("the reply is not in sibling-reader's form%s" % next((": see its entry at line %d" % n for n, entry in _entries(text) if _misread(entry)), ""))
+        raise Stop("the reply is not in sibling-reader's form%s" % next((": see its entry at line %d" % n for amiss in (_misread, _unclosed) for n, entry in _entries(text) if amiss(entry)), ""))
     found = [row for row in found if row[1] != "open_line"]  # a line of the Epic's follow-ups.md, which no index holds: epic-fit.py looks for it there
     for where, what, said, entry in found:
         name = said.get("document", "")
@@ -2036,7 +2041,7 @@ unread: []
             check(old in GOOD, "the fixture holds %r" % old)
             got = [(b["list"], b["what"]) for b in quote(GOOD.replace(old, new))["not_there"]]
             check(got == want, "%r in place of %r: %r" % (new, old, got))
-        for at, text in ((GOOD[:GOOD.index("quote: \"Paying\"")].count("\n") + 1, GOOD.replace("quote: \"Paying\" }", "quote: \"Paying\"\n")), (2, "assigned:\n  - key: ACME-1-01\n    document: design.md\n    quote: \"ACME-1-02 is named.\"\n"),
+        for at, text in ((GOOD[:GOOD.index("quote: \"Paying\"")].count("\n") + 1, GOOD.replace("quote: \"Paying\" }", "quote: \"Paying\"\n")), (GOOD[:GOOD.index("quote: \"Paying\"")].count("\n") + 1, GOOD.replace("quote: \"Paying\" }", "quote: \"Pay\"ing\" }")), (2, "assigned:\n  - key: ACME-1-01\n    document: design.md\n    quote: \"ACME-1-02 is named.\"\n"),
                      (2, "held:\n  - { id: r-0123456789, work: whole, by:\n      - { document: epic.md, line: 15, quote: \"Paying\" }\n      - { document: epic.md, line: 19, quote: \"The refund of a paid order belongs to another.\" }\n    , older: [] }\n")):
             try:
                 check(False, "a reply in another form is not read: %r" % quote(text))

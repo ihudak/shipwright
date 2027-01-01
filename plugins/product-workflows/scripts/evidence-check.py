@@ -1223,6 +1223,11 @@ def case_a_part_stops_checking_at_its_time_budget(tmp):
     u = _unchecked(got)
     assert ("[CG#1]", 1) not in u and ("[CG#1]", 8) in u and ("[DG#1]", 1) in u, got
     assert {x["why"] for x in got["unchecked"]} == {WHY_BUDGET}, got
+    # a call that what is left of the budget cuts off is the budget's, not a slow git's
+    hang = _fake_git(tmp, "hang-at-the-end", 'for a; do case "$a" in ls-tree) exec sleep 60;; esac; done\nexec "$GIT" "$@"\n')
+    with hang, _swapped(RUN_BUDGET=SHORT):
+        got = check(_manifest(repos=[(path, sha)], findings=[_cg("[CG#1]", sha, _e("src/f0.py", [1]))]))
+    assert _unchecked(got)[("[CG#1]", 1)]["why"] == WHY_BUDGET, got
 
 
 def case_lines_past_the_end_beside_lines_within_say_which_are_within(tmp):
