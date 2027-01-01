@@ -246,6 +246,12 @@ jobs:
         # failure mode is silent: an earlier run's report read as this run's shows a test passing that never ran.
         run: python3 plugins/dev-workflows/scripts/test-reports.py --selftest
 
+      - name: Self-test the look at what the tests stand on
+        # /implement, /fix, /upgrade and /vuln ask it, before their test baseline, whether the packages are installed as the lock files
+        # say, and which failing tests nobody has accepted. Its failure modes are silent: old packages called fine, or a test that broke
+        # again taken for one that somebody accepted.
+        run: python3 plugins/dev-workflows/scripts/test-environment.py --selftest
+
       - name: Self-test the UI guideline scanner
         # /guideline-reviewer runs it before its review. Its failure mode is silent: a tag that ends too early is a
         # violation reported on correct code, or a real one missed.

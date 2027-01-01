@@ -5,6 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.108.0] — 2027-01-01
+
+**A change no longer counts as tested where the tests could not run.** `/implement`, `/fix`, `/upgrade` and `/vuln` look at the installed packages before they run a test, and put tests that fail already to you. Before, a run went on without a word when nearly every test failed because a package was missing or old.
+
+Update `workflows-core` to 1.213.1 with it. Beside an older one, the recommended answers, where you switched them on, go on over failing tests in your place.
+
+### Added
+
+- **The installed packages are held against the lock files before the first test**, for Composer, npm, pnpm and yarn 1, in each folder that has tests, and on a bug before its first repro. Where a package is missing or stands in another version than the lock file says, the run names it and asks: install them now, install them yourself, go on without, or cancel. An install takes exactly what the lock file pins and runs no code of a package, and the run stops where a file that git tracks has changed. Where that is not enough, as with Composer plugins or a package from a git repository, the run says so and has you install. Packages installed for another system, by a container for example, count as outdated. The run has you install too where a folder holds two JavaScript lock files, or one and a workspace above it another, since it cannot tell which one the project goes by. Of a yarn from version 2 on the run tells only whether anything is installed. Packages of other languages are not compared.
+- **A question where tests fail before the change.** It gives how many fail, up to ten names, and the error that most of them share, where the output tells it. Where more tests fail than pass, it recommends to repair this first and run the tests again.
+- **What you accept is remembered in this clone**, in `dev-workflows/test-environment.json` of the repository's git directory. You are asked about a further failing test, about a test again that had passed in between, and about packages again once a lock file or what is installed changes. Delete the file to be asked afresh.
+
+### Changed
+
+- **The report names the tests that failed before the change ahead of its test results**, with who accepted them and why they fail, where that is known.
+- **`/implement` looks at the packages on every kind of work.** Before, it did so on a bug alone, only for npm, pnpm and yarn, and only whether their folder was there.
+
 ## [4.107.0] — 2027-01-01
 
 **A refused request keeps the design of the Epic that asked from being finished until it is settled, as it does every other document of that Epic.** `/design` shows you the reason and which other Epic could do the work, and asks for a solution before any question about the content.

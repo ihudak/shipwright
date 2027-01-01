@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.213.1] — 2027-01-01
+
+### Changed
+
+- **Whether a run goes on over tests that fail before its change stays yours to answer**, with the recommended answers switched on too. The question is new in `dev-workflows` 4.108.0.
+
 ## [1.213.0] — 2027-01-01
 
 **A request that another Epic has refused gets a solution before any document of the Epic that asked is finished, and a run finds work that an Epic leaves to another one which does not hold it.** For both, an agent holds the work against every other Epic of the PRD, and you see, with quotations, which one could do it. [After a refusal](docs/requests-between-epics.md#after-a-refusal) shows each case, in a run and by hand.
