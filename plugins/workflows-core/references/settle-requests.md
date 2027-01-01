@@ -39,7 +39,7 @@ They come behind the read of the siblings, whose index is `<index>` below and wh
 
 **A decision for the architect is no question.** Each entry of `architect` that `brief` gives goes to the end of the run as a follow-up, `{line, folder, level: "epic", key}`, `line` as it stands there and `folder` and `key` those of this Epic. Nobody is asked about it, also where the user cancels the other follow-ups, and the report shows the whole line. It is the one text that takes the agent's words for what has to be decided.
 
-**A need that nobody is asked about is named in the report**, each entry of `named_only` with its `why`: the words of this Epic's text as `shown`, the Epic that it names, by title and key, and what that Epic's documents say instead, or what was looked for in them; the branch, as not merged, where a branch alone holds the work or the Epic is a draft; that the Epic no longer exists, where it is gone, or that no Epic is known to have had its key, where `ever` is false; and what `left_out` has of it, since that document could hold the work. What the agent looked for stands in the report alone, never in the text of a pull request.
+**A need that nobody is asked about is named in the report**, each entry of `named_only` with its `why`: the words of this Epic's text as `shown`, the Epic that it names, by title and key, and what that Epic's documents say instead, or what was looked for in them; the branch, as not merged, where a branch alone holds the work or the Epic is a draft; where `stands` is `gone`, that the Epic no longer exists, or, where `ever` is not true, that no Epic is known to have had its key; and what `left_out` has of it, since that document could hold the work. What the agent looked for stands in the report alone, never in the text of a pull request.
 
 ## The questions
 
@@ -86,7 +86,7 @@ The options are the entries of `solutions`, in their order, each by the label of
 
 **Work that is still needed** has three solutions, and nobody else is asked for it, since the request stays accepted: `choices: ["Leave the request as it is<recommended>", "Take it into this Epic<recommended>", "Find a way without it (you'll be prompted)<recommended>"]`. *Leave the request as it is* and no answer write nothing, and the report names the request with `check.untold.command`, as above.
 
-**A found need.** The text has the words of this Epic's text, `quote`, with its document, and the Epic that they name; what that Epic's documents say instead, or what was looked for and not found, or that it no longer exists or, where `ever` of the need is false, that no Epic is known to have had this key; what a branch alone holds, as not merged; and of the list above the solutions, the checks, `first` with `not_applying`, `passed_over`, `closest`, and `waits_for`. Where `first` is a solution that is none of the options, as to ask another Epic than the named one or to plan a new Epic, the text names it as the one that comes first, and nothing is marked. **To settle it in this Epic, the text holds what the run would write, word for word, as its proposal**: the work as a requirement, or a way without it, whichever `first` names, and else the one that the run would take. To ask the named Epic, the run words the work in a sentence of its own, never in the agent's `what`, puts it in the place of `<what>`, and shows the whole line.
+**A found need.** The text has the words of this Epic's text, `quote`, with its document, and the Epic that they name; what that Epic's documents say instead, or what was looked for and not found, or, where `stands` of the need is `gone`, that it no longer exists, or, where its `ever` is not true, that no Epic is known to have had this key; what a branch alone holds, as not merged; and of the list above the solutions, the checks, `first` with `not_applying`, `passed_over`, `closest`, and `waits_for`. Where `first` is a solution that is none of the options, as to ask another Epic than the named one or to plan a new Epic, the text names it as the one that comes first, and nothing is marked. **To settle it in this Epic, the text holds what the run would write, word for word, as its proposal**: the work as a requirement, or a way without it, whichever `first` names, and else the one that the run would take. To ask the named Epic, the run words the work in a sentence of its own, never in the agent's `what`, puts it in the place of `<what>`, and shows the whole line.
 
 | `solutions` has, beside `settle` | Choices |
 |---|---|
@@ -96,7 +96,7 @@ The options are the entries of `solutions`, in their order, each by the label of
 
 With more than four, the dialog has the first three and *Another one of these*, as above, and the text lists all of them by number, *Settle it in this Epic in another way* and *Leave the text as it is* behind the entries of `solutions`. *Leave the text as it is*, any answer that puts it off, and none leave the text as it stands; the report names the need, and the run goes on. The next run on this Epic asks again, save, after *Leave the text as it is*, one that goes on from this session.
 
-**An option that asks for a text** is followed at once by one plain question for it, and by a second one where nothing comes. Without a text the option counts as no answer.
+**An option that asks for a text** is followed at once by one plain question for it, which for a way without the work proposes one where the run sees one, and by a second one where nothing comes. Without a text the option counts as no answer.
 
 ## What the user says in their own words
 
@@ -124,7 +124,7 @@ The judgement is missing or not whole, also after the second round: `why_not` sa
 | `solve` | the skill's line; each entry of `works` counts as not judged |
 | `start` | `workflows-core:epic-requests` §5: nothing is asked. `brief` runs without `--start`, and each need comes back under `named_only` |
 
-**Without a result of `brief`**, take who has refused from `mine`: each item in the same words (`same`) with a `refusal`, or with a `once_merged` whose `change_enough` is false, and each change that the user has turned down in this run; which Epic is blocked from `settled_with`, each entry with a `command`; and look yourself for the passages of this Epic's documents that count on Epic B for the work. Step 4 then goes through each item of `mine` whose `do` is `refused` or `taken-over`, and each request that step 2 has made a refusal or whose work it has left as still needed, as work that is not judged. The reason stands in its `refusal`, or, where the user has turned a change down, in `answer.change`.
+**Without a result of `brief`**, take who has refused from `mine`: each item in the same words (`same`) with a `refusal`, or with a `once_merged` whose `change_enough` is false, and each change that the user has turned down in this run; which Epic is blocked from `settled_with`, each entry with a `command`; and look yourself for the passages of this Epic's documents that count on Epic B for the work. Step 4 then goes through each item of `mine` whose `do` is `refused` or `taken-over`, and each request that step 2 has made a refusal or whose work it has left as still needed, as work that is not judged. The reason stands in its `refusal` or, where the user has turned a change down, in `answer.change`; of one that is gone it is that the Epic no longer exists or never had this key.
 
 ## Where a refusal has no solution
 
@@ -153,7 +153,7 @@ Into the document of the run, by the play-back that the command has, and seen th
 | `new-epic` | the line that a new Epic is needed, `lines.new_epic` |
 | `done-before` | nothing |
 
-- **Ahead of all of it stand the tick and the mark of that request**, the entry of `marks` with its `id`: once the request is settled, nobody sets them any more.
+- **Ahead of all of it stand the tick and the mark of that request**, the entry of `marks` with its `id`, where there is one: once the request is settled, nobody sets them any more. One whose change this run has just called not enough has none, and stays without a tick.
 - **Each passage in `relies.here`** is changed to what the solution says. In an `epic.md` that says under `## Dependencies` that it waits for Epic B because of this work, the line goes, or keeps what it waits for besides, and an Epic that is waited for from now on gets one in the form that `epic-writer` of `product-workflows` has for it (*Lines about waiting*), `- [[<KEY>]]: <text>`.
 - **Each passage in `relies.elsewhere`** stands in another document of this Epic, which this run does not write: the report names it with its `command`.
 - **For a found need** there is no line `Settled with`. *Rely on* names that Epic in the place of the one in the text, *Ask* writes the request, and the two others write the proposal or the user's own way. Where the text stands in another document of this Epic, that one stays as it is, and the report names the change with the command that makes it; where that is an earlier document, this one says besides which Epic does the work, so that the later document counts and no run asks again.
@@ -172,15 +172,15 @@ Into the document of the run, by the play-back that the command has, and seen th
 Where `written`, after its second call, still has an entry of `fix` with a `for`, or a line of that solution does not count though it reads as meant, and where `written` gives no result at all, the run takes back all that it has written for that `for`, or for each one that no call has read back:
 
 1. its own lines go: `Settled with`, the new request, the need for a new Epic;
-2. a fixed line that it has taken out goes back to its place (`workflows-core:epic-requests` §1), and one that it has changed, as by a tick at an open need, gets its former text;
-3. each `old` of its `edits` goes back where its `new` stands in the document exactly once. A passage of which that is not so stays as it is, and the run names it with the request;
+2. a fixed line that it has taken out goes back to its place (`workflows-core:epic-requests` §1), and one that it has changed, as by a tick at an open need, gets its former text. The tick and the mark at the request itself stay, since they say what the other Epic has answered;
+3. each `old` of its `edits` goes back where its `new` stands in the document exactly once, save a text in an item of a `specification.md`, which goes by step 4 alone. A passage of which that is not so stays as it is, and the run names it with the request;
 4. an item of a `specification.md` goes back by `spec-items.py`: where the run has replaced one of the merged version, `@@ drop` of the new one, which makes the old one live again.
 
-Nothing else is touched: a word on a change stays, and so does every other request's line. In an `epic.md` the read-back and this undo come before the mark `finished:`, which one that is not handed off does not get. Then the run
+Nothing else is touched: a word on a change stays, and so does every other request's line, save where `written` gave no result: then each line that no call has read back goes too (`workflows-core:epic-requests` §5). In an `epic.md` the read-back and this undo come before the mark `finished:`, which one that is not handed off does not get. Then the run
 
 - takes the solution out of its session and its entries out of the list of what it meant;
 - offers no pull request for this document. Where `/product-workflows:epics` works on several Epics, it hands off the others without it;
-- names the line that could not be read back, as `shown`, the solution that the user had chosen, and, on a line of its own, the command to run again, which asks for a solution anew. A run of `/product-workflows:update-spec` adds that this command does not start on a document with a change that is not merged, so the specification has to be merged as it stands or taken back first.
+- names the line that could not be read back, as `shown`, or, of one that could not be given, its `amiss`, the solution that the user had chosen, and, on a line of its own, the command to run again, which asks for a solution anew. A run of `/product-workflows:update-spec` adds that this command does not start on a document with a change that is not merged, so the specification has to be merged as it stands or taken back first.
 
 A line without a `for` goes by `workflows-core:epic-requests` §3, step 5, and §5.
 
@@ -206,4 +206,4 @@ So a later session can write each of them without a new judgement. The text that
 
 - **`solved`**: they hold. Nothing is asked about them, save that one whose answer needs a solution and has none is asked for it in step 4. The run writes what each says: the line of its `answer`, from `lines` of the item in `mine`, and its solution. One that comes back without its `answer` had turned a change down that stands no more, and is written without a word on that change. One with `written` true has its line `Settled with` in this document already, since an earlier session broke off behind it: write only what the document still lacks of it, as what a later stage takes in.
 - **`waiting`**: something could not be read on which the request depends, or `start` gave nothing. The entry stays in the session, and the run neither asks about it nor writes it; the report names it.
-- **`again`**: they hold no more, `why` saying the reason. Each leaves the list, and so do its entries in `meant`, save for a line that stands in this document already. Where a question is still due, by `do` or as a found need, it is asked; a request that is accepted or settled by now, or that this Epic no longer makes, leaves without one.
+- **`again`**: they hold no more, `why` saying the reason. Each leaves the list, and so do its entries in `meant`, save for a line that stands in this document already. Where a question is still due, by `do` or as a found need, it is asked; a request that is accepted or settled by now, or that this Epic no longer makes, leaves without one, save one that this document alone settles by the line of this very entry, which holds (`written`).
