@@ -12,19 +12,22 @@ person's servers which of them run.
 environment it hands on PASSED alone, since a session's can hold keys: of AI_* only what the reporter reads.
 
 The reporter holds the lock of its instance (watchbill_store.py). Where an older version holds it, that one is asked to
-leave, and has TAKE_SECONDS for it; where the same or a newer one does, this process ends. All modules are loaded at the
-start, since an update can take the folder away.
+leave, and has TAKE_SECONDS for it; after that the request is taken back. Where the same version or a newer one holds it,
+this process ends; where the version cannot be read, it asks again for as long. All modules are loaded at the start, since
+an update can take the folder away.
 
 A round, every ROUND_SECONDS: what runs is read in a thread of its own, for READ_SECONDS at most, and each server's line
 (watchbill_send.py) is given the report that watchbill_report.build makes of it, where it says something new or the last
-one is about a minute old, and never two within ROUND_SECONDS. Where build gives none, or the net behind it refuses the
-report, the one that waits is taken back. What was read before the machine slept is thrown away. A reading that hangs
-counts as a list that cannot be read, and is not started a second time.
+one is about a minute old, and never two within ROUND_SECONDS. Where build gives none, where the net behind it refuses the
+report, and where a new one may not go yet, the one that waits is taken back. The configuration is read before and after
+the reading. What was read before the machine slept is thrown away. A reading that hangs counts as a list that cannot be
+read, and is not started a second time.
 
 Files below HOME/watchbill, both named after the instance and written as they change:
 
   state    {"observed", "servers": {address: {"id", "seq", "told"}}}: what the next reporter goes on with. Each server knows
-           the reporter under an id and a seq of its own. It is written before each try to send a report
+           the reporter under an id and a seq of its own. It is written before a report goes out, and for the times of
+           reading alone only once a minute, while there are sessions
   health   for a person who asks why nothing is on the wall, at least once a minute while the reporter lives:
            {"version", "pid", "started", "at": when it was written, "ended": why the reporter ended | None,
             "sessions": how many are shown, "waiting": how many of them need their person,
@@ -39,7 +42,8 @@ It ends, with its state written and the lock let go:
   with a goodbye, to all servers side by side   after SIGTERM, SIGINT or SIGHUP, in 2 seconds in all; a second one ends it
                                                 at once, but for another one right after the first: a logout sends two.
                                                 After 5 minutes without a session, and where no server is connected any
-                                                more, in 10 seconds at most
+                                                more, in 10 seconds at most. After the first of these the list is read
+                                                once more: where a session has come meanwhile, the reporter goes on
   without one                                   where a newer version asks for the lock, the lock is lost, or the plugin's
                                                 folder is gone; and where the list could not be read for 30 minutes
 
@@ -57,19 +61,9 @@ stand-in for claude, and servers on 127.0.0.1. Python standard library only, 3.9
 
 from __future__ import annotations
 
-import collections
-import importlib.util
-import json
 import os
-import re
-import select
-import shutil
 import signal
-import subprocess
 import sys
-import threading
-import time
-import uuid
 
 # Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
 # the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
@@ -80,6 +74,22 @@ if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" 
         os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words[-len(getattr(sys, "orig_argv", _words[1:])):-1])
     except (AttributeError, OSError, TypeError, ValueError):
         pass  # the script runs as it is
+
+# Before the other imports: a Ctrl-C in the caller's terminal comes here too, and an import that it breaks off prints a
+# traceback. The reporter itself listens for it later.
+if __name__ == "__main__" and sys.argv[1:2] == ["run"]:
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+
+import collections
+import importlib.util
+import json
+import re
+import select
+import shutil
+import subprocess
+import threading
+import time
+import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MANIFEST = os.path.join(os.path.dirname(HERE), ".claude-plugin", "plugin.json")
@@ -170,24 +180,29 @@ def _last_word(instance, version, why):
 
 def _take(instance, version, bell):
     """The lock, or None where it is another reporter's or cannot be had."""
-    lock, until, asked = store.Lock(instance), time.monotonic() + TAKE_SECONDS, False
-    while not lock.take(version):
-        other, why = store.holder(instance), lock.why
-        if not why and other and not _older(other["version"], version):
-            return None
-        if not why and other and not asked:
-            try:
-                store.ask_to_leave(instance, version)
-            except OSError as error:
-                why = "An older reporter runs, and cannot be asked to leave: %s" % error.strerror
-            asked = True
-        if not why and time.monotonic() >= until:
-            why = "An older reporter does not leave"
-        if why or bell.signal_at is not None:
-            _last_word(instance, version, why or TOLD)
-            return None
-        bell.wait(0.05)
-    return lock
+    lock, until, request = store.Lock(instance), time.monotonic() + TAKE_SECONDS, None
+    try:
+        while not lock.take(version):
+            other, why = store.holder(instance), lock.why
+            unread = other is not None and other["version"] is None  # it may just be writing it
+            if other and not why and not unread:
+                if not _older(other["version"], version):
+                    return None
+                if request is None:
+                    try:
+                        request = store.ask_to_leave(instance, version)
+                    except OSError as error:
+                        why = "An older reporter runs, and cannot be asked to leave: %s" % error.strerror
+            if not why and time.monotonic() >= until:
+                why = "Another reporter has the lock, and its version cannot be read" if unread else "An older reporter does not leave"
+            if why or bell.signal_at is not None:
+                _last_word(instance, version, why or TOLD)
+                return None
+            bell.wait(0.05)
+        return lock
+    finally:
+        if request:
+            store.stop_asking(instance, request)
 
 
 class _Bell:
@@ -274,11 +289,12 @@ TOLD = "It was told to end"
 
 
 class _End(Exception):
-    """The reporter ends: why, in words for a person, and how long its goodbyes may take, None for none."""
+    """The reporter ends: why, in words for a person, and how long its goodbyes may take, None for none. look: whether
+    it goes on all the same where a session has come meanwhile."""
 
-    def __init__(self, why, seconds=None):
+    def __init__(self, why, seconds=None, look=False):
         super().__init__(why)
-        self.why, self.seconds = why, seconds
+        self.why, self.seconds, self.look = why, seconds, look
 
 
 class _Gone(Exception):
@@ -300,6 +316,15 @@ class _Server:
         self.id, self.seq, self.told = before.get("id"), before.get("seq"), before.get("told")
         if not (isinstance(self.id, str) and ID_RE.fullmatch(self.id) and type(self.seq) is int and 0 <= self.seq < 2 ** 52):
             self.id, self.seq, self.told = str(uuid.uuid4()), 0, None
+
+
+def _without_times(observed):
+    """What observe returns, without the times of reading, which are others in every round."""
+    found = {name: value for name, value in observed.items() if name not in ("read_at", "called_at")}
+    if isinstance(found.get("sessions"), dict):
+        found["sessions"] = {sid: {name: value for name, value in session.items() if name != "busy_at"} if isinstance(session, dict) else session
+                             for sid, session in found["sessions"].items()}
+    return found
 
 
 ID_RE = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
@@ -372,6 +397,7 @@ class Reporter:
         self.load, self.memory = self.machines.Load(), self.machines.SessionsMemory()
         self.machine, self.git_name = _Asked(self, self.machines.machine), _Asked(self, self._name_in_git)
         self.pruned_at = self.counted_at = self.idle = self.said = self.said_at = self.fault = None
+        self.lasting = self.saved_at = None  # what the state file holds, without the times, and when it was written
         self.blind, self.unwritten = 0, {}
 
     def aside(self, work, *args):
@@ -409,21 +435,27 @@ class Reporter:
 
     def work(self):
         threading.excepthook = lambda args: self.note(args.exc_value)
-        try:
+        self._say()
+        while True:
+            try:
+                self._rounds()
+            except _End as end:
+                self._say_goodbyes(end)
+                if not (end.look and self._session_came()):
+                    return self._close(end.why)
+
+    def _rounds(self):
+        while True:
+            began, was_read = self.steady(), False
+            try:
+                was_read = self._round()
+            except _End:
+                raise
+            except Exception as error:
+                self.note(error)
+            self._count(was_read)
             self._say()
-            while True:
-                began, was_read = self.steady(), False
-                try:
-                    was_read = self._round()
-                except _End:
-                    raise
-                except Exception as error:
-                    self.note(error)
-                self._count(was_read)
-                self._say()
-                self._wait(max(began + ROUND_SECONDS - self.steady(), REST_SECONDS))
-        except _End as end:
-            self._end(end)
+            self._wait(max(began + ROUND_SECONDS - self.steady(), REST_SECONDS))
 
     def _may_stay(self):
         if not self.held.still_held():
@@ -451,13 +483,19 @@ class Reporter:
         if self.basis is None:
             self._wait(FIRST_SECONDS - (self.steady() - began), lambda: self.machine.answered)
             machine = self.machine.value
+        later = store.servers()  # the reading can take long: nothing goes by what was so before it
+        if not later:
+            raise _End("No server is connected any more", BYE_SECONDS)
+        if later != servers:
+            self._follow(later)
+            servers = later
         observed, statuses, load, self.why = found
         if observed["copies"]:  # git has run for them already: on a Mac without git, asking it opens a window
             self.git_name.renew()
         basis = Basis(observed, machine, load, statuses, self.git_name.value, servers, now)
         with self.lock:
             self.observed, self.basis = observed, basis
-            self._save_state()
+            self._save_state(always=False)
         for one in list(self.servers.values()):
             try:
                 self._give(one, basis)
@@ -481,7 +519,7 @@ class Reporter:
         else:
             self.blind += passed
         if self.idle is not None and self.idle >= IDLE_SECONDS:
-            raise _End("There was no session any more", BYE_SECONDS)
+            raise _End("There was no session any more", BYE_SECONDS, look=True)
         if self.blind >= BLIND_SECONDS:
             raise _End("The list of sessions could not be read for long")
 
@@ -531,6 +569,8 @@ class Reporter:
             self.pruned_at = self.moment()
             for kind in ("marks", "status"):
                 store.prune(kind, now - OLD_SECONDS, observed["sessions"])
+            for kind in ("state", "health"):  # those of other instances stay
+                store.prune(kind, now - OLD_SECONDS, None)
         why = None if seen["agents"] is not None else seen["why"] or "The list of sessions cannot be read"
         return seen["projects"], observed, statuses, load, why
 
@@ -583,15 +623,19 @@ class Reporter:
             ident, seq, told = one.id, one.seq, one.told
         made = self._make(one, basis, ident, seq, told)
         with self.lock:
-            if one.id == ident and (made is None or self._due(one, made)):  # else its line took a new id, with a report of its own
+            if one.id != ident:  # its line took a new id, with a report of its own
+                return
+            goes = made is not None and self._may_go(one)
+            if made is None or self.report.changed(one.last, made):
+                # one that may not go yet does in the next round that may; what waits is out of date all the same
+                self._put(one, made if goes else None, basis.now)
+            elif goes and self.passed(one.put_at, REPEAT_SECONDS - ROUND_SECONDS):  # before it is a minute old
                 self._put(one, made, basis.now)
 
-    def _due(self, one, made):
-        """Whether the report is to go now: something is new, or the last one will be a minute old before the next round."""
+    def _may_go(self, one):
+        """Whether the last report, and the last try of the line's, were long enough ago."""
         now = self.steady()
-        if any(at is not None and now - at < ROUND_SECONDS for at in (one.put_at and one.put_at[1], one.tried_at)):
-            return False
-        return self.report.changed(one.last, made) or self.passed(one.put_at, REPEAT_SECONDS - ROUND_SECONDS)
+        return all(at is None or now - at >= ROUND_SECONDS for at in (one.put_at and one.put_at[1], one.tried_at))
 
     def _put(self, one, made, at):
         """Under the lock."""
@@ -639,18 +683,27 @@ class Reporter:
 
     # ==== the files ====
 
-    def _save_state(self):
-        """Under the lock, so that no older state is written over a newer one."""
+    def _save_state(self, always=True):
+        """Under the lock, so that no older state is written over a newer one. With always=False only where more has changed
+        than the times of reading, and about once a minute while there are sessions: what observe makes of a restart goes by
+        those times."""
         servers = {address: {"id": one.id, "seq": one.seq, "told": one.told} for address, one in self.servers.items()}
-        self._save("state", {"observed": self.observed, "servers": dict(self.known, **servers)})
+        servers, observed = dict(self.known, **servers), self.observed
+        lasting = servers, _without_times(observed)
+        if not always and lasting == self.lasting and not (observed.get("sessions") and self.passed(self.saved_at, REPEAT_SECONDS - ROUND_SECONDS)):
+            return
+        written = self._save("state", {"observed": observed, "servers": servers})
+        self.lasting, self.saved_at = lasting if written else None, self.moment()
 
     def _save(self, kind, value):
-        """Where the file cannot be written, the reporter goes on with what is in its memory."""
+        """Whether it is written. Where it cannot be, the reporter goes on with what is in its memory."""
         try:
             store.save(kind, self.instance, value)
             self.unwritten.pop(kind, None)
+            return True
         except Exception as error:
             self.unwritten[kind] = "The %s file cannot be written: %s" % (kind, getattr(error, "strerror", None) or type(error).__name__)
+            return False
 
     def note(self, error):
         """Keeps what went wrong for the health file."""
@@ -700,18 +753,44 @@ class Reporter:
             self.parting.discard(one)
             self.bell.ring()
 
-    def _end(self, end):
+    def _say_goodbyes(self, end):
+        """To all servers, where there is to be any, and waits for them."""
+        if end.seconds is None:
+            return
         began = self.steady()
 
         def until():  # a signal can still come
             told = self.bell.signal_at
             return began + end.seconds if told is None else min(began + end.seconds, told + SIGNAL_SECONDS - LAST_SECONDS)
 
-        if end.seconds is not None:
-            for one in self.servers.values():
-                self._part(one, until())
-            while self.parting and self.steady() < until():
-                self.bell.wait(until() - self.steady())
+        for one in self.servers.values():
+            self._part(one, until())
+        while self.parting and self.steady() < until():
+            self.bell.wait(until() - self.steady())
+
+    def _session_came(self):
+        """Whether a session has started while the reporter said goodbye for want of one: the `run` of its hook found the
+        lock taken, so nobody else would tell of it. Then the reporter goes on, with new lines and its ids as they are."""
+        found = None
+        try:
+            while found is None:  # the machine can sleep over the reading
+                found, _ = self._read()
+        except _End:  # a signal, or a newer version
+            return False
+        except Exception as error:
+            self.note(error)
+            return False
+        observed, self.why = found[0], found[3]
+        if not observed["sessions"]:
+            return False
+        with self.lock:
+            self.observed = observed
+            for address, one in self.servers.items():
+                one.over = True  # its line has ended with the goodbye
+                self.servers[address] = _Server(one.server, one)
+        return True
+
+    def _close(self, why):
         with self.lock:  # from here on no line sends anything or writes the state
             self.over = True
             self._save_state()
@@ -720,7 +799,7 @@ class Reporter:
                 one.line.finish(None, 0)
         self.machines.end_running()
         if self.held.still_held() or store.holder(self.instance) is None:  # else the file is another reporter's by now
-            self._say(end.why)
+            self._say(why)
 
 
 # ==== selftest ====
@@ -752,8 +831,8 @@ def selftest():
         return bool(what())
 
     class Server:
-        """A Watchbill that keeps what it gets: (when, the report, the key). answer(report) gives (status, body). With
-        up=False nothing listens at its address until come_up()."""
+        """A Watchbill that keeps what it gets: (when, the report, the key). answer(report) gives (status, body) or
+        (status, body, headers). With up=False nothing listens at its address until come_up()."""
 
         def __init__(self, answer=None, up=True):
             self.got, self.answer = [], answer or (lambda report: (200, {"ok": True, "projects": []}))
@@ -766,9 +845,11 @@ def selftest():
                 def do_POST(self):
                     report = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                     outer.got.append((time.monotonic(), report, self.headers["Authorization"]))
-                    status, body = outer.answer(report)
+                    status, body, *headers = outer.answer(report)
                     body = json.dumps(body).encode()
                     self.send_response(status)
+                    for name, value in (headers[0] if headers else {}).items():
+                        self.send_header(name, value)
                     self.send_header("Content-Length", str(len(body)))
                     self.end_headers()
                     self.wfile.write(body)
@@ -925,6 +1006,28 @@ def selftest():
         check("and a third changes nothing", home.run()[1:] == (0, b"") and home.pids() == pid, (pid, home.pids()))
         check("it is all of one reporter", len(set(server.ids())) == 1 and server.seqs() == sorted(set(server.seqs())), server.seqs())
 
+        # Ctrl-C reaches the hook's whole group: at the first import after the script's own first act, and at the start of the child
+        code = """if True:
+            import builtins, os, runpy, signal, subprocess, sys
+            real, popen, done = builtins.__import__, subprocess.Popen, []
+            def imports(name, *rest):
+                if name == "collections" and not done and sys._getframe(1).f_globals.get("__name__") == "__main__":
+                    done.append(os.kill(os.getpid(), signal.SIGINT))
+                return real(name, *rest)
+            def starts(*args, **more):
+                os.kill(os.getpid(), signal.SIGINT)
+                return popen(*args, **more)
+            signal.signal(signal.SIGINT, signal.default_int_handler)  # a job in the background of a shell has it ignored
+            builtins.__import__, subprocess.Popen, sys.argv = imports, starts, [sys.argv[1], "run"]
+            try:
+                runpy.run_path(sys.argv[0], run_name="__main__")
+            finally:
+                print(len(done))
+            """
+        other = Home([Server()], [agent("a")])
+        done = subprocess.run([sys.executable, "-I", "-c", code, other.script], env=other.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        check("Ctrl-C while run works: no traceback, and the reporter is there", (done.returncode, done.stdout) == (0, b"1\n") and until(lambda: len(other.pids()) == 1), done)
+
         empty = Home([])
         check("no server: nothing starts", empty.run()[1:] == (0, b"") and not empty.pids() and os.listdir(empty.home) == ["watchbill.json"], os.listdir(empty.home))
         os.unlink(os.path.join(empty.home, "watchbill.json"))
@@ -1017,6 +1120,30 @@ def selftest():
         before = len(server.got)
         check("the lock is free, and the next one goes on", until(lambda: len(server.got) > before) and len(set(server.ids())) == 1, server.ids())
 
+    def a_session_comes_late():
+        """During the goodbye for want of sessions, which a server holds up. The `run` of its hook finds the lock taken."""
+        release = threading.Event()
+
+        def holds(report):
+            if "bye" in report["reporter"]:
+                release.wait(20)
+            return 200, {"ok": True, "projects": []}
+
+        server, other = Server(holds), Server()
+        home = Home([server, other], IDLE_SECONDS=1, BYE_SECONDS=1.5, sessions__MISSING_SECONDS=0.5)
+        home.run()
+        check("it says goodbye", until(other.byes) and until(server.byes), other.last())
+        pid, before = home.pids(), len(other.got)
+        home.list(agent("a"))
+        check("a run that comes then starts nothing", home.run()[1:] == (0, b"") and home.pids() == pid, home.pids())
+        check("the session is reported all the same", until(lambda: sids(other.last()) == ["a"]) and until(lambda: sids(server.last()) == ["a"]), other.last())
+        check("by the same reporter, with the same ids", home.pids() == pid and len(set(other.ids())) == 1 and other.seqs() == sorted(set(other.seqs()))
+              and len(set(server.ids())) == 1 and server.seqs() == sorted(set(server.seqs())), (other.ids(), other.seqs()))
+        check("whose health file says that it lives", until(lambda: home.file("health")["sessions"] == 1) and home.file("health")["ended"] is None, home.file("health"))
+        release.set()
+        home.list()
+        check("and once it is gone too, the reporter ends", home.gone() and len(other.byes()) == 2, len(other.byes()))
+
     def signals(number):
         release = threading.Event()
 
@@ -1088,8 +1215,11 @@ def selftest():
         os.kill(pid[0], signal.SIGSTOP)
         home.run("--here", script=newer)
         said = home.file("health").get("stopped") or {}
-        os.kill(pid[0], signal.SIGCONT)
         check("an older one that does not leave: the newer one gives up, with a word", said.get("why") == "An older reporter does not leave" and said.get("version") == "2.0.0", said)
+        check("and takes its request back", not [path for path in home.locks() if path.endswith(".leave")], home.locks())
+        before = len(server.got)
+        os.kill(pid[0], signal.SIGCONT)
+        check("so the older one goes on", until(lambda: len(server.got) > before + 2) and home.pids() == pid, (before, len(server.got), home.file("health")))
 
     def no_lock():
         home = Home([Server()], [agent("a")])
@@ -1238,10 +1368,14 @@ def selftest():
         made.append((found, os.environ["WATCHBILL_TEST_HOME"]))
         return found, clock
 
+    def busy(sid, status="busy"):
+        """As agent, and the same in every second of the real time."""
+        return agent(sid, status, startedAt=(START - 3600) * 1000)
+
     def seen(*sessions, project=None, now=None, **more):
         """What look gives: these sessions, each in a run on the project."""
         now = now or START
-        found = {"agents": [agent(sid, startedAt=(START - 3600) * 1000) if isinstance(sid, str) else sid for sid in sessions], "why": None, "alive": {os.getpid()}, "helper": set(),
+        found = {"agents": [busy(sid) if isinstance(sid, str) else sid for sid in sessions], "why": None, "alive": {os.getpid()}, "helper": set(),
                  "typed": set(), "ends": {}, "failures": {}, "runs": {}, "projects": {}, "booted": START - 90000}
         if project:
             found["projects"] = {"/specs": {"project": project, "tip": START - 5000, "moved": None}}
@@ -1251,7 +1385,7 @@ def selftest():
 
     def goes(found, seconds, clock):
         """The rounds of so many seconds of made-up time; the _End where one came."""
-        until_, found._rounds = clock.at + seconds, 0
+        until_ = clock.at + seconds
         real = found._wait
 
         class Over(BaseException):
@@ -1279,7 +1413,7 @@ def selftest():
 
         def look(now, known):
             clock.go(2)  # it takes its time
-            return seen(agent("a", state["now"]), project=ORCHARD)
+            return seen(busy("a", state["now"]), project=ORCHARD)
 
         r, clock = reporter(look, OWN, TEAM)
         goes(r, 1800, clock)
@@ -1291,14 +1425,14 @@ def selftest():
         line, begins = r.servers[OWN[0]].line, clock.at
         changes, late = [begins + 20 + 13.7 * i for i in range(60)], []
         state["now"] = None
-        r.read.look = lambda now, known: seen(agent("a", "idle" if sum(at <= now for at in changes) % 2 else "busy"))
+        r.read.look = lambda now, known: seen(busy("a", "idle" if sum(at <= now for at in changes) % 2 else "busy"))
         goes(r, 900, clock)
         for i, at in enumerate(changes):
             wanted = "working" if i % 2 else "done"
             late.append(min(when - at for when, report, _ in line.puts if when >= at and report["sessions"][0]["state"] == wanted))
-        r.read.look = lambda now, known: seen(agent("a", state["now"]))
+        r.read.look = lambda now, known: seen(busy("a", state["now"]))
         state["now"] = "busy"
-        puts = [at for at, _, _ in line.puts]
+        puts = [at for at, report, _ in line.puts if report]
         check("a change goes within two rounds", max(late) <= 10, late)
         check("never two within 5 seconds", min(b - a for a, b in zip(puts, puts[1:])) >= 5, puts)
         tries = [at for at, _ in line.sent]
@@ -1312,10 +1446,10 @@ def selftest():
         state["now"] = "waiting"
         clock.go(1)
         r._round()
-        check("a try that was late counts too", len(line.puts) == many, line.puts[many:])
+        check("a try that was late counts too: what has changed does not go yet, and what waits is taken back", [report for _, report, _ in line.puts[many:]] == [None], line.puts[many:])
         clock.go(5)
         r._round()
-        check("and 5 seconds after it the change goes", len(line.puts) == many + 1 and line.puts[-1][0] - tried >= 5)
+        check("and 5 seconds after it the change goes", len(line.puts) == many + 2 and line.puts[-1][1] and line.puts[-1][0] - tried >= 5, line.puts[many:])
 
     def sleeps():
         jump = []
@@ -1407,12 +1541,12 @@ def selftest():
         r.report.build, r.report.refused = real, lambda report: "projects[0].id is not for a team" if report["reporter"]["scope"] == "work" else None
         goes(r, 70, clock)
         check("a report that the net refuses does not go", team.puts[-1][1] is None and store.load("health", "host")["servers"][TEAM[0]]["refused"] == "projects[0].id is not for a team")
-        r._end(_End("x", 10))
+        r._say_goodbyes(_End("x", 10))
         check("nor as the last one: a mere goodbye does", team.finished[0][0]["sessions"] == [] and team.finished[0][0]["reporter"]["scope"] == "work" and own.finished[0][0]["sessions"], team.finished)
         r, clock = reporter(lambda *_: seen("a"), OWN)
         goes(r, 10, clock)
         clock.at += 1000
-        r._end(_End("x", 10))
+        r._say_goodbyes(_End("x", 10))
         last = r.servers[OWN[0]].line.finished[0][0]
         check("what was read long ago is in no goodbye, and its scope is that of the server", last["sessions"] == [] and "machine" not in last and last["reporter"]["scope"] == "everything", last)
 
@@ -1493,27 +1627,203 @@ def selftest():
 
     def leaves_while_away():
         """With the real line, and a server that is away: what waits there when a session leaves its project never arrives."""
-        for name, after in (("the project names no server any more", dict(project=dict(ORCHARD, server=None))), ("the list cannot be read", dict(agents=None, why="x"))):
-            server, now = Server(up=False), {}
+        for name, up, after in (("the project names no server any more", False, dict(project=dict(ORCHARD, server=None))), ("the same, and the server may have the session", True, dict(project=dict(ORCHARD, server=None))),
+                                ("the list cannot be read", False, dict(agents=None, why="x"))):
+            back, now = threading.Event(), {}
+            server = Server(lambda report: (200, {"ok": True, "projects": []}) if back.is_set() else (500, {}), up=up)
             project = dict(ORCHARD, server=server.address)
             now["read"] = seen("a", project=project)
             r, clock = reporter(lambda *_: now["read"], (server.address, "work"), lines=None)
             r.send.JUMP_LOOK = 0.01
             goes(r, 20, clock)
             one = r.servers[server.address]
-            check("%s: a try was made" % name, until(lambda: one.line.health()["error"]) and one.seq, one.line.health())
+            check("%s: a try was made" % name, until(lambda: one.line.health()["error"]), one.line.health())
             now["read"] = seen("a", **after) if "project" in after else dict(seen("a", project=project), **after)
             if "project" in after:
                 now["read"]["projects"]["/specs"]["tip"] = START + 1
             goes(r, 100, clock)
-            server.come_up()
+            many = len(server.got)
+            back.set()
+            if not up:
+                server.come_up()
             goes(r, 30, clock)
             time.sleep(0.1)
             goes(r, 400, clock)
             time.sleep(0.1)
-            check("%s: the report that waited never arrives" % name, all(not sids(report) for report in server.reports()), server.reports())
-            check("%s: what comes in its place" % name, bool(server.got) is ("project" in after), len(server.got))
+            check("%s: the report that waited never arrives" % name, all(not sids(report) for report in server.reports()[many:]), server.reports()[many:])
+            check("%s: what comes in its place" % name, (len(server.got) > many) is up, len(server.got) - many)
             one.line.finish(None, 0)
+
+    def a_line_that_is_busy():
+        """A server that says 429 with a short Retry-After, so that the line tries all the time: a report that has changed
+        takes the old one's place, also where the new one may not go yet."""
+        server = Server(lambda report: (429, {"error": "x"}, {"Retry-After": "2"}))
+        orchard, lantern = dict(ORCHARD, server=server.address), {"id": "addr:1", "name": "Lantern", "address": "git.example.com/ana/lantern-specs"}
+        both = seen("a", "b", project=orchard)
+        left = seen("a", "b", project=orchard)
+        left["projects"]["/lantern"] = {"project": lantern, "tip": START, "moved": None}
+        left["runs"]["b"] = [dict(left["runs"]["b"][0], command="specify", started=START - 30, project=lantern, specs="/lantern")]
+        now = {"read": both}
+        r, clock = reporter(lambda *_: now["read"], (server.address, "work"), lines=None)
+        r.send.JUMP_LOOK = 0.002
+
+        def wait(seconds):  # second by second, and the line has time to try in each
+            while seconds > 0:
+                clock.go(min(1, seconds))
+                seconds -= 1
+                time.sleep(0.015)
+
+        clock.wait = wait
+        goes(r, 30, clock)
+        check("the line tries all the time", len(server.got) >= 6 and sids(server.last()) == ["a", "b"], len(server.got))
+        now["read"] = left
+        r._round()
+        many = len(server.got)
+        goes(r, 40, clock)
+        later = [sids(report) for report in server.reports()[many:]]
+        check("a session that has left is in no report any more", later and all(sids_ == ["a"] for sids_ in later), later)
+        r.servers[server.address].line.finish(None, 0)
+
+    def another_scope_while_it_reads():
+        """The configuration changes while the sessions are read, which can take long."""
+        change = []
+
+        def look(now, known):
+            if change:
+                change.pop()()
+            return seen("a", project=dict(ORCHARD, server=OWN[0]))
+
+        r, clock = reporter(look, OWN)
+        goes(r, 30, clock)
+        full = r.servers[OWN[0]].line
+        many = len(full.puts)
+        clock.go(60)
+        change.append(lambda: saved_servers((OWN[0], "work")))
+        r._round()
+        line = r.servers[OWN[0]].line
+        check("no full report goes after the scope has changed", len(full.puts) == many and full.finished == [(None, 0)], full.puts[many:])
+        check("the one of the new scope does", line is not full and line.puts and line.puts[-1][1]["reporter"]["scope"] == "work" and "machine" not in line.puts[-1][1], line.puts)
+        clock.go(60)
+        change.append(lambda: saved_servers((OWN[0], "work"), TEAM))
+        r._round()
+        check("a server more is heard of in the same round", list(r.servers) == [OWN[0], TEAM[0]] and r.basis.servers == store.servers(), list(r.servers))
+        change.append(lambda: saved_servers())
+        try:
+            r._round()
+            check("no server any more: it ends", False)
+        except _End as end:
+            check("no server any more: it ends", end.seconds == BYE_SECONDS, end.why)
+
+    def a_lock_without_a_version():
+        global TAKE_SECONDS
+        os.environ["WATCHBILL_TEST_HOME"] = os.path.join(tempfile.mkdtemp(dir=temp), "dev-workflows")
+        saved_servers(OWN)
+        held, bell, kept = store.Lock("host"), _Bell(), TAKE_SECONDS
+        held.take("1.0.0")
+        made.append((collections.namedtuple("Holder", "held")(held), os.environ["WATCHBILL_TEST_HOME"]))
+
+        def says(line):
+            with open(held.path, "r+b") as fh:
+                fh.truncate(0)
+                fh.write(line)
+
+        try:
+            says(b"{\"vers")
+            TAKE_SECONDS = 0.4
+            began = time.monotonic()
+            lock = _take("host", "2.0.0", bell)
+            took = time.monotonic() - began
+            said = (store.load("health", "host") or {}).get("stopped") or {}
+            check("a version that cannot be read: it asks again until the time is over", lock is None and 0.4 <= took < 2, took)
+            check("and leaves a word", said.get("why") == "Another reporter has the lock, and its version cannot be read", said)
+            check("nobody was asked to leave", not held.asked_to_leave())
+            TAKE_SECONDS = 5
+
+            def mends():
+                says(b'{"version": "1.0.0", "pid": 1}\n')
+                until(held.asked_to_leave)
+                held.release()
+
+            threading.Timer(0.2, mends).start()
+            lock = _take("host", "2.0.0", bell)
+            check("once it can be read, it is asked to leave", lock is not None and store.holder("host")["version"] == "2.0.0")
+            lock and lock.release()
+        finally:
+            TAKE_SECONDS = kept
+            os.close(bell.out)
+            os.close(bell.into)
+
+    def few_writes():
+        """The state is written where it has changed, and not for the time alone."""
+        now = {"read": seen("a")}
+        r, clock = reporter(lambda *_: now["read"], OWN)
+        goes(r, 30, clock)
+        r.servers[OWN[0]].line.away = True  # its tries write the state too
+        real, written = store.save, []
+
+        def counts(kind, name, value):
+            written.append((clock.at, kind))
+            return real(kind, name, value)
+
+        def states():
+            return [at for at, kind in written if kind == "state"]
+
+        store.save = counts
+        try:
+            goes(r, 600, clock)
+            gaps = [b - a for a, b in zip(states(), states()[1:])]
+            check("with a session and nothing new, the state is written about once a minute", 9 <= len(states()) <= 13 and max(gaps) <= 60, states())
+            check("and holds when it was read", store.load("state", "host")["observed"]["read_at"] >= clock.at - 65)
+            written.clear()
+            now["read"] = seen(busy("a", "idle"))
+            r._round()
+            check("a change is written in its round", len(states()) == 1, written)
+            now["read"] = seen()
+            goes(r, 100, clock)  # a session that is missing stays for a minute
+            written.clear()
+            goes(r, 180, clock)
+            check("without a session and with nothing new, it is not written", not states(), written)
+        finally:
+            store.save = real
+
+    def reads_once_more():
+        """After the goodbye for want of sessions alone."""
+        reads, late = [], []
+
+        def look(now, known):
+            reads.append(now)
+            return seen(*late)
+
+        r, clock = reporter(look, OWN)
+        r._round()
+        line, ident, many = r.servers[OWN[0]].line, r.servers[OWN[0]].id, len(reads)
+        finish = line.finish
+
+        def finishes(report, seconds):
+            late.append("a")
+            clock.go(8)  # a server that hangs
+            return finish(report, seconds)
+
+        line.finish = finishes
+        check("a session came during the goodbye: it goes on", goes(r, 400, clock) is None and line.finished[0][0]["reporter"]["bye"] is True, r.said)
+        one = r.servers[OWN[0]]
+        check("the first report after it has the session", sids(next(report for _, report, _ in one.line.puts if report)) == ["a"], one.line.puts[:2])
+        check("with a new line, and the id as it was", one.line is not line and one.id == ident and sids(one.line.sent[-1][1]) == ["a"], one.line.sent[-1:])
+        late.clear()
+        line.finish = None
+        check("no session came: it ends", goes(r, 400, clock) == "There was no session any more")
+        check("with one reading after the goodbye", reads[-1] == clock.at and len(one.line.finished) >= 1, (reads[-3:], clock.at))
+        for name, why, change in (("another end", "No server is connected any more", lambda: saved_servers()), ("a lost lock", "Its lock was taken away", lambda: r.held.release())):
+            r, clock = reporter(look, OWN)
+            goes(r, 20, clock)
+            change()
+            many = len(reads)
+            check("%s: nothing is read after it" % name, goes(r, 60, clock) == why and len(reads) == many, (r.said["ended"], len(reads) - many))
+        r, clock = reporter(look, OWN)
+        goes(r, 200, clock)
+        real = r.read.look
+        r.read.look = lambda now, known: real(now, known) if not r.servers[OWN[0]].line.finished else seen(agents=None, why="x")
+        check("a list that cannot be read then: it ends", goes(r, 400, clock) == "There was no session any more")
 
     def a_new_id():
         r, clock = reporter(lambda *_: seen("a", project=ORCHARD), OWN, TEAM)
@@ -1602,7 +1912,7 @@ def selftest():
         timer = threading.Timer(0.1, tells)
         timer.start()
         began = time.monotonic()
-        r._end(_End("x", 10))
+        r._say_goodbyes(_End("x", 10))
         check("a signal during the goodbyes: what is left of its 2 seconds", 0.1 < time.monotonic() - began < 1, time.monotonic() - began)
         hangs.set()
         os.close(bell.out)
@@ -1617,8 +1927,17 @@ def selftest():
             store.save("marks", name, {"at": 1})
             os.utime(os.path.join(store.home(), "watchbill", "marks", name + ".json"), (START - 90000, START - 90000))
         os.utime(os.path.join(store.home(), "watchbill", "status", "a.json"), (START - 90000, START - 90000))
+        for kind in ("state", "health"):
+            store.save(kind, "old-container", {})
+            for name, age in (("old-container.json", 90000), ("watchbill-tmp-old", 90000), ("watchbill-tmp-new", 80000)):
+                path = os.path.join(store.home(), "watchbill", kind, name)
+                open(path, "a").close()
+                os.utime(path, (START - age, START - age))
         r._round()
         check("old marks of sessions that are gone go", store.names("marks") == ["a.end"] and store.names("status") == ["a"], store.names("marks"))
+        for kind in ("state", "health"):
+            check("what a broken-off save of the %s left goes, and nothing else there" % kind, sorted(os.listdir(os.path.join(store.home(), "watchbill", kind)))
+                  == ["host.json"] * (kind == "state") + ["old-container.json", "watchbill-tmp-new"], os.listdir(os.path.join(store.home(), "watchbill", kind)))
         store.save("marks", "c.end", {"at": 1})
         os.utime(os.path.join(store.home(), "watchbill", "marks", "c.end.json"), (START - 90000, START - 90000))
         clock.go(5)
@@ -1664,7 +1983,7 @@ def selftest():
         """Two servers, one of them away, a change every now and then, and the real lines. A round every 20 seconds: with one
         every 5 this case alone takes 20 seconds."""
         global ROUND_SECONDS
-        server, away, now = Server(), Server(up=False), {"read": None}
+        server, away, now, tries = Server(), Server(up=False), {"read": None}, []
         r, clock = reporter(lambda *_: now["read"], (server.address, "everything"), (away.address, "everything"), lines=None)
         r.memory.value, r.load.sample = lambda now, pids: 1 << 20, lambda now: None  # all of this machine's processes, 5,760 times
         r.send.JUMP_LOOK, puts = 0.01, []
@@ -1675,7 +1994,12 @@ def selftest():
             if one.server["address"] == server.address and made:
                 puts.append(at)
 
-        r._put = put
+        def connects(entry, *rest, real=r.send._open):
+            if entry[4][1] == int(away.address.rsplit(":", 1)[1]):
+                tries.append(clock.at)
+            return real(entry, *rest)
+
+        r._put, r.send._open = put, connects
         clock.each = lambda: until(lambda: len(server.got) >= len(puts), 2, 0.001)
         counts, kept, ROUND_SECONDS = [], ROUND_SECONDS, 20
         try:
@@ -1688,7 +2012,7 @@ def selftest():
         # one for each try or round would be hundreds: a few are under way at any moment
         check("after a day no more threads or open files than after an hour", all(last <= first + 10 for first, last in zip(counts[0], counts[-1])), counts)
         check("a report a minute all day long", len(server.got) >= 1440 and server.seqs() == list(range(1, len(server.got) + 1)), len(server.got))
-        check("and the other line goes on trying", r.servers[away.address].seq > 200, r.servers[away.address].seq)
+        check("and the other line goes on trying", len(tries) > 200 and r.servers[away.address].seq == 0, len(tries))
         check("with no fault", r.fault is None, r.fault)
 
     # ---- all of them ----
@@ -1696,7 +2020,7 @@ def selftest():
         try:
             run(*args)
         except BaseException:
-            check("%s came to its end" % run.__name__, False, traceback.format_exc())
+            check("%s came to its end" % run.__name__, False, traceback.format_exc()[-1200:])
 
     envs = ("WATCHBILL_TEST_HOME", "WATCHBILL_TEST_TIMES", "CLAUDE_CONFIG_DIR", "AI_CONTAINER_NAME", "DEV_CONTAINER_MODE", "HOME")
     before, hook = {name: os.environ.pop(name, None) for name in envs}, threading.excepthook
@@ -1704,12 +2028,12 @@ def selftest():
     os.mkdir(os.environ["HOME"])
     try:
         case(first_starts)
-        beside = [(outlives_its_caller,), (a_change_arrives,), (killed_hard,), (no_session,), (signals, signal.SIGTERM), (signals, signal.SIGINT), (signals, signal.SIGHUP), (a_logout,),
+        beside = [(outlives_its_caller,), (a_change_arrives,), (killed_hard,), (no_session,), (a_session_comes_late,), (signals, signal.SIGTERM), (signals, signal.SIGINT), (signals, signal.SIGHUP), (a_logout,),
                   (newer_version,), (an_old_one_that_stays,), (no_lock,), (no_list,), (claude_hangs,), (other_servers,)]
         threads = [threading.Thread(target=case, args=one, daemon=True) for one in beside]
         for thread in threads:
             thread.start()
-        for run in (times_of_reports, sleeps, errors, full_disk, damaged_state, a_reading_hangs, leaves_while_away, a_new_id, ends_early, what_is_read, small_parts):
+        for run in (times_of_reports, sleeps, errors, full_disk, damaged_state, a_reading_hangs, leaves_while_away, a_line_that_is_busy, another_scope_while_it_reads, a_lock_without_a_version, few_writes, reads_once_more, a_new_id, ends_early, what_is_read, small_parts):
             case(run)
         for thread in threads:
             thread.join(60)

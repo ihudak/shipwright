@@ -321,12 +321,12 @@ def names(kind):
 
 def prune(kind, before, keep=()):
     """Removes the kind's files written before then, what a broken-off save left among them, and says how many. keep: the
-    sessions whose files stay, named <session> or <session>.<what>."""
+    sessions whose files stay, named <session> or <session>.<what>; None where all stay but what broken-off saves left."""
     folder, files = _listed(kind)
     removed = 0
     for file in files:
         name = _loadable(file)
-        if not (name or file.startswith(TEMP)) or name and (name in keep or name.rpartition(".")[0] in keep):
+        if not (name or file.startswith(TEMP)) or name and (keep is None or name in keep or name.rpartition(".")[0] in keep):
             continue
         path = os.path.join(folder, file)
         held = _file(path)
@@ -523,9 +523,27 @@ def holder(instance):
 
 
 def ask_to_leave(instance, version, now=None):
-    """Asks the instance's reporter to end, for the one of the given version. OSError where it cannot be written."""
+    """Asks the instance's reporter to end, for the one of the given version, and returns the request. OSError where it
+    cannot be written."""
+    request = {"version": version, "at": time.time() if now is None else now}
+    _write(_at(instance, "leave"), json.dumps(request))
+    return request
+
+
+def stop_asking(instance, request):
+    """Removes the request, for one that gives up: the running reporter would else end with nobody to follow it. Another
+    one's that took its place stays."""
     path = _at(instance, "leave")
-    _write(path, json.dumps({"version": version, "at": time.time() if now is None else now}))
+    fd, _ = _own(path, os.O_RDONLY)
+    if fd is None:
+        return
+    try:
+        if _json_of(fd) == request and _same(path, fd):
+            os.unlink(path)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
 
 
 # ==== selftest ====
@@ -751,6 +769,10 @@ def selftest():
             put(os.path.join(folder, "watchbill-tmp-s-1"), b"{")
             got = prune("marks", 1e12, kept)
             check("the files of the sessions that are kept stay, and no others", names("marks") == ["s-1", "s-1.end", "s-1.failure"] and got == 6, (got, names("marks")))
+            put(os.path.join(folder, "watchbill-tmp-old"), b"{")
+            there = sorted(os.listdir(folder))
+            got = prune("marks", 1e12, None)
+            check("with no session named, only what broken-off saves left goes", got == 1 and sorted(os.listdir(folder)) == [name for name in there if name != "watchbill-tmp-old"], (got, os.listdir(folder)))
             prune("marks", 1e12)
             save("marks", "new", {})
             os.utime(os.path.join(folder, "new.json"), (1000, 1000))
@@ -1046,6 +1068,14 @@ def selftest():
             check("a request of the holder's own version is ignored", own.asked_to_leave(now) is False)
             ask_to_leave(name, "3.0.0")
             check("the time is now where none is given", own.asked_to_leave() is True)
+            first = ask_to_leave(name, "3.0.0", now)
+            second = ask_to_leave(name, "3.0.0", now + 1)
+            stop_asking(name, first)
+            check("a request that another one has replaced stays", own.asked_to_leave(now) is True)
+            stop_asking(name, second)
+            check("its own goes", own.asked_to_leave(now) is False and not os.path.exists(at(name, "leave")))
+            stop_asking(name, second)
+            check("and one that is gone already is no error", not os.path.exists(at(name, "leave")))
             for data in (b"", b"{", b"[]", b'{"at": "x"}', b'{"at": NaN}', b'{"at": 1%s}' % (b"0" * 400)):
                 put(at(name, "leave"), data)
                 check("a damaged request is ignored, %r" % data, own.asked_to_leave(now) is False)
