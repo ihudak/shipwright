@@ -16,10 +16,15 @@ specified yet still says what it will do. A document is `merged` as <ref> holds 
 `branch` as an unmerged design/, spec/ or epics/ branch holds it, local or origin's: one that branch changed since it
 left <ref>, in a text <ref> never held. Those branches of origin are fetched first, best-effort, and no ref is removed; one that
 origin then says it has no more is read by nothing. Everything is read as git objects, never from the working tree, the index or a
-checkout, by git-read.py's inert read, which runs no program the repository's configuration names; a symbolic link is no document.
+checkout, by git-read.py's inert read, which runs no program the repository's configuration names; a symbolic link is no document. Each name out of
+git reaches it as one element of a list of arguments, a branch by its last commit, and never a shell.
+
+Limits: the documents of the BRANCHES newest of those branches that change something in the PRD's folder are read, by the choice that epic-requests.py makes too
+(newest_branches), and none over LARGEST; `unread` names each branch and each document that is left out, and `epics` says of which Epic it is. Which Epics' folders
+there are is read on every one of the branches.
 
 Writes into <dir> a copy of each document, names.json, shared.json, threats.json, disowned.json, met.json and index.json, and prints the last:
-{epic, ref, fetched, known, took_over, documents, background, found, files, left_out, unread}.
+{epic, ref, fetched, known, took_over, documents, background, epics, rules, found, files, left_out, unread}.
 - took_over: the keys this Epic had or took over, as `took_over:` in the frontmatter of its epic.md at <ref> gives them; wherever a passage is looked for by this Epic's key, by these too.
 - background: {key, name, state, branch, blob, older, copy} of the epic.md of each sibling <ref> holds a specification or a design of, and of every document of an Epic of took_over whose folder still stands. What the
   sibling builds, those two say: this is here to be searched. Of such an epic.md, names.json holds what an open note names this Epic in.
@@ -28,8 +33,18 @@ Writes into <dir> a copy of each document, names.json, shared.json, threats.json
   its own record says it was written from of which <ref> holds another version now, null on a branch, whose document can be the newer one, and where it has no record that can be read, `copy` being the text's file, `repos` the design's own `Repos` line,
   `live` a file with that text in which every line that cannot say the Epic builds something is empty, so its line numbers hold: an item superseded or withdrawn with all
   beneath it, a section of NOT_BUILT, a `- [ ]` or `- [x]` line, a fixed line: what its Epic says to another one about a request or a need (fixed_lines.py).
+- epics: by what each other Epic of the PRD is judged, whole whatever --since says: {key, title, documents, left_out} of each with a folder on <ref> or on one of the branches, one that
+  this Epic took over and one that <ref> has lost among them. title: the heading of its epic.md, null where none was read. documents: {name, branch, local, copy}, the merged ones first and
+  then those of the branches, the newest ahead, each in a text <ref> never held on its own line of history: epic.md, specification.md, design.md, ard.md and ard-<area>.md, `name` being the
+  file's own name, `branch` null for <ref>'s and else written as in `documents`, with `origin/` before one of origin's. left_out, there only where something was: {name, branch, reason}, `name`
+  null for a whole branch. The names are as git has them, for looking a document up: a person is shown them another way.
+- rules: {of, name, branch, local, copy}, by the same rules, of the ard.md of the PRD, `of` being `prd`, and of each ARD file of this Epic's own folder, `own`.
+  The copy of an ARD, here and in `epics`, holds the live rules alone: the heading, the Binds and the Rule of each decision that is neither superseded nor withdrawn, every other line being empty,
+  so its line numbers hold. What a file named outside the class of names says is no ARD's rule, so it is named in `unread` alone; ard-seed.md is no ARD.
+  Each copy of these two lists is a new file, a number and epic.md, specification.md, design.md or ard.md: its key, its branch and its own name stand in index.json alone.
 - found: how many entries each of the five files holds; files: where each stands; left_out: how many of each its limit
-  left out; unread: documents, or whole branches, it could not read.
+  left out; unread: {key, name, state, branch, reason} of each document that was not read, `key` being the PRD's for a file of the PRD, and, key and name null, of each whole branch. It is for
+  people alone: a character of a name that no command may hold stands there as its code point (plain).
 - names.json: each paragraph, list item or table row that names this Epic by its whole key or its folder, or stands under a
   heading that does: {key, name, state, branch, copy, heading, line, text}. No fixed line is among them: what is asked of this Epic, and what was answered, epic-requests.py says.
 - shared.json: with --draft, this Epic's design: each file both it and a sibling's design name where they say what
@@ -63,7 +78,9 @@ quotes reads sibling-reader's reply, and prints {checked, not_there, limits}. li
 the line it quotes, so a question. It knows English words alone, and only some. not_there: each {list, document, line, quote} whose words do not stand in the document it names, LEAST of them in a row or a
 whole passage; of a quote that leaves words out, each piece, three words or more, in their order in one passage. What `by`, `older`, `fits` and `own` quote is looked for in --own alone; what `state` calls merged, in the merged copy; what `fits`
 quotes, a claim of its `holder`, who has to be the Epic quoted, and `by` in the list `held`, the lines that hold the work of a request, in the living text; `by` in `met` there, among what is out of scope or ticked, or in an answer;
-`older`, the lines that leave such work out, in the whole document. `requested` has to name the Epic asked, or gives the `id` of a request and quotes nothing. Such an entry proves nothing, whatever it says.
+`older`, the lines that leave such work out, in the whole document. `requested` has to name the Epic asked, or gives the `id` of a request and quotes nothing. Of a need, `says` is looked for in the merged
+copies and `on_branch` in the living text of those of the branch it names, among the copies of `epics` too, since `documents` can be empty after --since; `open_line` is passed over, since no index has the
+file it stands in. Such an entry proves nothing, whatever it says.
 --reply is a file with the agent's answer, for judge and for quotes, or that agent's own transcript, a .jsonl file, of which the last report is read (run-folder.py's last_return).
 --since names the index.json of an earlier run: what is found then is what stands in documents neither it nor the ones before
 it read.
@@ -78,6 +95,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import importlib.util
+import itertools
 import json
 import os
 import re
@@ -107,7 +125,18 @@ PLACES = 3     # places a file is shown at, in each document
 THREATS = 400
 WHOLE = 4000   # characters of a Disposition, whose last words can be the ones that limit it
 LARGEST = 4 * 1024 * 1024
+BRANCHES = 100  # open branches that change something in the PRD's folder and whose documents are read, by epic-requests.py too
+BREAKS = 20     # objects at which one read of many may break off before the rest of them counts as not read
 FETCH = 30      # seconds a fetch may take; what it leaves of them, and at least 5, is what the question after it may take
+
+# Why something was not read, each the end of a sentence that names it.
+LINK = "it is a symbolic link"
+LARGE = "it is larger than 4 MiB"
+LACKED = "the clone does not hold it"
+UNREAD = "it cannot be read"
+UNLISTED = "git cannot list what it holds"
+BEYOND = "it is not among the %d newest open branches that change something in the PRD's folder" % BRANCHES
+NO_ARD = "its name holds a character that no folder's or file's name of the specs may have, so no run takes it for an ARD"
 
 
 class Stop(Exception):
@@ -119,8 +148,8 @@ REF = r"\[\[%s\]\] \[TH#[1-9]\d*\]" % KEY  # a model's threat, as a design names
 FOLDER_RE = re.compile(r"^(?:[^/]+/)*EPIC-(%s)(?:-[^/]+)?$" % KEY)
 FOUND_IN = "+refs/heads/%s/*:refs/remotes/origin/%s/*"
 KINDS = ("epic", "prd", "brd")  # what a folder's carrier may say it is
-BRANCH_RE = re.compile(r"^(?:design|spec|epics)/")
 DOCUMENTS = ("design.md", "specification.md", "epic.md")  # the last only until one of the others has landed
+IN_ORDER = ("epic.md", "specification.md", "design.md", "ard.md")  # an Epic's documents as `epics` lists them, the ARD of an area behind them
 FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 # a file: a word shaped like a path whose last part has an ending or is a file's name without one, anywhere; or, in backticks, a
@@ -208,30 +237,78 @@ def _spellings(root, path):
     return [path] + [f + tail for f in forms if f != head and _alike(root, f, head)]
 
 
-def git(root, *args, raw=False):
+def git(root, *args):
     r = _git(root, *args)
-    if r.returncode:
-        return None
-    return r.stdout if raw else r.stdout.decode("utf-8", "surrogateescape")
+    return None if r.returncode else r.stdout.decode("utf-8", "surrogateescape")
+
+
+def objects(root, ids):
+    """{id: its bytes} of the objects that git can read, asked for in one call, and in one more for each at which it breaks off."""
+    out, left = {}, list(dict.fromkeys(ids))
+    for _ in range(BREAKS):
+        if not left:
+            break
+        data, at, done = _git(root, "cat-file", "--batch", input="".join(i + "\n" for i in left).encode()).stdout, 0, 0
+        while done < len(left):
+            end = data.find(b"\n", at)
+            head = data[at:end].split() if end >= 0 else []
+            if len(head) == 3 and head[2].isdigit():
+                size = int(head[2])
+                if len(data) <= end + 1 + size:
+                    break
+                out[left[done]] = data[end + 1:end + 1 + size]
+                at = end + 2 + size
+            elif head:
+                at = end + 1  # missing
+            else:
+                break
+            done += 1
+        left = left[done + 1:]
+    return out
 
 
 def blobs(root, ids):
-    """{id: text} of blobs, read in one call; one it cannot read is left out."""
-    ids = sorted(set(ids))
-    if not ids:
-        return {}
-    r = _git(root, "cat-file", "--batch", input="\n".join(ids).encode() + b"\n")
-    out, at = {}, 0
-    while at < len(r.stdout):
-        end = r.stdout.index(b"\n", at)
-        head = r.stdout[at:end].split()
-        if len(head) != 3 or head[1] != b"blob":
-            at = end + 1
-            continue
-        size = int(head[2])
-        out[head[0].decode()] = r.stdout[end + 1:end + 1 + size].decode("utf-8", "replace").replace("\r\n", "\n")
-        at = end + 2 + size
+    """{id: text} of blobs; one it cannot read is left out."""
+    return {i: data.decode("utf-8", "replace").replace("\r\n", "\n") for i, data in objects(root, ids).items()}
+
+
+def trees(root, ids):
+    """{id: [(mode, name, id)]} of the folders that git can read, by the id of each."""
+    out = {}
+    for tree, data in objects(root, ids).items():
+        rows, at, wide = [], 0, len(tree) // 2
+        with contextlib.suppress(ValueError):  # a folder that is none: it stays out
+            while at < len(data):
+                blank = data.index(b" ", at)
+                end = data.index(b"\0", blank)
+                rows.append((data[at:blank].decode(), data[blank + 1:end].decode("utf-8", "surrogateescape"), data[end + 1:end + 1 + wide].hex()))
+                at = end + 1 + wide
+            out[tree] = rows
     return out
+
+
+def sizes(root, names):
+    """[(id, type, size), or None for what the clone does not hold] of objects, each by its id or as `<commit>:<path>`, in one call and in one more for each at
+    which git breaks off. No name holds a line break."""
+    out = []
+    for _ in range(BREAKS):
+        left = names[len(out):]
+        if not left:
+            break
+        r = _git(root, "cat-file", "--batch-check", input="".join(name + "\n" for name in left).encode("utf-8", "surrogateescape"))
+        rows = [row.split(b" ") for row in r.stdout.split(b"\n")[:-1]]
+        out += [(row[0].decode(), row[1].decode(), int(row[2])) if len(row) == 3 and row[2].isdigit() else None for row in rows[:len(left)]]
+        if len(rows) < len(left):
+            out.append(None)  # git broke off at this one
+    return out + [None] * (len(names) - len(out))
+
+
+def documents_of(root, ids):
+    """{id: (its text, None), or (None, why it was not read)} of documents, their sizes asked for in one go and then their texts."""
+    ids = list(dict.fromkeys(ids))
+    there = dict(zip(ids, sizes(root, ids)))
+    texts = blobs(root, (i for i, held in there.items() if held and held[2] <= LARGEST))
+    return {i: (texts[i], None) if i in texts else (None, LACKED if not held else LARGE if held[2] > LARGEST else UNREAD) for i, held in there.items()}
 
 
 def carrier(texts):
@@ -277,10 +354,21 @@ def took_over(text):
     return sorted(set(re.findall(r"(?<![A-Za-z0-9_-])%s(?![A-Za-z0-9_]|-\d)" % KEY, re.sub(r"#[^\n]*", "", held.group(1)))), key=natural) if held else []
 
 
-def entries(root, ref, parents, own):
+def _key_of(folder, texts, own):
+    """The key of the Epic whose folder <folder> is: the one that its carrier says, <texts> being its documents, {name: text}; only where none does is it read off the
+    folder's name, taking as many numbers as <own>, this Epic's key, has -- or all there are, where that reads as <own>."""
+    key = carrier(texts)
+    if not key:
+        read = FOLDER_RE.match(folder).group(1)
+        short = "-".join(read.split("-")[:own.count("-") + 1])
+        key = read if short == own else short
+    return key
+
+
+def entries(root, ref, parents, own, read):
     """{(key, name): (blob, path)} of the design, the specification and the epic.md of each EPIC- folder right under <parents>, one folder in each spelling, as <ref> holds
-    them, or None where git could not list it. A folder's key is the one its carrier says; only where none does is it read
-    off the folder's name, taking as many numbers as <own>, this Epic's key, has -- or all there are, where that reads as <own>."""
+    them, or None where git could not list it. A folder's key is the one of _key_of(), <own> being this Epic's. <read> keeps what documents_of() gave of a document, so that one
+    which stands on many branches is read once."""
     listed = git(root, "ls-tree", "-r", "-z", "--full-tree", ref, "--", *(parent + "/" for parent in parents))
     if listed is None:
         return None
@@ -290,66 +378,244 @@ def entries(root, ref, parents, own):
         folder, _, name = path.rpartition("/")
         if name.endswith(".md") and folder.rpartition("/")[0] in parents and FOLDER_RE.match(folder) and head.split()[0] in ("100644", "100755"):
             folders.setdefault(folder, {})[name] = head.split()[2]
-    texts = blobs(root, [b for f in folders.values() if set(f) & set(DOCUMENTS) for b in f.values()])
+    read.update(documents_of(root, [b for f in folders.values() if set(f) & set(DOCUMENTS) for b in f.values() if b not in read]))
     out = {}
     for folder, held in sorted(folders.items()):
         if set(held) & set(DOCUMENTS):
-            key = carrier({n: texts[b] for n, b in held.items() if b in texts})
-            if not key:
-                read = FOLDER_RE.match(folder).group(1)
-                short = "-".join(read.split("-")[:own.count("-") + 1])
-                key = read if short == own else short
+            key = _key_of(folder, {n: read[b][0] for n, b in held.items() if read[b][0] is not None}, own)
             for name in DOCUMENTS:
                 if name in held:
                     out.setdefault((key, name), (held[name], folder + "/" + name))
     return out
 
 
-def documents(root, sha, parents, own, folders, heads=None):
-    """(each document of a sibling: (key, name, state, branch, blob, local), merged ones first; the refs git could not list; each
+def _held_alone(root, sha, own, others):
+    """Those of the commits <own> that none of <others>, nor <sha>, holds."""
+    if not own:
+        return set()
+    r = _git(root, "rev-list", "--stdin", input="".join(line + "\n" for line in (*own, *("^" + other for other in others), "^" + sha)).encode())
+    return set(own) if r.returncode else set(own) & set(r.stdout.decode().split())
+
+
+def newest_branches(root, sha, parents, refs, past, has, most=BRANCHES, first=None, skip=()):
+    """(rows, trees, near, left): the open branches, and which of them are read; None where git could not list them. It is the one choice that this script and
+    epic-requests.py make, and the number of git's calls is the same for any number of branches.
+    rows: [(commit, name, whether this clone alone holds it so)], the newest first, of the refs under the patterns <refs> that hold what <sha>, the default branch, lacks. Of
+    origin's, those are left out whose name is one of <skip>, or of which <has>, a function of the name, says that origin has it no more; of the clone's own, those whose
+    last commit a branch of origin's or the default one holds.
+    trees: of each commit of <past>, then of each row, [(parent, tree)] of the PRD's folder, by each spelling of its path in <parents> that is there; no such path holds a
+    line break.
+    near, left: the places in <rows>, in their order, of the branches whose folder of the PRD is none that a commit of <past> has. The <most> of them in near are read: first
+    those of which <first>, a function of the name, says so, and then the newest. The others are left out."""
+    listed = git(root, "for-each-ref", "--sort=refname", "--sort=-committerdate", "--format=%(objectname) %(refname)", "--no-merged", sha, *refs)
+    if listed is None:
+        return None
+    rows = []
+    for row in filter(None, listed.split("\n")):
+        commit, _, ref = row.partition(" ")
+        local = ref.startswith("refs/heads/")
+        name = ref[len("refs/heads/" if local else "refs/remotes/origin/"):]
+        if local or name not in skip and has(name):
+            rows.append((commit, name, local))
+    alone = _held_alone(root, sha, [row[0] for row in rows if row[2]], [row[0] for row in rows if not row[2]])
+    rows = [row for row in rows if not row[2] or row[0] in alone]
+    there = sizes(root, ["%s:%s" % (commit, parent) for commit in (*past, *(row[0] for row in rows)) for parent in parents])
+    wide = len(parents)
+    trees = [[(parent, tree[0]) for parent, tree in zip(parents, there[n:n + wide]) if tree and tree[1] == "tree"] for n in range(0, len(there), wide)]
+    stood = {tree for held in trees[:len(past)] for _, tree in held}
+    near = [n for n, held in enumerate(trees[len(past):]) if any(tree not in stood for _, tree in held)]
+    near.sort(key=lambda n: not (first and first(rows[n][1])))  # those that come first, the newest of them ahead, and then the others likewise
+    return rows, trees, sorted(near[:most]), sorted(near[most:])
+
+
+def open_branches(root, sha, parents, heads=None):
+    """(past, names, rows, trees, near, left) of the design/, spec/ and epics/ branches, the last four as newest_branches() gives them. past: <sha>, the default branch, and
+    each commit on its own line that changed something in the PRD's folder, the newest first. names: of each row, the branch as every list of this script names it, one of
+    origin's with `origin/` before it. heads: the branches origin has, None where it did not say; a ref of origin's whose branch it has no more is passed over."""
+    past = [sha, *(git(root, "rev-list", "--first-parent", sha, "--", *(":(top,literal)" + parent for parent in parents)) or "").split()]
+    refs = ["refs/%s/%s/" % (where, kind) for where in ("remotes/origin", "heads") for kind in ("design", "spec", "epics")]
+    chosen = newest_branches(root, sha, parents, refs, past, lambda name: heads is None or name in heads)
+    if chosen is None:
+        raise Stop("git could not list the branches of --specs")
+    return (past, [name if local else "origin/" + name for _, name, local in chosen[0]], *chosen)
+
+
+def _hidden(root, commits, parents):
+    """Those of <commits>, none of which shows the PRD's folder, that have it all the same: a folder above names it, and git cannot read it, or cannot read one of those.
+    It takes as many calls of git for many commits as for one, since they go down the way together."""
+    out = set()
+    for parent in parents if commits else ():
+        at = {commit: tree and tree[0] for commit, tree in zip(commits, sizes(root, [commit + "^{tree}" for commit in commits]))}
+        for part in parent.split("/"):
+            inside = trees(root, filter(None, at.values()))
+            out |= {commit for commit, tree in at.items() if tree not in inside}
+            at = {commit: held for commit, tree in at.items() for mode, name, held in inside.get(tree, ()) if (mode, name) == ("40000", part)}
+        out |= at.keys()
+    return out
+
+
+def documents(root, sha, parents, own, folders, found):
+    """(each document of a sibling: (key, name, state, branch, blob, local), merged ones first; the branches git could not list; each
     merged epic.md, as such a row, of an Epic specified or designed there).
-    local: only this clone holds the branch in that state. heads: the branches origin has, None where it did not say; a ref of
-    origin's whose branch it has no more is passed over."""
-    unlisted = []
-    held = entries(root, sha, parents, own)
+    local: only this clone holds the branch in that state. found: what open_branches() gives. Of the branches that change something in the PRD's folder, the
+    BRANCHES newest alone are read: whoever plants more of them costs no listing more, and what those say is in no row, so the caller names each."""
+    past, names, rows, prds, near, _ = found
+    bare = [n for n, there in enumerate(prds[len(past):]) if not there]
+    hidden = _hidden(root, sorted({rows[n][0] for n in bare}), parents)
+    unlisted = [names[n] for n in bare if rows[n][0] in hidden]
+    read, bases = {}, {}  # bases: {the commit at which a branch left <sha>: what stood there}
+    held = entries(root, sha, parents, own, read)
     if held is None:
         raise Stop("git could not list --specs at --ref")
     def ours(k, path):  # whatever that folder's name reads as
         return k == own or path.rpartition("/")[0] in folders
 
-    def past(docs, k, n):  # an epic.md whose Epic has been specified or designed there
+    def specified(docs, k, n):  # an epic.md whose Epic has been specified or designed there
         return n == "epic.md" and any((k, x) in docs for x in DOCUMENTS[:2])
-    found = [(k, n, "merged", None, blob, False) for (k, n), (blob, path) in held.items() if not ours(k, path) and not past(held, k, n)]
-    behind = [(k, n, "merged", None, blob, False) for (k, n), (blob, path) in sorted(held.items(), key=lambda e: natural(e[0][0])) if not ours(k, path) and past(held, k, n)]
-    refs = (git(root, "for-each-ref", "--format=%(refname)", "--no-merged", sha, "refs/remotes/origin", "refs/heads") or "").split()
-    for ref in refs:
-        short = re.sub(r"^refs/(?:heads|remotes/origin)/", "", ref)
-        if not BRANCH_RE.match(short):
-            continue
-        mine, theirs, there = ref.startswith("refs/heads/"), "refs/remotes/origin/" + short, heads is None or short in heads
-        if not mine and not there:
-            continue
-        if mine and there and git(root, "merge-base", "--is-ancestor", ref, theirs) is not None:
-            continue  # origin's branch of that name holds all of it
-        now = entries(root, ref, parents, own)
+    theirs = [(k, n, "merged", None, blob, False) for (k, n), (blob, path) in held.items() if not ours(k, path) and not specified(held, k, n)]
+    behind = [(k, n, "merged", None, blob, False) for (k, n), (blob, path) in sorted(held.items(), key=lambda e: natural(e[0][0])) if not ours(k, path) and specified(held, k, n)]
+    for commit, branch, mine in ((rows[n][0], names[n], rows[n][2]) for n in near):
+        now = entries(root, commit, parents, own, read)
         if now is None:
-            unlisted.append(ref[len("refs/heads/"):] if mine else ref[len("refs/remotes/"):])
+            unlisted.append(branch)
             continue
-        base = (git(root, "merge-base", sha, ref) or "").split()
-        before = (entries(root, base[0], parents, own) if base else {}) or {}
+        base = (git(root, "merge-base", sha, commit) or "").strip()
+        if base not in bases:
+            bases[base] = base and entries(root, base, parents, own, read) or {}
+        before = bases[base]
         for (k, n), (blob, path) in now.items():
-            if ours(k, path) or past(now, k, n) or past(held, k, n) or before.get((k, n), (None,))[0] == blob or held.get((k, n), (None,))[0] == blob:
+            if ours(k, path) or specified(now, k, n) or specified(held, k, n) or before.get((k, n), (None,))[0] == blob or held.get((k, n), (None,))[0] == blob:
                 continue
             if (git(root, "log", "-1", "--format=%H", "--find-object=" + blob, sha, "--", *(":(top,literal)" + parent for parent in parents)) or "").strip():
                 continue  # it landed, and has been revised or moved since
-            found.append((k, n, "branch", short if mine else "origin/" + short, blob, mine))
+            theirs.append((k, n, "branch", branch, blob, mine))
     order = lambda d: (natural(d[0]), DOCUMENTS.index(d[1]), d[2] != "merged", d[5], d[3] or "")
     out, seen = [], set()
-    for d in sorted(found, key=order):
+    for d in sorted(theirs, key=order):
         if (d[0], d[1], d[4]) not in seen:  # origin's copy of a branch, not its local twin's
             seen.add((d[0], d[1], d[4]))
             out.append(d)
     return out, unlisted, behind
+
+
+FIELD_RE = re.compile(r"(\s*)(?:[-*+]\s+)?\*\*(Binds|Prevents|Rule|Alternatives|Supersedes|Superseded by|Withdrawn)(?::\*\*|\*\*:)")  # a part of a decision, by its name
+
+
+def rules_alone(text):
+    """<text>, an ARD's, with each line emptied but the heading, the Binds and the Rule of each decision in force, no line taken out. Which decisions there are, and where
+    each ends, is lineage.py's to say, by its row `ard`; one that says what replaced it, or that it was withdrawn, is not in force."""
+    lineage = _lineage()
+    lines, body = text.split("\n"), lineage._strip_frontmatter(text).split("\n")
+    code, start = lineage._code("ard", body), re.compile(lineage.kinds()["ard"]["items"][0]["start"])
+    noted, there = lineage._noted("ard", body, code), lineage.items("ard", text)
+    kept, ended, key, part = {}, set(), None, None  # kept: {a decision: the lines of it that stay}; part: (the column, whether it stays) of the part that is read now
+    for n, line in enumerate(body):
+        heading = lineage.HEADING.match(line) if n not in code else None
+        opens = start.search(line) if heading and n not in noted else None
+        if opens:
+            key, part = "[%s]" % opens.group(1), None
+            kept.setdefault(key, []).append(n)
+        elif n in noted or heading and len(heading.group(1)) <= 2:
+            key = None
+        elif key:
+            field = FIELD_RE.match(line) if n not in code else None
+            if field and field.group(2) in ("Superseded by", "Withdrawn"):
+                ended.add(key)
+            if field and (part is None or len(field.group(1)) <= part[0]):
+                part = len(field.group(1)), field.group(2) in ("Binds", "Rule")
+            if part and part[1]:
+                kept[key].append(n)
+    stays = {n + len(lines) - len(body) for key, held in kept.items() if key in there and key not in ended for n in held}
+    return "\n".join(line if n in stays else "" for n, line in enumerate(lines))
+
+
+def _title(text):
+    """The title of an Epic, as the first heading of its epic.md has it, or None."""
+    m = re.search(r"(?m)^# (.+)$", _lineage()._strip_frontmatter(text))
+    return _fixed_lines().one(m.group(1)) if m else None
+
+
+def plain(name):
+    """The name of a branch or a file as a person is shown it: each character outside address.py's class of a folder's name, a branch's slash aside, as its code point."""
+    fits = _script("address.py").in_class
+    return re.sub(r"\.(?=\.)", "U+002E", "".join(c if c == "/" or fits("x" + c) else "U+%04X" % ord(c) for c in name))
+
+
+def lay_out(root, parents, own, folders, found, copy):
+    """(epics, rules, what was left out: [(the key, the document, the branch, why)]) for index.json: the documents by which each other Epic of the PRD is judged, and the
+    rules that bind this one, whatever another list of this script leaves out. found: what open_branches() gives. copy: writes a text under the fixed name of its document
+    and gives the path. Of a branch stands what the default branch never held so, and of one that is not read the names of its Epics' folders alone. Git is asked for all
+    of it together, so the number of its calls is the same for any number of branches and documents."""
+    past, names, rows, prds, near, left = found
+    inside = trees(root, (tree for prd in prds for _, tree in prd))
+    there = {tree: [(name, at) for mode, name, at in held if mode == "40000" and FOLDER_RE.match(name)] for tree, held in inside.items()}
+    epics_of = [[epic for _, tree in prd for epic in there.get(tree, ())] for prd in prds]  # of each commit of <past>, then of each branch: [(an Epic's folder, its id)]
+    merged, had, branches = epics_of[0], {epic for held in epics_of[:len(past)] for epic in held}, epics_of[len(past):]
+    here, beyond = {name for name, _ in merged}, set(left)
+    files = {at: {name: (mode, blob) for mode, name, blob in held if mode != "40000" and name.endswith(".md")}
+             for at, held in trees(root, {at for _, at in had} | {at for n in near for _, at in branches[n]}).items()}
+    ards = [[(mode, blob) for _, tree in prd for mode, name, blob in inside.get(tree, ()) if name == "ard.md" and mode != "40000"] for prd in prds]  # right in the PRD's folder
+    ever = {blob for _, at in had for _, blob in files.get(at, {}).values()} | {blob for held in ards[:len(past)] for _, blob in held}
+    fresh = [(None, name, at) for name, at in merged] + [(n, name, at) for n in near for name, at in branches[n] if (name, at) not in had]
+    older = sorted({epic for held in branches for epic in held if epic in had and epic[0] not in here})  # that the default branch has lost, and a branch still has
+    rules_in = [(None, ard) for ard in ards[0]] + [(n, ard) for n in near for ard in ards[len(past) + n]]
+    texts = documents_of(root, [blob for at in dict.fromkeys(at for _, _, at in fresh + [(None, *epic) for epic in older]) for mode, blob in files.get(at, {}).values() if mode.startswith("100")]
+                         + [blob for _, (mode, blob) in rules_in if mode.startswith("100")])
+    key_of = lambda name, at: _key_of(name, {file: texts[blob][0] for file, (_, blob) in files.get(at, {}).items() if texts.get(blob, (None,))[0] is not None}, own)
+    keys = {}  # {an Epic's folder: its key}, for a branch of which no document is read
+    for name, at in [epic[1:] for epic in fresh] + older:
+        keys.setdefault(name, key_of(name, at))
+    mine, kind_of, branch_of = {at.rpartition("/")[2] for at in folders}, _lineage().kind_of, lambda n: None if n is None else names[n]
+    theirs = {(rows[n][1], name, file, blob) for n in near if not rows[n][2] for name, at in branches[n] for file, (_, blob) in files.get(at, {}).items()}
+    theirs |= {(rows[n][1], None, "ard.md", blob) for n in near if not rows[n][2] for _, blob in ards[len(past) + n]}
+    # whether a branch has written it; of a branch that origin and this clone both hold, the clone's copy says only what it has besides
+    wrote = lambda n, name, file, blob: n is None or blob not in ever and not (rows[n][2] and (rows[n][1], name, file, blob) in theirs)
+    epics, rules, missed = {}, [], []
+
+    def epic(key):
+        return epics.setdefault(key, {"key": key, "title": None, "documents": [], "left_out": []})
+
+    def lay(key, of, file, n, mode, blob):
+        """Lays one document out, of the Epic <key> or, with <of>, as one of the rules; or says why it was left out."""
+        branch = branch_of(n)
+        text, why = texts[blob] if mode.startswith("100") else (None, LINK if mode == "120000" else UNREAD)
+        if text is None:
+            missed.append((key, file, branch, why))
+            if not of:
+                epic(key)["left_out"].append({"name": file, "branch": branch, "reason": why})
+            return
+        ard = file not in DOCUMENTS
+        entry = {"name": file, "branch": branch, "local": n is not None and rows[n][2], "copy": copy("ard.md" if ard else file, rules_alone(text) if ard else text)}
+        if of:
+            rules.append(dict({"of": of}, **entry))
+            return
+        epic(key)["documents"].append(entry)
+        if file == "epic.md" and epic(key)["title"] is None:
+            epic(key)["title"] = _title(text)
+
+    for n, (mode, blob) in rules_in:
+        if wrote(n, None, "ard.md", blob):
+            lay(own.rpartition("-")[0], "prd", "ard.md", n, mode, blob)
+    for n, name, at in fresh:
+        key = key_of(name, at) if at in files else keys[name]
+        ours = key == own or name in mine
+        if at not in files and not ours:
+            epic(key)["left_out"].append({"name": None, "branch": branch_of(n), "reason": UNLISTED})
+        for file, (mode, blob) in sorted(files.get(at, {}).items(), key=lambda held: (IN_ORDER.index(held[0]) if held[0] in IN_ORDER else len(IN_ORDER), held[0])):
+            if not wrote(n, name, file, blob):
+                continue
+            if kind_of(file) == "ard" or file in DOCUMENTS and not ours:
+                lay(key, "own" if ours else None, file, n, mode, blob)
+            elif file.startswith("ard-") and file != "ard-seed.md":
+                missed.append((key, file, branch_of(n), NO_ARD))
+    for n, held in [(None, merged), *enumerate(branches)]:
+        for name, at in held:
+            key = keys.get(name) or _key_of(name, {}, own)
+            if key != own and name not in mine and files.get(at) != {}:  # a folder without a document is no Epic's yet
+                epic(key)
+                if n in beyond and (name, at) not in had:
+                    epic(key)["left_out"].append({"name": None, "branch": names[n], "reason": BEYOND})
+    return [{part: held for part, held in epics[key].items() if part != "left_out" or held} for key in sorted(epics, key=natural)], rules, missed
 
 
 def natural(key):
@@ -604,7 +870,7 @@ def collect(specs, ref, key, folder, out, draft, since):
         raise Stop("--ref names no commit in --specs")
     folder = folder.strip("/")
     m = FOLDER_RE.match(folder)
-    if not m or ".." in folder.split("/") or "/" not in folder:
+    if not m or ".." in folder.split("/") or "/" not in folder or "\n" in folder:
         raise Stop("--epic-folder is no EPIC- folder of a PRD")
     if not re.fullmatch(KEY, key):
         raise Stop("--epic is not a key")
@@ -637,19 +903,35 @@ def collect(specs, ref, key, folder, out, draft, since):
     res, passed = {"names": [], "shared": [], "threats": [], "met": []}, []
     given, odd = set(), []
     now, heads = fetched(specs)
-    index = {"epic": key, "ref": sha, "fetched": now, "known": sorted(known), "took_over": before, "documents": [], "background": [], "found": {}, "files": {}, "left_out": {}, "unread": []}
+    index = {"epic": key, "ref": sha, "fetched": now, "known": sorted(known), "took_over": before, "documents": [], "background": [], "epics": [], "rules": [], "found": {}, "files": {}, "left_out": {}, "unread": []}
     shared, merged, above = {}, {}, {}
-    listed, unlisted, behind = documents(specs, sha, parents, key, folders, heads)
-    index["unread"] = [{"key": None, "name": None, "state": "branch", "branch": b} for b in unlisted]
+    found = open_branches(specs, sha, parents, heads)
+    listed, unlisted, behind = documents(specs, sha, parents, key, folders, found)
+    unread, copy_numbers = {}, itertools.count(1)  # unread: {(a key, a document, a branch): its entry}; copy_numbers: the numbers with which the names of copied()'s files begin
+
+    def missed(k, name, branch, why):
+        """Names once what was not read, for a person: nobody looks a name up by it."""
+        unread.setdefault((k, name, branch), {"key": k, "name": name and plain(name), "state": "branch" if branch else "merged", "branch": branch and plain(branch), "reason": why})
+
+    def copied(name, text):
+        """The path of a new file that holds a text. Its name is a number and the document's fixed name, so what somebody has called a key, a folder or a branch is no part of it."""
+        while True:
+            path = os.path.join(out, "%d-%s" % (next(copy_numbers), name))
+            with contextlib.suppress(FileExistsError), open(path, "x", encoding="utf-8") as fh:
+                fh.write(text)
+                return path
+    for b in unlisted:
+        missed(None, None, b, UNLISTED)
+    for place in found[-1]:
+        missed(None, None, found[1][place], BEYOND)
+    texts = documents_of(specs, [d[4] for d in listed + behind if (d[0], d[1], d[4]) not in known])
     for k, name, state, branch, blob, local in listed + behind:
         if (k, name, blob) in known:
             continue
-        size = (git(specs, "cat-file", "-s", blob) or "").strip()
-        raw = git(specs, "cat-file", "blob", blob, raw=True) if size.isdigit() and int(size) <= LARGEST else None
-        if raw is None:
-            index["unread"].append({"key": k, "name": name, "state": state, "branch": branch})
+        text, why = texts[blob]
+        if text is None:
+            missed(k, name, branch, why)
             continue
-        text = raw.decode("utf-8", "replace").replace("\r\n", "\n")
         rows = passages(_fixed_lines().blank(text))  # what two Epics say about a request in so many words is epic-requests.py's to read
         past = older(specs, sha, text, above) if state == "merged" else None
         n = sum(1 for d in index["documents"] + index["background"] if (d["key"], d["name"]) == (k, name))
@@ -698,6 +980,10 @@ def collect(specs, ref, key, folder, out, draft, since):
             res["met"].append({"key": k, "state": state, "branch": branch, "holds": {model: sorted(n) for model, n in sorted(holds.items())}})
         if state == "merged":
             old |= {r[2] for r in rows} | {t for spots in files_named(rows).values() for _, _, t in spots}
+    index["epics"], index["rules"], more = lay_out(specs, parents, key, folders, found, copied)
+    for left in more:
+        missed(*left)
+    index["unread"] = list(unread.values())
     for path in sorted(shared):
         if shared[path]["theirs"]:
             res["shared"].append({"path": path, "mine": [{"heading": h, "line": n, "text": t} for n, h, t in list(shared[path]["mine"].values())[:PLACES]], "theirs": shared[path]["theirs"]})
@@ -1044,9 +1330,9 @@ LIMIT_RE = re.compile(r"\b(?:not?|never|none|nobody|only|cannot|\w+n['\u2019]t|r
 TOKEN_RE = re.compile(r'([{}])|^([a-z_]+):[ \t]*$|\b([a-z_]+):[ \t]*("(?:[^"\\]|\\.)*"|[^,{}\n]*)', re.M)
 
 
-def quoted(reply):
+def quoted(reply, whole=False):
     """[(the list it stands in, the name of the mapping that holds it, that mapping, the entry it is in)] of each quote of a reply, read without a YAML reader.
-    A mapping in a list inside an entry, `by: [ {...}, {...} ]`, has the name of that list."""
+    A mapping in a list inside an entry, `by: [ {...}, {...} ]`, has the name of that list. With <whole>, a row (the list, None, the entry, the entry) stands behind those of each entry, also of one without a quote."""
     out, stack, named, where = [], [], None, None  # stack: [a mapping's name, what it holds, the name of the list in it whose mappings are read now]
     for brace, top, name, value in TOKEN_RE.findall(reply):
         if top and not stack:
@@ -1058,6 +1344,8 @@ def quoted(reply):
             what, held, _ = stack.pop()
             if held.get("quote"):
                 out.append((where, what, held, stack[0][1] if stack else held))
+            if whole and not stack:
+                out.append((where, None, held, held))
         elif name:
             value = value.strip()
             named = None if value else name
@@ -1089,17 +1377,25 @@ def _words_of(quote):
     return " ".join(_words(quote))
 
 
+QUOTED = {"held": ("by", "older"), "needs": ("own", "says", "on_branch"), "architect": ("own", "open_line")}  # of these lists, the mappings that hold a quotation
+
+
 def quotes(index_path, reply, own):
     index, _, _ = _beside(index_path)
     mine = {os.path.basename(path): _read(path, "a file of --own") for path in own}
-    held = {}
+    held, judged = {}, {}  # judged: what a need is held against, {(key, name): [(its branch, None for the default one, its text)]}
     for d in index["documents"] + index.get("background", []):
         held.setdefault((d["key"], d["name"]), []).append((d.get("state", "merged"), _read(d["copy"], "a document of --index")))
+        judged.setdefault((d["key"], d["name"]), []).append((d.get("branch"), held[d["key"], d["name"]][-1][1]))
+    for epic in index.get("epics", []):  # whole whatever --since said, so a later read has what `documents` leaves out by then
+        for d in epic["documents"]:
+            judged.setdefault((epic["key"], d["name"]), []).append((d["branch"], _read(d["copy"], "a document of --index")))
     text, bad, limits = _reply(reply), [], []
     found = quoted(text)
     if len(found) != len(re.findall(r"\bquote:\s*(?!null\b)\S", re.sub(r'"(?:[^"\\]|\\.)*"', '""', text))) or any(
-            where == "held" and what not in ("by", "older") for where, what, _, _ in found):  # the second: nobody could tell what such a quotation is to show
+            what not in QUOTED.get(where, (what,)) for where, what, _, _ in found):  # the second: nobody could tell what such a quotation is to show
         raise Stop("the reply is not in sibling-reader's form")
+    found = [row for row in found if row[1] != "open_line"]  # a line of the Epic's follow-ups.md, which no index holds: epic-fit.py looks for it there
     for where, what, said, entry in found:
         name = said.get("document", "")
         last = name.split()[-1] if name.split() else next(iter(mine), "")  # `requested` gives a key before the name; a clash's own side is the draft
@@ -1107,7 +1403,10 @@ def quotes(index_path, reply, own):
         if what in ("by", "older", "fits", "own"):  # what this Epic says of itself stands in its own documents alone
             key = None
         texts = [t for state, t in held.get((key, last), []) if state == "merged" or said.get("state") != "merged"] if key and key != index["epic"] else [mine[last]] if last in mine else []
-        if what == "fits" or what == "by" and where == "held" or what is None and entry.get("holder"):
+        if what in ("says", "on_branch"):
+            state = said.get("state", "").removeprefix("origin/")
+            texts = [t for branch, t in judged.get((key, last), []) if (branch is None if what == "says" else branch is not None and branch.removeprefix("origin/") == state)]
+        if what in ("fits", "on_branch") or what == "by" and where == "held" or what is None and entry.get("holder"):
             texts = [living(t) for t in texts]
         elif what == "by":
             texts = [living(t, settled=True) for t in texts]
@@ -1163,6 +1462,14 @@ def selftest():
                     fh.write(body)
             self.git("add", "-A")
             self.git("commit", "-q", "--allow-empty", "-m", "c")
+
+        def refs(self, branches):
+            """Puts <branches>, {the full name of a ref: (its second, {path: text})}, into the repository, each one commit on main's, in one call of git: a disk takes no part in it."""
+            main, said = self.git("rev-parse", "main").strip(), []
+            for ref, (second, files) in branches.items():
+                said.append("commit %s\ncommitter t <t@example.invalid> %d +0000\ndata 1\nc\nfrom %s\n" % (ref, second, main))
+                said += ["M 100644 inline %s\ndata %d\n%s\n" % (path, len(body.encode()), body) for path, body in files.items()]
+            subprocess.run(["git", "-C", self.root, "fast-import", "--quiet", "--force"], input="".join(said).encode(), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
         def run(self, *more, epic="02", ref="main", specs=None, code=0, key="ACME-1-02"):
             self.n += 1
@@ -1944,6 +2251,165 @@ unread: []
         check(git(h.root, *ask) == sha + "\n" and not os.path.exists(ran_), "the read that showed a signature")
         h.git(*ask)
         check(os.path.exists(ran_), "plain git runs it there, or this shows nothing")
+        # What collect lays out: by what each other Epic is judged, and the rules that bind this one
+        def held_in(path):
+            with open(path, encoding="utf-8") as fh:
+                return fh.read()
+        EPIC = "---\nkey: ACME-1-%s\nkind: epic\n%s---\n\n# %s\n\n## Scope\n\n### In scope\n\n- %s\n"
+        ARD = ("---\nkind: ard\n---\n\n# The shop\n\n## Architecture decisions\n\n### [AD#1]: Old columns\n\n- **Binds:** every Epic\n- **Prevents:** a lost report\n- **Rule:** ACME-1-04 removes each column.\n- **Superseded by:** [AD#2] \u2014 no one Epic does\n\n"
+               "### [AD#2]: Columns\n\n- **Binds:** LIVE each Epic that\n  changes a table LIVE\n- **Prevents:** two owners\n- **Rule:** LIVE no column goes at once:\n  1. it is empty first LIVE;\n  - **Rule of thumb:** a month LIVE.\n- **Alternatives:**\n  - Dropping it.\n\n"
+               "### [AD#3]: Mail\n\n**Rule:** the shop sends no mail.\n\n**Withdrawn:** moot\n\n## Contracts\n\n| Interface | AD |\n|---|---|\n| orders | [AD#2] |\n\n## Engineering review\n\n### [AD#9]: A note\n\n- **Rule:** none.\n")
+        w = World(tmp, "laid", {PRD + "ard.md": ARD, folder("02") + "/epic.md": EPIC % ("02", "took_over: [ACME-1-09]\n", "Prices", "The price."), folder("02") + "/ard-web.md": ARD.replace("no column", "no page"),
+                                folder("01") + "/epic.md": EPIC % ("01", "", "Order  intake", "The order."), folder("01") + "/specification.md": "# S\n\n## Scope\n\nOrders.\n", folder("01") + "/design.md": design("## Data flow\n\nBuilt."),
+                                folder("01") + "/ard-api.md": ARD, folder("01") + "/ard-seed.md": ARD, folder("01") + "/implementation.md": "# Built\n", folder("03") + "/epic.md": EPIC % ("03", "", "Old stock", "Old columns."),
+                                folder("08") + "/epic.md": EPIC % ("08", "", "Gone", "Nothing."), folder("09") + "/epic.md": EPIC % ("09", "", "Tills", "The till.")})
+        w.git("branch", "spec/ACME-1-08-old")
+        w.commit({folder("08") + "/epic.md": None})
+        w.git("switch", "-q", "-c", "epics/archive")
+        w.commit({folder("05") + "/epic.md": EPIC % ("05", "", "Archive", "What is old."), PRD + "ard.md": ARD.replace("## Contracts", "### [AD#4]: New\n\n- **Rule:** LIVE only on a branch.\n\n## Contracts")})
+        w.git("update-ref", "refs/remotes/origin/epics/archive", "HEAD")
+        w.commit({folder("05") + "/design.md": design("## Data flow\n\nLater."), folder("03") + "/epic.md": EPIC % ("03", "", "Older stock", "Every column.")})
+        w.git("switch", "-q", "main")
+        w.git("switch", "-q", "spec/ACME-1-08-old")
+        w.commit({folder("01") + "/specification.md": "# S\n\n## Scope\n\nMore orders.\n"})
+        w.git("switch", "-q", "main")
+        o, first = w.run(), w.index
+        shape = lambda o: [(e["key"][-2:], e["title"], [(d["name"], d["branch"], d["local"]) for d in e["documents"]], "left_out" in e) for e in o["epics"]]
+        want = [("01", "Order intake", [("epic.md", None, False), ("specification.md", None, False), ("design.md", None, False), ("ard-api.md", None, False), ("specification.md", "spec/ACME-1-08-old", True)], False),
+                ("03", "Old stock", [("epic.md", None, False), ("epic.md", "epics/archive", True)], False), ("05", "Archive", [("design.md", "epics/archive", True), ("epic.md", "origin/epics/archive", False)], False),
+                ("08", None, [], False), ("09", "Tills", [("epic.md", None, False)], False)]
+        check(shape(o) == want, "What collect lays out: a built Epic, one with an ARD of an area, a draft, one that the default branch has lost, and one that this Epic took over: %r" % shape(o))
+        check([(r["of"], r["name"], r["branch"], r["local"]) for r in o["rules"]] == [("prd", "ard.md", None, False), ("prd", "ard.md", "origin/epics/archive", False), ("own", "ard-web.md", None, False)],
+              "What collect lays out: the rules of the PRD, those that a branch has changed beside them, and this Epic's own: %r" % o["rules"])
+        check(o["unread"] == [], "What collect lays out: nothing was left out: %r" % o["unread"])
+        copies = [d["copy"] for e in o["epics"] for d in e["documents"]] + [r["copy"] for r in o["rules"]]
+        check(len(set(copies)) == len(copies) and all(re.fullmatch(r"\d+-(?:epic|specification|design|ard)\.md", os.path.basename(c)) and os.path.dirname(c) == os.path.realpath(os.path.dirname(w.index)) for c in copies), "[DT#28]: a number and a fixed name: %r" % copies)
+        for r, source in zip(o["rules"], (ARD, ARD.replace("## Contracts", "### [AD#4]: New\n\n- **Rule:** LIVE only on a branch.\n\n## Contracts"), ARD.replace("no column", "no page"))):
+            kept = held_in(r["copy"]).split("\n")
+            want_ = [ln if "LIVE" in ln or ln in ("### [AD#2]: Columns", "### [AD#4]: New") else "" for ln in source.split("\n")]
+            check(kept == want_, "What collect lays out, [DT#32]: the live rules alone, each at its line: %r" % [ln for ln in kept if ln])
+        check("Every column." in held_in(o["epics"][1]["documents"][1]["copy"]) and "Old columns." in held_in(o["epics"][1]["documents"][0]["copy"]), "What collect lays out: each copy holds the text of its own branch")
+        again = w.run("--since", first)
+        check((again["documents"], again["background"]) == ([], []) and shape(again) == want and len(again["rules"]) == 3, "What collect lays out: whole whatever --since says: %r" % shape(again))
+        # the same in specs that are a folder of a larger repository, saved with a byte order mark and the line ends of Windows; beside them, outside, the same paths
+        windows = lambda text: "\ufeff" + text.replace("\n", "\r\n")
+        inside = {PRD + "ard.md": ARD, folder("02") + "/epic.md": EPIC % ("02", "", "Prices", "The price."), folder("02") + "/ard-web.md": ARD.replace("no column", "no page"),
+                  folder("01") + "/epic.md": EPIC % ("01", "", "Order intake", "The order."), folder("01") + "/specification.md": "# S\n\n## Scope\n\nOrders.\n"}
+        deep = World(tmp, "deep", dict({"docs/specs/" + path: windows(text) for path, text in inside.items()}, **{PRD + "ard.md": ARD.replace("LIVE", "OUTSIDE"), folder("07") + "/epic.md": EPIC % ("07", "", "Decoy", "Nothing.")}))
+        deep.git("switch", "-q", "-c", "epics/archive")
+        deep.commit({"docs/specs/" + folder("05") + "/epic.md": windows(EPIC % ("05", "", "Archive", "What is old."))})
+        deep.git("switch", "-q", "main")
+        o = deep.run(specs=os.path.join(deep.root, "docs", "specs"))
+        check(shape(o) == [("01", "Order intake", [("epic.md", None, False), ("specification.md", None, False)], False), ("05", "Archive", [("epic.md", "epics/archive", True)], False)],
+              "What collect lays out: below the top of a repository, the Epics of the specs alone: %r" % shape(o))
+        check([(r["of"], r["name"], r["branch"]) for r in o["rules"]] == [("prd", "ard.md", None), ("own", "ard-web.md", None)] and o["unread"] == [], "What collect lays out: below the top of a repository, the rules: %r %r" % (o["rules"], o["unread"]))
+        for r, source in zip(o["rules"], (ARD, ARD.replace("no column", "no page"))):
+            kept = held_in(r["copy"]).split("\n")
+            want_ = [ln if "LIVE" in ln or ln == "### [AD#2]: Columns" else "" for ln in source.split("\n")]
+            check(kept == want_, "What collect lays out, [DT#32]: the live rules alone of a document with the line ends of Windows: %r" % [ln for ln in kept if ln])
+        # Limits of the comparison: the 100 newest branches that change something in the PRD's folder, and no document over the limit
+        noon, big = 1772366400, "x" * (LARGEST + 1)
+        w = World(tmp, "limits", {folder("02") + "/epic.md": EPIC % ("02", "", "Prices", "The price."), folder("01") + "/epic.md": EPIC % ("01", "", "Orders", "The order."), folder("01") + "/design.md": big, folder("03") + "/epic.md": EPIC % ("03", "", "Old stock", "Old columns.")})
+        few = {"refs/heads/spec/oldest": (noon, {folder("07") + "/epic.md": EPIC % ("07", "", "Late", "Nothing."), folder("03") + "/specification.md": "# S\n\nACME-1-02 waits.\n"}),
+               "refs/heads/spec/newest": (noon + 999, {folder("03") + "/specification.md": "# S\n\nACME-1-02 is first.\n"})}
+        def counted(root):
+            """What lay_out() gives, and the calls of git that it takes."""
+            global _git
+            asked_git, made = _git, []
+            def counting(root, *args, **kw):
+                made.append(args[0])
+                return asked_git(root, *args, **kw)
+            sha = git(root, "rev-parse", "main").strip()
+            found = open_branches(root, sha, [PRD.rstrip("/")])
+            _git = counting
+            try:
+                return lay_out(root, [PRD.rstrip("/")], "ACME-1-02", [folder("02")], found, lambda name, text: name), made
+            finally:
+                _git = asked_git
+        w.refs(few)
+        once = counted(w.root)[1]
+        w.refs(dict({"refs/heads/design/n%03d" % n: (noon + n, {folder("02") + "/design.md": design("## Data flow\n\n%d." % n), folder("04") + "/epic.md": EPIC % ("04", "", "Four", n)}) for n in range(1, 100)},
+                    **{"refs/heads/epics/far%03d" % n: (noon + 500 + n, {"specifications/PRD-ACME-2-y/prd.md": "%d\n" % n}) for n in range(150)}))
+        (epics, _, _), many = counted(w.root)
+        check(once == many and 0 < len(once) < 12 and len(next(e for e in epics if e["key"] == "ACME-1-04")["documents"]) == 99, "Limits of the comparison: as many calls of git for 251 branches as for two: %r %r" % (once, many))
+        o, first = w.run(), w.index
+        check([(d["key"], d["name"], d["branch"]) for d in o["documents"] if d["key"] in ("ACME-1-01", "ACME-1-03", "ACME-1-07")] == [("ACME-1-03", "specification.md", "spec/newest"), ("ACME-1-03", "epic.md", None)], "Limits of the comparison: `documents` keeps them too: %r" % [d["branch"] for d in o["documents"]])
+        beyond = {"name": None, "branch": "spec/oldest", "reason": BEYOND}
+        check([(e["key"], [d["name"] for d in e["documents"]][:3], e.get("left_out")) for e in o["epics"] if e["key"] != "ACME-1-04"] == [
+            ("ACME-1-01", ["epic.md"], [{"name": "design.md", "branch": None, "reason": LARGE}]), ("ACME-1-03", ["epic.md", "specification.md"], [beyond]), ("ACME-1-07", [], [beyond])],
+            "Limits of the comparison: whose documents were left out, and why, and every other merged one is there: %r" % [e for e in o["epics"] if e["key"] != "ACME-1-04"])
+        named = [{"key": None, "name": None, "state": "branch", "branch": "spec/oldest", "reason": BEYOND}, {"key": "ACME-1-01", "name": "design.md", "state": "merged", "branch": None, "reason": LARGE}]
+        check(o["unread"] == named, "Limits of the comparison: each is named once, and no branch of another PRD: %r" % o["unread"])
+        o = w.run("--since", first)
+        check(o["documents"] == [] and [u["branch"] for u in o["unread"]] == ["spec/oldest", None], "Limits of the comparison: also where no other document is there: %r" % o["unread"])
+        # a link in the place of a document, and a folder of an Epic that git cannot list
+        w = World(tmp, "lost", {folder("02") + "/epic.md": "x", folder("01") + "/epic.md": EPIC % ("01", "", "Orders", "The order.")})
+        os.symlink("epic.md", os.path.join(w.root, folder("01"), "specification.md"))
+        w.commit({})
+        w.git("switch", "-q", "-c", "design/broken")
+        w.commit({folder("01") + "/design.md": design("## Data flow\n\nLost.")})
+        t = w.git("rev-parse", "HEAD:" + folder("01")).strip()
+        w.git("switch", "-q", "main")
+        os.remove(os.path.join(w.root, ".git", "objects", t[:2], t[2:]))
+        o = w.run()
+        check([(e["key"], [d["name"] for d in e["documents"]], e["left_out"]) for e in o["epics"]] == [("ACME-1-01", ["epic.md"], [{"name": "specification.md", "branch": None, "reason": LINK}, {"name": None, "branch": "design/broken", "reason": UNLISTED}])] and
+              [(u["key"], u["name"], u["branch"], u["reason"]) for u in o["unread"]] == [(None, None, "design/broken", UNLISTED), ("ACME-1-01", "specification.md", None, LINK)], "Limits of the comparison: what cannot be read is named: %r %r" % (o["epics"], o["unread"]))
+        # Names from Git: what somebody calls a branch, a folder or a file is data
+        w = World(tmp, "names", {folder("02") + "/epic.md": EPIC % ("02", "", "Prices", "The price.")})
+        w.git("config", "core.ignorecase", "false")  # else git on a Mac takes two names for one that differ in case alone
+        ODD, SAID = "EPIC-ACME-1-05-$(touch pwned) a'b\";..c", "spec/$(touch${IFS}pwned);'a\".b"
+        w.refs({"refs/heads/main": (noon, {PRD + ODD + "/epic.md": EPIC % ("05", "", "`Odd` $(touch pwned)", "merged"), PRD + ODD + "/ard-'$(touch pwned) x.md": ARD, PRD + "EPIC-ACME-1-06-case/epic.md": "lower\n", PRD + "EPIC-ACME-1-06-CASE/epic.md": "upper\n"})})
+        w.refs({"refs/heads/one": (noon + 1, {PRD + ODD + "/design.md": "one\n"}), "refs/heads/two": (noon + 2, {PRD + ODD + "/design.md": "two\n"}), "refs/heads/odd": (noon + 3, {PRD + ODD + "/design.md": "odd\n"})})
+        w.git("pack-refs", "--all")
+        packed = ["%s refs/heads/%s\n" % (w.git("rev-parse", "refs/heads/" + was).strip(), name) for was, name in (("main", "main"), ("one", "spec/Case"), ("two", "spec/case"), ("odd", SAID))]
+        with open(os.path.join(w.root, ".git", "packed-refs"), "w", encoding="utf-8") as fh:  # no disk has to tell the two apart
+            fh.writelines(packed)
+        around = sorted([*os.listdir(tmp), os.path.basename(w.tmp)])
+        o = w.run()
+        texts = {(e["key"], d["name"], d["branch"]): [] for e in o["epics"] for d in e["documents"]}
+        for e in o["epics"]:
+            for d in e["documents"]:
+                texts[e["key"], d["name"], d["branch"]].append(held_in(d["copy"])[-7:].strip())
+        check(texts == {("ACME-1-05", "epic.md", None): ["merged"], ("ACME-1-05", "design.md", SAID): ["odd"], ("ACME-1-05", "design.md", "spec/case"): ["two"], ("ACME-1-05", "design.md", "spec/Case"): ["one"], ("ACME-1-06", "epic.md", None): ["upper", "lower"]},
+              "Names from Git: each text under its own name: %r" % texts)
+        copies = [d["copy"] for e in o["epics"] for d in e["documents"]]
+        check(len({c.lower() for c in copies}) == len(copies) == 6, "Names from Git, [DT#28]: no two copies share a path, on no disk: %r" % copies)
+        check(o["epics"][0]["title"] == "`Odd` $(touch pwned)" and [(u["key"], u["name"], u["branch"], u["reason"]) for u in o["unread"]] == [("ACME-1-05", "ard-U+0027U+0024U+0028touchU+0020pwnedU+0029U+0020x.md", None, NO_ARD)], "Names from Git, [DT#19]: a file that no run takes for an ARD, as a person is shown it: %r" % o["unread"])
+        check(plain(SAID) == "spec/U+0024U+0028touchU+0024U+007BIFSU+007DpwnedU+0029U+003BU+0027aU+0022.b" and plain("epics/ACME-1-\u00f6l..x") == "epics/ACME-1-\u00f6lU+002E.x", "Names from Git, [DT#19]: the name of a branch: %r" % plain(SAID))
+        made = [os.path.join(at, name) for at in (os.getcwd(), w.root, tmp, w.tmp, os.path.dirname(w.index)) for name in os.listdir(at) if "pwned" in name]
+        check(made == [] and sorted(os.listdir(tmp)) == around and all(os.path.dirname(c) == os.path.realpath(os.path.dirname(w.index)) for c in copies), "Names from Git, [DT#19], [DT#28]: nothing in a name was run, and nothing is written elsewhere: %r" % made)
+        # The new lists in quotes: a need, and a decision for the architect
+        MINE_ = EPIC % ("02", "", "Prices", "The order page shows the price history that Price list keeps.")
+        w = World(tmp, "needs", {folder("02") + "/epic.md": MINE_, folder("03") + "/epic.md": EPIC % ("03", "", "Price list", "Today's price of each article alone is kept."), folder("03") + "/specification.md": "# S\n\n## Scope\n\nNo price of a past day is kept in this shop.\n",
+                                 folder("04") + "/epic.md": EPIC % ("04", "", "Pages", "The pages of the shop show one article each.")})
+        w.git("switch", "-q", "-c", "spec/ACME-1-03-x")
+        w.commit({folder("03") + "/specification.md": "# S\n\n## Scope\n\nThe prices of the last five years are kept.\n\n### [U01]: Old \u2014 Withdrawn 2026-01-01\n\nThe prices of the last ten years are kept.\n"})
+        w.git("switch", "-q", "main")
+        with open(mine, "w", encoding="utf-8") as fh:
+            fh.write(MINE_)
+        w.run()
+        HISTORY, NONE, FIVE, TEN = "The order page shows the price history that Price list keeps.", "No price of a past day is kept in this shop.", "The prices of the last five years are kept.", "The prices of the last ten years are kept."
+        line = lambda key, document, state, words: "{ key: %s, document: %s, state: %s, line: 5, quote: \"%s\" }" % (key, document, state, words)
+        need = lambda says="null", on_branch="null", words=HISTORY: "needs:\n  - { id: n1, named: ACME-1-03, own: { document: epic.md, line: 1, quote: \"%s\" }, what: \"The prices of past days, kept\", says: %s, looked_for: \"price, history\", on_branch: %s, asked: \"r-0123456789 r-9876543210\" }\n" % (words, says, on_branch)
+        decision = lambda words, more="null": "architect:\n  - { own: { document: epic.md, line: 1, quote: \"%s\" }, what: \"How long prices are kept\", looked_for: \"kept\", open_line: %s }\n" % (words, more)
+        cases = [
+            ("both sides stand there", need(line("ACME-1-03", "specification.md", "merged", NONE)), 2, []), ("words of this Epic that do not", need(words="The order page shows the price history that nobody keeps."), 1, [("needs", "own")]),
+            ("a word of the other Epic changed", need(line("ACME-1-03", "specification.md", "merged", NONE.replace("past", "later"))), 2, [("needs", "says")]), ("another Epic's words", need(line("ACME-1-04", "specification.md", "merged", NONE)), 2, [("needs", "says")]),
+            ("what a branch alone holds is no word of the merged document", need(line("ACME-1-03", "specification.md", "merged", FIVE)), 2, [("needs", "says")]), ("it stands on the branch", need(on_branch=line("ACME-1-03", "specification.md", '"spec/ACME-1-03-x"', FIVE)), 2, []),
+            ("withdrawn there", need(on_branch=line("ACME-1-03", "specification.md", '"spec/ACME-1-03-x"', TEN)), 2, [("needs", "on_branch")]), ("on another branch", need(on_branch=line("ACME-1-03", "specification.md", '"spec/ACME-1-04-x"', FIVE)), 2, [("needs", "on_branch")]),
+            ("merged, and said to stand on a branch", need(on_branch=line("ACME-1-03", "specification.md", '"spec/ACME-1-03-x"', NONE)), 2, [("needs", "on_branch")]),
+            ("a decision, and the open line that asks for it, which is passed over", decision(HISTORY, "{ line: 3, quote: \"Decide how long prices are kept\" }"), 1, []), ("a decision that no document of this Epic rests on", decision("How long prices are kept is for the architect to decide."), 1, [("architect", "own")])]
+        for since in ((), ("--since", w.index)):  # the second index has none of these documents but under `epics`
+            o = w.run(*since)
+            check(bool(o["documents"]) != bool(since) and len(o["epics"]) == 2, "The new lists in quotes: the index: %r" % o["documents"])
+            for what, text, number, want in cases:
+                got = quote(text)
+                check((got["checked"], [(b["list"], b["what"]) for b in got["not_there"]]) == (number, want), "The new lists in quotes%s: %s: %r" % (", under `epics` alone" if since else "", what, got))
+        check([(where, entry["id"], entry["asked"].split()) for where, _, _, entry in quoted(need())] == [("needs", "n1", ["r-0123456789", "r-9876543210"])], "The new lists in quotes: two ids come back as two: %r" % quoted(need()))
+        try:
+            check(False, "The new lists in quotes: a mapping that the form does not have: %r" % quote(need().replace("own: {", "by: {")))
+        except Stop as e:
+            check(str(e) == "the reply is not in sibling-reader's form", "The new lists in quotes: a mapping that the form does not have: %s" % e)
     if failures:
         print("sibling-epics selftest: FAIL")
         for f in failures:

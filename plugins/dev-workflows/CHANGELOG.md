@@ -5,6 +5,51 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.108.1] — 2027-01-01
+
+### Changed
+
+- The page of `/design` says that `/workflows-core:answer-recommended threats` takes the recommendation to rely on an Epic that holds the work already (`workflows-core` 1.214.0). The command itself is unchanged.
+
+## [4.108.0] — 2027-01-01
+
+**A change no longer counts as tested where the tests could not run.** `/implement`, `/fix`, `/upgrade` and `/vuln` look at the installed packages before they run a test, and put tests that fail already to you. Before, a run went on without a word when nearly every test failed because a package was missing or old.
+
+Update `workflows-core` to 1.213.1 with it. Beside an older one, the recommended answers, where you switched them on, go on over failing tests in your place.
+
+### Added
+
+- **The installed packages are held against the lock files before the first test**, for Composer, npm, pnpm and yarn 1, in each folder that has tests, and on a bug before its first repro. Where a package is missing or stands in another version than the lock file says, the run names it and asks: install them now, install them yourself, go on without, or cancel. An install takes exactly what the lock file pins and runs no code of a package, and the run stops where a file that git tracks has changed. Where that is not enough, as with Composer plugins or a package from a git repository, the run says so and has you install. Packages installed for another system, by a container for example, count as outdated. The run has you install too where a folder holds two JavaScript lock files, or one and a workspace above it another, since it cannot tell which one the project goes by. Of a yarn from version 2 on the run tells only whether anything is installed. Packages of other languages are not compared.
+- **A question where tests fail before the change.** It gives how many fail, up to ten names, and the error that most of them share, where the output tells it. Where more tests fail than pass, it recommends to repair this first and run the tests again.
+- **What you accept is remembered in this clone**, in `dev-workflows/test-environment.json` of the repository's git directory. You are asked about a further failing test, about a test again that had passed in between, and about packages again once a lock file or what is installed changes. Delete the file to be asked afresh.
+
+### Changed
+
+- **The report names the tests that failed before the change ahead of its test results**, with who accepted them and why they fail, where that is known.
+- **`/implement` looks at the packages on every kind of work.** Before, it did so on a bug alone, only for npm, pnpm and yarn, and only whether their folder was there.
+
+## [4.107.0] — 2027-01-01
+
+**A refused request keeps the design of the Epic that asked from being finished until it is settled, as it does every other document of that Epic.** `/design` shows you the reason and which other Epic could do the work, and asks for a solution before any question about the content.
+
+**Update `workflows-core` 1.213.0, `product-workflows` 3.150.0 and `dev-workflows` 4.107.0 together on every computer first**, those of your colleagues among them, and restart Claude Code there. Beside an older `workflows-core`, `/design` settles nothing: it names each refusal with its reason, as before, finishes the design all the same, and says that `workflows-core` has to be updated.
+
+**A request that was refused before this release is asked about too**, at the next run that writes a document of the Epic that asked. Once it is settled, no run asks about it again. Your documents are read as they stand, and nothing has to be converted.
+
+### Added
+
+- **A question for each refused request, with the solutions that apply**: rely on an Epic that holds the work already, ask another one that it fits, take the work into this Epic, find a way without it, or plan a new Epic. An agent first holds the work against every other Epic of the PRD, by five checks, and you see each of them with a quotation that a script has looked up, or with what the agent did not find. The run recommends the first solution that applies, where it can recommend one, and passes over every Epic that has refused this work. An answer in your own words counts too. It makes no difference whether the other Epic refused the request in an answer, or whether somebody accepted in `/conformance` that the work falls short.
+- **What only you know is asked first**: whether a change with which another Epic has accepted your request is enough, whether the work was done where that Epic no longer exists, and whether you need anything more where a check could not tell the work from the code. A change that is not enough counts as a refusal, and so does work that was not done or of which you cannot tell. For a request to an Epic that yours has taken over, the run offers the same solutions, and writes an open `Need not decided` where you cannot decide yet, which keeps the design from its handoff as before.
+- **Work that your Epic leaves to another one, although neither of the two holds it, is asked about in the same way**, whatever documents the other Epic has. You can also leave the text as it is, and the report then names the work. The run looks at the documents as they stand before the interview. What the design itself then leaves to another Epic it does not look for, and its report says so.
+- **Work that your Epic takes in is a challenge to the specification**, a proposal under its `## Engineering review`, since a design writes no requirement. The design goes on from it.
+- **A line for the architect** in the Epic's `follow-ups.md`, where a document relies on a decision that no ARD holds. It names `/product-workflows:create-ard`, and nobody is asked about it. `/design` writes no other follow-up.
+
+### Changed
+
+- **`/design` ends where a refused request gets no solution, also where nobody can answer**, as in a run started with `claude -p`: with `DESIGN_REFUSAL_UNSETTLED`, before it writes into the design. The same holds for a request whose Epic no longer exists, unless you say that the work was done. The stop names each such request with its reason, and the command to run again. Before, the run only named the refusal and went on. A change on which you cannot say anything yet, and work that your Epic leaves to another one, hold nothing up.
+- **`_design-session.md` keeps what you have settled**, also where the run has a run folder, so a later session, on another computer too, asks only for what is missing, and once more about a request that the other Epic has answered anew. *Revise* begins with none of it, since what still holds stands in the design. *Hand it off* goes on as a resumed session does where a request of the Epic has been refused since.
+- **A solution whose lines cannot be read back is taken back, and the design is not handed off.** The report names the solution and the command that asks for one anew.
+
 ## [4.106.1] — 2026-12-31
 
 **`/conformance` finds the Epic that builds a thing without naming its Rule, and asks again where two answers on the same lines differ.** Nothing breaks beside an older plugin of the family. No session was run with the new texts.

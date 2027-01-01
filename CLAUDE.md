@@ -28,7 +28,7 @@ plugins/
 
 ## Active plugins
 
-`plugins/dev-workflows/` provides seven slash commands — `/design`, `/implement`, `/fix`, `/ready`, `/conformance`, `/upgrade`, and `/vuln` — plus sixteen reusable subagents (`ls plugins/dev-workflows/agents | wc -l`), one hook, twenty-two reference files (`find plugins/dev-workflows/references -type f | wc -l`), and no bundled skill. It depends only on `workflows-core`.
+`plugins/dev-workflows/` provides seven slash commands — `/design`, `/implement`, `/fix`, `/ready`, `/conformance`, `/upgrade`, and `/vuln` — plus sixteen reusable subagents (`ls plugins/dev-workflows/agents | wc -l`), one hook, twenty-three reference files (`find plugins/dev-workflows/references -type f | wc -l`), and no bundled skill. It depends only on `workflows-core`.
 
 `plugins/product-workflows/` provides twenty slash commands — the idea→PRD→ARD→specification ladder (`/idea` → `/create-prd` → `/update-prd` → `/create-ard` → `/specify`), `/update-spec`, which revises a merged specification in place, `/epics`, `/harvest-decisions`, `/promote-decisions`, `/apply-decisions`, `/init-architecture`, which sets an architecture repository up, `/brd-build`, a six-command BRD-to-PRD route (`/brd-intake`, `/brd-split`, `/prd-ground`, `/brd-interview`, `/brd-package`, `/brd-reconcile`), and the effort proposals `/prd-proposal` and `/brd-proposal` — plus twenty subagents (`ls plugins/product-workflows/agents | wc -l`), fifteen reference files (`find plugins/product-workflows/references -type f | wc -l`), one hook, no bundled skill, and four user-settable environment variables (`SPECS_PATH`, `REPOS_PATH`, `DOCS_PATH`, `ARCHITECTURE_REPO_PATH`: the `$VAR`s its commands, agents, references, hooks and skills read, as `scripts/check-docs.sh` check 9 counts them). It depends on `workflows-core` and `prose-style`, with no absent case for the second.
 
@@ -97,7 +97,7 @@ The table abbreviates each file's `paths:` frontmatter, which is authoritative: 
 | `workflows-core-git.md` | `workflows-core/scripts/`: `session-branch.py`, `specs-git.py`, `specs_git_*.py`; `workflows-core/skills/specs-git/**`; `*/commands/*.md`, `*/references/**` (the git references among them), `*/agents/*.md` | git authorities and invariants |
 | `workflows-core-read-only.md`, `-handoff.md` | as `workflows-core-git.md` | the read-only-repos and `phase-handoff` authorities |
 | `workflows-core-epic-report.md` | `workflows-core/hooks/**`, `*/commands/*.md`, `*/references/**`, and its scripts, skill, page and agents | what an Epic needs; `/epic-report`; which recommended answers stay with the user; map |
-| `epic-requests.md` | the `epic-requests` reference, program, skill and guide; the scripts, agents, formats and commands that read, pass over or write its lines | requests between two Epics |
+| `epic-requests.md` | `epic-requests`, `settle-requests`, their programs, skills and guide; files that read, pass over or write a line | requests between two Epics |
 | `workflows-core-tail.md` | the tail's scripts, skill `run-end`, five references and selftest | the end of a run and its calls |
 | `claim-sweep.md` | `**` (any file) | the claim-expiry sweep's refinements |
 | `plugin-updates.md` | `**` (any file) | updating installed plugins after editing |
@@ -166,7 +166,7 @@ Each reference below is the **single source of truth** for what it owns; `<plugi
 - `workflows-core:phase-handoff` — `handoff-to-main`, `require-on-main`, `branch-check`, the branch-prefix authority, the handoff consent choice → `workflows-core-handoff.md`
 - `workflows-core:document-lineage` — the lineage record, the moved rule, the kind table, `record`, `upstream-check`, `inputs-check`, `session-inputs`, `built-inputs` and `cited-items` → `workflows-core.md`
 - `workflows-core:sibling-epics` — what a run on one Epic reads of the PRD's other Epics, and how each finding is asked about → `workflows-core.md`
-- `workflows-core:epic-requests` — requests between two Epics: their nine fixed lines, the program's six calls, what a document run and a check do with them → `epic-requests.md`
+- `workflows-core:epic-requests` — requests between two Epics: nine fixed lines, six calls, what runs and checks do; what becomes of an Epic's own: `workflows-core:settle-requests` → `epic-requests.md`
 - `workflows-core:read-only-repos` — read-only mount detection, the clone test, write-free ref reading, the inert read, the link test, the `prep` output contract → `workflows-core-read-only.md`
 - `workflows-core:docs-grounding` — `$DOCS_PATH` grounding: the resolution gate, `resolve-docs-grounding`, grill-rank / writer-attach → `docs-grounding.md`
 - `dev-workflows:bug-diagnosis` — repro first, ranked hypotheses, tagged instrumentation, a regression test at a seam → `dev-workflows-authorities.md`

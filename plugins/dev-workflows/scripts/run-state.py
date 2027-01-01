@@ -1861,10 +1861,10 @@ def utf8_argv(argv):
 
 
 def install_step(check, text, plugin):
-    """The two commands implement.md has a run put around an install, taken out of its text and run: what an install did to a
+    """The two commands test-environment.md has a run put around an install, taken out of its text and run: what an install did to a
     tracked file is named, a submodule's among them, and what it made new, or only looked at, is not."""
     calls = [c for c in re.findall(r"`([^`]*)`", text) if "tree-snapshot.py" in c and "--tracked" in c]
-    check("implement.md holds the two commands around an install", len(calls) == 2 and "compare" in calls[1])
+    check("test-environment.md holds the two commands around an install", len(calls) == 2 and "compare" in calls[1])
     if len(calls) != 2:
         return
     with tempfile.TemporaryDirectory() as tmp:
@@ -1909,17 +1909,17 @@ def install_step(check, text, plugin):
                 git(at, "commit", "-qm", "one")
             before(top, sub)
             at = top.replace("'", "'\\''")
-            first = subprocess.run(["bash", "-c", calls[0].replace("<top level>", at)], env=env, capture_output=True, text=True)
+            first = subprocess.run(["bash", "-c", calls[0].replace("<repo>", at)], env=env, capture_output=True, text=True)
             install(top, sub)
-            second = subprocess.run(["bash", "-c", calls[1].replace("<top level>", at).replace("<that file>", first.stdout.strip())],
+            second = subprocess.run(["bash", "-c", calls[1].replace("<repo>", at).replace("<the first file>", first.stdout.strip())],
                                     env=env, capture_output=True, text=True)
             got = json.loads(second.stdout) if second.returncode == 0 else second.stderr
             got = [e["path"] for e in got["paths"] if e["changed"]] + ["HEAD"] * ("head" in got) if second.returncode == 0 else got
             check("around an install, %s: %s" % (name, got), first.returncode == 0 and got == want)
             os.unlink(first.stdout.strip())  # which the run does by the text's third command
-        gone = subprocess.run(["bash", "-c", calls[0].replace("<top level>", os.path.join(tmp, "nowhere"))], env=env, capture_output=True, text=True)
+        gone = subprocess.run(["bash", "-c", calls[0].replace("<repo>", os.path.join(tmp, "nowhere"))], env=env, capture_output=True, text=True)
         check("around an install, no snapshot leaves no file", gone.returncode != 0 and not gone.stdout and not [
-            n for n in os.listdir(tmp) if n.startswith("dw-impl-tracked-")])
+            n for n in os.listdir(tmp) if n.startswith("dw-env-tracked-")])
 
 
 def clone_places(check, text):
@@ -1991,7 +1991,8 @@ def selftest():
         quoted = re.findall(r"which `run-state\.py`'s `KEYS` defines, and no other: `([^`]+)`",
                             open(impl, encoding="utf-8").read())
         check("implement.md quotes KEYS exactly", quoted == [KEYS_LINE])
-        install_step(check, open(impl, encoding="utf-8").read(), os.path.dirname(os.path.dirname(me)))
+        plugin = os.path.dirname(os.path.dirname(me))
+        install_step(check, open(os.path.join(plugin, "references", "test-environment.md"), encoding="utf-8").read(), plugin)
         clone_places(check, open(impl, encoding="utf-8").read())
 
     with tempfile.TemporaryDirectory() as tmp:

@@ -5,6 +5,52 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.214.0] — 2027-01-01
+
+Update `product-workflows` to 3.151.0 with it.
+
+### Added
+
+- **`/answer-recommended threats` also takes *Rely on [[KEY]]*, where that is the recommended answer**: another Epic refused what yours asked for, or your document leaves work to an Epic that does not hold it, and a third Epic holds that work already. It is recommended only where a script has found the quoted words in that Epic's merged documents. To ask another Epic, to take the work into your own, to find a way without it or to plan a new Epic stays yours to answer, and at the level `on` all of it does.
+- **A recommendation that is never taken for you**: an option that ends in `(Recommended — yours to decide: …)` says what the run would answer and why, and the question still reaches you at each level. `/product-workflows:update-spec` uses it.
+
+## [1.213.1] — 2027-01-01
+
+### Changed
+
+- **Whether a run goes on over tests that fail before its change stays yours to answer**, with the recommended answers switched on too. The question is new in `dev-workflows` 4.108.0.
+
+## [1.213.0] — 2027-01-01
+
+**A request that another Epic has refused gets a solution before any document of the Epic that asked is finished, and a run finds work that an Epic leaves to another one which does not hold it.** For both, an agent holds the work against every other Epic of the PRD, and you see, with quotations, which one could do it. [After a refusal](docs/requests-between-epics.md#after-a-refusal) shows each case, in a run and by hand.
+
+**Update `workflows-core` 1.213.0, `product-workflows` 3.150.0 and `dev-workflows` 4.107.0 together on every computer first**, those of your colleagues among them, and restart Claude Code there. Beside an older `workflows-core` no run settles a refusal, and an older `product-workflows` or `dev-workflows` settles none in its own commands. Such a run names each refusal with its reason, as before, finishes its document all the same, and says which plugin to update.
+
+**A request from before counts as open until a document run on the Epic that was asked has written its answer**, as since 1.204.0, also where somebody has ticked it as *met* or *declined*. One that was refused before this release, in the fixed line or by a check, is asked about at the next run that writes a document of the Epic that asked. Once it is settled, no run asks about it again.
+
+Your documents, requests and records are read as they stand, and nothing has to be converted.
+
+### Added
+
+- **The reference `settle-requests`**, by which `/product-workflows:epics`, `/product-workflows:specify`, `/product-workflows:update-spec` and `/dev-workflows:design` go. Before any question about the content, they ask about each request of their Epic that was refused or accepted with a change, whose Epic no longer exists or was taken over by this one, or whose work a check could not tell from the code. A refusal has five solutions: rely on the Epic that holds the work already, ask another one that it fits, take the work into this Epic, find a way without it, or plan a new Epic. The run writes the line that settles the request, and changes what counted on the Epic that refused.
+- **A judgement of which Epic could do the work.** `sibling-reader` goes by five checks: whether the work belongs in a repository that the Epic works in, whether it serves what the Epic is for, whether the Epic leaves it out of its scope, whether a Rule of an ARD speaks against it, and which Epic holds it already. The new program `epic-fit.py` looks up each quotation of the agent and puts the solutions in one fixed order, and the run recommends the first that applies. An Epic that has refused the work is passed over. Where the only Epic that fits is still a draft on a branch, or where a document could not be read, nothing is recommended, and the run says why.
+- **Work that an Epic leaves to another one, although neither of the two holds it, is found whatever documents the other Epic has**, and also where that Epic no longer exists. Until now only `/product-workflows:specify` and `/dev-workflows:design` looked for it, and saw it only where the other Epic had a design or said otherwise. The run asks you who is to do the work. Where you leave that open, the text stays as it is, and the report names the work.
+- **A line for the architect.** Where a document of an Epic relies on a decision that no ARD holds, the run writes a line that names `/product-workflows:create-ard` into that Epic's `follow-ups.md`, unless an open line there asks for the decision already. Nobody is asked about it, and the report shows it whole.
+- **The page *Requests between Epics* says what to do after a refusal**, with an example of each line that you can write by hand.
+- **The program `epic-requests.py` says more of each request**: who refused it, where and why; what kind of answer the default branch held last, where it holds none any more; what a check could not tell; whether the default branch ever had the folder of the Epic that was asked; and what your own word in the working copy makes of the request once it is merged.
+
+### Changed
+
+- **With `/workflows-core:answer-recommended` on, all of these answers stay with you**: the solution of a refusal, what becomes of work that nobody holds, whether a change is enough, and what became of a request whose Epic is gone or whose work a check could not tell. *Settle it here as proposed* is still taken where your document says something of another Epic's work that the document there does not bear out.
+- **Each run on an Epic compares it with the others**, also where nobody has asked anything of it, or where the PRD has no other Epic: only the Epic's own documents show what it leaves to others. Many runs of `/product-workflows:epics` and `/product-workflows:update-spec` make one more read by an agent for that. `/product-workflows:specify` looks at what it has written itself as well, before each review and before the handoff. A judgement costs one dispatch for up to five pieces of work, and a second one where something was missing in the first.
+- **The comparison reads the 100 newest open branches that change something in the PRD's folder, and no document over 4 MiB.** Before, it had no limit. It names each branch and each document that it leaves out.
+- `epic-requests.py --selftest` takes `--group <name>`, which runs a part of it. CI refuses the flag.
+
+### Fixed
+
+- **An Epic that was removed no longer counts as a draft because an old branch still has its folder.** A request to it led to the merge of that branch first. What comes next is now a run on the Epic that asked, which asks whether the work was done.
+- **The read-back misses no word on a change that stands beside the line that settles the request.** Where a run had meant to write both, that a change is not enough and how the request is settled, a first line that was missing, broken or turned into its contrary went unnoticed.
+
 ## [1.212.2] — 2026-12-31
 
 **The program that says what each Epic needs tells more often for certain whether code is merged.** This release stands alone: nothing breaks beside an older plugin of the family. The scripts were run, `/workflows-core:epic-report` was not run in a session with the new text.
