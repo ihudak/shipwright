@@ -5,7 +5,8 @@
 
 The reporter's other scripts load it by path.
 
-look(now, known) gives what watchbill_sessions.observe takes, known being the sessions known before:
+look(now, known) gives what watchbill_sessions.observe takes, known being the sessions known before and their ends, all
+that observe last returned of both: the folder of a session that has just ended is read on for as long as its end is told.
 
   agents    what `claude agents --json` lists, less the entries with no session id or process; None where it cannot be
             read, and why says why in words for a person
@@ -17,10 +18,14 @@ look(now, known) gives what watchbill_sessions.observe takes, known being the se
   failures  {id: {"kind", "at"}} of their StopFailure marks
   runs      {id: [{"command", "started", "unit", "project", "specs"}]} of the run records specs-git.py keeps
             (specs_git_state.py), without those that no longer protect their run; specs is the folder as the record has
-            it, or ""
-  projects  {specs folder: project}, as last read, of the folders of these runs and of the known sessions: a session
-            whose run is over keeps its folder in `specs`, so that a project.yml that has changed counts for it too. A
-            folder that was not read yet is absent
+            it, or "". project is what the folder gave when it was read after the run had begun, and None until then: the
+            folder may hold another repository than it did for the run before
+  projects  {specs folder: {"project", "tip", "moved"}}, the last reading of each folder that this process has read, the one read
+            last at the end. tip is the age of that copy of project.yml: the commit time of the ref it was read from, or a
+            later one among the commits before it, so that a clock that was wrong makes no newer copy look older; None
+            where there is no such ref. moved is when that ref came to stand there on this machine, by its reflog, or None:
+            a clone made after a branch was put back holds an old commit, and is right. A reading that fails changes nothing. Read again are the folders of the runs and of
+            the known: project.yml counts as it is now for a session whose run is over too
   booted    when the system started; in a container, its first process
 
 The list is read first, then the processes, and the end marks last: the other way round, a session that ends between two
@@ -28,13 +33,13 @@ reads would be dead without a mark. `claude` gets PATH, HOME, CLAUDE_CONFIG_DIR,
 killed after 8 seconds with all it started. No call of look reads a specs folder, whose mount may not answer: the project
 and the unit are read in the background. Until then the project is None, and the unit has its key and an empty title. An
 Epic command's run has no unit at all until then, unless one of its keys goes on from another (ORCH-010-02 of ORCH-010):
-the run may be on a PRD, whose key must not be told as an Epic's.
+the run may be on a PRD, whose key must not be told as an Epic's. A title is given with the project of its own repository alone.
 
 project_of(specs) is the project a specs folder belongs to. Its address is one form of all the ways to write origin's
 URL (address_of), or local:<folder name> where there is no remote, and its id is then `addr:` and the SHA-256 of that
 address, with the machine's name added for a folder without a remote. Where .dev-workflows/project.yml stands on origin's
 default branch, as the last fetch left it, that file gives the id, name, key, server and approval, and the other id is
-`was`. git runs through git-read.py, fetches nothing, and is asked at most once a minute for each folder.
+`was`. git runs through git-read.py, fetches nothing, and is asked once a minute for each folder, and once after a run began there.
 
 unit_of(specs, keys, kind) finds the Epic or PRD folder of a run's keys below specifications/ and its title.
 
@@ -82,6 +87,7 @@ PROJECT_SECONDS = 60  # how long what git said of a specs folder stands
 ENVIRONMENT = ("PATH", "HOME", "CLAUDE_CONFIG_DIR", "LANG", "TMPDIR")  # all that claude gets: no secret
 PLACES = ("~/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude")
 MOST_PROJECT_BYTES = 16 * 1024
+MOST_COMMITS = 1000  # of a ref, whose times are looked at
 MOST_HEAD = 64 * 1024
 DEPTH, MOST_FOLDERS = 3, 5000
 DEFAULTS = ("refs/remotes/origin/HEAD", "refs/remotes/origin/main", "refs/remotes/origin/master")
@@ -182,7 +188,7 @@ def parse_project(text):
 
 # ==== the project of a specs folder ====
 
-_projects = {}  # the specs folder, as it was given: (when git was asked, the project)
+_projects = {}  # the specs folder, as it was given: (when git was asked, what it gave last {"project", "tip", "moved"} or None, when that was)
 _asking = {}    # the specs folder: the thread that asks
 
 
@@ -192,32 +198,52 @@ def _git(read, *args):
     return done.returncode, done.stdout.decode("utf-8", "surrogateescape")
 
 
-def _found(read, name):
-    """Whether git has the object; NotRun where that cannot be told. 1 is git's answer for one that is not there."""
-    code = _git(read, "rev-parse", "--verify", "--quiet", name)[0]
+def _object(read, name):
+    """The id of the object, or None where git has none; NotRun where that cannot be told. 1 is git's answer for one that is not there."""
+    code, out = _git(read, "rev-parse", "--verify", "--quiet", name)
     if code not in (0, 1):
         raise git_read.NotRun("git cannot look up %s" % name)
-    return code == 0
+    return out.strip() if code == 0 else None
 
 
-def _file_of_default(read):
-    """project.yml as origin's default branch holds it, or None where it is not there; NotRun where it cannot be read."""
+def _tip(read, commit):
+    """The latest commit time among the commit and those before it: its own, where every clock was right."""
+    times = [int(line) for line in _git(read, "rev-list", "--max-count=%d" % MOST_COMMITS, "--format=%ct", commit)[1].split("\n") if line.isdigit()]
+    if not times:
+        raise git_read.NotRun("git cannot read the time of a commit")
+    return float(max(times))
+
+
+def _moved(read, ref):
+    """When the ref came to stand where it stands on this machine, or None where no reflog says it. origin/HEAD has one of
+    its own, which says when the clone was made."""
+    times = []
+    for name in {ref, _git(read, "rev-parse", "--symbolic-full-name", ref)[1].strip() or ref}:
+        found = re.search(r"@\{([0-9]+)\}", _git(read, "log", "-g", "--max-count=1", "--date=unix", "--format=%gd", name, "--")[1])
+        times += [float(found.group(1))] if found else []
+    return max(times, default=None)
+
+
+def _of_default(read):
+    """(project.yml as origin's default branch holds it, or None where it is not there; the tip of that branch and when it
+    moved, or None and None where there is none). NotRun where they cannot be read."""
     for ref in DEFAULTS:
-        if not _found(read, ref + "^{commit}"):
+        commit = _object(read, ref + "^{commit}")
+        if not commit:
             continue
-        blob = ref + ":./.dev-workflows/project.yml"
-        if not _found(read, blob):
-            return None
+        age, blob = (_tip(read, commit), _moved(read, ref)), commit + ":./.dev-workflows/project.yml"  # of one commit, also where a fetch comes between
+        if not _object(read, blob):
+            return None, age
         code, size = _git(read, "cat-file", "-s", blob)
         if code or not size.strip().isdigit():
             raise git_read.NotRun("git cannot read project.yml")
         if int(size) > MOST_PROJECT_BYTES:
-            return None
+            return None, age
         code, text = _git(read, "cat-file", "blob", blob)
         if code:
             raise git_read.NotRun("git cannot read project.yml")
-        return parse_project(text)
-    return None
+        return parse_project(text), age
+    return None, (None, None)
 
 
 def _in_repository(folder):
@@ -228,42 +254,56 @@ def _in_repository(folder):
     return True
 
 
-def _read_project(folder):
-    """The project of the folder, asked of git now. None where it is no folder; an exception where it cannot be read."""
-    folder = os.path.realpath(folder)
-    try:
-        if not stat.S_ISDIR(os.stat(folder).st_mode):
-            return None
-    except (FileNotFoundError, NotADirectoryError):
-        return None
+def _repository(folder):
+    """(git's read of the folder, or None where it is in no repository; its address; the `addr:` id of that address). An
+    exception where git does not read a repository that is there: it would pass for one without a remote."""
     env = {k: v for k, v in os.environ.items()
            if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_NAMESPACE")}
-    url = shared = None
+    read = url = None
     try:
         read = git_read.inert(folder, env=env, timeout=GIT_SECONDS)
         code, out = _git(read, "remote", "get-url", "origin")
         if code not in (0, 2) and _in_repository(folder):  # 2: there is no such remote
             raise git_read.NotRun("git does not read this repository")
         url = out.strip() if code == 0 else None
-        shared = _file_of_default(read)
     except git_read.NotRun:
-        if url or _in_repository(folder):
-            raise  # else it would pass for a folder without a remote, under another id
+        if _in_repository(folder):
+            raise
+        read = None
     address = address_of(url) if url else None
-    if address is None:
-        name = os.path.basename(folder) or "specs"
-        address = "local:" + name[:290]
-        owner = machine.machine_name() or socket.gethostname()
-        own = _id_of(address + "\0" + owner)
-    else:
-        own = _id_of(address)
+    if address is not None:
+        return read, address, _id_of(address)
+    address = "local:" + (os.path.basename(folder) or "specs")[:290]
+    return read, address, _id_of(address + "\0" + (machine.machine_name() or socket.gethostname()))
+
+
+def _address_now(folder):
+    return _repository(os.path.realpath(folder))[1]
+
+
+def _read_copy(folder):
+    """{"project", "tip", "moved"} of the folder, asked of git now. None where it is no folder; an exception where it cannot be read."""
+    folder = os.path.realpath(folder)
+    try:
+        if not stat.S_ISDIR(os.stat(folder).st_mode):
+            return None
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    read, address, own = _repository(folder)
+    shared, (tip, moved) = None, (None, None)
+    try:
+        if read:
+            shared, (tip, moved) = _of_default(read)
+    except git_read.NotRun:
+        if _in_repository(folder):
+            raise
     if shared:
-        return dict(shared, was=own, address=address)
+        return {"project": dict(shared, was=own, address=address), "tip": tip, "moved": moved}
     name = address.rpartition("/")[2] if "/" in address else address.partition(":")[2] or address
     name = "".join(c for c in name if c.isprintable())
     if name.endswith("-specs"):
         name = name[:-len("-specs")]
-    return {"id": own, "name": name[:300] or "specs", "address": address}
+    return {"project": {"id": own, "name": name[:300] or "specs", "address": address}, "tip": tip, "moved": moved}
 
 
 def _stale(held, now, seconds):
@@ -272,10 +312,11 @@ def _stale(held, now, seconds):
 
 def _ask(specs, now):
     try:
-        found = _read_project(specs)
-    except Exception:  # it could not be read: what was read before stands
-        found = _projects.get(specs, (0, None))[1]
-    _projects[specs] = (now, found)
+        copy = _read_copy(specs)
+    except Exception:
+        copy = None
+    _, held, at = _projects.get(specs) or (None, None, None)
+    _projects[specs] = (now, copy, now) if copy else (now, held, at)  # it could not be read: what was read before stands
 
 
 def project_of(specs, now=None):
@@ -283,8 +324,8 @@ def project_of(specs, now=None):
     now = time.time() if now is None else now
     if _stale(_projects.get(specs), now, PROJECT_SECONDS):
         _ask(specs, now)
-    found = _projects[specs][1]
-    return dict(found) if found else None
+    copy = _projects[specs][1]
+    return dict(copy["project"]) if copy else None
 
 
 def _start(threads, specs, work, now):
@@ -295,19 +336,22 @@ def _start(threads, specs, work, now):
         thread.start()
 
 
-def _project_soon(specs, now):
-    """The project as it was last read, asking again in the background where that is due: a round never waits."""
+def _project_soon(specs, now, began=None):
+    """The project as it was last read, asking again in the background where that is due: a round never waits. With began,
+    when a run began: None until it was read after that, and it is asked for at once."""
     held = _projects.get(specs)
-    if _stale(held, now, PROJECT_SECONDS):
+    if _stale(held, now, PROJECT_SECONDS) or began is not None and held[0] < began <= now:
         _start(_asking, specs, _ask, now)
-    return dict(held[1]) if held and held[1] else None
+    if not held or not held[1] or began is not None and held[2] < began:
+        return None
+    return dict(held[1]["project"])
 
 
 # ==== the Epic or PRD a run is on ====
 
 _documents = {}  # the document: ((its time, its size), its key, its first heading)
 _found_folders = {}  # the specs folder: (when it was listed, the folders, whether all of them)
-_units = {}      # (the specs folder, the keys, the kind): (when it was read, the unit)
+_units = {}      # (the specs folder, the keys, the kind): (when it was read, the unit, the address the folder had then)
 _wanted = {}     # the specs folder: what is still to be read of it
 _reading = {}    # the specs folder: the thread that reads
 
@@ -430,13 +474,19 @@ def _read_units(specs, now):
     with a time of its own: else a slow folder would be read with the first one for ever, and its list never renewed."""
     for query in tuple(_wanted.pop(specs, ())):
         try:
-            _units[query] = (now, unit_of(specs, query[1], query[2], now))
+            unit = unit_of(specs, query[1], query[2], now)
+            _, held, address = _units.get(query) or (None, None, None)
+            copy = (_projects.get(specs) or (None, None))[1]
+            if unit and (unit != held or not copy or address != copy["project"]["address"]):  # git is asked for a new title alone
+                address = _address_now(specs)
+            _units[query] = (now, unit, address)
         except Exception:  # what was read before stands
             pass
 
 
-def _unit_soon(specs, keys, kind, now):
-    """The unit as it was last read, reading again in the background where that is due."""
+def _unit_soon(specs, keys, kind, now, project=None):
+    """The unit as it was last read, reading again in the background where that is due. Without its title where it was
+    read in another repository than that of the project: the folder holds another one by now."""
     keys = tuple(dict.fromkeys(k for k in keys if isinstance(k, str) and KEY_RE.fullmatch(k) and len(k) <= 100))
     query = (specs, keys, kind)
     held = _units.get(query)
@@ -445,6 +495,8 @@ def _unit_soon(specs, keys, kind, now):
         _start(_reading, specs, _read_units, now)
     if held is None:
         return _likely(keys, kind)
+    if held[1] and project and held[2] != project["address"]:
+        return dict(held[1], title="")
     return dict(held[1]) if held[1] else None
 
 
@@ -593,25 +645,23 @@ def _runs(sid, now):
         command = command.lstrip("/")
         unit = project = None
         if isinstance(specs, str) and os.path.isabs(specs):  # nothing of it is read here: a mount may not answer
-            project = _project_soon(specs, now)
+            project = _project_soon(specs, now, began=started + 1)  # a record's time is in whole seconds
             works = sessions.WORKS.get(command)
             keys = record.get("keys") if isinstance(record.get("keys"), list) else []
             if works:
-                unit = _unit_soon(specs, [record.get("commit_key")] + keys, works, now)
+                unit = _unit_soon(specs, [record.get("commit_key")] + keys, works, now, project)
         found.append({"command": command, "started": float(started), "unit": unit, "project": project,
                       "specs": specs if isinstance(specs, str) else ""})
     return found
 
 
-def _projects_of(folders, now):
-    """{folder: its project as last read}, asking again in the background where that is due."""
-    found = {}
+def _copies(folders, now):
+    """What look gives as projects, asking again in the background for those of the folders where that is due."""
     for specs in folders:
         if isinstance(specs, str) and os.path.isabs(specs) and "\0" not in specs:
-            project = _project_soon(specs, now)
-            if project:
-                found[specs] = project
-    return found
+            _project_soon(specs, now)
+    read = sorted(((at, specs, copy) for specs, (_, copy, at) in list(_projects.items()) if copy), key=lambda one: one[:2])
+    return {specs: dict(copy, project=dict(copy["project"])) for _, specs, copy in read}
 
 
 _booted = []
@@ -636,7 +686,7 @@ def _boot_time():
 
 
 def look(now, known=()):
-    """What can be read now, as watchbill_sessions.observe takes it. known: the sessions known before."""
+    """What can be read now, as watchbill_sessions.observe takes it. known: the sessions known before, and their ends."""
     agents, why = _agents()
     listed = agents or []
     known = [s for s in known if isinstance(s, dict)]
@@ -652,7 +702,7 @@ def look(now, known=()):
             failures[sid] = {"kind": mark.get("kind"), "at": mark.get("at")}
     runs = {sid: found for sid, found in ((sid, _runs(sid, now)) for sid in ids) if found}
     folders = [run["specs"] for found in runs.values() for run in found] + [s.get("specs") for s in known]
-    projects = _projects_of(folders, now)
+    projects = _copies(folders, now)
     # of an id that is listed twice, every entry has to be typed: else a title Claude made up would pass for a name
     typed = {e["sessionId"] for e in listed} - {e["sessionId"] for e in listed if not _typed(e)}
     booted = _boot_time()
@@ -685,10 +735,12 @@ def selftest():
             fh.write(text)
         os.chmod(path, mode)
 
-    def git(repo, *args):
+    def git(repo, *args, at=None):
+        """One git command; at: the commit time it gives."""
+        env = os.environ if at is None else dict(os.environ, GIT_COMMITTER_DATE="@%d +0100" % at)
         subprocess.run(["git", "-C", repo, "-c", "user.name=Ana", "-c", "user.email=ana@example.com", "-c",
                         "maintenance.auto=false", "-c", "gc.auto=0", *args], check=True, stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+                       stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, env=env)
 
     def repository(path, url=None, files=(), default="main"):
         """A repository whose origin's default branch holds the files, as a fetch would have left it."""
@@ -809,6 +861,41 @@ def selftest():
             broken = repository(os.path.join(tmp, "broken"), "git@h.example:t/broken.git")
             project_of(broken, 100.0)
             put(os.path.join(broken, ".git", "config"), "[oops\n")
+            # how old a copy is
+            def commit(at, text=None):
+                """A commit made at that time, fetched at once."""
+                if text:
+                    put(os.path.join(aged, ".dev-workflows", "project.yml"), text)
+                git(aged, "add", "-A")
+                git(aged, "commit", "-q", "--allow-empty", "-m", "x", at=at)
+                git(aged, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+            aged = repository(os.path.join(tmp, "aged"), "git@h.example:t/aged.git", default=None)
+            git(aged, "commit", "-q", "--amend", "--allow-empty", "-m", "x", at=1000000)
+            check("no ref of origin: no age", _read_copy(aged) == {"project": project_of(aged, 100.0), "tip": None, "moved": None}, _read_copy(aged))
+            commit(1000100)
+            check("the commit time of the ref, also without project.yml", _read_copy(aged)["tip"] == 1000100.0, _read_copy(aged))
+            commit(1000500, yml)
+            git(aged, "commit", "-q", "--allow-empty", "-m", "not fetched", at=2000000)
+            got = _read_copy(aged)
+            check("with one, and not that of a commit that is not fetched", got["tip"] == 1000500.0 and got["project"]["id"] == "p-77", got)
+            git(aged, "reset", "-q", "--hard", "HEAD^")
+            commit(1000200, yml + "server: https://watch.example.com\n")
+            got = _read_copy(aged)
+            check("a clock that was behind makes no copy older than the one before it", got["tip"] == 1000500.0 and got["project"].get("server"), got)
+            began = int(time.time())
+            clone = os.path.join(tmp, "a-clone")
+            git(tmp, "clone", "-q", aged, clone)
+            got = _read_copy(clone)
+            check("when the ref came to stand there: when it was cloned", got["tip"] == 1000500.0 and began <= got["moved"] <= time.time(), got)
+            git(clone, "update-ref", "--create-reflog", "refs/remotes/origin/main", "HEAD^", at=began + 5000)
+            check("or when it moved, back too", _read_copy(clone)["moved"] == began + 5000.0 and _read_copy(clone)["tip"] == 1000500.0, _read_copy(clone))
+            git(aged, "checkout", "-q", "--orphan", "trunk")
+            git(aged, "commit", "-q", "--allow-empty", "-m", "x", at=9000)
+            git(aged, "update-ref", "refs/remotes/origin/trunk", "HEAD")
+            git(aged, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
+            check("of the ref that the copy is from", _read_copy(aged)["tip"] == 9000.0, _read_copy(aged))
+
             check("a repository git cannot read keeps what it said", project_of(broken, 200.0)["address"] == "h.example/t/broken")
             fresh()
             check("and is never taken for one without a remote", project_of(broken, 200.0) is None)
@@ -978,7 +1065,7 @@ def selftest():
             # the run records
             def run_record(sid, command, **more):
                 value = dict(state.new(command, session=sid), specs=specs, keys=["ORCH-010", "ORCH-010-02"],
-                             started="2027-01-01T10:00:00Z")
+                             started="1970-01-01T00:00:50Z")
                 value.update(more)
                 state.save(sid, command, value)
 
@@ -995,12 +1082,67 @@ def selftest():
             got = look(104.0, known)["runs"]
             run = (got.get("s-2") or [{}])[0]
             check("a run: bare command, start, Epic", (run.get("command"), run.get("started"), run.get("unit")) ==
-                  ("design", 1798797600.0, {"key": "ORCH-010-02", "title": "Export"}), got)
+                  ("design", 50.0, {"key": "ORCH-010-02", "title": "Export"}), got)
             check("and its project", {k: run["project"][k] for k in project} == project, run)
             check("a command that works on nothing has no unit, and a known session has its runs",
                   [(r["command"], r["unit"]) for r in got.get("s-old", [])] == [("ready", None)], got)
             check("a run that no longer protects is left out", len(got["s-2"]) == 1, got)
             check("its specs folder, as its record has it", run.get("specs") == specs, run)
+
+            # a run that began after the last reading
+            reads, real_copy, real_time = [], _read_copy, time.time
+
+            def counted(folder):
+                reads.append(folder)
+                if broken_now:
+                    raise OSError("git")
+                return real_copy(folder)
+
+            def of_run(now):
+                return (look(now, [])["runs"].get("s-2") or [{}])[0]
+
+            broken_now = False
+            globals()["_read_copy"] = counted
+            try:
+                fresh()
+                run_record("s-2", "/design", commit_key="ORCH-010-02")
+                of_run(103.0), settle()
+                check("read after it began: its project", (of_run(104.0)["project"] or {}).get("id") == "p-77" and len(reads) == 1, reads)
+                run_record("s-2", "/design", commit_key="ORCH-010-02", started="1970-01-01T00:01:45Z")  # 105
+                got = look(105.5, [])
+                check("a run that began since has none yet, though the folder was read", got["runs"]["s-2"][0]["project"] is None and specs in got["projects"], got["runs"])
+                check("nor is it asked for in the second of its start", len(reads) == 1, reads)
+                broken_now = True
+                of_run(110.0), settle()
+                check("it is asked for at once; a reading that fails is none", of_run(115.0)["project"] is None and len(reads) == 2, reads)
+                settle()
+                check("and is not tried again in every round", len(reads) == 2, reads)
+                broken_now = False
+                of_run(171.0), settle()
+                check("read: it has it", (of_run(172.0)["project"] or {}).get("id") == "p-77", reads)
+
+                # another repository at the same path
+                git(specs, "remote", "set-url", "origin", "git@h.example:ana/private-specs.git")
+                epic = os.path.join(specs, "specifications", "PRD-ORCH-010-lists", "EPIC-ORCH-010-02-export", "epic.md")
+                put(epic, "# ORCH-010-02: Secret rest\n")
+                of_run(180.0), settle()
+                got = of_run(181.0)
+                check("a title of the new one never stands beside the project of the old one",
+                      got["project"]["address"] == "h.example/team/orchard-specs" and got["unit"] == {"key": "ORCH-010-02", "title": ""}, got)
+                of_run(235.0), settle(), of_run(236.0), settle()
+                got = of_run(241.0)
+                check("but beside its own", got["project"]["address"] == "h.example/ana/private-specs" and got["unit"]["title"] == "Secret rest", got)
+                git(specs, "remote", "set-url", "origin", "git@h.example:ana/renamed-specs.git")
+                of_run(300.0), settle(), of_run(301.0), settle(), of_run(307.0), settle()
+                got = of_run(308.0)
+                check("also where the same title stands in both", got["project"]["address"] == "h.example/ana/renamed-specs" and got["unit"]["title"] == "Secret rest", got)
+            finally:
+                globals()["_read_copy"] = real_copy
+                settle()
+                git(specs, "remote", "set-url", "origin", "git@h.example:team/orchard-specs.git")
+                put(epic, "# ORCH-010-02: Export\n")
+                run_record("s-2", "/design", commit_key="ORCH-010-02")
+                fresh()
 
             # the projects, also of sessions whose run is over
             fresh()
@@ -1010,25 +1152,39 @@ def selftest():
             check("a folder that was not read yet is absent", look(1000.0, over).get("projects") == {}, look(1000.0, over).get("projects"))
             settle()
             got = look(1001.0, over).get("projects") or {}
-            check("the projects of the runs and of the sessions known before", {k: p.get("server") for k, p in got.items()} == {specs: None, idle: "https://watch.example.com"}, got)
+            check("the projects of the runs and of the sessions known before, with their age", {k: p["project"].get("server") for k, p in got.items()} ==
+                  {specs: None, idle: "https://watch.example.com"} and all(set(p) == {"project", "tip", "moved"} and isinstance(p["tip"], float) for p in got.values()), got)
+            got = look(1001.5, known)["projects"]
+            check("what this process has read is given on, for a session that went elsewhere too", set(got) == {specs, idle}, got)
             put(os.path.join(idle, ".dev-workflows", "project.yml"), yml)
             git(idle, "commit", "-q", "-a", "-m", "no server")
             look(1061.0, over)
             settle()
-            check("what is not fetched does not count", look(1062.0, over).get("projects", {}).get(idle, {}).get("server") == "https://watch.example.com")
+            check("what is not fetched does not count", look(1062.0, over)["projects"][idle]["project"].get("server") == "https://watch.example.com")
             git(idle, "update-ref", "refs/remotes/origin/main", "HEAD")
             settle()
-            check("read again after a minute, not before", look(1120.0, over).get("projects", {}).get(idle, {}).get("server") == "https://watch.example.com")
+            check("read again after a minute, not before", look(1120.0, over)["projects"][idle]["project"].get("server") == "https://watch.example.com")
             look(1122.0, over)
             settle()
-            got = look(1123.0, over).get("projects", {}).get(idle, {})
-            check("a server that was taken out is gone, with no run there", got.get("id") == "p-77" and "server" not in got, got)
+            got = look(1123.0, over)["projects"][idle]
+            check("a server that was taken out is gone, with no run there", got["project"]["id"] == "p-77" and "server" not in got["project"], got)
+            kept = dict(_projects)
+            _projects.clear()
+            _projects.update({"/%s" % name: (9.0, {"project": {"id": name}, "tip": None}, at) for name, at in (("b", 5.0), ("a", 7.0), ("c", 6.0))})
+            check("the folder read last comes last", list(_copies([], 10.0)) == ["/b", "/c", "/a"], _copies([], 10.0))
+            _projects.clear()
+            _projects.update(kept)
             put(os.path.join(idle, ".git", "config"), "[oops\n")
             look(1200.0, over)
             settle()
-            check("where a later reading fails, the last one stands", look(1201.0, over).get("projects", {}).get(idle) == got and got, got)
+            check("where a later reading fails, the last one stands", look(1201.0, over)["projects"][idle] == got, got)
+            os.rename(idle, idle + "-away")
+            look(1270.0, over)
+            settle()
+            check("and where the folder is gone", look(1271.0, over)["projects"][idle] == got, got)
+            os.rename(idle + "-away", idle)
             claude("exit 1")
-            check("also where the list cannot be read", idle in look(1202.0, over).get("projects", {}))
+            check("also where the list cannot be read", idle in look(1272.0, over)["projects"])
             claude(stand_in)
 
             # a damaged record is passed over by itself
@@ -1048,7 +1204,8 @@ def selftest():
 
             # which files are run records
             with open(os.path.join(folder, "design.json"), encoding="utf-8") as fh:
-                one = json.load(fh)
+                one = dict(json.load(fh), started="2027-01-01T10:00:00Z")
+            put(os.path.join(folder, "design.json"), json.dumps(one))
             for name, command in (("ready copy.json", "/ready"), ("Ready.json", "/ready"), ("ready.old.json", "/ready"), (".tmp-1.json", "/ready"),
                                   ("epics.20270101T080000Z.json", "/epics"), ("scan.20270101T080000Z-2.json", "/scan")):
                 put(os.path.join(folder, name), json.dumps(dict(one, command=command)))

@@ -7,7 +7,8 @@ The reporter's other scripts load it by path. It is the judgment alone: it reads
 and changes nothing it was handed. observe(before, seen, now) takes what it returned last ({} at first) and what
 watchbill_read.look() gives, and returns:
 
-  {"sessions": {id: Session}, "ended": [{"id", "how": "closed"|"crashed", "at", "project", "project_at"}], "blind_since": float|None,
+  {"sessions": {id: Session}, "ended": [{"id", "how": "closed"|"crashed", "at", "project", "specs", "sure"}], "blind_since": float|None,
+   "copies": {specs folder: Copy}, "left": [Copy and its "specs"], "read": [specs folder],
    "v", "read_at", "called_at", "blind_from", "keep", "helpers"}
 
 The whole of it holds only what JSON holds, so it is stored and comes back as `before` after a restart. A `before` that
@@ -31,16 +32,39 @@ is damaged or of another form gives a fresh start. A Session:
   name, typed, title    title is the name where nobody typed it, and then name is empty
   command    {"name", "works", "started", "ended"} or None; unit, project: dicts or None
   specs      the folder of the run its project comes from, or "": a path on this machine, which no report holds
-  project_at when that project was read last, else None
+  sure       whether the folder was read within SURE_SECONDS of the start of that run. Else nothing says that it held
+             the same repository then, and no team is told of the session
+  timely     [[command, when it started]] of its runs, as far as they are open, for which that is so
+  waits      whether a new run began in that folder, which was not read since
 
 A failure mark counts for a done or stopped session as _mark_counts says. A missing session is closed at once where its
 end mark is newer than its present stay, or its process now runs another session (`/clear`); a `claude -p` run that never
 had a run record is never crashed. Where the machine has started since the last list that was read, all from before are
-closed, also while the list cannot be read. The command is that of the newest run record there is, so an outer command is current again when
-the one typed inside it ends; where no record is left, the last one has ended. The project is that run's too: while it is
-not read yet there is none, and never the project of the run before. It is taken anew in each round in which its folder is
-among the projects that look gives, also when the run is over: project.yml may name no server any more, or another one. An
-end keeps the last project of its session.
+closed, also while the list cannot be read. The command is that of the newest run record there is, so an outer command is
+current again when the one typed inside it ends; where no record is left, the last one has ended.
+
+A Copy is what a specs folder says of its project, whoever works there:
+
+  project    the last one that was read of the folder
+  tip        its age: the commit time of the ref it was read from, or None
+  moved      when that ref came to stand there on this machine, or None
+  newest     how new it is where it speaks against a server: the latest of its tip, of moved, and of what this folder
+             gave before, since a branch that is put back to an older commit says something newer all the same
+  since      when the folder was first seen with this repository, where it held another one before, else None
+
+copies holds the last of each folder, at most MOST_COPIES, those read last. What a folder gives now takes the place of
+what it gave before. They outlive the sessions and a restart, and a reading that fails changes none. Where a folder holds
+another repository now, or an older clone of the same one (neither its commit nor the time at which its ref moved is as
+new as what it gave), what it said before is still true, and goes to left, until that folder says something as new of
+that repository. read names the folders that the running process has read.
+
+The project of a session is that of its folder's copy, in each round anew, also when the run is over: project.yml may
+name no server any more, or another one. Where the folder holds a repository with another address by now, the session
+has no project, no unit and no command until a new run: a run record from before that time does not count, since nothing
+says in which of the two repositories it began. A run whose folder was not read since it began has no project yet: where
+it is the folder of the run before, the session stays as it was until then, for SURE_SECONDS at most; else it has none,
+and never that of the run before. One that is over by then leaves the session without a project. An end keeps the last
+project and folder of its session, and no project where the session waited for a reading.
 
 Every period is measured from what was last seen. Where more than GAP seconds lie between two calls (the machine slept),
 a missing session counts as missing since now, whether the list can be read or not. A `claude -p` run with no usable start
@@ -77,6 +101,8 @@ END_SECONDS = 600     # how long an end is repeated
 SLEPT_SECONDS = 60    # a longer time between two calls: the reporter did not run, so no end was sent
 SEND_SECONDS = 120    # how long an end is then still repeated, at least
 MOST_ENDS = 500
+MOST_COPIES = 200
+SURE_SECONDS = 60     # how soon after a run's start its folder has to be read: three rounds of 20 seconds, the longest there can be
 GAP = 30              # the round comes every 5 seconds; a longer silence says nothing about what ran in it
 
 STATES = ("working", "needs-you", "done", "stopped")
@@ -128,15 +154,20 @@ SESSION = {
     "busy": lambda v: isinstance(v, bool), "busy_from": lambda v: _optional(v, _number), "busy_at": lambda v: _optional(v, _number),
     "listed_from": _number, "marks_from": _number, "helper": lambda v: isinstance(v, bool), "name": _text, "typed": lambda v: isinstance(v, bool), "title": _text,
     "command": lambda v: _optional(v, _command), "unit": lambda v: _optional(v, _unit), "project": lambda v: _optional(v, _dict),
-    "specs": _text, "project_at": lambda v: _optional(v, _number),
+    "specs": _text, "sure": lambda v: isinstance(v, bool), "waits": lambda v: isinstance(v, bool),
+    "timely": lambda v: isinstance(v, list) and all(isinstance(run, list) and len(run) == 2 and _text(run[0]) and _number(run[1]) for run in v),
 }
-LATER = {"specs": "", "project_at": None}  # what stands for a field that an older version did not keep
+LATER = {"specs": "", "sure": False, "waits": False, "timely": []}  # what stands for a field that an older version did not keep
 TIMES = ("read_at", "called_at", "blind_from", "blind_since")
+
+
+def _copy(value):
+    return _dict(value) and _dict(value.get("project")) and all(_optional(value.get(key), _number) for key in ("tip", "moved", "newest", "since"))
 
 
 def _held(before):
     """A copy of what observe returned last, or a fresh start where it is not that."""
-    fresh = dict({key: None for key in TIMES}, v=FORM, sessions={}, ended=[], keep={}, helpers={})
+    fresh = dict({key: None for key in TIMES}, v=FORM, sessions={}, ended=[], keep={}, helpers={}, copies={}, left=[], read=[])
     if not (_dict(before) and before.get("v") == FORM and _dict(before.get("sessions")) and isinstance(before.get("ended"), list)):
         return fresh
     if not all(key in before and _optional(before[key], _number) for key in TIMES):
@@ -152,14 +183,17 @@ def _held(before):
         return fresh
     for end in before["ended"]:
         if not (_dict(end) and _text(end.get("id")) and end.get("how") in ("closed", "crashed") and _number(end.get("at"))
-                and _optional(end.get("project"), _dict) and _optional(end.get("project_at"), _number)):
+                and _optional(end.get("project"), _dict) and _text(end.get("specs", ""))):
             return fresh
+    copies, left = before.get("copies", {}), before.get("left", [])
+    if not (_dict(copies) and all(map(_copy, copies.values())) and isinstance(left, list) and all(_copy(one) and _text(one.get("specs")) for one in left)):
+        return fresh
     try:
         held = copy.deepcopy(before)
     except RecursionError:  # nested too deep to be anything observe returned
         return fresh
     held["sessions"] = {sid: dict(LATER, **session) for sid, session in held["sessions"].items()}
-    return held
+    return dict(fresh, **held)
 
 
 def _of(seen, key, kind):
@@ -210,35 +244,91 @@ def _records(runs):
         if _dict(run) and _text(run.get("command")) and _number(run.get("started")):
             name = run["command"].lstrip("/")
             if name:
-                found.append(dict(run, command=name))
+                found.append(dict(run, command=name, specs=run["specs"] if _text(run.get("specs")) else ""))
     return found
 
 
-def _command_of(session, runs, now):
-    """The command of the newest record there is. Where none is left, the last one has ended."""
-    held = session["command"]
-    records = _records(runs)
+def _address(project):
+    return project.get("address") if _dict(project) else None
+
+
+def _latest(*times):
+    """The latest of those that are known, or None."""
+    return max((time for time in times if time is not None), default=None)
+
+
+def _older(given, before):
+    """Whether what the folder gives is older than what it gave before."""
+    now, then = _latest(given.get("tip"), given.get("moved")), before.get("newest")
+    return then is not None and (now is None or now < then)
+
+
+def _look_at_copies(held, seen, now):
+    """Brings the copies in held to what the folders give now. The module's docstring says what a copy is."""
+    copies, left, read = held["copies"], held["left"], []
+    for specs, given in _of(seen, "projects", dict).items():
+        if not (_text(specs) and _copy(given)):
+            continue
+        read.append(specs)
+        before, address, tip, at = copies.pop(specs, None), _address(given["project"]), given.get("tip"), given.get("moved")
+        moved = before is not None and _address(before["project"]) != address
+        # where no reflog says when the ref moved, an older commit is taken for a branch that was put back
+        other = before is not None and (moved or at is not None and _older(given, before))
+        left = [one for one in left if one["specs"] != specs or _address(one["project"]) != address or _older(given, one)]
+        if other:
+            left.append(dict(before, specs=specs))
+        copies[specs] = {"project": copy.deepcopy(given["project"]), "tip": tip, "moved": at,
+                         "newest": _latest(tip, at, None if other or not before else before.get("newest")),
+                         "since": now if moved else before.get("since") if before else None}
+    held.update(copies=dict(list(copies.items())[-MOST_COPIES:]), left=left[-MOST_COPIES:], read=read)
+
+
+def _command_of(session, runs, copies, now):
+    """The command of the newest record that counts, with its unit, project and folder. Where none is left, the last one
+    has ended. The module's docstring says when the session stays as it was."""
+    held, records, session["waits"] = session["command"], _records(runs), False
+    session["timely"] = [[run["command"], run["started"]] for run in records if [run["command"], run["started"]] in session["timely"]
+                         or _dict(run.get("project")) and now - run["started"] <= SURE_SECONDS]
     last = max(records, key=lambda run: (run["started"], run["command"])) if records else None
+    if held and held["ended"] is None and not any(_is_run(held, run) for run in records):
+        held["ended"] = now
     if last is None:
-        if held and held["ended"] is None:
-            held["ended"] = now
         return
+    since = (copies.get(last["specs"]) or {}).get("since")
+    if since is not None and last["started"] < since:
+        session.update(NOTHING)
+        return
+    project = last.get("project")
+    if not _dict(project) and session["project"] is not None:
+        if _is_run(held, last):
+            return
+        if last["specs"] == session["specs"] and now - last["started"] <= SURE_SECONDS:
+            session["waits"] = True
+            return
     session["command"] = {"name": last["command"], "works": last["command"] in WORKS, "started": last["started"], "ended": None}
     unit = last.get("unit")
     session["unit"] = {"key": unit["key"], "title": unit.get("title")} if _unit(unit) else None
-    session["specs"] = last["specs"] if _text(last.get("specs")) else ""
-    if _dict(last.get("project")):
-        session.update(project=copy.deepcopy(last["project"]), project_at=now)
-    elif held is None or (held["name"], held["started"]) != (last["command"], last["started"]):
-        session.update(project=None, project_at=None)  # another run: what it works on must not be told to the team of the project before
+    session.update(specs=last["specs"], project=copy.deepcopy(project) if _dict(project) else None,
+                   sure=_dict(project) and [last["command"], last["started"]] in session["timely"])
 
 
-def _renew(several, seen, now):
-    """The project of each of the sessions as its folder has it now, where that was read. Else the session keeps its own."""
-    projects = _of(seen, "projects", dict)
+NOTHING = {"project": None, "unit": None, "command": None, "specs": "", "sure": False, "waits": False}
+
+
+def _is_run(command, run):
+    return command is not None and (command["name"], command["started"]) == (run["command"], run["started"])
+
+
+def _renew(several, copies):
+    """The project of each of the sessions as its folder has it now."""
     for session in several:
-        if session["specs"] and _dict(projects.get(session["specs"])):
-            session.update(project=copy.deepcopy(projects[session["specs"]]), project_at=now)
+        known = copies.get(session["specs"])
+        if session["project"] is None or known is None:
+            continue
+        if _address(known["project"]) == _address(session["project"]):
+            session["project"] = copy.deepcopy(known["project"])
+        else:
+            session.update(NOTHING)
 
 
 def _mark_counts(at, session):
@@ -254,7 +344,7 @@ def _mark_counts(at, session):
     return (since is None or at >= since) and at >= session["busy_at"] - MARK_SECONDS
 
 
-def _read_session(sid, entry, old, seen, now, read_at):
+def _read_session(sid, entry, old, seen, copies, now, read_at):
     """The session as the list has it now."""
     background = entry.get("kind") == "background"
     started = entry.get("startedAt")
@@ -295,7 +385,7 @@ def _read_session(sid, entry, old, seen, now, read_at):
                    started=started, readings=readings, shown=session["shown"] or readings == 2, gone_since=None,
                    helper=entry["pid"] in _of(seen, "helper", set) or same and old["helper"],
                    name=name if typed else "", typed=typed, title="" if typed else name)
-    _command_of(session, _of(seen, "runs", dict).get(sid), now)
+    _command_of(session, _of(seen, "runs", dict).get(sid), copies, now)
     return session
 
 
@@ -332,7 +422,7 @@ def _too_long(since, now):
 
 def _with(ended, session, how, now):
     """The ends with that of this session, which takes the place of an earlier one."""
-    end = {"id": session["id"], "how": how, "at": now, "project": session["project"], "project_at": session["project_at"]}
+    end = {"id": session["id"], "how": how, "at": now, "project": None if session["waits"] else session["project"], "specs": session["specs"], "sure": session["sure"]}
     return [other for other in ended if other["id"] != session["id"]] + [end]
 
 
@@ -348,7 +438,8 @@ def observe(before, seen, now):
         keep.update({end["id"]: now + SEND_SECONDS for end in held["ended"]})
     ended = [end for end in held["ended"] if now - end["at"] <= END_SECONDS or now <= keep.get(end["id"], now - 1)]
     keep = {end["id"]: keep[end["id"]] for end in ended if end["id"] in keep}
-    old, agents = held["sessions"], seen.get("agents")
+    _look_at_copies(held, seen, now)
+    old, agents, copies = held["sessions"], seen.get("agents"), held["copies"]
     booted, read_at = seen.get("booted"), held["read_at"]
     restarted = read_at is not None and _number(booted) and booted > read_at
     gap = _too_long(called_at, now)
@@ -367,7 +458,10 @@ def observe(before, seen, now):
             held["blind_from"] = now
         if now - held["blind_from"] >= MISSING_SECONDS:
             held["blind_since"] = held["blind_from"]
-        _renew(old.values(), seen, now)
+        for sid, session in old.items():  # the run records are there all the same: a new run can be of another project
+            if _records(_of(seen, "runs", dict).get(sid)):
+                _command_of(session, seen["runs"][sid], copies, now)
+        _renew(old.values(), copies)
         held.update(ended=_newest(ended), keep=keep, helpers=helpers, called_at=now)
         return held
 
@@ -377,7 +471,7 @@ def observe(before, seen, now):
     seen = dict(seen, helper=_of(seen, "helper", set) | known)
     for sid, entry in listed.items():
         if sid in old or not _helper_run(entry, seen, now, helpers.get(sid, [now])[0]):
-            sessions[sid] = _read_session(sid, entry, old.get(sid), seen, now, read_at)
+            sessions[sid] = _read_session(sid, entry, old.get(sid), seen, copies, now, read_at)
     pids = {entry["pid"] for entry in listed.values()}
     for sid, session in old.items():
         if sid in listed:
@@ -388,10 +482,10 @@ def observe(before, seen, now):
         if how:
             ended = _with(ended, session, how, now)
     ended = [end for end in ended if not sessions.get(end["id"], {}).get("shown")]  # it runs again
-    _renew(sessions.values(), seen, now)
+    _renew(sessions.values(), copies)
     helpers = {sid: [helpers.get(sid, [now])[0], entry["pid"]] for sid, entry in listed.items() if sid not in sessions}
     return {"v": FORM, "sessions": sessions, "ended": _newest(ended), "keep": keep, "helpers": helpers,
-            "blind_since": None, "blind_from": None, "read_at": now, "called_at": now}
+            "copies": copies, "left": held["left"], "read": held["read"], "blind_since": None, "blind_from": None, "read_at": now, "called_at": now}
 
 
 # ==== selftest ====
@@ -814,7 +908,7 @@ def selftest():
     check("damaged fields are empty, and it started when first seen", (got.get("title"), got.get("folder"), got.get("started")) == ("", "", T), got)
 
     # the command
-    orchard, lantern = {"id": "o", "name": "Orchard"}, {"id": "l", "name": "Lantern"}
+    orchard, lantern = {"id": "o", "name": "Orchard", "address": "h/orchard"}, {"id": "l", "name": "Lantern", "address": "h/lantern"}
     epic, prd = {"key": "ORCH-010-02", "title": "Export of reading lists"}, {"key": "ORCH-010", "title": "Reading lists"}
 
     def record(command, started, unit=None, project=None, specs=None):
@@ -841,59 +935,122 @@ def selftest():
     back = one(step(inner, seen(agent(), runs={"a": [design]}), T + 15))
     check("it goes: the outer one is current again, with its start and unit",
           back["command"] == {"name": "design", "works": True, "started": T - 50, "ended": None} and back["unit"] == epic, back)
+    got = [one(two(agent(), runs={"a": [record("/specify", T - ago, epic, orchard)]}))["sure"] for ago in (20, 54, 61, 500)]
+    check("sure: the folder was read within a minute of the run's start", got == [True, True, False, False], got)
+    both = step({}, seen(agent(), runs={"a": [design]}), T)
+    both = rounds(both, seen(agent(), runs={"a": [design, record("/ready", T + 3, None, orchard)]}), T + 5, T + 205)
+    both = step(both, seen(agent(), runs={"a": [design]}), T + 210)
+    check("so it stays for the outer one, however long the inner one took", one(both)["sure"] is True and one(both)["command"]["name"] == "design", one(both))
     got = one(step(inner, seen(agent()), T + 15))
     check("all gone: the last one has ended", got["command"] == {"name": "ready", "works": False, "started": T + 8, "ended": T + 15}, got)
     got = one(step(ended, seen(agent(), runs={"a": [record("/epics", T + 18, prd, lantern)]}), T + 20))
     check("a new one takes its place", got["command"] == {"name": "epics", "works": True, "started": T + 18, "ended": None} and got["project"] == lantern, got)
     got = one(step(ended, seen(agent(), runs={"a": [record("/ready", T + 18)]}), T + 20))
     check("one whose project is not read yet has none: never that of the run before it", got["command"]["name"] == "ready" and got["project"] is None and got["unit"] is None, got)
-    got = one(step(running, seen(agent(), runs={"a": [record("/design", T - 50, epic)]}), T + 10))
-    check("the same run, not read again yet after a restart, keeps its project", got["project"] == orchard, got)
+    got = one(step(running, seen(agent(), runs={"a": [record("/design", T - 50, dict(epic, title="Another"), specs="/s/Orchard")]}), T + 10))
+    check("the same run, not read again yet after a restart, keeps its project and its unit", got["project"] == orchard and got["unit"] == epic, got)
+    wait = step(running, seen(agent(), runs={"a": [record("/fix", T + 8, prd, specs="/s/Orchard")]}), T + 10)
+    got = step(wait, seen(), T + 15)["ended"]
+    check("gone while it waited: no project", [(e["id"], e["project"]) for e in got] == [("a", None)], got)
+    got = one(step(wait, seen(agent(), runs={"a": [record("/fix", T + 8, prd, specs="/s/Orchard")]}), T + 69))
+    check("not for longer than a minute", (got["command"]["name"], got["project"], got["sure"]) == ("fix", None, False), got)
+    check("a new run in the same folder, not read since: as before until then, and the run before has ended",
+          (one(wait)["command"]["name"], one(wait)["command"]["ended"], one(wait)["unit"], one(wait)["project"]) == ("design", T + 10, epic, orchard), one(wait))
+    got = one(step(wait, seen(agent(), runs={"a": [record("/fix", T + 8, prd, orchard)]}), T + 15))
+    check("then it is the current one", (got["command"]["name"], got["command"]["ended"], got["unit"], got["project"]) == ("fix", None, prd, orchard), got)
     got = one(step(running, seen(agent(), runs={"a": [record("/design", T + 8, prd)]}), T + 10))
-    check("the same command started again is another run", got["project"] is None, got)
-    got = one(step(inner, seen(agent(), runs={"a": [dict(design, project=None)]}), T + 15))
-    check("so is the outer one that is current again", got["command"]["name"] == "design" and got["project"] is None, got)
+    check("the same command started again, in another folder, is another run", got["project"] is None, got)
     got = one(step(running, unread, T + 10))
     check("blind: the command is as before", got["command"]["ended"] is None, got)
 
-    # the project is read anew, also when its run is over
-    check("the folder of its run, and when its project was read", (one(running).get("specs"), one(running).get("project_at")) == ("/s/Orchard", T + 5), one(running))
-    check("of a session without a run", (one(two(agent())).get("specs"), one(two(agent())).get("project_at")) == ("", None), one(two(agent())))
-    newer, apart = dict(orchard, name="Orchard 2"), {"/s/Orchard": dict(orchard, name="Orchard 2"), "/s/other": lantern}
-    got = one(step(ended, seen(agent(), projects=apart), T + 20))
-    check("an idle session takes the project as it is now", got["project"] == newer and got.get("project_at") == T + 20 and got["command"]["ended"] == T + 10, got)
-    got = one(step(running, seen(agent(), runs={"a": [design]}, projects=apart), T + 20))
+    # the project is that of the folder's copy, also when its run is over
+    def copies(tip=100.0, **given):
+        return {"projects": {"/s/" + name: {"project": project, "tip": tip} for name, project in given.items()}}
+
+    def said(got, name="Orchard"):
+        found = got["copies"].get("/s/" + name) or {}
+        return (found.get("project") or {}).get("name"), found.get("tip"), found.get("newest"), found.get("since")
+
+    check("the folder of its run", one(running).get("specs") == "/s/Orchard" and one(two(agent())).get("specs") == "", one(running))
+    newer = dict(orchard, name="Orchard 2")
+    got = step(ended, seen(agent(), **copies(Orchard=newer, other=lantern)), T + 20)
+    check("an idle session takes the project as it is now", one(got)["project"] == newer and one(got)["command"]["ended"] == T + 10 and one(got)["unit"] == epic, one(got))
+    check("the copy of each folder, and which were read", said(got) == ("Orchard 2", 100.0, 100.0, None) and said(got, "other")[0] == "Lantern" and sorted(got["read"]) == ["/s/Orchard", "/s/other"], got)
+    got = one(step(running, seen(agent(), runs={"a": [design]}, **copies(Orchard=newer)), T + 20))
     check("one with a run too", got["project"] == newer, got)
-    for name, more in (("whose folder was not read", dict(projects={"/s/other": lantern})), ("where nothing was read", {}), ("where it is no project", dict(projects={"/s/Orchard": None})),
-                       ("where projects are none", dict(projects=3))):
+    for name, more in (("whose folder was not read", copies(other=lantern)), ("where nothing was read", {}), ("where it is no copy", {"projects": {"/s/Orchard": None}}),
+                       ("where the project is none", copies(Orchard=None)), ("where projects are none", {"projects": 3})):
         got = one(step(ended, seen(agent(), **more), T + 20))
-        check("a session %s keeps its project, and the time of its reading" % name, got["project"] == orchard and got.get("project_at") == T + 5, got)
-    got = one(step(ended, dict(unread, projects=apart), T + 20))
+        check("a session %s keeps its project" % name, got["project"] == orchard, got)
+    got = one(step(ended, dict(unread, **copies(Orchard=newer)), T + 20))
     check("also while the list cannot be read", got["project"] == newer, got)
-    got = one(step(ended, seen(alive={10}, projects=apart), T + 20))
+    got = one(step(running, dict(unread, runs={"a": [design, record("/ready", T + 8)]}), T + 10))
+    check("and a new run in another folder is seen then", (got["command"]["name"], got["project"]) == ("ready", None), got)
+    got = one(step(ended, seen(alive={10}, **copies(Orchard=newer)), T + 20))
     check("and while it is missing from the list", got["project"] == newer and got["gone_since"] == T + 20, got)
     got = step(ended, seen(agent(), runs={"a": [record("/ready", T + 18)]}), T + 20)
-    check("a new run in another folder: that one's, not read yet", (one(got)["project"], one(got).get("project_at"), one(got).get("specs")) == (None, None, "/s/new"), one(got))
-    got = one(step(got, seen(agent(), projects={"/s/new": lantern}), T + 25))
-    check("read when the run is over already", got["project"] == lantern and got["command"]["ended"] == T + 25, got)
+    check("a new run in another folder: that one's, not read yet", (one(got)["project"], one(got).get("specs")) == (None, "/s/new"), one(got))
+    got = one(step(got, seen(agent(), **copies(new=lantern)), T + 25))
+    check("over before its folder was read: none", got["project"] is None and got["command"]["ended"] == T + 25, got)
     got = step(two(agent(), agent("b", pid=11), runs={"a": [design]}), seen(), T + 10)["ended"]
-    check("an end says whose it was, and when that was read", [(e["id"], e.get("project"), e.get("project_at", 0)) for e in got] == [("a", orchard, T + 5), ("b", None, None)], got)
+    check("an end says whose it was, and where", [(e["id"], e.get("project"), e.get("specs")) for e in got] == [("a", orchard, "/s/Orchard"), ("b", None, "")], got)
+
+    # the copies outlive sessions, failed readings and a restart
+    got = step(step(ended, seen(**copies(300.0, Orchard=newer)), T + 20), seen(), T + 9000)
+    check("a copy stays when its session and its reading are gone", said(got) == ("Orchard 2", 300.0, 300.0, None) and got["read"] == [] and got["sessions"] == {}, got)
+    got = step(got, seen(**copies(200.0, Orchard=orchard)), T + 9005)
+    check("what it says now takes its place; the newest it ever gave stays", said(got) == ("Orchard", 200.0, 300.0, None), got["copies"])
+    got = step(got, seen(**copies(None, Orchard=orchard)), T + 9010)
+    check("with no age too", said(got) == ("Orchard", None, 300.0, None), got["copies"])
+    got = step(got, dict(unread, **copies(400.0, Orchard=orchard)), T + 9015)
+    check("read while the list is not", said(got) == ("Orchard", 400.0, 400.0, None) and got["read"] == ["/s/Orchard"], got)
+    got = step({}, seen(projects={"/s/Orchard": {"project": orchard, "tip": 50.0, "moved": 900.0}}), T)
+    check("a ref that moved lately says something new, whatever the commit", said(got) == ("Orchard", 50.0, 900.0, None), got["copies"])
+    for name, tip, when, left in (("a branch that was put back takes its place", 40.0, 901.0, []), ("an older clone in the same place does not", 40.0, 800.0, [901.0]), ("nor does its being back later", 60.0, 899.0, [901.0]),
+                                  ("until one is as new", 950.0, 800.0, [])):
+        got = step(got, seen(projects={"/s/Orchard": {"project": newer, "tip": tip, "moved": when}}), T + 5)
+        check(name, [c["newest"] for c in got["left"]] == left and said(got)[1] == tip, got["left"])
+    lots = {}
+    for i in range(5):
+        lots = step(lots, seen(**copies(float(i), **{"%d-%d" % (i, n): orchard for n in range(60)})), T + i)
+    check("200 copies, those read last", len(lots["copies"]) == 200 and "/s/1-39" not in lots["copies"] and "/s/1-40" in lots["copies"], list(lots["copies"])[:3])
+
+    # another repository at the same path
+    secret = {"key": "LAMP-4-05", "title": "Secret rest"}
+    for name, before, runs in (("an idle session", ended, {}), ("a run that goes on", running, {"a": [dict(design, project=lantern)]}),
+                               ("a run that began before that was seen", ended, {"a": [record("/fix", T + 18, secret, lantern, "/s/Orchard")]})):
+        moved = step(step(before, seen(agent(), runs=runs, **copies(Orchard=orchard)), T + 15), seen(agent(), runs=runs, **copies(Orchard=lantern)), T + 20)
+        got = one(moved)
+        check("%s: no project, unit or command" % name, (got["project"], got["unit"], got["command"], got["specs"]) == (None, None, None, ""), got)
+        check("%s: what was said of the one before stays true" % name, said(moved) == ("Lantern", 100.0, 100.0, T + 20) and [(c["specs"], c["project"], c["newest"]) for c in moved["left"]] ==
+              [("/s/Orchard", orchard, 100.0)], moved["left"])
+        got = one(step(moved, seen(agent(), runs=runs, **copies(Orchard=lantern)), T + 25))
+        check("%s: nor later" % name, (got["project"], got["unit"], got["command"]) == (None, None, None), got)
+        got = one(step(moved, seen(agent(), runs={"a": runs.get("a", []) + [record("/specify", T + 24, secret, lantern, "/s/Orchard")]}, **copies(Orchard=lantern)), T + 30))
+        check("%s: a new run has those of the new one" % name, (got["project"], got["unit"], got["command"] and got["command"]["name"]) == (lantern, secret, "specify"), got)
+    got = step(moved, seen(agent(), **copies(50.0, Orchard=newer)), T + 30)
+    check("an older clone of the first one in its place: what was said of it stays", said(got) == ("Orchard 2", 50.0, 50.0, T + 30) and [c["project"] for c in got["left"]] == [orchard, lantern], got["left"])
+    got = step(moved, seen(agent(), **copies(100.0, Orchard=newer)), T + 30)
+    check("the first one is back: what it says now takes the place of what it said", said(got) == ("Orchard 2", 100.0, 100.0, T + 30) and [c["project"] for c in got["left"]] == [lantern], got["left"])
+
     earlier = copy.deepcopy(step(ended, seen(agent(), agent("b", pid=11)), T + 15))
     earlier["ended"] = [{"id": "x", "how": "closed", "at": T + 14}]
-    for name in ("specs", "project_at"):
-        earlier["sessions"]["a"].pop(name, None)
-    got = step(earlier, seen(agent(), projects=apart), T + 20)
-    check("what an older version kept is no fault", one(got)["project"] == orchard and one(got)["command"]["ended"] == T + 10 and [e["id"] for e in got["ended"]] == ["x"], got)
-    for bad in (None, 3, [None], [{"command": 3, "started": T}], [{"command": "/design"}], [{"command": "/design", "started": "x"}]):
-        got = one(two(agent(), runs={"a": bad}))
-        check("damaged records are none: %r" % (bad,), got.get("command") is None, got)
+    earlier["copies"] = {"/s/x": {"project": orchard, "tip": 5.0}}
+    for name in ("left", "read"):
+        del earlier[name]
+    for name in ("specs", "sure", "waits", "timely"):
+        del earlier["sessions"]["a"][name]
+    got = step(earlier, seen(agent(), **copies(Orchard=newer)), T + 20)
+    check("what an older version kept is no fault", one(got)["project"] == orchard and one(got)["command"]["ended"] == T + 10 and [e["id"] for e in got["ended"]] == ["x"]
+          and sorted(got["copies"]) == ["/s/Orchard", "/s/x"], got)
 
     # what came from before
     whole = step(two(agent(), runs={"a": [design]}), seen(agent(), agent("b", pid=11), runs={"a": [design]}), T + 10)
     whole = step(whole, seen(agent()), T + 15)
     fresh = step({}, seen(agent()), T + 20)
     spoiled = [None, 3, [], "x", {"sessions": {}}, {"sessions": {"a": {"state": "working"}}, "ended": []}, dict(whole, v=0),
-               dict(whole, sessions=[]), dict(whole, ended=[{"id": "a"}]), dict(whole, ended=[{"id": "x", "how": "closed", "at": T, "project": 3}]), dict(whole, ended=3), dict(whole, read_at="x"), dict(whole, blind_from="x"),
+               dict(whole, sessions=[]), dict(whole, ended=[{"id": "a"}]), dict(whole, ended=[{"id": "x", "how": "closed", "at": T, "project": 3}]), dict(whole, copies=3), dict(whole, copies={"/s": {"project": 3}}),
+               dict(whole, copies={"/s": {"project": {}, "tip": "x"}}), dict(whole, left={}), dict(whole, left=[{"project": {}, "tip": 1}]), dict(whole, ended=3), dict(whole, read_at="x"), dict(whole, blind_from="x"),
                dict(whole, blind_since=[]), dict(whole, keep=3), dict(whole, keep={"a": "x"}),
                dict(whole, helpers=3), dict(whole, helpers={"a": None})]
     deep = {}
@@ -903,7 +1060,7 @@ def selftest():
     nested["sessions"]["a"]["project"] = deep
     spoiled.append(nested)
     for key, value in (("state", "gone"), ("pid", None), ("pid", []), ("since", None), ("since", 10 ** 400), ("readings", "2"), ("shown", 1),
-                       ("gone_since", "x"), ("busy", 1), ("busy_from", "x"), ("busy_at", "x"), ("listed_from", None), ("marks_from", None), ("helper", 1), ("command", {"name": "design"}), ("command", 3), ("project", 3), ("kind", "x"), ("specs", 3), ("specs", None), ("project_at", "x")):
+                       ("gone_since", "x"), ("busy", 1), ("busy_from", "x"), ("busy_at", "x"), ("listed_from", None), ("marks_from", None), ("helper", 1), ("command", {"name": "design"}), ("command", 3), ("project", 3), ("kind", "x"), ("specs", 3), ("specs", None)):
         damaged = copy.deepcopy(whole)
         damaged["sessions"]["a"][key] = value
         spoiled.append(damaged)
