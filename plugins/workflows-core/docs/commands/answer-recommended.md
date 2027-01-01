@@ -57,6 +57,7 @@ It answers only where each question of the dialog has **exactly one** recommende
 - before a request of your own Epic that was refused gets a solution, and before work that your Epic leaves to one that does not hold it is given to somebody or taken in; and to say whether a change is enough, or what became of a request whose Epic no longer exists or whose work a check could not tell from the code ([After a refusal](../requests-between-epics.md#after-a-refusal));
 - for the profile a proposal is priced against and for the hours of its packages, and before `/brd-reconcile` turns down or puts off a change your customer asked for;
 - where the answer needs a text from you;
+- to go on over tests that fail before the run has changed anything, or to repair them first;
 - before a download of more than a gigabyte;
 - when the same question comes back for the third time, so that no run goes round in circles.
 
