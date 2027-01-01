@@ -3,6 +3,11 @@ settings.local.json
 settings-local.json
 .claude/settings.local.json
 
+# the rules files: a person's own ignore file can leave out every .claude/, and a new rules file would go unseen
+!/.claude/
+/.claude/*
+!/.claude/rules/
+
 # AI Containers
 /.ai-containers/
 /.agent-discovery/
