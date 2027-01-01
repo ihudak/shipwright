@@ -291,18 +291,25 @@ def by_hand(folder, manager):
     return what % (", ".join(names[:MOST]) + (" and %d more" % (len(names) - MOST) if len(names) > MOST else "")) if names else None
 
 
-def rival(top, lock, others):
-    """Why nobody but a person can tell whether the project goes by a lock file of JavaScript, or None; <others> are all those that git tracks."""
+def workspace(top, lock, others):
+    """The lock file of a workspace in a folder above that of a lock file of JavaScript, or None; <others> are all those that git tracks."""
     folder = os.path.dirname(lock)
-    beside = sorted(os.path.basename(other) for other in others if other != lock and os.path.dirname(other) == folder)
-    if beside:
-        return "the project can go by another lock file, which stands beside it: " + ", ".join(beside)
     for other in others:
         above = os.path.dirname(other)
         if above != folder and (not above or folder.startswith(above + "/")):
             if "workspaces" in (data(os.path.join(top, above, "package.json")) or {}) or os.path.isfile(os.path.join(top, above, "pnpm-workspace.yaml")):
-                return "the project can go by another lock file, that of the workspace above it: " + other
+                return other
     return None
+
+
+def rival(top, lock, others):
+    """Why nobody but a person can tell whether the project goes by a lock file of JavaScript, or None; <others> as in workspace."""
+    folder = os.path.dirname(lock)
+    beside = sorted(os.path.basename(other) for other in others if other != lock and os.path.dirname(other) == folder)
+    if beside:
+        return "the project can go by another lock file, which stands beside it: " + ", ".join(beside)
+    above = workspace(top, lock, others)
+    return above and "the project can go by another lock file, that of the workspace above it: " + above
 
 
 MANAGERS = {"npm": npm, "pnpm": pnpm, "yarn": yarn, "composer": composer}
@@ -366,6 +373,7 @@ def looked(repo):
         named.setdefault(os.path.basename(file), []).append(file)
     locks, manifests = sorted(file for name in LOCKS for file in named.get(name, ())), named.get("package.json", [])
     scripts = [file for name in (*LOCKS, *SCRIPTS) for file in named.get(name, ()) if name != "composer.lock"]
+    nearer = [lock for lock in locks if os.path.basename(lock) != "composer.lock" and not workspace(top, lock, scripts)]  # one in a workspace takes no member's tests from it
     for lock in locks:
         folder, manager = os.path.dirname(lock), LOCKS[os.path.basename(lock)]
         state, why, rows = MANAGERS[manager](os.path.join(top, folder))
@@ -373,7 +381,7 @@ def looked(repo):
         if manager == "npm" and other and state == "outdated" and not os.path.exists(os.path.join(top, folder, "node_modules", ".package-lock.json")):
             state, why, rows = "unknown", "npm has not installed this folder, and " + other, []
         mark = mark_of(top, lock, state, why, rows)
-        out.append(({"lock": lock, "folder": folder or ".", "manager": manager, "state": state, "tests": tests_in(top, folder, manager, manifests, locks), "accepted": kept.get(lock) == mark, "why": why, "by_hand": other or by_hand(os.path.join(top, folder), manager),
+        out.append(({"lock": lock, "folder": folder or ".", "manager": manager, "state": state, "tests": tests_in(top, folder, manager, manifests, nearer), "accepted": kept.get(lock) == mark, "why": why, "by_hand": other or by_hand(os.path.join(top, folder), manager),
                      "packages": [{"name": said(name), "locked": said(locked), "installed": None if there is None else said(there)} for name, locked, there in rows[:MOST]], "more": max(0, len(rows) - MOST)}, mark))
     return out, sorted(file for name in ELSEWHERE for file in named.get(name, ()))
 
@@ -608,6 +616,7 @@ def selftest():
                 ("one beside the folder of a workspace", dict({"w/package.json": {"workspaces": ["*"]}, "w/yarn.lock": yarn_lock}, **{"wb/" + name: held for name, held in bare.items()}), [("w/yarn.lock", "missing", False), ("wb/package-lock.json", "missing", False)]),
                 ("Composer's beside one of npm, nothing installed", dict(bare, **{name: held for name, held in php.items() if "vendor" not in name}), [("composer.lock", "missing", False), ("package-lock.json", "missing", False)])):
             same(listed(files), want, "several lock files: " + what)
+        same(packages(clone(dict({"package.json": {"workspaces": ["a/*"]}, "yarn.lock": yarn_lock}, **below(bare))))["ask"], ["a/b/package-lock.json", "yarn.lock"], "a member's old lock file takes its tests from no workspace")
         moving = clone({"package.json": manifest, "yarn.lock": yarn_lock, "node_modules/.yarn-integrity": {"systemParams": "x1-x64", "lockfileEntries": entries}})
         keep(moving, None, ["yarn.lock"])
         put(moving, {"node_modules/.yarn-integrity": {"systemParams": "x2-x64", "lockfileEntries": entries}})

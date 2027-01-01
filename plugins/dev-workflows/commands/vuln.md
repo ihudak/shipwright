@@ -449,7 +449,7 @@ Where the run folder is open, those files are in it, and `close-run` removes the
 each later `dw-vuln-snapshot-` read and each `dw-vuln-tree-` file having gone once its test was
 decided (Steps 1.5 and 2): this step removes nothing.
 
-**Where the run folder is open** (Step 1, *Open the run folder*), each CVE's row and lines come from its `scratch/cve-<id>/report.md`, and a CVE Step 2 left unworked from `scratch/p2/cves.md`; the lines printed above the table from fact `base-lines`, fact `baseline`, `scratch/p3/baseline.md` and `scratch/baseline-left.json`, its `changed` paths; and the branch the run started on from fact `start-branch`.
+**Where the run folder is open** (Step 1, *Open the run folder*), each CVE's row and lines come from its `scratch/cve-<id>/report.md`, and a CVE Step 2 left unworked from `scratch/p2/cves.md`; the lines printed above the table from fact `base-lines`, fact `baseline`, `scratch/p3/baseline.md`, `scratch/p3/environment.md` and `scratch/baseline-left.json`, its `changed` paths; and the branch the run started on from fact `start-branch`.
 
 **Where no CVE's branch was cut** — every CVE skipped, not in the repo, or stopped before its fixer ran — say above the table where Step 1.5 left HEAD, read rather than assumed: the branch, or `detached at origin/<base> <its short commit>`, and the branch the run started on (`a branch whose name is outside the safe class` for one outside `workflows-core:read-only-repos` §3's *Branch names* class), where Step 1.5 moved HEAD before anything was known to need fixing. Where Step 1.5 moved nothing — under *Branch each CVE from `<current>` instead*, on an exhausted ladder, or where it did not run because no CVE token remained — say nothing of it.
 

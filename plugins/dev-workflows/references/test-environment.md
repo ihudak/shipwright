@@ -28,7 +28,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/test-environment.py" packages --repo '<re
 choices: ["Install them now (Recommended)", "I install them myself (you'll be prompted to say when)", "Go on without it", "Cancel"]
 ```
 
-**Where the run cannot do it**, since a folder that counts has `by_hand`, or an install of this run has not restored one of them, the text says why, in the words of `by_hand` or of the install, and names for each folder the command that the project uses, its own documented one, or `composer install`, `npm ci`, `pnpm install --frozen-lockfile` or `yarn install --frozen-lockfile` in that folder. Where `by_hand` names another lock file, it names no command, since the wrong one puts old packages in the place of the right ones: it says which lock files stand there, to install by the one that the project goes by, and that one nobody uses can be deleted. An install with the code of the packages is the user's to start:
+**Where the run cannot do it**, since a folder that counts has `by_hand`, or an install of this run has not restored one of them, the text says why, in the words of `by_hand` or of the install, and names for each folder the command that the project uses, its own documented one, or `composer install`, `npm ci`, `pnpm install --frozen-lockfile` or `yarn install --frozen-lockfile` in that folder. Where `by_hand` names another lock file, it names no command, since the wrong one puts old packages in the place of the right ones: it says which lock files stand there, to install by the one that the project goes by, and that one nobody uses can be deleted, in a commit of its own and not in this run. An install with the code of the packages is the user's to start:
 
 ```
 choices: ["I install them myself (you'll be prompted to say when) (Recommended)", "Go on without it", "Cancel"]
@@ -36,7 +36,7 @@ choices: ["I install them myself (you'll be prompted to say when) (Recommended)"
 
 - **Install them now** → *The install*, below. Then make the call again. What is still to be asked about is put once more, by the second array, with what the install said; where it ended without an error, that a setting of this machine, such as `NODE_ENV=production`, or the lock file itself keeps these packages out.
 - **I install them myself** → ask in plain text to be told when it is done, then make the call again, and ask again where something is still not as locked. This is the answer for a project whose packages are installed in a container, or by a command of its own.
-- **Go on without it** → record each folder with what it lacks, and keep the answer: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/test-environment.py" keep --repo '<repo>' --lock '<lock>'`, `--lock` once for each folder that the question named. This clone is then not asked about them again before a lock file or what is installed changes.
+- **Go on without it** → record each folder with what it lacks, and keep the answer: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/test-environment.py" keep --repo '<repo>' --lock '<lock>'`, `--lock` once for each lock file that the question named. This clone is then not asked about them again before a lock file or what is installed changes.
 - **Cancel** → what the command says, and that packages which this run has installed stay installed.
 
 ### The install
