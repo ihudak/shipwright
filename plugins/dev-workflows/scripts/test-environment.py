@@ -719,7 +719,7 @@ def selftest():
         put(os.path.dirname(at), {"test-environment.json": "{broken"})
         same(packages(top)["ask"] != [], True, "a damaged memory counts as none")
         linked = os.path.join(tmp, "linked")
-        subprocess.run(["git", "-C", top, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "c"], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(["git", "-C", top, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "maintenance.auto=false", "commit", "-q", "-m", "c"], check=True, stdout=subprocess.DEVNULL)
         subprocess.run(["git", "-C", top, "worktree", "add", "-q", linked], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         same(place_of(linked)[1], at, "a second work tree of the clone has the same memory")
     for line in failed:
