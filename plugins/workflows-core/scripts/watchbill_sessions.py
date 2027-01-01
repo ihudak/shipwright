@@ -88,16 +88,19 @@ the repository with the most changes of that run, and when the run is over it st
 folder counts for nothing: a command keeps its notes in such.
 
 A command that was broken off counts as running, and nothing tells it apart from one that runs. So repo is always of the
-run's family: the specs repository of the run, the repository of its first change, and those that have the owner of one of
-these two, which is the host and the first part of the path of origin's address. All others count in here alone. Before the
-first change, repo is the folder that was drawn while the run was the newest one, or where there is no status line the
-list's: where it is the specs repository or has its owner, or is in no repository.
+run's family: the specs repository of the run; of a command in WRITES the first other repository in which it makes a change,
+whoever owns it; and those that have the owner of one of these two, which is the host and the path of origin's address but
+for its last part. All others count in here alone. What is known of this family is kept with the run.
+
+Before a change in another repository, repo goes by the folder that was drawn while the run was the newest one, or where
+there is no status line the list's: where that is the specs repository or has its owner. The name of a mere folder is that
+of the one in which the run began, as it was first read with the run within PLACED_SECONDS: a later cd can lead anywhere.
 
 A change is the newest run's of those that had begun by then, and counts only where that is known: the run began since the
 reading before, or it was the newest one in both readings, with no more than UNSEEN_SECONDS between them. So what was
 changed between the end of an inner run and the next reading, while no reporter ran, or while the machine slept is nobody's.
-Where that, or what the file of changes has lost, may have been the first change of a run, nobody knows the first one, and
-so it is with a run whose beginning was not seen: then its specs alone make the family.
+Where that, or what the file of changes has lost, may have been the first change of a run in another repository, nobody knows
+the first one, and so it is with a run whose beginning was not seen: then its specs alone make the family.
 
 What a folder is counts only as git said it after the run began, and within PLACED_SECONDS of the change, or where git could
 say nothing after it: a folder can be gone, or hold another repository by now. A change waits for that answer as long.
@@ -108,10 +111,12 @@ A Work, one for each such run:
   repos      {what tells a repository from others: [its name, how many changes, when the last one was]}, of all it changed
   waiting    {folder: [how many changes, when the last one was]} of those whose place is not known yet
   specs      [the folder of its specs, what tells its place from others, or None]
-  first      what tells the repository of its first change from others; None: there was none yet; "": nobody knows
-  early      [[when, folder, whether it is known to be the run's]] of the changes that may be the first one and whose
-             place is not known yet; None once one of them was in a repository, or nobody can say where it was
+  first      what tells the first other repository that it changed from others; None: there was none yet; "": nobody
+             knows, or the command is not one of WRITES
+  early      [[when, folder, whether it is known to be the run's]] of the changes that may be the first one there and whose
+             place is not known yet; None once one of them was in another repository, or nobody can say where it was
   folder     [the folder drawn last during the run, else the list's, what tells its place from others or None, its name], or None
+  begun      the folder in which it began, "" where nobody knows, or None: it was not read yet
   name       what repo is while the project comes from this run
 
 Every period is measured from what was last seen. Where more than GAP seconds lie between two calls (the machine slept),
@@ -156,7 +161,6 @@ SURE_SECONDS = 60     # how soon after a run's start its folder has to be read: 
 HOUR = 3600           # the changes of so long say where a session works now
 PLACED_SECONDS = 60   # how far from a change the time may be at which git said where its folder lies, and how long a change waits for it
 KEPT = 1000           # so many of a session's last changes the hook keeps at least: of fewer none is missing
-AHEAD = ("scm", "v1", "v3", "repos", "p")  # what some servers put ahead of every owner, as ssh.dev.azure.com/v3/acme/x/shop
 UNSEEN_SECONDS = 15   # a command that is typed, changes a file and ends takes longer: none is missed between two readings so close
 REPOSITORY = "repository "  # how what tells a place from others begins, where it is no mere folder
 GAP = 30              # the round comes every 5 seconds; a longer silence says nothing about what ran in it
@@ -170,6 +174,12 @@ URGENCY = {"waiting": 2, "busy": 1}  # of two entries with one session id, the o
 
 WORKS = dict({name: "epic" for name in ("specify", "update-spec", "design", "implement", "fix", "conformance", "scan")},
              **{name: "prd" for name in ("create-prd", "update-prd", "create-ard", "epics")})
+
+# the commands that write into another repository than the specs: the code, the documentation, or the architecture. These are
+# the ones whose text runs finish-code-branch, finish-and-handoff.md or architecture-promotion.md, and docs-audit, which leaves
+# its backlog there; but not docs-profile, which keeps no run record
+WRITES = frozenset(("implement", "fix", "upgrade", "vuln", "document", "docs-audit", "docs-brand", "docs-capture", "docs-init", "docs-verify",
+                    "docs-write", "apply-decisions", "init-architecture", "promote-decisions"))
 
 # the place, then not a letter or a digit, except the P<number> that sorts
 PLACE_RE = re.compile(r"[Ss]([0-9]{1,4})[Dd]([0-9]{1,4})(?=$|[Pp][0-9]|[\W_])(.*)", re.DOTALL)
@@ -223,7 +233,8 @@ def _work(value):
     return (_dict(value) and _run([value.get("command"), value.get("started")]) and _counted(value.get("repos"), 1) and _counted(value.get("waiting"), 0)
             and rows(value.get("specs"), _text, maybe) and "first" in value and maybe(value["first"]) and "early" in value
             and _optional(value["early"], lambda v: isinstance(v, list) and all(rows(one, _number, _text, lambda w: isinstance(w, bool)) for one in v))
-            and "folder" in value and _optional(value["folder"], lambda v: rows(v, _text, maybe, maybe)) and _text(value.get("name")))
+            and "folder" in value and _optional(value["folder"], lambda v: rows(v, _text, maybe, maybe)) and "begun" in value and maybe(value["begun"])
+            and _text(value.get("name")))
 
 
 SESSION = {
@@ -427,15 +438,11 @@ def _place(places, folder, since=None, changed=None):
 
 
 def _owner(key):
-    """Whose a repository is, by what tells it from others: the host and the first part of the path of origin's address. None
-    for one without an origin, one whose address names no owner, and no repository."""
-    if not key or not key.startswith(REPOSITORY) or key[len(REPOSITORY):].startswith("/"):
-        return None
-    parts = key[len(REPOSITORY):].split("/")
-    at = 1
-    while at < len(parts) and parts[at] in AHEAD:
-        at += 1
-    return "/".join(parts[:at + 1]) if len(parts) > at + 1 else None
+    """Whose a repository is, by what tells it from others: the host and the path of origin's address but for its last part.
+    None for one without an origin, one right below its host, and no repository."""
+    address = key[len(REPOSITORY):] if key and key.startswith(REPOSITORY) else ""
+    owner = address.rpartition("/")[0]
+    return owner if "/" in owner and not address.startswith("/") else None
 
 
 def _akin(key, *others):
@@ -501,8 +508,8 @@ def _work_of(session, runs, specs, times, folders, drawn, now):
         low = bisect.bisect_left(times, run[1] + 1)
         one = work.get(tuple(run))
         if one is None:
-            one = work[tuple(run)] = {"command": run[0], "started": run[1], "repos": {}, "waiting": {}, "specs": [folder, None], "first": None, "early": [],
-                                      "folder": None, "name": ""}
+            one = work[tuple(run)] = {"command": run[0], "started": run[1], "repos": {}, "waiting": {}, "specs": [folder, None], "first": None if run[0] in WRITES else "", "early": [],
+                                      "folder": None, "begun": None if known(run) else "", "name": ""}
             whole = known(run)
         else:
             low = max(low, begin)
@@ -525,6 +532,8 @@ def _work_of(session, runs, specs, times, folders, drawn, now):
             one = work[tuple(run)]
             if one["folder"] is None or one["folder"][0] != drawn[1]:
                 one["folder"] = [drawn[1], None, None]
+            if one["begun"] is None:
+                one["begun"] = drawn[1] if drawn[0] <= run[1] + PLACED_SECONDS else ""
     return work
 
 
@@ -540,34 +549,39 @@ def _name_work(one, over, listed, places, drawn, now):
             one["repos"][key] = [name, before + count, max(at, last)]
         if place or now - at > PLACED_SECONDS:
             del one["waiting"][folder]
-    while one["early"]:
-        at, folder, sure = one["early"][0]
-        place = _place(places, folder, since, at)
-        if place is None and now - at <= PLACED_SECONDS:
-            break  # a later one is not the first before this one is known
-        if place and not place[0].startswith(REPOSITORY):
-            del one["early"][0]
-            continue
-        if one["first"] is None:
-            one["first"] = place[0] if place and sure else ""
-        one["early"] = None
     if one["specs"][1] is None and not over:
         one["specs"][1] = (_place(places, one["specs"][0], since) or (None,))[0]
+    while one["early"]:
+        at, folder, sure = one["early"][0]
+        place, specs = _place(places, folder, since, at), one["specs"][1]
+        if place and (not place[0].startswith(REPOSITORY) or place[0] == specs):
+            del one["early"][0]
+            continue
+        if (place is None or specs is None) and now - at <= PLACED_SECONDS:
+            break  # a later one is not the first before this one is known
+        if one["first"] is None:
+            one["first"] = place[0] if place and specs and sure else ""
+        one["early"] = None
 
     counts = {key: count for key, (_, count, _) in one["repos"].items() if _akin(key, one["specs"][1], one["first"])}
     most = _most(counts, lambda keys: max(keys, key=lambda key: one["repos"][key][2]))
     if most is not None:
         one["name"] = one["repos"][most][0]
     elif one["early"] is None:
-        one["name"] = ""  # it has changed something, and nobody knows where, or others must not read it
+        one["name"] = ""  # it has changed something elsewhere, and nobody knows where, or others must not read it
     elif not over:
         if one["folder"] is None and (drawn is None or drawn[1] == listed):
             one["folder"] = [listed, None, None]  # one drawn before the run began that is another leaves open where it began
+            if one["begun"] is None:
+                one["begun"] = listed if now <= since + PLACED_SECONDS else ""
         if one["folder"] and one["folder"][1] is None:
             one["folder"][1:] = _place(places, one["folder"][0], since) or (None, None)
         if one["folder"] and one["folder"][1] is not None:  # until then the name stays
-            _, key, name = one["folder"]
-            one["name"] = name if not key.startswith(REPOSITORY) or _akin(key, one["specs"][1]) else ""
+            folder, key, name = one["folder"]
+            if key.startswith(REPOSITORY):
+                one["name"] = name if _akin(key, one["specs"][1]) else ""
+            elif folder == one["begun"]:
+                one["name"] = name
 
 
 def _mark_counts(at, session):
@@ -1324,7 +1338,7 @@ def selftest():
         def change(self, folder, times=1, ago=-2.0):
             self.changed += [(self.now - ago, folder)] * times
 
-        def start(self, command="/design", project=orchard, ago=0.0, **more):
+        def start(self, command="/implement", project=orchard, ago=0.0, **more):
             self.runs.append(record(command, float(int(self.now - ago)), epic, project, **more))
             return self.runs[-1]
 
@@ -1469,7 +1483,7 @@ def selftest():
         if outer:
             day.change(API)
             day.go(2)
-        day.start("/create-prd", lantern)
+        day.start("/fix", lantern)
         day.go(2)
         day.change(SECRET, 20)
         day.draw(SECRET)
@@ -1482,10 +1496,10 @@ def selftest():
     day = Days()
     day.start()
     day.go(2)
-    day.start("/create-prd", lantern)
+    day.start("/fix", lantern)
     day.change(SECRET, 20, ago=-3)
     day.runs.pop()
-    day.start("/create-prd", lantern)
+    day.start("/fix", lantern)
     day.go(1)
     day.change(SECRET, 20, ago=-1)
     day.runs.pop()
@@ -1511,7 +1525,7 @@ def selftest():
     day.go(2)
     day.runs.append(record("/fix", day.now, epic, None, specs="/s/Orchard"))
     day.change(WEB, 9, ago=-3)
-    check("a new run whose folder is not read yet: that of the run whose project it still is", day.go(2) == "bookstore-api" and one(day.state)["command"]["name"] == "design", day.repo)
+    check("a new run whose folder is not read yet: that of the run whose project it still is", day.go(2) == "bookstore-api" and one(day.state)["command"]["name"] == "implement", day.repo)
     day.runs[0]["project"] = orchard
     check("then its own", day.go() == "bookstore-web" and one(day.state)["command"]["name"] == "fix", day.repo)
     day.runs.append(record("/fix", day.now, epic, None, specs="/s/other"))
@@ -1564,8 +1578,9 @@ def selftest():
     day.draw(API)
     check("the next one that is drawn says it", day.go(3) == "bookstore-api", day.repo)
     check("and it stays, however long nothing is drawn", day.go(1, 29) == "bookstore-api" and [day.go(1, 15) for _ in range(300)][-1] == "bookstore-api", day.repo)
-    day.draw(NOTES)
-    check("a cd: the name before it until the new one is known", [day.go(), day.go()] == ["bookstore-api", "notes"], day.repo)
+    day.disk["/w/docs"] = repository("orchard-docs")
+    day.draw("/w/docs")
+    check("a cd: the name before it until the new one is known", [day.go(), day.go()] == ["bookstore-api", "orchard-docs"], day.repo)
     day = Days(drawn=None)
     day.start()
     check("without a status line that of the list", day.go(2) == "orchard-specs", day.repo)
@@ -1620,8 +1635,6 @@ def selftest():
     day.start()
     day.draw("/home/ana", ago=-2)
     check("nor as the session's folder", day.go(3) == "", day.repo)
-    day.draw("/w")
-    check("another one in no repository has", day.go(2) == "w", day.repo)
     day = Days()
     day.start(specs="/s/Orchard")
     day.go(2, **copies(Orchard=orchard))
@@ -1655,6 +1668,122 @@ def selftest():
     check("and none of a third", day.go(2) == "orchard-lib", day.repo)
     day.change(API, 3)
     check("but the specs' owner's", day.go(2) == "bookstore-api", day.repo)
+    day = Days()
+    day.start()
+    day.go(2)
+    day.change(SPECS)
+    check("a command that writes code, and notes something in its specs first", day.go(2) == "orchard-specs", day.repo)
+    day.change(APP, 2)
+    check("does not hide the code of another owner", day.go(2) == "orchard-app", day.repo)
+    day.change(SECRET, 9)
+    check("nor lets one of a third out", day.go(2) == "orchard-app", day.repo)
+    for name, first, wanted in (("that had changed its specs", SPECS, "orchard-specs"), ("that had changed nothing", None, "")):
+        day = Days()
+        day.start("/design")
+        day.go(2)
+        if first:
+            day.change(first)
+            day.go(2)
+        day.change(SECRET, 9)  # broken off
+        check("a command that writes its specs alone, %s, and private work after it: nothing of that" % name, (day.go(3), day.here) == (wanted, "secret"), (day.repo, day.here))
+        day.change(API, 9)
+        check("but what has the owner of the specs, for the command %s" % name, day.go(2) == "bookstore-api", day.repo)
+    for command in ("/ready", "/prompt", "/scan", "/one-that-is-new"):
+        day = Days()
+        day.start(command)
+        day.go(2)
+        day.change(APP)
+        check("%s is not in the list of those that write elsewhere" % command, day.go(3) == "", day.repo)
+    day = Days()
+    day.start()
+    day.go(2)
+    day.start("/design", lantern)
+    day.go(2)
+    day.change(SECRET, 3)
+    check("an inner command of specs in one of code: nothing", day.go(2) == "" and one(day.state)["command"]["name"] == "design", day.repo)
+    day.runs.pop()
+    day.go(2)
+    day.change(APP)
+    check("and the outer one's code goes out", day.go(2) == "orchard-app", day.repo)
+    day = Days()
+    day.start("/design")
+    day.go(2)
+    day.start("/fix", lantern)
+    day.go(2)
+    day.change(APP)
+    check("an inner command of code in one of specs: its code", day.go(2) == "orchard-app" and one(day.state)["command"]["name"] == "fix", day.repo)
+    day.runs.pop()
+    day.go(2)
+    day.change(APP, 5)
+    check("which is not the outer one's", day.go(3) == "", day.repo)
+    day = Days()
+    day.places, day.git = {}, False
+    day.start()
+    day.go(2)
+    day.change(SPECS)
+    day.go(1, places={SPECS: [day.now, day.now, *repository("orchard-specs")]})
+    check("nobody knows yet which repository is the specs', so none is the first other one", one(day.state)["work"][0]["first"] is None and day.repo == "", one(day.state)["work"])
+    day.git = True
+    day.go(2)
+    day.change(APP, 2)
+    check("then it is known", day.go(2) == "orchard-app", day.repo)
+    day = Days()
+    del day.disk["/s/Orchard"]
+    day.start()
+    day.go(2)
+    day.change(APP)
+    day.go(20)
+    day.change(APP)
+    check("it is never known: nothing", day.go(3) == "", day.repo)
+
+    plugins = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+    if os.path.isdir(os.path.join(plugins, "dev-workflows", "commands")):  # in the repository, and not in an installed plugin
+        found = set()
+        for plugin in os.listdir(plugins):
+            folder = os.path.join(plugins, plugin, "commands")
+            for file in os.listdir(folder) if os.path.isdir(folder) else ():
+                with open(os.path.join(folder, file), encoding="utf-8") as fh:
+                    if re.search("finish-code-branch|finish-and-handoff|architecture-promotion", fh.read()):
+                        found.add(file[:-len(".md")])
+        check("the commands that write elsewhere are those that say so", found - {"docs-profile"} | {"docs-audit"} == WRITES, sorted(found ^ WRITES))
+
+    # two clients in one group of an agency, and where the session stands
+    day = Days()
+    day.disk.update({"/w/a": repository("api", "gitlab.example/agency/client-a"), "/w/b": repository("app", "gitlab.example/agency/client-b"), "/w/a2": repository("web", "gitlab.example/agency/client-a"),
+                     "/s/Orchard": repository("specs", "gitlab.example/agency/client-a")})
+    day.start()
+    day.go(2)
+    day.change("/w/a")
+    day.go(2)
+    day.change("/w/b", 9)
+    check("gitlab.example/agency/client-b/app is no kin of gitlab.example/agency/client-a/api", day.go(2) == "api", day.repo)
+    day.change("/w/a2", 2)
+    check("but one beside it is", day.go(2) == "web", day.repo)
+    LANTERN = "/home/ana/clients/lantern"
+    for command in ("/implement", "/design"):
+        for name, stands, wanted in (("in the specs", SPECS, "orchard-specs"), ("in no repository", "/w", "w"), ("in a client's repository", SECRET, "")):
+            day = Days(drawn=stands)
+            day.disk[LANTERN] = ("folder " + LANTERN, "lantern")
+            day.start(command)
+            day.draw(stands, ago=-2)
+            check("%s, begun %s" % (command, name), day.go(3) == wanted, day.repo)
+            day.draw(LANTERN)  # broken off
+            check("%s, begun %s: a cd into a folder in no repository is not followed" % (command, name), day.go(4) == wanted, day.repo)
+            day.runs.clear()
+            check("%s, begun %s: nor when it is over" % (command, name), day.go(3) == wanted, day.repo)
+    for name, late in (("is seen late", True), ("has its folder drawn late", False)):
+        day = Days(drawn=WEB)
+        day.disk[LANTERN] = ("folder " + LANTERN, "lantern")
+        day.start(ago=40 if late else 0)
+        day.go(2 if late else 14)
+        day.draw(LANTERN)
+        check("a command that %s: nobody knows where it began" % name, day.go(3) == "", day.repo)
+    day = Days(drawn=WEB, cwd="/w")
+    day.start()
+    day.go(14)
+    day.draw(None)
+    check("nor by the list alone, a minute after it began", day.go(3) == "", day.repo)
+
     day = Days()
     day.start()
     day.go(2)
@@ -1696,7 +1825,9 @@ def selftest():
             ("one without an origin", local, other, "local", "local"),
             ("one at the same owner's name on another host", repository("orchard-app", "g/team"), repository("tools", "g/team"), "orchard-app", "tools"),
             ("one right below its host, which names no owner", repository("solo", "h"), repository("solo-2", "h"), "solo", "solo"),
-            ("one on a server that puts the same word ahead of every owner", repository("app", "ssh.dev.azure.com/v3/acme/x"), repository("secret", "ssh.dev.azure.com/v3/client/x"), "app", "app")):
+            ("one of another customer of Azure, over SSH", repository("app", "ssh.dev.azure.com/v3/acme/x"), repository("secret", "ssh.dev.azure.com/v3/client/x"), "app", "app"),
+            ("one of another customer of Azure, over https", repository("app", "dev.azure.com/acme/x/_git"), repository("secret", "dev.azure.com/client/x/_git"), "app", "app"),
+            ("one of the same project at Azure", repository("app", "ssh.dev.azure.com/v3/acme/x"), repository("lib", "ssh.dev.azure.com/v3/acme/x"), "app", "lib")):
         day = Days()
         day.disk.update({"/w/1": place, "/w/2": more})
         day.start()
@@ -1712,8 +1843,8 @@ def selftest():
         day.change(API)
         day.change("/w/1", 9, ago=-3)
         check("not the first change, and %s" % name, day.go(2) == "bookstore-api", day.repo)
-    for key, owner in (("github.com/acme/shop", "github.com/acme"), ("github.com/acme/group/shop", "github.com/acme"), ("h:8443/acme/shop", "h:8443/acme"), ("h/shop", None), ("h", None), ("/w/acme/shop/.git", None),
-                       ("ssh.dev.azure.com/v3/acme/x/shop", "ssh.dev.azure.com/v3/acme"), ("h/scm/acme/shop", "h/scm/acme"), ("h/scm/shop", None), ("git-codecommit.eu-west-1.amazonaws.com/v1/repos/shop", None)):
+    for key, owner in (("github.com/acme/shop", "github.com/acme"), ("gitlab.example/agency/client-a/api", "gitlab.example/agency/client-a"), ("h:8443/acme/shop", "h:8443/acme"), ("h/shop", None), ("h", None),
+                       ("/w/acme/shop/.git", None), ("ssh.dev.azure.com/v3/acme/x/shop", "ssh.dev.azure.com/v3/acme/x"), ("dev.azure.com/acme/x/_git/shop", "dev.azure.com/acme/x/_git"), ("h/scm/acme/shop", "h/scm/acme")):
         check("the owner of %s" % key, _owner(REPOSITORY + key) == owner, _owner(REPOSITORY + key))
     check("a folder and nothing have none", _owner("folder /w/acme/shop") is None and _owner("") is None and _owner(None) is None)
 
@@ -1823,13 +1954,13 @@ def selftest():
     # at random: what others read is only ever where the run itself has changed something, or where it was drawn, and of its family
     for seed in range(40):
         rng = random.Random(seed)
-        day, mine, firsts, names = Days(), {}, {}, 0
+        day, mine, firsts, stood, names, drawn = Days(), {}, {}, {}, 0, (None, SPECS)
         for _ in range(100):
             begin, length = day.now, rng.choice((5, 5, 5, 5, 20, 40, 600))
             for at in sorted(begin + rng.random() * (length + 0.3) for _ in range(rng.randrange(5))):  # the records are read a moment after the round began
                 day.now, what = at, rng.random()
                 if what < 0.15 and len(day.runs) < 3:
-                    day.start(rng.choice(("/design", "/fix", "/ready")), rng.choice((orchard, lantern)))
+                    day.start(rng.choice(("/design", "/fix", "/implement", "/ready")), rng.choice((orchard, lantern)))
                     day.runs[-1]["started"] = float(int(at))
                     if len({(run["command"], run["started"]) for run in day.runs}) < len(day.runs):
                         day.runs.pop()
@@ -1837,27 +1968,36 @@ def selftest():
                     day.runs = [run for run in day.runs if at - run["started"] <= UNSEEN_SECONDS or rng.random() < 0.5]
                 else:  # the newest run's, or else the person's own; in a run that was broken off both, which nobody can tell apart
                     run = max(day.runs, key=lambda run: (run["started"], run["command"]), default=None)
+                    own = run and day.disk[run["specs"]][0]
                     run = run and (run["command"][1:], run["started"])
                     names += 1
+                    if rng.random() < 0.2:  # the specs of one of the two projects
+                        folder = rng.choice(("/s/Orchard", "/s/Lantern"))
+                        day.change(folder, ago=0)
+                        if run and run[0] in WRITES and at >= run[1] + 1 and day.disk[folder][0] != own:
+                            firsts.setdefault(run, day.disk[folder][0])
+                        continue
                     name = "/r/%s%d" % ("in-a-run" if run else "secret", names)
                     day.disk[name] = repository(name, rng.choice(("h/team", "h/ana", "h/code", "h/client"))) if rng.random() < 0.8 else ("folder " + name, name)
                     mine.setdefault(run, {})[name] = day.disk[name][0]
                     if what < 0.45:
                         day.draw(name)
+                        drawn = run, name
                     else:
                         day.change(name, rng.randrange(1, 4), ago=0)
-                        if run and at >= run[1] + 1 and day.disk[name][0].startswith(REPOSITORY):
+                        if run and run[0] in WRITES and at >= run[1] + 1 and day.disk[name][0].startswith(REPOSITORY):
                             firsts.setdefault(run, day.disk[name][0])
+            stood.setdefault(*drawn)  # of two drawings between two readings the last one is read
             day.now = begin
             if rng.random() < 0.05:
                 day.state = {}
             repo, command = day.go(1, length, 0.3), one(day.state)["command"]
             if repo:
                 run = command["name"], command["started"]
-                key = mine.get(run, {}).get(repo) or (repository(repo)[0] if repo == "orchard-specs" else "?")
+                key = mine.get(run, {}).get(repo) or {"orchard-specs": repository(repo)[0], "lantern-specs": repository(repo, "h/ana")[0]}.get(repo, "?")
                 specs = "h/team" if one(day.state)["project"] == orchard else "h/ana"
                 family = key == firsts.get(run) or _owner(key) in (specs, _owner(firsts.get(run)))
-                if key == "?" or key.startswith(REPOSITORY) and not (family and _owner(key)):
+                if key == "?" or not family and (key.startswith(REPOSITORY) or repo != stood.get(run)):
                     check("at random, %d: %s is not of the run, or not of its family" % (seed, repo), False, (command, key, firsts.get(run)))
                     break
 
@@ -1869,7 +2009,7 @@ def selftest():
     day.go(2)
     for field in ("repo", "here", "work", "followed", "newest"):
         del day.state["sessions"]["a"][field]
-    check("what the version before kept is no fault: none until the next change", day.go(2) == "" and one(day.state)["command"]["name"] == "design", one(day.state))
+    check("what the version before kept is no fault: none until the next change", day.go(2) == "" and one(day.state)["command"]["name"] == "implement", one(day.state))
     day.change(WEB)
     check("which counts", day.go(2) == "bookstore-web", day.repo)
     good = one(day.state)["work"][0]

@@ -2476,7 +2476,7 @@ def selftest(group=None):
             return path
 
         specs = repository("orchard-specs", project="id: p-orchard\nname: Orchard\nkey: ORCH\nserver: %s\n" % team.address)
-        api, private = repository("bookstore-api"), repository("private-client", owner="client")
+        api, private = repository("bookstore-api", owner="code"), repository("private-client", owner="client")
 
         def changes(folder, times):
             given = json.dumps({"session_id": "a", "cwd": "/", "tool_input": {"file_path": os.path.join(folder, "x")}}).encode()
@@ -2496,10 +2496,10 @@ def selftest(group=None):
         check("before a command the session's folder, for its person alone", until(lambda: told(own) == ("orchard-specs",) * 2) and not team.got, (told(own), team.last()))
         changes(private, 3)
         check("or where it changes files", until(lambda: told(own) == ("private-client",) * 2), told(own))
-        record = os.path.join(home.home, "specs-git", "a", "design.json")
+        record = os.path.join(home.home, "specs-git", "a", "implement.json")
         os.makedirs(os.path.dirname(record))
         with open(record, "w") as fh:
-            json.dump({"version": 1, "session": "a", "command": "/design", "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "specs": specs, "keys": []}, fh)
+            json.dump({"version": 1, "session": "a", "command": "/implement", "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "specs": specs, "keys": []}, fh)
         check("a command of the team's: it is told of the session's folder, and not of what was changed before", until(lambda: told(team)[0] == "orchard-specs") and until(lambda: told(own) == ("orchard-specs", "private-client")),
               (told(own), told(team)))
         changes(api, 5)
