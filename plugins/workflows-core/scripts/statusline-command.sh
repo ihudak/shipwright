@@ -9,11 +9,15 @@
 #         plus, opt-in (WORKFLOWS_STATUSLINE_PLAN_USAGE=1), the plan usage the
 #         status-line input does not carry: a monthly usage budget and per-model
 #         windows, read from the account's usage endpoint (see "plan usage" below)
+# Where a Watchbill server is connected, each draw also keeps a snapshot for its reporter and
+# starts it where it may be missing (see "Watchbill" at the end).
 
 # Every number below is written with a decimal point: jq prints it so, and the cost snapshot is
 # JSON. Under a locale with a decimal comma (de_DE, fr_FR) bash's printf refuses 12.8765 and
 # prints 12,0000, which is no JSON either, so the script and all it starts run under C. Names are passed on as bytes.
 # Both variables: bash 5.3 still prints a comma where LC_NUMERIC asks for one beside LC_ALL=C.
+# The caller's two are kept for the Watchbill reporter, which is started with them (at the end).
+_lc_all=${LC_ALL-} _lc_numeric=${LC_NUMERIC-}
 export LC_ALL=C LC_NUMERIC=C
 
 input=$(cat)
@@ -627,7 +631,7 @@ fi
 # account: a route variable overrides the profile, providers first
 _id_set() { [ -n "$1" ] && [ "$1" != "0" ] && [ "$1" != "false" ]; }
 _id_account_seg=""
-_id_route=""
+_id_route="" _id_name="" _id_plan=""
 if   _id_set "${CLAUDE_CODE_USE_BEDROCK:-}"; then _id_route="Bedrock"
 elif _id_set "${CLAUDE_CODE_USE_VERTEX:-}";  then _id_route="Vertex"
 elif _id_set "${CLAUDE_CODE_USE_FOUNDRY:-}"; then _id_route="Foundry"
@@ -999,3 +1003,68 @@ done
 # Printed as it stands: every escape the lines carry is a byte the colour helpers
 # made, and no value is read for backslash escapes.
 printf '%s' "${output}"
+
+# ══ Watchbill ════════════════════════════════════════════════════════════════
+# After the line is drawn, and only where a Watchbill server is connected (HOME/watchbill.json,
+# HOME being ~/.claude/dev-workflows): with no server this is one file test. Nothing here prints,
+# and a failure changes nothing of the line.
+_wb_home="${WATCHBILL_TEST_HOME:-$HOME/.claude/dev-workflows}"
+if [ -f "$_wb_home/watchbill.json" ] && [ "${BASH_VERSINFO[0]:-0}" -ge 5 ]; then
+  _wb_dir="$_wb_home/watchbill" _wb_now=$EPOCHSECONDS
+  umask 077
+
+  # The snapshot, HOME/watchbill/status/<session>.json: what Claude Code handed over and what was
+  # worked out above, at most every 4 seconds for a session, by the time the last one opens with.
+  # It can hold an e-mail address and folders, so no value of it is an argument of a process,
+  # which every user of the machine can read: jq takes them from its input and its environment.
+  if [[ $session_id =~ ^[A-Za-z0-9_-]{1,100}$ ]] && type -P jq >/dev/null 2>&1; then
+    _wb_file="$_wb_dir/status/$session_id.json" _wb_head=""
+    [ -f "$_wb_file" ] && read -r -n 40 _wb_head 2>/dev/null < "$_wb_file"
+    _wb_age=-1
+    [[ $_wb_head =~ ^\{\"at\":([0-9]{1,12}), ]] && _wb_age=$(( _wb_now - 10#${BASH_REMATCH[1]} ))
+    if (( _wb_age < 0 || _wb_age >= 4 )); then
+      {
+        [ -d "$_wb_dir/status" ] || mkdir -p "$_wb_dir/status"
+        _wb_tmp="$_wb_dir/status/watchbill-tmp-$$-$RANDOM"
+        printf '%s' "$input" \
+          | WB_AT="$_wb_now" WB_BRANCH="$branch" WB_ADDED="$git_added" WB_REMOVED="$git_removed" \
+            WB_ACCOUNT="$_id_name" WB_PLAN="$_id_plan" WB_ROUTE="$_id_route" WB_VERSION="$_id_pv" \
+            WB_USAGE="$plan_usage_lines" jq -cn '
+              def number: (tonumber? // null);
+              input | select(type == "object")
+              | {at: (env.WB_AT | number), input: ., branch: env.WB_BRANCH,
+                 added: (env.WB_ADDED | number), removed: (env.WB_REMOVED | number),
+                 account: env.WB_ACCOUNT, plan: env.WB_PLAN, route: env.WB_ROUTE, shipwright: env.WB_VERSION,
+                 usage: [env.WB_USAGE | split("\n")[] | split("\u001f") | select(length > 0 and .[0] != "")
+                         | {name: .[0], percent: (.[1] // "" | number), resets_at: (.[2] // "" | number),
+                            note: (.[3] // "")}]}' > "$_wb_tmp" \
+          && [ -s "$_wb_tmp" ] && mv -f "$_wb_tmp" "$_wb_file" || rm -f "$_wb_tmp"
+      } >/dev/null 2>&1
+    fi
+  fi
+
+  # The reporter, started where it may be missing: at most once a minute, and `run` ends at once by
+  # itself where one runs. This copy of the script stands outside the plugin, so where the plugin is
+  # comes from HOME/watchbill/root, which the plugin's SessionStart hook writes. The minute is kept
+  # for each machine and config folder in HOME/watchbill/asked/. All three streams go to the null
+  # device, or Claude Code would wait for the reporter's start.
+  _wb_root=""
+  [ -f "$_wb_dir/root" ] && IFS= read -r _wb_root 2>/dev/null < "$_wb_dir/root"
+  if [[ $_wb_root == /* ]] && [ -f "$_wb_root/scripts/watchbill.py" ] && type -P python3 >/dev/null 2>&1; then
+    _wb_name="${HOSTNAME:-}_${CLAUDE_CONFIG_DIR:-}"
+    _wb_name="${_wb_name//[^A-Za-z0-9]/_}"
+    (( ${#_wb_name} <= 200 )) || _wb_name="${_wb_name: -200}"
+    _wb_file="$_wb_dir/asked/$_wb_name" _wb_last="" _wb_age=-1
+    [ -f "$_wb_file" ] && read -r _wb_last 2>/dev/null < "$_wb_file"
+    [[ $_wb_last =~ ^[0-9]{1,12}$ ]] && _wb_age=$(( _wb_now - 10#$_wb_last ))
+    # where the time cannot be written, nothing is started: else every draw would start one
+    if (( _wb_age < 0 || _wb_age >= 60 )) \
+       && { [ -d "$_wb_dir/asked" ] || mkdir -p "$_wb_dir/asked"; printf '%s\n' "$_wb_now" > "$_wb_file"; } 2>/dev/null; then
+      (
+        if [ -n "$_lc_all" ]; then export LC_ALL="$_lc_all"; else unset LC_ALL; fi
+        if [ -n "$_lc_numeric" ]; then export LC_NUMERIC="$_lc_numeric"; else unset LC_NUMERIC; fi
+        exec python3 -I -X utf8 "$_wb_root/scripts/watchbill.py" run
+      ) </dev/null >/dev/null 2>&1 &
+    fi
+  fi
+fi

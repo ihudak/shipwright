@@ -17,6 +17,7 @@
 #
 # Usage: bash scripts/selftests/statusline_selftest.sh   — exit 0 when every case passes.
 set -u
+unset WATCHBILL_TEST_HOME
 
 here=$(cd "$(dirname "$0")" && pwd)
 SCRIPT="$here/../../plugins/workflows-core/scripts/statusline-command.sh"
@@ -746,6 +747,128 @@ else
   echo "note no locale with a decimal comma here, and none could be built: its cases are not run"
 fi
 unset LOCPATH
+
+# ── Watchbill ─────────────────────────────────────────────────────────────────
+# Where a Watchbill server is connected, a draw keeps a snapshot for the reporter and starts it in
+# the background, at most once a minute. The plugin here is a stand-in whose watchbill.py notes the
+# call in HOME/called, so no reporter is started, and jq is a wrapper that notes its arguments.
+mkdir -p "$work/wbroot/scripts" "$work/wbbin" "$work/wbrepo" "$work/wbpy"
+cat > "$work/wbroot/scripts/watchbill.py" <<'EOF'
+import os, sys, time
+home = os.environ["HOME"]
+with open(os.path.join(home, "called"), "a") as fh:
+    fh.write("%s LC_ALL=%s LC_NUMERIC=%s\n" % (" ".join(sys.argv[1:]), os.environ.get("LC_ALL", "-"), os.environ.get("LC_NUMERIC", "-")))
+if os.path.exists(os.path.join(home, "slow")):
+    time.sleep(3)
+    open(os.path.join(home, "slept"), "w").close()
+EOF
+# the interpreter itself: a version manager's shim would look for its versions in the made-up HOME
+ln -s "$(python3 -c 'import sys; print(sys.executable)')" "$work/wbbin/python3"
+ln -s "$work/wbbin/python3" "$work/wbpy/python3"
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" >> "%s/jqargs"\nexec "%s" "$@"\n' "$work" "$(command -v jq)" > "$work/wbbin/jq"
+chmod +x "$work/wbbin/jq"
+git -C "$work/wbrepo" init -q -b feat/lantern
+printf 'one\n' > "$work/wbrepo/page"
+git -C "$work/wbrepo" add page
+git -C "$work/wbrepo" -c user.name=t -c user.email=t@example.com -c maintenance.auto=false commit -q -m x
+printf 'two\nthree\n' > "$work/wbrepo/page"
+
+WBIN=$(jq -cn --arg d "$work/wbrepo" '{session_id: "wb-1", model: {display_name: "Opus"}, workspace: {current_dir: $d}, extra: {kept: [1]}}')
+# wb_new [none]: WBH, a HOME with a server connected (or none) and the stand-in plugin noted
+wb_new() {
+  WBH=$(mktemp -d "$work/wbhome.XXXXXX"); WB="$WBH/.claude/dev-workflows"; mkdir -p "$WB"
+  printf '{"oauthAccount":{"displayName":"ana@example.com","planDisplayName":"Max"}}' > "$WBH/.claude.json"
+  printf 'edition=Shipwright\nplugin_version=9.9.9\n' > "$WB/statusline-identity"
+  [ "${1:-}" = none ] && return
+  : > "$WB/watchbill.json"; mkdir "$WB/watchbill"; printf '%s\n' "$work/wbroot" > "$WB/watchbill/root"
+}
+# wb_draw <stdin-json> [VAR=value ...]
+wb_draw() {
+  local in=$1 u="" v; shift
+  for v in $ID_VARS CLAUDE_CONFIG_DIR WATCHBILL_TEST_HOME LC_ALL LC_NUMERIC; do u="$u -u $v"; done
+  RAW=$(printf '%s' "$in" | env $u PATH="$work/wbbin:$work/bin:$PATH" HOME="$WBH" "$@" bash "$SCRIPT" 2>"$WBH/stderr")
+  ERR=$(cat "$WBH/stderr"); OUT=$(printf '%s' "$RAW" | sed "s/${esc}\[[0-9;]*m//g")
+}
+# wb_calls <n>: whether the stand-in, started in the background, comes to n calls and no more
+wb_calls() {
+  local i
+  for i in $(seq 1 60); do [ "$(cat "$WBH/called" 2>/dev/null | wc -l)" -ge "$1" ] && break; sleep 0.05; done
+  [ "$1" = 0 ] && sleep 0.3
+  [ "$(cat "$WBH/called" 2>/dev/null | wc -l)" -eq "$1" ]
+}
+wb_mode() { python3 -c 'import os, sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777)[2:])' "$1"; }
+wb_snap() { jq -e "$1" "$WB/watchbill/status/wb-1.json" >/dev/null 2>&1; }
+# wb_age <seconds>: moves the time of the snapshot to that many seconds from now
+wb_age() {
+  sed "1s/^{\"at\":[0-9]*/{\"at\":$(( $(date +%s) + $1 ))/" "$WB/watchbill/status/wb-1.json" > "$work/aged"
+  cp "$work/aged" "$WB/watchbill/status/wb-1.json"
+}
+
+wb_new none; wb_draw "$WBIN"; bare=$RAW
+check "wb: with no server nothing is written or started" '[ -z "$ERR" ] && [ ! -e "$WB/watchbill" ] && wb_calls 0'
+: > "$WB/watchbill.json"; wb_draw "$WBIN"
+check "wb: a server changes nothing of what is drawn" '[ -z "$ERR" ] && [ "$RAW" = "$bare" ]'
+check "wb: with no root noted nothing is started" 'wb_calls 0'
+
+rm -f "$work/jqargs"; wb_new; wb_draw "$WBIN"
+check "wb: the line is the same with the stand-in noted" '[ -z "$ERR" ] && [ "$RAW" = "$bare" ]'
+check "wb: the snapshot holds what Claude Code handed over" '[ "$(jq -cS .input "$WB/watchbill/status/wb-1.json")" = "$(printf %s "$WBIN" | jq -cS .)" ]'
+check "wb: and what was worked out" 'wb_snap ".branch == \"feat/lantern\" and .added == 2 and .removed == 1 and .account == \"ana@example.com\" and .plan == \"Max\" and .route == \"\" and .shipwright == \"9.9.9\" and .usage == [] and (.at | . == floor and now - . < 30)"'
+check "wb: files 0600, folders 0700" '[ "$(wb_mode "$WB/watchbill/status/wb-1.json")" = 600 ] && [ "$(wb_mode "$WB/watchbill/status")" = 700 ] && [ "$(wb_mode "$WB/watchbill/asked")" = 700 ] && [ "$(wb_mode "$WB"/watchbill/asked/*)" = 600 ]'
+check "wb: nothing is left beside it" '[ "$(ls "$WB/watchbill/status")" = wb-1.json ]'
+check "wb: no e-mail address or branch is an argument of jq" '[ -s "$work/jqargs" ] && ! grep -q "ana@example.com" "$work/jqargs" && ! grep -q "feat/lantern" "$work/jqargs"'
+check "wb: the reporter is started, with no locale set where the caller had none" 'wb_calls 1 && grep -qx "run LC_ALL=- LC_NUMERIC=-" "$WBH/called"'
+
+wb_draw "${WBIN/Opus/Sonnet}"
+check "wb: within 4 seconds the snapshot is not written again" 'wb_snap ".input.model.display_name == \"Opus\""'
+check "wb: nor the reporter started again within a minute" 'wb_calls 1'
+wb_age -5; wb_draw "${WBIN/Opus/Sonnet}"
+check "wb: after that it is written again" 'wb_snap ".input.model.display_name == \"Sonnet\""'
+wb_age 600; wb_draw "$WBIN"
+check "wb: a time in the future holds nothing up" 'wb_snap ".input.model.display_name == \"Opus\""'
+for when in -61 3600; do
+  rm -f "$WBH/called"
+  for f in "$WB"/watchbill/asked/*; do echo "$(( $(date +%s) + when ))" > "$f"; done
+  wb_draw "$WBIN" LC_ALL=POSIX
+  check "wb: with the last start $when seconds from now, it is started, with the caller's locale" 'wb_calls 1 && grep -qx "run LC_ALL=POSIX LC_NUMERIC=-" "$WBH/called"'
+done
+for f in "$WB"/watchbill/asked/*; do echo 'a[$(touch '"$work"'/ran-wb)]' > "$f"; done
+rm -f "$WBH/called"; wb_draw "$WBIN"
+check "wb: a damaged time is none, and is not run" 'wb_calls 1 && [ ! -e "$work/ran-wb" ] && [ -z "$ERR" ]'
+rm -f "$WBH/called"; wb_draw "$WBIN" CLAUDE_CONFIG_DIR="$WBH/other.config"
+check "wb: another config folder has a minute of its own" 'wb_calls 1 && [ "$(ls "$WB/watchbill/asked" | wc -l)" -eq 2 ] && ! ls "$WB/watchbill/asked" | grep -q "[^A-Za-z0-9_]"'
+
+wb_new; : > "$WBH/slow"; before=$(date +%s); wb_draw "$WBIN"; after=$(date +%s)
+check "wb: a draw does not wait for the reporter's start" '[ $(( after - before )) -le 2 ] && [ ! -e "$WBH/slept" ]'
+slow_home=$WBH
+
+here_was=$PWD; cd "$work" || exit 2
+for root in "$work/nowhere" wbroot ""; do
+  wb_new; printf '%s\n' "$root" > "$WB/watchbill/root"; wb_draw "$WBIN"
+  check "wb: a root that is '$root' starts nothing" 'wb_calls 0 && [ -z "$ERR" ] && [ "$RAW" = "$bare" ]'
+done
+cd "$here_was" || exit 2
+
+for sid in ../x "a b" "$(printf 'a%.0s' $(seq 1 101))"; do
+  wb_new; wb_draw "$(printf %s "$WBIN" | jq -c --arg s "$sid" '.session_id = $s')"
+  check "wb: a session id of ${#sid} characters that can name no file gets none" '[ -z "$(find "$WBH" -name "*.json" -path "*watchbill/*")" ] && [ -z "$ERR" ]'
+done
+
+wb_new; : > "$WB/watchbill/status"; : > "$WB/watchbill/asked"; wb_draw "$WBIN"
+check "wb: where nothing can be written the line is the same, and nothing is started" '[ -z "$ERR" ] && [ "$RAW" = "$bare" ] && wb_calls 0'
+wb_new none; wb_draw "not json"; bare_err=$ERR
+wb_new; wb_draw "not json"
+check "wb: input that is no JSON leaves no snapshot, and nothing more on stderr than with no server" '[ "$ERR" = "$bare_err" ] && [ -z "$(ls "$WB/watchbill/status" 2>/dev/null)" ]'
+wb_new; wb_draw "$WBIN" PATH="$work/wbpy:$work/bin:$work/nojq"
+check "wb: without jq there is no snapshot, and the reporter is started all the same" '[ ! -e "$work/nojq/jq" ] && [ -z "$ERR" ] && [ ! -e "$WB/watchbill/status" ] && wb_calls 1'
+wb_new; wb_draw "$WBIN" PATH="$work/bin:$work/nojq"
+check "wb: without python3 nothing is started" '[ -z "$ERR" ] && wb_calls 0'
+
+wb_new; cp "$work/budget.json" "$WB/plan-usage.json"; touch "$WB/plan-usage.attempt"
+wb_draw "$WBIN" WORKFLOWS_STATUSLINE_PLAN_USAGE=1 ANTHROPIC_API_KEY=x
+check "wb: the plan usage and the route are in the snapshot" 'wb_snap ".route == \"API key\" and .account == \"\" and .plan == \"\" and (.usage | map(.name) == [\"7d\", \"7d-fable\", \"usage\"]) and .usage[0].percent == 35 and (.usage[0].resets_at > now) and .usage[2].resets_at == null and .usage[2].note == \"\$425.54 / \$1000.00 monthly\""'
+# the slow stand-in is done before the folder it writes into goes
+for i in $(seq 1 100); do [ -e "$slow_home/slept" ] && break; sleep 0.1; done
 
 check "no case ran curl or security" '! ls "$work"/called-* >/dev/null 2>&1'
 

@@ -86,6 +86,8 @@ def compacted(home, tmp):
 
 
 def events(event, hook, plugin, page):
+    if "watchbill.json" in hook:  # the Watchbill hooks: a session id, and what a failure and a prompt carry
+        return [{"hook_event_name": event, "session_id": SESSION, "error": "rate_limit", "prompt": "hello"}]
     if event == "UserPromptSubmit":
         return [{"prompt": p} for p in commands_of(hook, plugin)]
     if event == "PostToolUse":
@@ -361,7 +363,7 @@ def main():
             with open(os.path.join(stubs, name), "w") as fh:
                 fh.write("#!/bin/sh\necho \"$@\" >> '%s'\n" % os.path.join(tmp, "notes"))
             os.chmod(os.path.join(stubs, name), 0o755)
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "PYTHON", "CLAUDE"))}
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "PYTHON", "CLAUDE", "WATCHBILL_"))}
         env.update(HOME=home, PATH=stubs + os.pathsep + env["PATH"], GIT_CONFIG_GLOBAL=os.path.join(tmp, "gitconfig"), GIT_CONFIG_NOSYSTEM="1",
                    PYTHONDONTWRITEBYTECODE="1", SPECS_PATH=os.path.join(tmp, "specs"), REPOS_PATH=tmp,
                    GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t")
@@ -374,6 +376,13 @@ def main():
         switches = os.path.join(home, ".claude", "dev-workflows", "answer-recommended")
         os.makedirs(switches)
         open(os.path.join(switches, SESSION + ".on"), "w").close()
+        # what takes the Watchbill hooks past their first test: a server connected, here none that can be read, so that
+        # no reporter starts, and a failure mark for the prompt to remove
+        watchbill = os.path.join(os.path.dirname(switches), "watchbill")
+        os.makedirs(os.path.join(watchbill, "marks"))
+        open(os.path.join(watchbill, "marks", SESSION + ".failure.json"), "w").close()
+        with open(os.path.join(os.path.dirname(switches), "watchbill.json"), "w") as fh:
+            fh.write('{"servers": []}')
         with open(page, "a") as fh:
             fh.write("more\n")
 
@@ -420,6 +429,9 @@ def main():
         check("the skill list hook read the transcript", told, "it said nothing of it")
         check("the recommended option was taken", taken, "it was not")
         check("the hook after a compaction read the transcript", pointed, "it said nothing of the command")
+        left = sorted(os.listdir(os.path.join(watchbill, "marks")))
+        check("the Watchbill hooks noted the root and left their marks", os.path.isfile(os.path.join(watchbill, "root"))
+              and left == [SESSION + ".end.json", SESSION + ".failure.json"], left)
         try:
             with open(os.path.join(tmp, "notes")) as fh:
                 notes = fh.read()
