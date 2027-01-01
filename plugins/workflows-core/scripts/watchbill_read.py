@@ -22,7 +22,9 @@ look(now, known) gives what watchbill_sessions.observe takes, known being the se
 The list is read first, then the processes, and the end marks last: the other way round, a session that ends between two
 reads would be dead without a mark. `claude` gets PATH, HOME, CLAUDE_CONFIG_DIR, LANG and TMPDIR and nothing else, and is
 killed after 8 seconds with all it started. No call of look reads a specs folder, whose mount may not answer: the project
-and the unit are read in the background. Until then the project is None, and the unit has its key and an empty title.
+and the unit are read in the background. Until then the project is None, and the unit has its key and an empty title. An
+Epic command's run has no unit at all until then, unless one of its keys goes on from another (ORCH-010-02 of ORCH-010):
+the run may be on a PRD, whose key must not be told as an Epic's.
 
 project_of(specs) is the project a specs folder belongs to. Its address is one form of all the ways to write origin's
 URL (address_of), or local:<folder name> where there is no remote, and its id is then `addr:` and the SHA-256 of that
@@ -420,9 +422,9 @@ def _likely(keys, kind):
 
 
 def _read_units(specs, now):
-    wanted = _wanted[specs]
-    while wanted:
-        query = wanted.pop()
+    """What is wanted of the folder now, read once. What is wished for meanwhile waits for the next thread, which comes
+    with a time of its own: else a slow folder would be read with the first one for ever, and its list never renewed."""
+    for query in tuple(_wanted.pop(specs, ())):
         try:
             _units[query] = (now, unit_of(specs, query[1], query[2], now))
         except Exception:  # what was read before stands
@@ -546,8 +548,8 @@ def _mark(sid, kind):
 
 
 def _records(sid):
-    """The run records of a session (specs_git_state.py), each read by itself: a damaged one is passed over, and so is one
-    a re-run left behind."""
+    """The run records of a session (specs_git_state.py), each read by itself: a damaged one is passed over, and so are
+    one that a re-run left behind and a file of a name that no record has (`fix copy.json`)."""
     if not state.SESSION_RE.fullmatch(sid):
         return []
     folder = os.path.join(state.root(), sid)
@@ -558,7 +560,7 @@ def _records(sid):
     found, earlier = [], {}
     for file in sorted(files):
         path = os.path.join(folder, file)
-        if not file.endswith(".json") or file.startswith(".") or not os.path.isfile(path):
+        if not state._FILE_RE.fullmatch(file) or not os.path.isfile(path):
             continue
         try:
             record = state.load(sid, None, at=path)
@@ -996,6 +998,39 @@ def selftest():
                 os.unlink(os.path.join(folder, name))
             settle()
 
+            # which files are run records
+            with open(os.path.join(folder, "design.json"), encoding="utf-8") as fh:
+                one = json.load(fh)
+            for name, command in (("ready copy.json", "/ready"), ("Ready.json", "/ready"), ("ready.old.json", "/ready"), (".tmp-1.json", "/ready"),
+                                  ("epics.20270101T080000Z.json", "/epics"), ("scan.20270101T080000Z-2.json", "/scan")):
+                put(os.path.join(folder, name), json.dumps(dict(one, command=command)))
+            got = sorted(r["command"] for r in look(104.6, known)["runs"].get("s-2", []))
+            check("a run record is a file whose name specs-git.py gives", got == ["design", "epics", "scan"], got)
+            for name in os.listdir(folder):
+                if name not in ("design.json", "fix.json"):
+                    os.unlink(os.path.join(folder, name))
+            settle()
+
+            # a run that was started again
+            earlier = "2027-01-01T09:00:00Z"
+            put(os.path.join(folder, "design.20270101T090000Z.json"), json.dumps(dict(one, started=earlier)))
+            put(os.path.join(folder, "ready.json"), json.dumps(dict(one, command="/ready", started=earlier)))
+
+            def started():
+                return sorted((r["command"], time.strftime("%H:%M", time.gmtime(r["started"]))) for r in look(104.7, known)["runs"].get("s-2", []))
+
+            got = started()
+            check("two open runs of one command both count", got == [("design", "09:00"), ("design", "10:00"), ("ready", "09:00")], got)
+            put(os.path.join(folder, "design.json"), json.dumps(dict(one, started_before=[earlier, one["started"]])))
+            got = started()
+            check("the file that a run started again left behind does not, and neither its own start nor another command's is that file",
+                  got == [("design", "10:00"), ("ready", "09:00")], got)
+            run_record("s-2", "/design", commit_key="ORCH-010-02")
+            for name in ("design.20270101T090000Z.json", "ready.json"):
+                if os.path.exists(os.path.join(folder, name)):
+                    os.unlink(os.path.join(folder, name))
+            settle()
+
             # a specs folder on a mount that does not answer
             fresh()
             gate, hung = threading.Event(), []
@@ -1025,6 +1060,38 @@ def selftest():
                 for name, call in real.items():
                     setattr(os, name, call)
             settle()
+
+            # a slow folder: what is wished for meanwhile waits for the next thread, and its time
+            fresh()
+            gate, asked, real_unit_of = threading.Event(), [], unit_of
+
+            def slow(specs, keys, kind, now=None):
+                asked.append((keys[-1], now))
+                gate.wait(5)
+                return {"key": keys[-1], "title": "Read at %g" % now}
+
+            globals()["unit_of"] = slow
+            try:
+                _unit_soon(specs, ["ORCH-1-01"], "epic", 100.0)
+                for _ in range(200):
+                    if asked:
+                        break
+                    time.sleep(0.01)
+                _unit_soon(specs, ["ORCH-1-02"], "epic", 200.0)
+                _unit_soon(specs, ["ORCH-1-01"], "epic", 200.0)
+                gate.set()
+                settle()
+                first = list(asked)
+                got = [_unit_soon(specs, ["ORCH-1-0%d" % n], "epic", 300.0) for n in (1, 2)]
+                settle()
+                settled = [_unit_soon(specs, ["ORCH-1-0%d" % n], "epic", 301.0) for n in (1, 2)]
+                settle()
+            finally:
+                gate.set()
+                globals()["unit_of"] = real_unit_of
+            check("a thread takes what is wished for once, and ends", first == [("ORCH-1-01", 100.0)], first)
+            check("what came meanwhile is read by the next one, with its own time", sorted(asked[1:]) == [("ORCH-1-01", 300.0), ("ORCH-1-02", 300.0)], asked)
+            check("and told then", [u and u["title"] for u in settled] == ["Read at 300"] * 2, (got, settled))
 
             # what cannot be read
             for name, script, wanted in (("garbage", "echo '{oops'", "no list"), ("no list", "echo '{}'", "no list"),
