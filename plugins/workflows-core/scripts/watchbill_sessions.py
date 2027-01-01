@@ -237,6 +237,7 @@ def _read_session(sid, entry, old, seen, now, read_at):
     started = entry.get("startedAt")
     usable = _number(started)
     started = started / 1000 if usable else old["started"] if old else now
+    same = old is not None and old["pid"] == entry["pid"]  # a command line that cannot be read once changes nothing
     session = old or {"id": sid, "state": None, "reason": "", "failure": None, "since": None, "readings": 0, "shown": False,
                       "busy": False, "busy_from": None, "busy_at": None, "command": None, "unit": None, "project": None}
     if old is None or old["gone_since"] is not None or old["pid"] != entry["pid"]:
@@ -269,7 +270,8 @@ def _read_session(sid, entry, old, seen, now, read_at):
     session.update(kind="background" if background else "interactive", pid=entry["pid"],
                    folder=entry.get("cwd") if _text(entry.get("cwd")) else "", state=state, reason=reason, failure=failure,
                    started=started, readings=readings, shown=session["shown"] or readings == 2, gone_since=None,
-                   helper=entry["pid"] in _of(seen, "helper", set), name=name if typed else "", typed=typed, title="" if typed else name)
+                   helper=entry["pid"] in _of(seen, "helper", set) or same and old["helper"],
+                   name=name if typed else "", typed=typed, title="" if typed else name)
     _command_of(session, _of(seen, "runs", dict).get(sid), now)
     return session
 
@@ -609,6 +611,12 @@ def selftest():
     helped = two(agent(started=T - 70), helper={10}, runs=run)
     got = step(step(helped, seen(agent(started=T - 70), helper={10}), T + 10), seen(), T + 15)
     check("one that ran a command has crashed", ends(got) == [("a", "crashed", T + 15)], got)
+    helped = two(agent(started=T - 70), helper={10})
+    unsaid = step(helped, seen(agent(started=T - 70)), T + 10)
+    got = step(unsaid, seen(), T + 15)
+    check("a command line not read once: still a -p run, and closed", one(unsaid).get("helper") is True and ends(got) == [("a", "closed", T + 15)], got)
+    got = step(helped, seen(agent(started=T - 70, pid=11)), T + 10)
+    check("another process does not take the flag over", one(got).get("helper") is False, got)
 
     # gone, the process alive
     base = two(agent())
