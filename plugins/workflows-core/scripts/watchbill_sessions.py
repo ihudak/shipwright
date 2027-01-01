@@ -27,6 +27,7 @@ is damaged or of another form gives a fresh start. A Session:
   busy_at    the last reading in which its status was busy, else None
   listed_from  the first reading of its present stay in the list, in one process
   helper     whether it is a `claude -p` run
+  marks_from while never read busy, a failure mark before this time does not count
   name, typed, title    title is the name where nobody typed it, and then name is empty
   command    {"name", "works", "started", "ended"} or None; unit, project: dicts or None
 
@@ -120,7 +121,7 @@ SESSION = {
     "state": lambda v: v in STATES, "reason": _text, "failure": lambda v: _optional(v, _text), "since": _number, "started": _number,
     "readings": lambda v: v in (1, 2), "shown": lambda v: isinstance(v, bool), "gone_since": lambda v: _optional(v, _number),
     "busy": lambda v: isinstance(v, bool), "busy_from": lambda v: _optional(v, _number), "busy_at": lambda v: _optional(v, _number),
-    "listed_from": _number, "helper": lambda v: isinstance(v, bool), "name": _text, "typed": lambda v: isinstance(v, bool), "title": _text,
+    "listed_from": _number, "marks_from": _number, "helper": lambda v: isinstance(v, bool), "name": _text, "typed": lambda v: isinstance(v, bool), "title": _text,
     "command": lambda v: _optional(v, _command), "unit": lambda v: _optional(v, _unit), "project": lambda v: _optional(v, _dict),
 }
 TIMES = ("read_at", "called_at", "blind_from", "blind_since")
@@ -222,20 +223,25 @@ def _mark_counts(at, session):
     it is not before the last reading ahead of the session's last busy period (busy_from), since the turn may have begun
     and failed anywhere after that reading, while the list still said idle or already said busy; and it is at most
     MARK_SECONDS before the last reading in which the session was busy (busy_at), since a session that stays busy after
-    a failure has gone on. For a session never read busy every mark counts."""
-    return ((session["busy_from"] is None or at >= session["busy_from"])
-            and (session["busy_at"] is None or at >= session["busy_at"] - MARK_SECONDS))
+    a failure has gone on. A session never read busy takes a mark that is not before its process started (marks_from; with
+    no usable startedAt, MARK_SECONDS before its first reading), so that one resumed later is not red by an old mark."""
+    if session["busy_at"] is None:
+        return at >= session["marks_from"]
+    return at >= session["busy_from"] and at >= session["busy_at"] - MARK_SECONDS
 
 
 def _read_session(sid, entry, old, seen, now, read_at):
     """The session as the list has it now."""
     background = entry.get("kind") == "background"
     started = entry.get("startedAt")
-    started = started / 1000 if _number(started) else old["started"] if old else now
+    usable = _number(started)
+    started = started / 1000 if usable else old["started"] if old else now
     session = old or {"id": sid, "state": None, "reason": "", "failure": None, "since": None, "readings": 0, "shown": False,
                       "busy": False, "busy_from": None, "busy_at": None, "command": None, "unit": None, "project": None}
     if old is None or old["gone_since"] is not None or old["pid"] != entry["pid"]:
         session["listed_from"] = now
+    if old is None or old["pid"] != entry["pid"]:
+        session["marks_from"] = started if usable else now - MARK_SECONDS
     word = _word(entry, background)
     state = word or session["state"] or "done"
     reason, failure = (session["reason"], session["failure"]) if word is None else ("", None)
@@ -512,7 +518,7 @@ def selftest():
     seq = step(step(busy, seen(agent(status="compacting")), T + 10), seen(agent()), T + 15)
     got = one(step(seq, seen(agent(status="idle"), failures={"a": {"kind": "x", "at": T + 4}}), T + 20))
     check("an unknown status does not end a busy period", got.get("state") == "stopped", got)
-    got = one(two(agent(status="idle"), failures={"a": {"kind": "server_error", "at": T - 9000}}))
+    got = one(two(agent(status="idle"), failures={"a": {"kind": "server_error", "at": T - 900}}))
     check("never seen busy: the mark counts", got.get("state") == "stopped" and got.get("failure") == "server_error", got)
     got = one(step(busy, seen(agent(status="waiting"), failures=mark), T + 10))
     check("a waiting session needs you, mark or not", got.get("state") == "needs-you" and got.get("failure") is None, got)
@@ -544,6 +550,24 @@ def selftest():
     for at, wanted in ((T + 25, "stopped"), (T + 24.9, "done")):
         got = one(step(long, seen(agent(status="idle"), failures=failed_at(at)), T + 45))
         check("a mark at %g, last read busy at +40" % (at - T), got.get("state") == wanted, got)
+
+    # a session never read busy
+    for at, wanted in ((T - 1000, "stopped"), (T - 1000.1, "done")):
+        got = two(agent(status="idle"), failures=failed_at(at))  # started at T-1000
+        check("first seen, a mark at %g against its start at -1000" % (at - T), one(got).get("state") == wanted, one(got))
+        got = rounds(got, seen(agent(status="idle"), failures=failed_at(at)), T + 10, T + 60)
+        check("and so it stays, %g" % (at - T), one(got).get("state") == wanted, one(got))
+    for at, wanted in ((T - 15, "stopped"), (T - 15.1, "done")):
+        got = two(agent(status="idle", startedAt=None), failures=failed_at(at))
+        check("no start time, a mark %g s old at first sight" % (T - at), one(got).get("state") == wanted, one(got))
+        got = rounds(got, seen(agent(status="idle", startedAt=None), failures=failed_at(at)), T + 10, T + 60)
+        check("and so it stays, %g s" % (T - at), one(got).get("state") == wanted, one(got))
+    resumed = agent(status="idle", pid=12, started=T + 98)
+    got = two(agent(status="idle"), failures=failed_at(T + 2))
+    got = step(step(got, seen(ends={"a": T + 12}), T + 15), seen(resumed, failures=failed_at(T + 2)), T + 100)
+    check("resumed later: the old mark does not turn it red", one(got).get("state") == "done", one(got))
+    got = step(two(agent(status="idle"), failures=failed_at(T + 2)), seen(resumed, failures=failed_at(T + 2)), T + 10)
+    check("nor in a new process that was not seen gone", one(got).get("state") == "done", one(got))
 
     # a background session that stopped by its own state
     got = one(step(two(bg("working", "busy")), seen(bg("failed"), failures=failed_at(T + 8)), T + 10))
@@ -791,7 +815,7 @@ def selftest():
     nested["sessions"]["a"]["project"] = deep
     spoiled.append(nested)
     for key, value in (("state", "gone"), ("pid", None), ("pid", []), ("since", None), ("since", 10 ** 400), ("readings", "2"), ("shown", 1),
-                       ("gone_since", "x"), ("busy", 1), ("busy_from", "x"), ("busy_at", "x"), ("listed_from", None), ("helper", 1), ("command", {"name": "design"}), ("command", 3), ("project", 3), ("kind", "x")):
+                       ("gone_since", "x"), ("busy", 1), ("busy_from", "x"), ("busy_at", "x"), ("listed_from", None), ("marks_from", None), ("helper", 1), ("command", {"name": "design"}), ("command", 3), ("project", 3), ("kind", "x")):
         damaged = copy.deepcopy(whole)
         damaged["sessions"]["a"][key] = value
         spoiled.append(damaged)
