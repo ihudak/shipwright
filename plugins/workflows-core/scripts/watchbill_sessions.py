@@ -1,0 +1,631 @@
+#!/usr/bin/env python3
+"""watchbill_sessions.py — from what the Watchbill reporter read to the state of each session.
+
+  watchbill_sessions.py --selftest
+
+The reporter's other scripts load it by path. It is the judgment alone: it reads no file and no clock, starts nothing,
+and changes nothing it was handed. observe(before, seen, now) takes what it returned last ({} at first) and what
+watchbill_read.look() gives, and returns:
+
+  {"sessions": {id: Session}, "ended": [{"id", "how": "closed"|"crashed", "at"}], "blind_since": float|None,
+   "v", "read_at", "blind_from"}
+
+The whole of it holds only what JSON holds, so it is stored and comes back as `before` after a restart. A `before` that
+is damaged or of another form gives a fresh start. A Session:
+
+  id, kind "interactive"|"background", pid, folder
+  state      "working", "needs-you", "done" or "stopped"
+  reason     why it needs its person, one of five phrases; else ""
+  failure    of a stopped session, the error word of its failure mark; else None (a background one can stop with none)
+  since      when the state began
+  started    when the session started, in seconds
+  readings   1 or 2: in how many readings it was listed
+  shown      False until its second reading; only a shown session is sent
+  gone_since since when it is missing from the list while its process lives, else None
+  busy_at    the last reading in which its status was busy, else None
+  name, typed, title    title is the name where nobody typed it, and then name is empty
+  command    {"name", "works", "started", "ended"} or None; unit, project: dicts or None
+
+Every period is measured from what was last seen. Where more than GAP seconds lie since the last list that was read
+(the machine slept, or the list could not be read), a missing session counts as missing since now. Nothing is reported
+while blind_since is set.
+
+--selftest exits 0 when every case passes and 1 otherwise. Python standard library only, 3.9 on, Linux and macOS.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import os
+import re
+import sys
+
+# Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
+# the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
+if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
+    try:
+        with open("/proc/self/cmdline", "rb") as _words:
+            _words = _words.read().split(b"\0")  # Python 3.9 has no orig_argv: all but the first word are its own there
+        os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words[-len(getattr(sys, "orig_argv", _words[1:])):-1])
+    except (AttributeError, OSError, TypeError, ValueError):
+        pass  # the script runs as it is
+
+FORM = 1             # of what observe returns; another one starts fresh
+MISSING_SECONDS = 60  # how long a missing session with a live process, or a list that cannot be read, stays as before
+HELPER_SECONDS = 60   # a `claude -p` run without a command is left out while younger than this
+END_SECONDS = 600     # how long an end is repeated
+MOST_ENDS = 500
+GAP = 30              # the round comes every 5 seconds; a longer silence says nothing about what ran in it
+
+STATES = ("working", "needs-you", "done", "stopped")
+STATUS = {"busy": "working", "waiting": "needs-you", "idle": "done"}
+BACKGROUND = {"working": "working", "blocked": "needs-you", "done": "done", "failed": "stopped", "stopped": "stopped"}
+REASONS = {"permission prompt": "Wants permission", "input needed": "Has a question", "dialog open": "A dialog is open"}
+OTHER_REASON = "Waits for you"  # never the word Claude Code gave
+URGENCY = {"waiting": 2, "busy": 1}  # of two entries with one session id, the one that may need its person counts
+
+WORKS = dict({name: "epic" for name in ("specify", "update-spec", "design", "implement", "fix", "conformance", "scan")},
+             **{name: "prd" for name in ("create-prd", "update-prd", "create-ard", "epics")})
+
+# the place, then not a letter or a digit, except the P<number> that sorts
+PLACE_RE = re.compile(r"[Ss]([0-9]{1,4})[Dd]([0-9]{1,4})(?=$|[Pp][0-9]|[\W_])(.*)", re.DOTALL)
+
+
+# ==== what may stand where ====
+
+def _number(value):
+    """Whether it is a number that can be a time here: finite, and small enough for arithmetic with a float."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and -1e15 < value < 1e15
+
+
+def _optional(value, fits):
+    return value is None or fits(value)
+
+
+def _text(value):
+    return isinstance(value, str)
+
+
+def _dict(value):
+    return isinstance(value, dict)
+
+
+def _command(value):
+    return (_dict(value) and _text(value.get("name")) and isinstance(value.get("works"), bool) and _number(value.get("started"))
+            and "ended" in value and _optional(value["ended"], _number))
+
+
+def _unit(value):
+    return _dict(value) and _text(value.get("key"))
+
+
+SESSION = {
+    "id": _text, "kind": lambda v: v in ("interactive", "background"), "pid": lambda v: type(v) is int, "folder": _text,
+    "state": lambda v: v in STATES, "reason": _text, "failure": lambda v: _optional(v, _text), "since": _number, "started": _number,
+    "readings": lambda v: v in (1, 2), "shown": lambda v: isinstance(v, bool), "gone_since": lambda v: _optional(v, _number),
+    "busy_at": lambda v: _optional(v, _number), "name": _text, "typed": lambda v: isinstance(v, bool), "title": _text,
+    "command": lambda v: _optional(v, _command), "unit": lambda v: _optional(v, _unit), "project": lambda v: _optional(v, _dict),
+}
+TIMES = ("read_at", "called_at", "blind_from", "blind_since")
+
+
+def _held(before):
+    """A copy of what observe returned last, or a fresh start where it is not that."""
+    fresh = dict({key: None for key in TIMES}, v=FORM, sessions={}, ended=[])
+    if not (_dict(before) and before.get("v") == FORM and _dict(before.get("sessions")) and isinstance(before.get("ended"), list)):
+        return fresh
+    if not all(key in before and _optional(before[key], _number) for key in TIMES):
+        return fresh
+    for sid, session in before["sessions"].items():
+        if not (_dict(session) and session.get("id") == sid and all(k in session and fits(session[k]) for k, fits in SESSION.items())):
+            return fresh
+    for end in before["ended"]:
+        if not (_dict(end) and _text(end.get("id")) and end.get("how") in ("closed", "crashed") and _number(end.get("at"))):
+            return fresh
+    return copy.deepcopy(before)
+
+
+def _of(seen, key, kind):
+    value = seen.get(key)
+    return value if isinstance(value, kind) else kind()
+
+
+# ==== one session ====
+
+def split_name(name):
+    """The place a session's name opens with, or None, and the summary: what the person typed after the place."""
+    place = PLACE_RE.match(name)
+    if not place:
+        return None, name
+    screen, desktop, rest = place.groups()
+    order = rest.strip()
+    return {"screen": int(screen), "desktop": int(desktop), "order": order}, re.sub(r"^[Pp][0-9]+", "", order).lstrip()
+
+
+def _listed(agents):
+    """The entries with a session id and a process, one for each id."""
+    found = {}
+    for entry in agents:
+        if not (_dict(entry) and _text(entry.get("sessionId")) and entry["sessionId"] and type(entry.get("pid")) is int):
+            continue
+        other = found.get(entry["sessionId"])
+        if other is None or _urgency(entry) > _urgency(other):
+            found[entry["sessionId"]] = entry
+    return found
+
+
+def _urgency(entry):
+    return URGENCY.get(entry.get("status"), 0) if _text(entry.get("status")) else 0
+
+
+def _word(entry, background):
+    """The state the entry says, or None where its word is not known."""
+    status, state = entry.get("status"), entry.get("state")
+    if background and status != "waiting" and state is not None:
+        return BACKGROUND.get(state) if _text(state) else None
+    return STATUS.get(status) if _text(status) else None
+
+
+def _records(runs):
+    """The run records that can be read, the command without its slash."""
+    found = []
+    for run in runs if isinstance(runs, list) else []:
+        if _dict(run) and _text(run.get("command")) and _number(run.get("started")):
+            name = run["command"].lstrip("/")
+            if name:
+                found.append(dict(run, command=name))
+    return found
+
+
+def _command_of(session, runs, now):
+    """The command of the record that started last. One whose record is gone has ended, and stays until another starts."""
+    held = session["command"]
+    records = _records(runs)
+    last = max(records, key=lambda run: (run["started"], run["command"])) if records else None
+    if last is None or (held and last["started"] < held["started"]):
+        if held and held["ended"] is None:
+            held["ended"] = now
+        return
+    session["command"] = {"name": last["command"], "works": last["command"] in WORKS, "started": last["started"], "ended": None}
+    unit = last.get("unit")
+    session["unit"] = {"key": unit["key"], "title": unit.get("title")} if _unit(unit) else None
+    if _dict(last.get("project")):
+        session["project"] = copy.deepcopy(last["project"])  # else it keeps the one it had
+
+
+def _read_session(sid, entry, old, seen, now):
+    """The session as the list has it now."""
+    background = entry.get("kind") == "background"
+    started = entry.get("startedAt")
+    started = started / 1000 if _number(started) else old["started"] if old else now
+    session = old or {"id": sid, "state": None, "reason": "", "failure": None, "since": None, "readings": 0, "shown": False,
+                      "busy_at": None, "command": None, "unit": None, "project": None}
+    word = _word(entry, background)
+    state = word or session["state"] or "done"
+    reason, failure = (session["reason"], session["failure"]) if word is None else ("", None)
+    if word == "needs-you":
+        waiting_for = entry.get("waitingFor")
+        reason = REASONS.get(waiting_for, OTHER_REASON) if _text(waiting_for) else OTHER_REASON
+    if entry.get("status") == "busy":
+        session["busy_at"] = now
+    mark = _of(seen, "failures", dict).get(sid)
+    if state == "done" and _dict(mark) and _text(mark.get("kind")) and _number(mark.get("at")):
+        if session["busy_at"] is None or mark["at"] > session["busy_at"]:
+            state, failure = "stopped", mark["kind"]
+    if state != session["state"]:
+        session["since"] = started if session["state"] is None and state == "done" else now
+
+    name = entry.get("name") if _text(entry.get("name")) else ""
+    typed = sid in _of(seen, "typed", set)
+    readings = min(session["readings"] + 1, 2)
+    session.update(kind="background" if background else "interactive", pid=entry["pid"],
+                   folder=entry.get("cwd") if _text(entry.get("cwd")) else "", state=state, reason=reason, failure=failure,
+                   started=started, readings=readings, shown=session["shown"] or readings == 2, gone_since=None,
+                   name=name if typed else "", typed=typed, title="" if typed else name)
+    _command_of(session, _of(seen, "runs", dict).get(sid), now)
+    return session
+
+
+def _helper_run(entry, seen, now):
+    """A young `claude -p` run that runs no command: plugins make many that last seconds."""
+    started = entry.get("startedAt")
+    return (entry["pid"] in _of(seen, "helper", set) and not _records(_of(seen, "runs", dict).get(entry["sessionId"]))
+            and now - (started / 1000 if _number(started) else now) < HELPER_SECONDS)
+
+
+def _gone(session, seen, now, restarted, gap):
+    """What becomes of a session that the list does not have: (the session or None, how it ended or None)."""
+    if restarted or session["pid"] not in _of(seen, "alive", set):
+        if not session["shown"]:
+            return None, None  # no server has heard of it
+        mark = _of(seen, "ends", dict).get(session["id"])
+        marked = _number(mark) and mark >= session["started"]  # an older one is of an earlier run of this id
+        crashed = not (marked or restarted or session["kind"] == "background")
+        return None, "crashed" if crashed else "closed"
+    if session["gone_since"] is None or gap:
+        session["gone_since"] = now
+    return (session if now - session["gone_since"] < MISSING_SECONDS else None), None
+
+
+# ==== all of them ====
+
+def _too_long(since, now):
+    """Whether more than a round's silence lies between, a clock set back included."""
+    return since is not None and not 0 <= now - since <= GAP
+
+
+def observe(before, seen, now):
+    """What is so now, from what was so before and what was just read. The module's docstring gives the form."""
+    held = _held(before)
+    ended = [end for end in held["ended"] if now - end["at"] <= END_SECONDS]
+    old, agents = held["sessions"], seen.get("agents")
+
+    if not isinstance(agents, list):
+        if held["blind_from"] is None or (held["blind_since"] is None and _too_long(held["called_at"], now)):
+            held["blind_from"] = now
+        if now - held["blind_from"] >= MISSING_SECONDS:
+            held["blind_since"] = held["blind_from"]
+        held.update(ended=ended, called_at=now)
+        return held
+
+    booted, read_at = seen.get("booted"), held["read_at"]
+    restarted = read_at is not None and _number(booted) and booted > read_at
+    gap = _too_long(read_at, now)
+    listed, sessions = _listed(agents), {}
+    for sid, entry in listed.items():
+        if sid in old or not _helper_run(entry, seen, now):
+            sessions[sid] = _read_session(sid, entry, old.get(sid), seen, now)
+    for sid, session in old.items():
+        if sid in listed:
+            continue
+        kept, how = _gone(session, seen, now, restarted, gap)
+        if kept:
+            sessions[sid] = kept
+        if how:
+            ended = [end for end in ended if end["id"] != sid] + [{"id": sid, "how": how, "at": now}]
+    ended = [end for end in ended if not sessions.get(end["id"], {}).get("shown")]  # it runs again
+    return {"v": FORM, "sessions": sessions, "ended": sorted(ended, key=lambda end: end["at"])[-MOST_ENDS:],
+            "blind_since": None, "blind_from": None, "read_at": now, "called_at": now}
+
+
+# ==== selftest ====
+
+def selftest():
+    failed, ran = [], [0]
+
+    def check(name, ok, said=""):
+        ran[0] += 1
+        if not ok:
+            failed.append("%s: %r" % (name, said))
+
+    T = 1000000.0  # the first reading
+
+    def agent(sid="a", status="busy", pid=10, started=T - 1000, kind="interactive", name="", **more):
+        entry = {"sessionId": sid, "pid": pid, "kind": kind, "cwd": "/w/" + sid, "name": name, "startedAt": int(started * 1000)}
+        if status is not None:
+            entry["status"] = status
+        entry.update(more)
+        return entry
+
+    def bg(state, status="idle", **more):
+        return agent(kind="background", status=status, state=state, **more)
+
+    def seen(*agents, **more):
+        value = {"agents": list(agents), "why": None, "alive": {a.get("pid") for a in agents if isinstance(a, dict)},
+                 "helper": set(), "typed": set(), "ends": {}, "failures": {}, "runs": {}, "booted": T - 100000}
+        value.update(more)
+        return value
+
+    unread = dict(seen(), agents=None, why="claude did not answer")
+
+    def step(before, given, now):
+        """observe, with the checks every call has to pass: before is not changed, and JSON holds the result."""
+        kept = copy.deepcopy(before)
+        got = observe(before, given, now)
+        check("before is not changed at %g" % (now - T), before == kept, before)
+        again = json.loads(json.dumps(got, allow_nan=False))
+        check("the result comes back from JSON as it was at %g" % (now - T), again == got, got)
+        return again
+
+    def rounds(before, given, start, end):
+        """A reading every 5 seconds from start to end, both read."""
+        now = start
+        while now < end:
+            before = step(before, given, now)
+            now += 5
+        return step(before, given, end)
+
+    def two(*agents, **more):
+        """Two readings, at T and T+5: the sessions are shown."""
+        return step(step({}, seen(*agents, **more), T), seen(*agents, **more), T + 5)
+
+    def one(got, sid="a"):
+        return got["sessions"].get(sid) or {}
+
+    def ends(got):
+        return [(e["id"], e["how"], e["at"]) for e in got["ended"]]
+
+    # the names
+    for name, wanted in (("S1D2P3 fix the login", ({"screen": 1, "desktop": 2, "order": "P3 fix the login"}, "fix the login")),
+                         ("s1d2 tests", ({"screen": 1, "desktop": 2, "order": "tests"}, "tests")),
+                         ("S1D10", ({"screen": 1, "desktop": 10, "order": ""}, "")),
+                         ("S1D2P10", ({"screen": 1, "desktop": 2, "order": "P10"}, "")),
+                         ("S1D2: a\nb", ({"screen": 1, "desktop": 2, "order": ": a\nb"}, ": a\nb")),
+                         ("S3D printing", (None, "S3D printing")), ("s1d1abc", (None, "s1d1abc")), ("fix the login", (None, "fix the login")),
+                         ("S1D2Pa", (None, "S1D2Pa")), ("S1D" + "9" * 9000, (None, "S1D" + "9" * 9000)), ("", (None, ""))):
+        try:
+            got = split_name(name)
+        except Exception as e:
+            got = e
+        check("split_name(%r)" % name[:20], got == wanted, got)
+
+    check("the commands that work", WORKS == {"specify": "epic", "update-spec": "epic", "design": "epic", "implement": "epic", "fix": "epic",
+          "conformance": "epic", "scan": "epic", "create-prd": "prd", "update-prd": "prd", "create-ard": "prd", "epics": "prd"}, WORKS)
+
+    # what the list says
+    for status, wanted in (("busy", "working"), ("waiting", "needs-you"), ("idle", "done")):
+        got = one(two(agent(status=status)))
+        check(status + " is " + wanted, got.get("state") == wanted, got)
+    for word, wanted in (("permission prompt", "Wants permission"), ("input needed", "Has a question"), ("dialog open", "A dialog is open"),
+                         ("sandbox request", "Waits for you"), ("rm -rf secrets", "Waits for you"), (None, "Waits for you"), (["x"], "Waits for you")):
+        got = one(two(agent(status="waiting", waitingFor=word)))
+        check("waitingFor %r" % (word,), got.get("reason") == wanted, got.get("reason"))
+    for state, status, wanted in (("working", "idle", "working"), ("blocked", "idle", "needs-you"), ("done", "idle", "done"),
+                                  ("failed", "idle", "stopped"), ("stopped", "idle", "stopped"), ("working", "waiting", "needs-you"),
+                                  ("done", "waiting", "needs-you"), (None, "busy", "working")):
+        entry = bg(state, status)
+        if state is None:
+            del entry["state"]
+        got = one(two(entry))
+        check("background %s, %s is %s" % (state, status, wanted), got.get("state") == wanted and got.get("kind") == "background", got)
+    got = one(two(agent(status="idle", state="blocked")))
+    check("state is for background sessions alone", got.get("state") == "done", got)
+    got = one(two(agent()))
+    check("what a session carries", (got.get("id"), got.get("pid"), got.get("folder"), got.get("started"), got.get("reason"), got.get("command"),
+          got.get("unit"), got.get("project"), got.get("gone_since")) == ("a", 10, "/w/a", T - 1000, "", None, None, None, None), got)
+    nopid = agent()
+    del nopid["pid"]
+    check("no pid: left out", two(nopid)["sessions"] == {}, two(nopid))
+    junk = [None, 3, "x", {}, {"pid": 1}, {"sessionId": "x", "pid": True}, {"sessionId": 5, "pid": 1}, {"sessionId": "", "pid": 1}]
+    got = two(*(junk + [agent()]))
+    check("entries of another form are passed over", list(got["sessions"]) == ["a"], got["sessions"])
+    got = one(two(agent(status="busy"), agent(status="waiting", pid=11)))
+    check("two entries of one id: the one that waits", got.get("state") == "needs-you" and got.get("pid") == 11, got)
+
+    # an unknown word
+    for word in ("compacting", None, 5):
+        got = one(two(agent(status=word, started=T - 70)))
+        check("never seen, status %r: done since its start" % (word,), got.get("state") == "done" and got.get("since") == T - 70, got)
+    first = two(agent(status="waiting", waitingFor="input needed"))
+    got = one(step(first, seen(agent(status="compacting")), T + 10))
+    check("an unknown status: the last state stands, with its reason and since", (got.get("state"), got.get("reason"), got.get("since")) == ("needs-you", "Has a question", T), got)
+    got = one(step(two(bg("working")), seen(bg("pondering", "busy")), T + 10))
+    check("an unknown state word: the last state stands", got.get("state") == "working", got)
+
+    # held back until the second reading
+    first = step({}, seen(agent()), T)
+    check("one reading: held back", (one(first).get("readings"), one(first).get("shown")) == (1, False), first)
+    got = step(first, seen(agent()), T + 5)
+    check("the second reading shows it", (one(got).get("readings"), one(got).get("shown")) == (2, True), got)
+    got = rounds(first, seen(), T + 5, T + 100)
+    check("listed once and gone, process dead: nothing is said", got["sessions"] == {} and got["ended"] == [], got)
+    got = rounds(first, seen(alive={10}), T + 5, T + 100)
+    check("listed once and gone, process alive: nothing is said", got["sessions"] == {} and got["ended"] == [], got)
+    got = step(step(first, seen(alive={10}), T + 5), seen(agent()), T + 10)
+    check("listed again within the minute: its second reading", one(got).get("shown") is True, got)
+
+    # since
+    first = two(agent(status="idle", started=T - 500))
+    check("first seen as done: since its start", one(first).get("since") == T - 500, first)
+    for status in ("busy", "waiting"):
+        check("first seen as %s: since now" % status, one(two(agent(status=status))).get("since") == T, two(agent(status=status)))
+    got = rounds(two(agent()), seen(agent()), T + 10, T + 40)
+    check("since stays while the state stays", one(got).get("since") == T, got)
+    got = step(got, seen(agent(status="idle")), T + 45)
+    check("since moves with the state", one(got).get("since") == T + 45, got)
+    got = step(json.loads(json.dumps(got)), seen(agent(status="idle")), T + 5000)
+    check("and survives a restart of the reporter", one(got).get("since") == T + 45 and one(got).get("shown") is True, got)
+    got = one(step(two(agent(status="waiting", waitingFor="permission prompt")), seen(agent(status="waiting", waitingFor="input needed")), T + 10))
+    check("another reason, the same state: since stays", got.get("reason") == "Has a question" and got.get("since") == T, got)
+
+    # the failure mark
+    mark = {"a": {"kind": "rate_limit", "at": T + 7}}
+    busy = two(agent())  # busy at T and T+5
+    got = step(busy, seen(agent(status="idle"), failures=mark), T + 10)
+    check("idle with a mark newer than the last busy: stopped", (one(got).get("state"), one(got).get("failure"), one(got).get("since")) == ("stopped", "rate_limit", T + 10), got)
+    got2 = step(got, seen(agent(), failures=mark), T + 15)
+    check("busy again: working", (one(got2).get("state"), one(got2).get("failure")) == ("working", None), got2)
+    got3 = step(got2, seen(agent(status="idle"), failures=mark), T + 20)
+    check("and the mark that is still there counts no more", one(got3).get("state") == "done", got3)
+    got = one(step(busy, seen(agent(status="idle"), failures={"a": {"kind": "rate_limit", "at": T + 4}}), T + 10))
+    check("a mark older than the last busy does not count", got.get("state") == "done", got)
+    got = one(two(agent(status="idle"), failures={"a": {"kind": "server_error", "at": T - 9000}}))
+    check("never seen busy: the mark counts", got.get("state") == "stopped" and got.get("failure") == "server_error", got)
+    got = one(step(busy, seen(agent(status="waiting"), failures=mark), T + 10))
+    check("a waiting session needs you, mark or not", got.get("state") == "needs-you" and got.get("failure") is None, got)
+    got = one(step(two(bg("working")), seen(bg("done"), failures=mark), T + 10))
+    check("a background session that is done, with a mark: stopped", got.get("state") == "stopped", got)
+    got = one(step(two(bg("working", "busy")), seen(bg("done"), failures={"a": {"kind": "x", "at": T + 4}}), T + 10))
+    check("a background session was busy after the mark", got.get("state") == "done", got)
+    got = one(step(two(bg("working", "idle")), seen(bg("done"), failures={"a": {"kind": "x", "at": T + 4}}), T + 10))
+    check("working while idle is not busy", got.get("state") == "stopped", got)
+    for bad in ({"a": None}, {"a": {"kind": 3, "at": T + 7}}, {"a": {"kind": "x"}}, {"a": {"kind": "x", "at": "y"}}):
+        got = one(step(busy, seen(agent(status="idle"), failures=bad), T + 10))
+        check("a damaged mark is no mark: %r" % (bad,), got.get("state") == "done", got)
+
+    # -p runs
+    young, old = agent(started=T - 20), agent(started=T - 60)
+    check("a young -p run is left out", two(young, helper={10})["sessions"] == {}, two(young, helper={10}))
+    check("one of a minute is not", "a" in two(old, helper={10})["sessions"])
+    run = {"a": [{"command": "/implement", "started": T - 10, "unit": None, "project": None}]}
+    check("nor a young one with a command", "a" in two(young, helper={10}, runs=run)["sessions"])
+    got = step(two(young, helper={10}, runs=run), seen(young, helper={10}), T + 10)
+    check("once in, it stays when its record goes", one(got).get("shown") is True, got)
+    got = rounds({}, seen(young, helper={10}), T, T + 35)
+    check("left out up to its minute", got["sessions"] == {}, got)
+    got = step(got, seen(young, helper={10}), T + 40)
+    check("then held back like any other", one(got).get("shown") is False, got)
+
+    # gone, the process alive
+    base = two(agent())
+    gone = seen(alive={10})
+    got = step(base, gone, T + 10)
+    check("gone, alive: as before", (one(got).get("state"), one(got).get("shown"), one(got).get("gone_since")) == ("working", True, T + 10), got)
+    later = rounds(got, gone, T + 15, T + 65)
+    check("still there just under a minute", "a" in later["sessions"] and later["ended"] == [], later)
+    later = step(later, gone, T + 70)
+    check("after a minute left out, with no end", later["sessions"] == {} and later["ended"] == [], later)
+    back = step(got, seen(agent()), T + 15)
+    check("listed again: as if never missing", one(back).get("gone_since") is None and one(back).get("since") == T, back)
+
+    # gone, the process dead
+    got = step(base, seen(ends={"a": T + 7}), T + 10)
+    check("dead with an end mark: closed", got["sessions"] == {} and ends(got) == [("a", "closed", T + 10)], got)
+    got = step(base, seen(), T + 10)
+    check("dead, no mark, interactive, shown: crashed", got["sessions"] == {} and ends(got) == [("a", "crashed", T + 10)], got)
+    got = step(two(bg("working")), seen(), T + 10)
+    check("dead, no mark, background: closed", ends(got) == [("a", "closed", T + 10)], got)
+    got = step(base, seen(booted=T + 8), T + 300)
+    check("dead, the machine has started since the last reading: closed", ends(got) == [("a", "closed", T + 300)], got)
+    got = step(base, seen(booted=T + 8, alive={10}), T + 300)
+    check("a pid that lives again after a restart is another's", got["sessions"] == {} and ends(got) == [("a", "closed", T + 300)], got)
+    got = step(base, seen(booted=T + 2), T + 10)
+    check("a start before the last reading says nothing", ends(got) == [("a", "crashed", T + 10)], got)
+    got = step(base, seen(ends={"a": T - 2000}), T + 10)
+    check("an end mark from before the session started is not its end", ends(got) == [("a", "crashed", T + 10)], got)
+    got = step(base, seen(ends={"a": "x"}), T + 10)
+    check("a damaged end mark is none", ends(got) == [("a", "crashed", T + 10)], got)
+
+    # ends
+    gone1 = step(base, seen(), T + 10)
+    got = step(gone1, seen(), T + 10 + 599)
+    check("an end stands for 10 minutes", ends(got) == [("a", "crashed", T + 10)], got)
+    got = step(got, seen(), T + 10 + 601)
+    check("and then goes", got["ended"] == [], got)
+    got = step(gone1, seen(agent(pid=11)), T + 20)
+    check("come back under its id: held back, its end still said", one(got).get("shown") is False and len(got["ended"]) == 1, got)
+    got = step(got, seen(agent(pid=11)), T + 25)
+    check("shown again: running, and the end is gone", one(got).get("shown") is True and one(got).get("pid") == 11 and got["ended"] == [], got)
+    many = [agent(sid="s%03d" % i, pid=100 + i) for i in range(510)]
+    full = two(*many)
+    got = step(step(full, seen(*many[:5], alive=set()), T + 10), seen(), T + 15)
+    check("at most 500 ends, the newest", len(got["ended"]) == 500 and {"s%03d" % i for i in range(5)} <= {e["id"] for e in got["ended"]}, len(got["ended"]))
+
+    # the list cannot be read
+    got = step(base, unread, T + 10)
+    check("unread: as before", got["sessions"] == base["sessions"] and got["blind_since"] is None and got["ended"] == [], got)
+    got = rounds(got, unread, T + 15, T + 65)
+    check("still so just under a minute", got["blind_since"] is None, got)
+    got = step(got, unread, T + 70)
+    check("then blind since the first failure", got["blind_since"] == T + 10 and got["sessions"] == base["sessions"] and got["ended"] == [], got)
+    got2 = step(got, unread, T + 9000)
+    check("and stays so through a sleep", got2["blind_since"] == T + 10, got2)
+    got3 = step(got2, seen(alive={10}), T + 9005)
+    check("read again: not blind, and a missing session is missing since now", got3["blind_since"] is None and one(got3).get("gone_since") == T + 9005, got3)
+    got = step(step(base, unread, T + 10), unread, T + 9000)
+    check("a sleep does not make blind by itself", got["blind_since"] is None, got)
+    got = rounds(got, unread, T + 9005, T + 9060)
+    check("a minute of it after the sleep does", got["blind_since"] == T + 9000, got)
+    got = step(step(base, unread, T + 10), seen(agent()), T + 15)
+    got = step(got, unread, T + 20)
+    got = rounds(got, unread, T + 25, T + 75)
+    check("each blindness begins anew", got["blind_since"] is None, got)
+
+    # a gap
+    got = step(base, seen(alive={10}), T + 8000)
+    check("missing in the first reading after a gap: since now", one(got).get("gone_since") == T + 8000, got)
+    got = step(step(base, seen(alive={10}), T + 10), seen(alive={10}), T + 8000)
+    check("missing before the gap and after it: since now", one(got).get("gone_since") == T + 8000, got)
+    got = step(base, seen(agent()), T + 8000)
+    check("a listed session passes a gap as it was", (one(got).get("state"), one(got).get("since"), got["ended"]) == ("working", T, []), got)
+    got = step(step(base, seen(alive={10}), T + 10), seen(alive={10}), T - 8000)
+    check("a clock set back is a gap", one(got).get("gone_since") == T - 8000, got)
+
+    # names and titles
+    got = one(two(agent(name="S1D1 tests"), typed={"a"}))
+    check("a typed name is the name", (got.get("name"), got.get("typed"), got.get("title")) == ("S1D1 tests", True, ""), got)
+    got = one(two(agent(name="Fix the login")))
+    check("else it is the title", (got.get("name"), got.get("typed"), got.get("title")) == ("", False, "Fix the login"), got)
+    long = "x\n\udcff" * 5000
+    got = one(two(agent(name=long), typed={"a"}))
+    check("a name is kept as it is", got.get("name") == long)
+    got = one(two(agent(name=None, cwd=7, startedAt="x")))
+    check("damaged fields are empty, and it started when first seen", (got.get("title"), got.get("folder"), got.get("started")) == ("", "", T), got)
+
+    # the command
+    orchard, lantern = {"id": "o", "name": "Orchard"}, {"id": "l", "name": "Lantern"}
+    epic, prd = {"key": "ORCH-010-02", "title": "Export of reading lists"}, {"key": "ORCH-010", "title": "Reading lists"}
+
+    def record(command, started, unit=None, project=None):
+        return {"command": command, "started": started, "unit": unit, "project": project}
+
+    design = record("/design", T - 50, epic, orchard)
+    running = two(agent(), runs={"a": [design]})
+    got = one(running)
+    check("the command", got.get("command") == {"name": "design", "works": True, "started": T - 50, "ended": None}, got.get("command"))
+    check("an Epic command takes the Epic's key", got.get("unit") == epic and got.get("project") == orchard, got)
+    got = one(two(agent(), runs={"a": [record("/create-ard", T - 5, prd, lantern), design]}))
+    check("of two records the one that started last", got["command"]["name"] == "create-ard" and got["unit"] == prd and got["project"] == lantern, got)
+    got = one(two(agent(), runs={"a": [record("ready", T - 5)]}))
+    check("a command that only looks works on nothing, and has no project", (got["command"]["works"], got["unit"], got["project"]) == (False, None, None), got)
+    ended = step(running, seen(agent()), T + 10)
+    got = one(ended)
+    check("its record gone: ended now", got.get("command") == {"name": "design", "works": True, "started": T - 50, "ended": T + 10}, got.get("command"))
+    check("and the Epic and the project stay", got.get("unit") == epic and got.get("project") == orchard, got)
+    ended = step(ended, seen(agent()), T + 15)
+    check("ended once", one(ended)["command"]["ended"] == T + 10, one(ended))
+    got = one(step(ended, seen(agent(), runs={"a": [record("/fix", T - 900, prd, lantern)]}), T + 20))
+    check("an older record that was left behind does not come back", got["command"]["name"] == "design" and got["project"] == orchard, got)
+    got = one(step(ended, seen(agent(), runs={"a": [record("/epics", T + 18, prd, lantern)]}), T + 20))
+    check("a new one takes its place", got["command"] == {"name": "epics", "works": True, "started": T + 18, "ended": None} and got["project"] == lantern, got)
+    got = one(step(ended, seen(agent(), runs={"a": [record("/ready", T + 18)]}), T + 20))
+    check("one with no project leaves the project", got["command"]["name"] == "ready" and got["project"] == orchard and got["unit"] is None, got)
+    got = one(step(running, unread, T + 10))
+    check("blind: the command is as before", got["command"]["ended"] is None, got)
+    for bad in (None, 3, [None], [{"command": 3, "started": T}], [{"command": "/design"}], [{"command": "/design", "started": "x"}]):
+        got = one(two(agent(), runs={"a": bad}))
+        check("damaged records are none: %r" % (bad,), got.get("command") is None, got)
+
+    # what came from before
+    whole = step(two(agent(), runs={"a": [design]}), seen(agent(), agent("b", pid=11), runs={"a": [design]}), T + 10)
+    whole = step(whole, seen(agent()), T + 15)
+    fresh = step({}, seen(agent()), T + 20)
+    spoiled = [None, 3, [], "x", {"sessions": {}}, {"sessions": {"a": {"state": "working"}}, "ended": []}, dict(whole, v=0),
+               dict(whole, sessions=[]), dict(whole, ended=[{"id": "a"}]), dict(whole, ended=3), dict(whole, read_at="x"), dict(whole, blind_from="x"),
+               dict(whole, blind_since=[])]
+    for key, value in (("state", "gone"), ("pid", None), ("pid", []), ("since", None), ("since", 10 ** 400), ("readings", "2"), ("shown", 1),
+                       ("gone_since", "x"), ("busy_at", "x"), ("command", {"name": "design"}), ("command", 3), ("project", 3), ("kind", "x")):
+        damaged = copy.deepcopy(whole)
+        damaged["sessions"]["a"][key] = value
+        spoiled.append(damaged)
+    for value in spoiled:
+        try:
+            got = observe(value, seen(agent()), T + 20)
+        except Exception as e:
+            got = e
+        check("a before that is damaged starts fresh: %.80r" % (value,), got == fresh, got)
+
+    # what came from look that is not as it should be
+    try:
+        got = observe(two(agent()), {"agents": [agent()]}, T + 10)
+        got = one(got).get("state")
+    except Exception as e:
+        got = e
+    check("a seen with the list alone", got == "working", got)
+
+    for line in failed:
+        print("FAIL " + line)
+    print("watchbill_sessions selftest: %d/%d passed" % (ran[0] - len(failed), ran[0]))
+    return 1 if failed else 0
+
+
+def main(argv):
+    if argv != ["--selftest"]:
+        print("usage: watchbill_sessions.py --selftest", file=sys.stderr)
+        return 2
+    return selftest()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
