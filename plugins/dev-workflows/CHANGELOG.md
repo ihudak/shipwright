@@ -7,6 +7,10 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [4.110.0] — 2027-01-01
 
+### Added
+
+- **`/implement` says before any code is written that a design's `## Pieces` section cannot be read**, and asks whether to fix it first or to go on with one review of the whole change. Until now this came out at the first review, when the code stood.
+
 ### Changed
 
 - **A limit that `code-writer` sees in its own work no longer waits for the review to find it.** One that breaks a requirement, a rule of the ARD or a step of the plan is removed, or put to you where that cannot be done, in `/implement` and `/fix`. Any other is listed in the report as `Known limit, accepted:`.
