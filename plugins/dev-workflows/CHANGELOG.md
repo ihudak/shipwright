@@ -9,7 +9,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ### Changed
 
-- **`/implement` settles the limits that `code-writer` names in its own work before the first review.** The report has a section for them, `### Known limits`. One that breaks a requirement, a rule of the ARD or a step of the plan gets one attempt to remove it, and is listed as not fixed and left to the review where that fails. Any other is listed in the report as accepted. `/fix` lists them.
+- **A limit that `code-writer` sees in its own work no longer waits for the review to find it.** One that breaks a requirement, a rule of the ARD or a step of the plan is removed, or put to you where that cannot be done, in `/implement` and `/fix`. Any other is listed in the report as `Known limit, accepted:`.
 - **A test suite that prints nothing for ten minutes is looked at.** The run notes what its deepest process waits for and stops nothing, and that note is read before a suite that hung twice runs again.
 
 ### Fixed
