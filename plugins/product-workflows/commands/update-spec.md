@@ -116,7 +116,7 @@ Build one list from entries 1 to 3b, each item carrying its **source**, then con
    ```
    UPDATE_SPEC_REFUSAL_UNSETTLED: [<EPIC-KEY>] has a request that was refused, or whose Epic no longer exists, and that has no solution. No document of this Epic is finished before it has one, so this run wrote nothing into its specification.md.
    <the lines below>
-   Run this again, and choose a solution there:
+   Run this again, and choose a solution there. It asks every question once more, since nothing that was answered in this run is kept:
    /product-workflows:update-spec <EPIC-KEY>
    ```
    The lines are what that section has a stop give, one for each request: first those without a solution, then the others that wait for this Epic's author. **Once Phase 4 has written, a solution that goes does not end the run**: where a later answer makes one wrong, the run asks about that request alone once more, and where it gets none then, Phase 7 takes back what the first one wrote and hands nothing off (*A solution that is taken back*).

@@ -22,6 +22,8 @@ The edits, one behind the other, each opened by a line of its own:
   @@ add <id> [as <name>] [after <id>]
                             a new criterion below a story, or cases below a criterion, behind the last one there, or behind
                             the one named, where no item of the base follows it
+                            <name> is for the edits of this call that speak of the new item. Of cases it takes one alone: give
+                            each case that needs a name an `@@ add` of its own
   @@ add story [as <name>] [after <id>]
                             its criteria follow, each an `@@ add <name>`
   @@ supersede <id> as <name>
@@ -726,6 +728,7 @@ class Run:
         self.put(new, None)
         self.call(new, name)
         self.restore(item)
+        self.blank(item)  # the base's words again, which end the file where nothing stood behind them
         item.marker = [" — Superseded by ", Cite("", new, [item.level]), ", %s" % self.date]
         item.fate = "superseded"
         self.told.append(("superseded", item))
@@ -1415,6 +1418,10 @@ def selftest():
         closed = call("@@ supersede U01/AC02 as n\n@@ text U01/AC02\n- [ ] How old?\n@@ to\n- [x] How old? — closed with [U01/AC02]\n@@ text U01/AC02\n- ARD deviation: [AD#4] — no mail\n@@ to\n- [x] ARD deviation: [AD#4] — no mail\n", asks, asks)
         has("a question under an item that is not live is ticked", closed, "- [x] How old? — closed with [U01/AC02]\n- [x] ARD deviation: [AD#4]", "shall refuse the order.\n\n##### Open questions\n\n- [ ] How old?\n- ARD deviation: [AD#4]")
         has("and stays so where its story is replaced", call("@@ supersede U01 as s\n", closed[1], asks), "- [x] How old? — closed with [U01/AC02]\n- [x] ARD deviation: [AD#4]")
+        ends = SPEC[:SPEC.index("#### [AC01]")] + "#### [AC01]: First\n\nThe shop shall save.\n\n#### [AC02]: Last\n\nThe shop shall print."
+        for end in ("", "\n", "\n\n"):  # the last item of the file, with and without the line break that closes it
+            has("a blank line ahead of what replaces the last criterion, %r" % end, call("@@ supersede U01/AC02 as n\n", ends + end, ends + end), "The shop shall print.\n\n#### [AC03]: Last\n")
+            has("and the last story, %r" % end, call("@@ supersede U01 as s\n", ends + end, ends + end), "The shop shall print.\n\n---\n\n### [U02]: ")
         for typed in ("[AC09]", "[U02/AC07]", "[U01/AC01]"):
             refused("a text that names no item: " + typed, call("@@ drop U01/AC03\n@@ text U02/AC01\n, by [U01/AC01] to [U01/AC03]\n@@ to\n\n@@ text U01/AC02\nshall refuse the order\n@@ to\nshall refuse it, as %s says\n" % typed.replace("[U01/AC01]", "[AC03]")), "edits.txt:6", "no item")
         for typed in ("[[ACME-7-02]] [U07/AC01]", "`[U07/AC01]`", "PRD-level specification [U07/AC01]"):

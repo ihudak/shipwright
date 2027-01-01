@@ -1125,7 +1125,7 @@ def case_a_clone_git_refuses_is_told_apart_from_one_missing_the_commit(tmp):
 def case_a_blob_read_that_hangs_is_bounded(tmp):
     hang = _fake_git(tmp, "hang-git", "exec sleep 60\n")
     start = time.monotonic()
-    with hang, _swapped(GIT_TIMEOUT=1):
+    with hang, _swapped(GIT_TIMEOUT=SHORT):
         try:
             _blob_read(GR.Inert(tmp, dict(os.environ), frozenset()), "0" * 40)
         except Unchecked as e:
@@ -1177,27 +1177,27 @@ def case_a_design_folder_holding_a_nul_leaves_only_its_own_entries_unchecked(tmp
 
 def case_a_clone_that_stops_answering_is_asked_no_more(tmp):
     path, sha = _repo(tmp, {"src/a.py": _lines_text(2)})
-    hang = _fake_git(tmp, "hang-ls-tree", 'for a; do case "$a" in ls-tree) exec sleep 30;; esac; done\n'
-                                          'exec "$GIT" "$@"\n')
-    start = time.monotonic()
-    with hang, _swapped(GIT_TIMEOUT=1):
+    asked = os.path.join(tmp, "asked")
+    hang = _fake_git(tmp, "hang-ls-tree", 'for a; do case "$a" in ls-tree) echo x >> "%s"; exec sleep 30;; esac; done\n'
+                                          'exec "$GIT" "$@"\n' % asked)
+    with hang, _swapped(GIT_TIMEOUT=SHORT):
         got = check(_manifest(repos=[(path, sha)], findings=[
             _cg("[CG#1]", sha, *[_e("src/f%d.py" % i, [1]) for i in range(6)]),
             _cg("[CG#2]", sha, _e("src/a.py", [1]))]))
-    assert time.monotonic() - start < 5, "each entry waited out its own timeout"
+    assert _count(asked) == 1, "each entry waited out its own timeout"
     u = _unchecked(got)
     assert u[("[CG#1]", 1)]["why"] == WHY_GIT_SLOW, got
     assert all(u[("[CG#1]", i)]["why"] == WHY_CLONE_STALLED for i in range(2, 7)), got
     assert u[("[CG#2]", 1)]["why"] == WHY_CLONE_STALLED and got["misses"] == [], got
     hang = _fake_git(tmp, "hang-config", 'for a; do case "$a" in config) exec sleep 30;; esac; done\nexec "$GIT" "$@"\n')
-    with hang, _swapped(GIT_TIMEOUT=1):
+    with hang, _swapped(GIT_TIMEOUT=SHORT):
         got = check(_manifest(repos=[(path, sha)], findings=[_cg("[CG#1]", sha, _e("src/a.py", [1]))]))
     assert _unchecked(got)[("[CG#1]", 1)]["why"] == WHY_GIT_SLOW, got
     # a second clone pinned at the commit answers for the entries the stalled one cannot
     fork = os.path.join(tmp, "fork")
     _run_git(tmp, "clone", "-q", path, fork)
     real = _fake_git(tmp, "hang-first", 'case "$*" in *"%s"*ls-tree*) exec sleep 30;; esac\nexec "$GIT" "$@"\n' % path)
-    with real, _swapped(GIT_TIMEOUT=1):
+    with real, _swapped(GIT_TIMEOUT=SHORT):
         got = check(_manifest(repos=[(path, sha), (fork, sha)], findings=[
             _cg("[CG#1]", sha, _e("src/a.py", [1]), _e("src/a.py", [3]))]))
     assert _unchecked(got)[("[CG#1]", 1)]["why"] == WHY_GIT_SLOW, got
@@ -1206,16 +1206,28 @@ def case_a_clone_that_stops_answering_is_asked_no_more(tmp):
 
 def case_a_part_stops_checking_at_its_time_budget(tmp):
     path, sha = _repo(tmp, {"src/f%d.py" % i: _lines_text(2) for i in range(8)})
-    slow = _fake_git(tmp, "slow-ls-tree", 'for a; do case "$a" in ls-tree) sleep 0.5;; esac; done\nexec "$GIT" "$@"\n')
+    asked = os.path.join(tmp, "asked")
+    slow = _fake_git(tmp, "slow-ls-tree", 'for a; do case "$a" in ls-tree) echo x >> "%s";; esac; done\nexec "$GIT" "$@"\n' % asked)
     design = _design(tmp, {"web": {"a.png": b"x"}})
-    start = time.monotonic()
-    with slow, _swapped(GIT_TIMEOUT=5, RUN_BUDGET=2):
+
+    class Clock:
+        """Each ls-tree takes a third of the budget, whatever else the machine does."""
+        @staticmethod
+        def monotonic():
+            return _count(asked) * RUN_BUDGET / 3 + 1
+
+    with slow, _swapped(time=Clock):
         got = check(_manifest(repos=[(path, sha)], design=design, findings=[
             _cg("[CG#1]", sha, *[_e("src/f%d.py" % i, [1]) for i in range(8)]), _dg("[DG#1]", "web", _e("a.png"))]))
-    assert time.monotonic() - start < 5, "the part ran past its budget"
+    assert _count(asked) <= 3, "the part ran past its budget"
     u = _unchecked(got)
     assert ("[CG#1]", 1) not in u and ("[CG#1]", 8) in u and ("[DG#1]", 1) in u, got
     assert {x["why"] for x in got["unchecked"]} == {WHY_BUDGET}, got
+    # a call that what is left of the budget cuts off is the budget's, not a slow git's
+    hang = _fake_git(tmp, "hang-at-the-end", 'for a; do case "$a" in ls-tree) exec sleep 60;; esac; done\nexec "$GIT" "$@"\n')
+    with hang, _swapped(RUN_BUDGET=SHORT):
+        got = check(_manifest(repos=[(path, sha)], findings=[_cg("[CG#1]", sha, _e("src/f0.py", [1]))]))
+    assert _unchecked(got)[("[CG#1]", 1)]["why"] == WHY_BUDGET, got
 
 
 def case_lines_past_the_end_beside_lines_within_say_which_are_within(tmp):
@@ -1257,6 +1269,14 @@ def _path(value):
         yield
     finally:
         os.environ["PATH"] = old
+
+
+SHORT = 4  # seconds for a git that hangs: opening a clone has a quarter of it for each call, which a busy machine can need
+
+
+def _count(path):
+    """The lines a stand-in for git has written."""
+    return len(open(path).readlines()) if os.path.exists(path) else 0
 
 
 @contextlib.contextmanager

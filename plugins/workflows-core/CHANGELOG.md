@@ -9,7 +9,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 **The report says *merged* or *not merged* of an Epic's code only where your clone and the server show it.** Where they do not, it says that this is not decided, and what settles it.
 
-Update `dev-workflows` to 4.108.2 and `product-workflows` to 3.151.1 with it. Nothing stops beside older ones.
+Update `dev-workflows` to 4.109.1 and `product-workflows` to 3.151.2 with it. Nothing stops beside older ones.
 
 **After the update, some Epics change their answer** in `/workflows-core:epic-report`, in the question of `/dev-workflows:implement` about missing code, and in the review of `/product-workflows:epics`. Your documents are read as they stand, and nothing has to be converted.
 
@@ -34,6 +34,13 @@ Update `dev-workflows` to 4.108.2 and `product-workflows` to 3.151.1 with it. No
 - **A tag or a branch that is named like the short id of a commit no longer takes that commit's place**, neither in the choice of the clone nor in the test.
 - **Who gave an answer that keeps a document up to date is the author whom the commit names.** Neither a `.mailmap` nor a list of commits that your `git blame` passes over changes or hides that name any more. Git does not check the name.
 - **An answer about a document that does not say from what it was built no longer names that document as the one above itself.** The report says that the document does not name its sources.
+
+## [1.214.1] — 2027-01-01
+
+### Fixed
+
+- **The name of a new folder no longer ends in half a word.** A title too long for the 80 bytes of a slug is cut at the end of a word; where that would leave less than half of them, as in a script without spaces, it is still cut inside one. Folders that exist keep their names (`scripts/address.py slug`).
+- **A comparison with sibling Epics whose reply cannot be read now says which entry is at fault**, by its line (`scripts/sibling-epics.py quotes`), and `sibling-reader` is told that a program reads the form it replies in.
 
 ## [1.214.0] — 2027-01-01
 
