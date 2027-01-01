@@ -720,7 +720,7 @@ Read each row's whole text in `requirements[]` against both, and never settle on
 ```
 EPICS_REFUSAL_UNSETTLED: [<EPIC-KEY>] has a request that was refused, or whose Epic no longer exists, and that has no solution. No document of this Epic is finished before it has one, so this run wrote nothing into its epic.md.
 <the lines below>
-Run this again, and choose a solution there:
+Run this again, and choose a solution there. It asks every question once more, since nothing that was answered in this run is kept:
 /product-workflows:epics <EPIC-KEY>
 ```
 The lines are what that section has a stop give, one for each request: first those without a solution, then the others that wait for this Epic's author. With several such Epics, the first line and its lines stand once for each, and the one command names the keys of all of them. It is a user halt, so `emit-block` does not fire.

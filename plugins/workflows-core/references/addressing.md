@@ -206,7 +206,7 @@ the collision.
 title lowercased, every letter and decimal digit of any script kept with the accents and vowel signs
 written on it, a letter and its accent as one character where there is one; a sign nobody sees, and a mark drawn around a character, left out as though it did not
 stand there; every run of other characters written as one `-`, with none at either end; and the whole
-cut at a character to at most 80 bytes of UTF-8. `Acme reporting — business requirements` gives
+cut to at most 80 bytes of UTF-8, at the end of a word, or at a character where the first word alone is longer. `Acme reporting — business requirements` gives
 `acme-reporting-business-requirements`, `Zahlungsauslösung — Anforderungen` gives
 `zahlungsauslösung-anforderungen`, and a 1 in a box before `Orders` gives `1-orders`, since that box is
 a sign nobody sees (U+FE0F) and a mark drawn around the digit (U+20E3). **Make it with `address.py slug`, never by eye**,
