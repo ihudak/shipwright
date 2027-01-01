@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.151.1] — 2027-01-01
+
+Update `workflows-core` to 1.215.0 with it. No command of this plugin has changed.
+
+### Changed
+
+- **The plan and the review of `/epics` go by stricter rules on which Epics are merged**, which `workflows-core` 1.215.0 brings. An Epic whose code is merged is part of no circle, so a circle can come up that an Epic wrongly counted as merged had hidden, and another can go because one of its Epics is merged after all. Where it is not decided whether the code is merged, `/epics` asks you about the circle as one that is not decided, with the new reasons. The changelog of `workflows-core` 1.215.0 says which Epics change their answer.
+
 ## [3.151.0] — 2027-01-01
 
 Needs `workflows-core` 1.214.0. Beside an older one, `/update-spec` says so in one line and asks as before.

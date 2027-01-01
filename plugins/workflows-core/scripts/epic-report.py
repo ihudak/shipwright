@@ -13,7 +13,8 @@ follow-ups, and notes on what was left out. For these it reads git objects by gi
 person whom git knows in the specs, `team`, all of them, `unassigned`, those that nobody owns, or a name or a part of one.
 
 The result is one JSON object. Q, Step, Wait, D, Copy and ID are epic-needs.py's: Q is {quoted}, a text of somebody else, cleaned and cut there, and no other field holds one. In all that is named here
-a field that holds nothing is left out; false, `no` and 0 are something.
+a field that holds nothing is left out; false, `no` and 0 are something. So an answer in `accepted` has neither `of` nor `document` where both are null in the program's answer: it accepts a document that
+does not say what it was built from.
   prd, for: the key and the word of the call. me: Q, the person whom git knows in the specs. default_branch: Q, that of the specs.
   notes: [{repo: `specs` or Q, why, last_fetch, names: [Q]}], those of the program first.
   counts: {epics, done, can_start} of the Epics that the report is for, those that another one took over left out.

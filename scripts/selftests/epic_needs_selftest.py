@@ -920,12 +920,12 @@ def group_where_code_stands(tmp):
     one = built(repo)
     same(lands(repo, one), no, "a branch that is not merged")
     before = repo.git("count-objects", "-v")
-    same((lands(repo, one, fetching=False), repo.git("count-objects", "-v")), (no, before), "the comparison leaves no object in the clone")
+    same((lands(repo, one, fetching=False), repo.git("count-objects", "-v")), (open_("no clone", "tip"), before), "the comparison leaves no object in the clone, and where no server was asked, nobody knows whether a pushed branch still stands")
     repo.there({"other.txt": "x\n"}, message="feat: another thing [ACME-7-01]", who=ANA)
     same(lands(repo, one), no, "a commit of a colleague that ends with the key while the pull request is open")
     repo.there({"more.txt": "x\n"}, message="Prepare the list for [ACME-7-01], and for others")
     same(lands(repo, one), no, "AC31/TC05: a mention of the key in a sentence")
-    same(lands(repo, one, fetching=False), no, "the same without a fetch")
+    same(lands(repo, one, fetching=False), open_("no clone", "tip"), "the same without a fetch: nobody knows whether the branch still stands")
     merge = repo.merge("feat/a")
     same(lands(repo, one), yes, "a merge")
     undone = repo.revert(merge, "-m", "1")
@@ -1660,6 +1660,11 @@ def group_every_case(tmp):
     same(says(five("[[ACME-7-01]], [[ACME-7-02]] \u2014 the alerts; this Epic does not wait for [[ACME-7-02]]."), one, an_epic("02")), [("denied", "01", ["05"])], "AC07/TC21: only some of the keys are named again")
     steps = {cause: point.step for case, cause in MERGED_OR_NOT if case == "no clone" for point in points(some_facts(coded("01", merged_=open_code(case, cause))))}
     same(steps, {cause: {"do": sentence, "name": {"quoted": app}} for cause, sentence in (("none", TO_CLONE), ("default", TO_ASK), ("shallow", TO_DEEPEN), ("neither", TO_LOOK), ("tip", TO_LOOK), ("compared", TO_LOOK), ("unreadable", TO_CLONE))} | {"old": {"do": TO_UPDATE, "name": None}}, "each cause for which a clone does not show the code has its step")
+    stands_there = lambda cause, on_server=True, of=key: Tri("open", (Open("no clone", cause, of, "record", RECORD, repo=app, on_server=on_server),))
+    steps = {cause: [point.step for point in points(some_facts(coded("01", merged_=stands_there(cause))))] for cause in ("neither", "tip", "compared")}
+    same(steps, dict.fromkeys(steps, [{"do": TO_LOOK_AND_DELETE, "name": {"quoted": app}}]), "where the server still has the branch, the look on it says to delete that one too")
+    two = lambda *there: [([held[-2:] for held in point.epics], point.step["do"]) for point in points(some_facts(*(coded(n, merged_=stands_there("tip", has, "ACME-7-" + n)) for n, has in zip(("01", "02"), there))))]
+    same((two(True, False), two(True, True), two(False, False)), ([(["01"], TO_LOOK_AND_DELETE), (["02"], TO_LOOK)], [(["01", "02"], TO_LOOK_AND_DELETE)], [(["01", "02"], TO_LOOK)]), "two Epics in one repository are two points where the server has the branch of one of them alone")
     unread = [point for point in points(some_facts(one, left_out=4, unlisted=1)) if point.case == "branches left out"]
     same(sorted((point.about, point.cause) for point in unread),
          [("what 4 more open branches hold", "More open branches change the folder of the PRD than the %d that are read." % BRANCHES), ("what one open branch holds", "Git cannot list the folder of the PRD, or that of an Epic in it, on this branch.")],
@@ -1895,7 +1900,8 @@ def group_whole(tmp):
     same((r.returncode, r.stdout, r.stderr), (0, os.path.join(out, RESULT) + "\n", ""), "the call prints the path of its answer and nothing else")
     with open(os.path.join(out, RESULT), encoding="utf-8") as fh:
         got = json.load(fh)
-    same((sorted(got), [entry["epic"] for entry in got["build"]["missing"]]), (["build", "notes", "read", "v"], ["ACME-7-01", "ACME-7-02"]), "and the file holds it")
+    same((sorted(got), [entry["epic"] for entry in got["build"]["missing"]]), (["build", "notes", "read", "v"], ["ACME-7-02"]), "and the file holds it")
+    check("whether the code of ACME-7-01 is merged" in [point["about"] for point in got["build"]["points"]], "where no server was asked, it is open whether pushed code that is missing was merged", got["build"]["points"])
     for why, what, call in (("NOT_FOUND", "no such PRD", {"prd": "ACME-99"}), ("NOT_FOUND", "no such Epic", {"epics": ["ACME-7-44"]}), ("EPIC", "the key of an Epic", {"prd": "ACME-7-01"})):
         got = stopped(lambda: load(specs.root, box, fetching=False, **call))
         check(isinstance(got, tuple) and got[0] == why, "%s: %s" % (why, what), got)
@@ -2067,7 +2073,7 @@ def seconds_for_sixty(box):
         epics = list(json.load(fh)["epics"].values())
     merged_too = [all(epic["documents"][name]["state"] == "merged" for name in ("epic.md", "specification", "design")) for epic in epics]
     code = [repo["merged"] for epic in epics if epic["stands"] == "built" for repo in epic["code"]["repos"]]
-    got = len(epics), sum(merged_too), [epic["stands"] for epic in epics].count("built"), code.count("yes"), code.count("no")
+    got = len(epics), sum(merged_too), [epic["stands"] for epic in epics].count("built"), code.count("yes"), code.count("open")  # no server is asked, so nobody knows whether the branches that are missing still stand
     if got != (60, 60, 20, 30, 10):
         raise AssertionError("the answer is not about the PRD that was made: %r" % (got,))
     return took
@@ -2188,7 +2194,7 @@ GROUPS =(group_texts, group_lines, group_call, group_end_of_the_time, group_fetc
           group_where_code_stands, group_reverts_on_the_way, group_other_reverts, group_little_is_left, group_two_clones, group_repositories, group_three_values, group_waiting, group_every_answer, group_needs, group_every_case, group_steps, group_beside, group_cuts, group_whole,
           group_plain, group_branch_limit, group_guards)
 AT_MOST = 4  # groups side by side: each runs git by the hundred
-CASE_FILES = ("epic_needs_cases_u01.py", "epic_needs_cases_u02.py", "epic_needs_cases_u04_u05.py")
+CASE_FILES = ("epic_needs_cases_u01.py", "epic_needs_cases_u02.py", "epic_needs_cases_u04_u05.py", "epic_needs_cases_merged.py")
 
 
 def load_cases():
