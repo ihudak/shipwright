@@ -13,12 +13,16 @@ watchbill.py hands the three verbs on to main(); the other scripts are loaded by
 it did what was asked, else 1. HOME is watchbill_store.py's. The launcher is HOME/bin/watchbill: HOME/watchbill is the
 reporter's folder.
 
-The key is typed into this process and nowhere else. It is read only from a terminal whose echo is seen to be off, what is
-left of the input is thrown away with it, and it goes to the configuration and to its own server alone: into no output,
+The key is typed into this process and nowhere else. It is read only from a terminal whose echo is seen to be off. The
+echo stays off from the first question for the key to the end of connect, and what was typed and not read is thrown away
+when the terminal is put back, in one place. A paste of more than one line is no key. The key goes to the configuration and to its own server alone: into no output,
 argument, environment or other file. Words of a server are never printed: what is said of it comes from watchbill_send.py.
 
-Two calls of connect or disconnect change the configuration one after the other, by a lock on the folder HOME itself, and
-each reads it again under that lock. A configuration that cannot be read whole is not written over.
+Two calls of connect or disconnect change the configuration one after the other, by a lock in /tmp beside the reporter's,
+and each reads it again under that lock. A configuration that cannot be read whole is not written over. Where it is a link,
+connect refuses, and disconnect changes the file that it leads to, in place.
+
+connect and disconnect say what they have seen of the reporter, from its health file, and not what should follow.
 
 After the last server is disconnected, and once the reporters of this HOME have gone, the files that the reporter and the
 hooks keep below HOME/watchbill go, one by one by the names they are given; no link is followed, and a folder that holds
@@ -41,6 +45,7 @@ import os
 import re
 import select
 import shlex
+import shutil
 import signal
 import socket
 import stat
@@ -64,6 +69,9 @@ SECONDS = 10            # for each call of connect
 BYE_SECONDS = 5         # for the goodbye of disconnect
 GONE_SECONDS = 15       # how long disconnect waits for the reporters to have gone
 ALIVE_SECONDS = 120     # a health file that is older says nothing of a living reporter
+ADOPT_SECONDS = 15      # how long connect waits to see the reporter take the server up
+TOLD_SECONDS = 12       # how long disconnect waits for a running reporter's goodbye
+PASTE_SECONDS = 0.5     # what follows the key's line this soon belongs to it
 KEY_TRIES = 3
 MOST_KEY = 512
 KEY_MARK = "wbk_"       # how a Watchbill key begins: a word that holds it is not repeated
@@ -83,14 +91,16 @@ exec python3 -I -X utf8 "$root/scripts/watchbill.py" "$@"
 """
 LINK = "~/.local/bin/watchbill"
 
-HELP = """watchbill connect <address>      Show your sessions on a Watchbill server
-watchbill status                 See what is connected
-watchbill disconnect <address>   Stop showing them there"""
 IN_A_TERMINAL = "Run this in a terminal, not in Claude"
 NOT_AFTER = "Type the key when you are asked for it. If that was a key, revoke it: it stands in your shell's history now."
 UNENCRYPTED = ("The key crosses your network unencrypted, and a laptop in another network would offer it to whatever has this"
                " address there. https:// avoids both.")
 UNTOLD = "The server could not be told. Your sessions stand there as \"No signal\" and go after 3 days."
+UNKNOWN = "Not waiting any longer. It is not known whether the server was told."
+CONTAINERS = ("Containers that are not running were not told: their sessions stand there as \"No signal\" and go after"
+              " 3 days.")
+SHOWN = "That looks like a key. It stands on the screen now: revoke it on the server's page, and make a new one."
+A_LINK = "watchbill.json is a link. Your key would land where it leads. Put a plain file there, or remove the link."
 NOT_READ = ("What is saved of your servers cannot be read, so nothing is changed. Remove ~/.claude/dev-workflows/watchbill.json"
             " and connect each server again.")
 KEPT = ("state", "health", "marks", "status", "edits", "asked")  # the folders below HOME/watchbill
@@ -119,8 +129,29 @@ class _Signal(BaseException):
     """Ctrl+C or another signal. No Exception, so that nothing on the way takes it for an error of its own."""
 
 
+_saved = False  # whether connect has saved the server
+
+
 def say(text=""):
     print(text, flush=True)
+
+
+def _short(path):
+    """The path as a person can type it."""
+    user = os.path.expanduser("~")
+    if path.startswith(user + os.sep):
+        short = "~" + path[len(user):]
+        if shlex.quote(short[1:]) == short[1:]:
+            return short
+    return shlex.quote(path)
+
+
+def _typed():
+    """The word or path that a person types for the command: the word only where it finds the launcher."""
+    found = shutil.which("watchbill")
+    if found and os.path.realpath(found) == os.path.realpath(_launcher()):
+        return "watchbill"
+    return _short(_launcher())
 
 
 # ==== signals and the terminal ====
@@ -144,6 +175,40 @@ def _deaf():
         signal.signal(number, lambda *_: None)
 
 
+def _until_stopped(work):
+    """(what work() gives, False), or (None, True) where Ctrl+C or another signal ends it. Deaf afterwards."""
+    try:
+        _listen()
+        return work(), False
+    except _Signal:
+        return None, True
+    finally:
+        _deaf()
+
+
+@contextlib.contextmanager
+def _terminal(fd=0):
+    """Whatever happens in it, the terminal is then put back as it was, once, and what was typed or pasted and not read is
+    thrown away: it would reach the shell."""
+    try:
+        before = termios.tcgetattr(fd)
+    except termios.error:
+        before = None
+    paused = signal.getsignal(signal.SIGTSTP)
+    try:
+        yield
+    finally:
+        blocked = signal.pthread_sigmask(signal.SIG_BLOCK, STOPS)
+        try:
+            signal.signal(signal.SIGTSTP, paused)
+            if before:
+                termios.tcsetattr(fd, termios.TCSAFLUSH, before)
+        except (termios.error, OSError):
+            pass  # the terminal is gone
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, blocked)
+
+
 def _read_line(fd):
     data = b""
     while b"\n" not in data and len(data) < 65536:
@@ -157,56 +222,65 @@ def _read_line(fd):
 def ask(prompt):
     sys.stdout.write(prompt)
     sys.stdout.flush()
-    return _read_line(0).decode("utf-8", "replace").strip()
+    answer = _read_line(0).decode("utf-8", "replace").strip()
+    if KEY_MARK in answer:
+        say(SHOWN)
+    return answer
 
 
 def yes(prompt):
     return ask(prompt + " [y/N] ").lower() in ("y", "yes")
 
 
+def _read_rest(fd, hidden):
+    """What follows a line within PASTE_SECONDS: the rest of a paste. It is read with no lines made of it, so that one
+    without its end is seen too. At most 64 KB are kept, and it is read for 5 seconds at most."""
+    raw = list(hidden)
+    raw[3] &= ~termios.ICANON
+    raw[6] = list(hidden[6])
+    raw[6][termios.VMIN], raw[6][termios.VTIME] = 1, 0
+    termios.tcsetattr(fd, termios.TCSANOW, raw)
+    kept, until = b"", time.monotonic() + 5
+    while time.monotonic() < until and select.select([fd], [], [], PASTE_SECONDS)[0]:
+        chunk = os.read(fd, 4096)
+        if not chunk:
+            break
+        if len(kept) < 65536:
+            kept += chunk
+    termios.tcsetattr(fd, termios.TCSANOW, hidden)
+    return kept
+
+
 def ask_hidden(prompt, fd=0):
-    """A line that the terminal does not show. It is read only where the echo is seen to be off; the terminal is put back
-    as it was however this ends, and what was typed beyond the line is thrown away, so that none of a paste reaches the
-    shell."""
+    """What is typed or pasted while the terminal does not show it. It is read only where the echo is seen to be off, and
+    the echo stays off: the caller's _terminal puts it back. More than one line comes back with its line breaks."""
     try:
-        before = termios.tcgetattr(fd)
+        hidden = termios.tcgetattr(fd)
     except termios.error:
         raise _Stop(IN_A_TERMINAL) from None
-    hidden = list(before)
     hidden[3] = (hidden[3] | termios.ICANON) & ~(termios.ECHO | termios.ECHONL)
-    paused = signal.getsignal(signal.SIGTSTP)
-    try:
-        signal.signal(signal.SIGTSTP, signal.SIG_IGN)  # after a stop the shell would give back a terminal that echoes
-        termios.tcsetattr(fd, termios.TCSAFLUSH, hidden)
-        if termios.tcgetattr(fd)[3] & termios.ECHO:
-            raise _Stop(IN_A_TERMINAL)
-        sys.stdout.write(prompt)
-        sys.stdout.flush()
-        data = _read_line(fd)
-        while len(data) < 65536 and select.select([fd], [], [], 0.05)[0]:  # a paste that begins with an empty line
-            chunk = os.read(fd, 4096)
-            if not chunk:
-                break
-            data += chunk
-        return data.decode("utf-8", "replace").strip()
-    finally:
-        blocked = signal.pthread_sigmask(signal.SIG_BLOCK, STOPS)
-        try:
-            termios.tcsetattr(fd, termios.TCSAFLUSH, before)
-            sys.stdout.write("\n")
-            sys.stdout.flush()
-        except (termios.error, OSError):
-            pass  # the terminal is gone
-        finally:
-            signal.signal(signal.SIGTSTP, paused)
-            signal.pthread_sigmask(signal.SIG_SETMASK, blocked)
+    signal.signal(signal.SIGTSTP, signal.SIG_IGN)  # after a stop the shell would give back a terminal that echoes
+    termios.tcsetattr(fd, termios.TCSAFLUSH, hidden)
+    if termios.tcgetattr(fd)[3] & termios.ECHO:
+        raise _Stop(IN_A_TERMINAL)
+    sys.stdout.write(prompt)
+    sys.stdout.flush()
+    data = _read_line(fd)
+    data += _read_rest(fd, hidden)
+    sys.stdout.write("\n")
+    sys.stdout.flush()
+    return data.decode("utf-8", "replace").strip()
 
 
 # ==== the configuration ====
 
+def _config():
+    return os.path.join(store.home(), "watchbill.json")
+
+
 def _servers():
     """The connected servers. _Stop where the file holds more than can be read of it: writing it anew would lose keys."""
-    path = os.path.join(store.home(), "watchbill.json")
+    path = _config()
     if not os.path.lexists(path):
         return []
     found = store.servers()
@@ -226,14 +300,35 @@ def _servers():
 
 @contextlib.contextmanager
 def _changing():
-    """One change of the configuration at a time."""
-    os.makedirs(store.home(), mode=0o700, exist_ok=True)
-    fd = os.open(store.home(), os.O_RDONLY)
+    """One change of the configuration at a time. The lock stands in /tmp: a home on NFS refuses one on a folder."""
+    fd, why = store._own(store._at("config", "change"), os.O_RDWR | os.O_CREAT)
+    if fd is None:
+        raise _Stop("This could not be done: %s." % why)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
         yield
     finally:
         os.close(fd)
+
+
+def _save_through(servers):
+    """Writes the servers into the file that the configuration, a link, leads to, in place, and gives that file. It is
+    written over with blanks behind, then cut, so that it can be read at every moment. With no server the link goes."""
+    path = _config()
+    target = os.path.realpath(path)
+    text = (json.dumps({"servers": servers}) + "\n").encode("utf-8")
+    fd = os.open(target, os.O_WRONLY)
+    try:
+        data = text.ljust(os.fstat(fd).st_size)
+        while data:
+            data = data[os.write(fd, data):]
+        os.ftruncate(fd, len(text))
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    if not servers:
+        os.unlink(path)
+    return target
 
 
 def _listed(servers):
@@ -242,7 +337,7 @@ def _listed(servers):
 
 def _room(servers, address):
     if len(servers) >= store.MOST_SERVERS and address not in [server["address"] for server in servers]:
-        raise _Stop("Three servers are connected already: %s. Disconnect one first:\n    watchbill disconnect <address>" % _listed(servers))
+        raise _Stop("Three servers are connected already: %s. Disconnect one first:\n    %s disconnect <address>" % (_listed(servers), _typed()))
 
 
 # ==== one goodbye ====
@@ -276,8 +371,11 @@ def _ask_key(send, address, others):
     for left in range(KEY_TRIES - 1, -1, -1):
         key = ask_hidden("API key of this server (it is not shown): ")
         other = next((one["address"] for one in others if one["key"] == key and one["address"] != address), None)
-        if other:
-            words = "That is the key of %s, and it is not sent to another server." % other
+        if "\n" in key or "\r" in key:
+            words = "That is more than one line, so it is no key, and nothing of it is sent."
+        elif other:
+            words = ("That is the key of %s, and it is not sent to another server. If the server has moved here, disconnect the old"
+                     " address first:\n    %s disconnect %s\n" % (other, _typed(), other))
         elif store.KEY_RE.fullmatch(key) and len(key) <= MOST_KEY:
             return key
         else:
@@ -286,16 +384,51 @@ def _ask_key(send, address, others):
     raise _Stop("Nothing was saved.")
 
 
+def _adopted(bill, server, since):
+    """What the reporter has been seen to do with the server, as the line that says it, or None where nothing was seen
+    within ADOPT_SECONDS. since: when it was saved, or 0 where it was connected in just this way before."""
+    instance, until = store.instance(), time.monotonic() + ADOPT_SECONDS
+    again = time.monotonic() + 2
+    while True:
+        health = _dict(store.load("health", instance))
+        held = _dict(_dict(health.get("servers")).get(server["address"]))
+        at = _time(health.get("at"))
+        if (at and at >= since and _fresh(at, time.time()) and health.get("ended") is None and held.get("receives") == server["receives"]
+                and store.holder(instance) is not None):
+            answered = _time(held.get("ok_at"))
+            accepted = answered is not None and answered >= since and not held.get("error")
+            if server["receives"] == "work":
+                if accepted or held.get("nothing") is True and not held.get("error"):
+                    return "Connected. Only sessions on projects that name this server show up there."
+            elif accepted:
+                count = health.get("sessions")
+                if type(count) is not int or count <= 0:
+                    return "Connected. No session runs here yet."
+                return "Connected. %s there now." % _count(count, "session stands", "sessions stand")
+        if time.monotonic() >= until:
+            return None
+        if time.monotonic() >= again:  # one that was on its way out has let its lock go by now
+            bill.start()
+            again = time.monotonic() + 2
+        time.sleep(0.1)
+
+
 def connect(args, bill, send):
+    global _saved
     if len(args) > 1:
         raise _Stop(NOT_AFTER)
     if not args:
-        raise _Stop("Say which server:\n    watchbill connect <address>")
+        raise _Stop("Say which server:\n    %s connect <address>" % _typed())
     address = store.address_form(args[0])
     if address is None:
         raise _Stop(send.NO_ADDRESS + ". It begins with https:// or http://.")
+    parts = send._parts(address)
+    if parts and parts[3]:
+        raise _Stop("Leave out what follows the host and the port: " + "/".join(address.split("/")[:3]))
     if not (os.isatty(0) and os.isatty(1)):
         raise _Stop(IN_A_TERMINAL)
+    if os.path.islink(_config()):
+        raise _Stop(A_LINK)
     why = send.may_reach(address)
     if why:
         raise _Stop(why + ".")
@@ -314,6 +447,7 @@ def connect(args, bill, send):
         receives = {"1": "everything", "2": "work"}.get(ask("Type 1 or 2: "))
     server = {"address": address, "key": _ask_key(send, address, servers), "receives": receives}
 
+    say("Trying the key\u2026")
     version = bill._version()
     try:
         known = send.ask_versions(address, SECONDS, version)
@@ -326,17 +460,27 @@ def connect(args, bill, send):
         raise _Stop(why + ". Nothing was saved.")
 
     with _changing():
+        if os.path.islink(_config()):
+            raise _Stop(A_LINK)
         servers = _servers()  # another call can have changed them meanwhile
         _room(servers, address)
         _deaf()
+        since = 0 if server in servers else time.time()
         if address in [one["address"] for one in servers]:
             servers = [server if one["address"] == address else one for one in servers]
         else:
             servers = servers + [server]
         store.save_servers(servers)
+        _saved = True
     bill.start()
-    say("Connected. Your sessions show up within a few seconds." if receives == "everything"
-        else "Connected. Only sessions on projects that name this server show up there.")
+    line, stopped = _until_stopped(lambda: _adopted(bill, server, since))
+    if stopped:
+        say("Connected. Not waiting for the first report.")
+    elif line:
+        say(line)
+    else:
+        bill.start()
+        say("Connected. The reporter starts with your next session.")
     return 0
 
 
@@ -393,12 +537,14 @@ def status(args, bill, send, now=None):
         raise _Stop("watchbill status takes nothing after it.")
     servers = _servers()
     if not servers:
-        say("No server is connected. Connect one:\n    watchbill connect <address>")
+        say("No server is connected. Connect one:\n    %s connect <address>" % _typed())
         return 0
     instance = store.instance()
     health = _dict(store.load("health", instance))
     observed = _dict(_dict(store.load("state", instance)).get("observed"))
     names = _names(observed)
+    holder = store.holder(instance)
+    running = holder is not None and _fresh(health.get("at"), now)
     for server in servers:
         say(server["address"])
         say("  " + RECEIVES[server["receives"]])
@@ -409,10 +555,12 @@ def status(args, bill, send, now=None):
             say("  Not reporting: %s%s" % (error, ". Last answered %s" % _clock(answered, now) if answered else ""))
         elif answered:
             say("  Last answered " + _clock(answered, now))
+        elif running and server["receives"] == "work" and held.get("nothing") is True:
+            say("  Nothing to send yet: no session is on a project that names this server.")
         else:
             say("  Has not answered yet")
         if held.get("refused"):
-            say("  A report was held back, so that nothing goes out that must not")
+            say("  One report was not sent, because something in it was wrong. Please report this.")
         if server["receives"] == "work":
             for ident, word in _dict(held.get("status")).items():
                 name = names.get(ident) or "A project"
@@ -422,8 +570,6 @@ def status(args, bill, send, now=None):
                     say("  %s: an admin removed you" % name)
     say()
 
-    holder = store.holder(instance)
-    running = holder is not None and _fresh(health.get("at"), now)
     if running:
         sessions, waiting = health.get("sessions"), health.get("waiting")
         sessions, waiting = (n if type(n) is int and n >= 0 else 0 for n in (sessions, waiting))
@@ -460,32 +606,63 @@ def status(args, bill, send, now=None):
 
 # ==== disconnect ====
 
-def _living(now):
-    """Whether a reporter of this HOME lives. One with a lock file here is asked for its lock; one without, as in another
-    container, by the age of its health file."""
+def _lives():
+    """A test of whether an instance of this HOME has a reporter: one with a lock file here is asked for its lock; one
+    without, as in another container, by the age of its health file. And the instances that have a lock file here."""
     prefix = store.lock_path("x")[:-len("x.lock")]
     here = {path[len(prefix):-len(".lock")] for path in glob.glob(glob.escape(prefix) + "*.lock")}
-    for instance in here | set(store.names("health")):
+
+    def lives(instance):
         try:
             if instance in here:
-                if store.holder(instance) is not None:
-                    return True
-            else:
-                health = _dict(store.load("health", instance))
-                if health.get("ended") is None and _fresh(health.get("at"), now):
-                    return True
+                return store.holder(instance) is not None
+            health = _dict(store.load("health", instance))
+            return health.get("ended") is None and _fresh(health.get("at"), time.time())
         except ValueError:  # no name of an instance
-            pass
-    return False
+            return False
+
+    return lives, here
+
+
+def _living():
+    lives, here = _lives()
+    return any(lives(instance) for instance in here | set(store.names("health")))
 
 
 def _gone():
     until = time.monotonic() + GONE_SECONDS
-    while _living(time.time()):
+    while _living():
         if time.monotonic() >= until:
             return False
         time.sleep(0.1)
     return True
+
+
+def _heard(instance, address):
+    """The state and its entry for the server, where it has heard anything from this instance, else (None, None)."""
+    state = _dict(store.load("state", instance))
+    held = _dict(_dict(state.get("servers")).get(address))
+    seq = held.get("seq")
+    return (state, held) if type(seq) is int and 0 < seq < 2 ** 52 else (None, None)
+
+
+def _left_untold(address):
+    """Whether a container that does not run has told the server of sessions: nobody tells it that they are gone."""
+    lives, _ = _lives()
+    return any(instance != store.instance() and not re.fullmatch(r"host(-[0-9a-f]{8})?", instance) and _heard(instance, address)[0]
+               and not lives(instance) for instance in store.names("state"))
+
+
+def _word(instance, address):
+    """What the health file holds of the goodbye to a disconnected server: True, False, or None for nothing yet."""
+    return _dict(_dict(store.load("health", instance)).get("byes")).get(address)
+
+
+def _await_word(instance, address):
+    until = time.monotonic() + TOLD_SECONDS
+    while _word(instance, address) is None and time.monotonic() < until:
+        time.sleep(0.1)
+    return _word(instance, address)
 
 
 def _is_kept(kind, name):
@@ -535,33 +712,42 @@ def _remove_kept():
     return done
 
 
-def _clean_up():
-    """After the last server. The reporters first: one that runs would write its files again."""
-    if not _gone():
-        say("The reporter has not ended yet, so what Watchbill kept is still there. In a minute, run:\n    watchbill disconnect")
+def _clean_up(address=None):
+    """After the last server. The reporters first: one that runs would write its files again. address: that server,
+    where the reporter that runs here is to tell it; its word is read before the files go."""
+    gone, stopped = _until_stopped(_gone)
+    if address:
+        if stopped:
+            say(UNKNOWN)
+        elif _word(store.instance(), address) is not True:
+            say(UNTOLD)
+    again = "Once it has ended, run:\n    %s disconnect" % _typed()
+    if not gone and not stopped:
+        say("The reporter has not ended yet, so what Watchbill kept is still there. " + again)
         return
     with _changing():
         if store.connected():  # one was connected meanwhile
             return
         done = _remove_kept()
-    say("What Watchbill kept on this machine is removed." if done else "Not all that Watchbill kept on this machine could be removed.")
+    folder = _short(os.path.join(store.home(), "watchbill"))
+    say("What Watchbill kept in %s is removed." % folder if done else "Not all that Watchbill kept in %s could be removed." % folder)
+    if stopped and _living():
+        say("The reporter has not ended yet, and may write there again. " + again)
 
 
 def _tell(server, bill, send):
-    """A goodbye for this instance's reporter, which does not run, with its id and the next seq."""
+    """A goodbye for this instance's reporter, which does not run, with its id and the next seq. Whether it was taken."""
     instance = store.instance()
-    state = _dict(store.load("state", instance))
-    held = _dict(_dict(state.get("servers")).get(server["address"]))
-    ident, seq = held.get("id"), held.get("seq")
-    if not (isinstance(ident, str) and bill.ID_RE.fullmatch(ident) and type(seq) is int and 0 < seq < 2 ** 52):
-        return  # it has heard nothing of this machine
-    held["seq"] = seq + 1
+    state, held = _heard(instance, server["address"])
+    ident = _dict(held).get("id")
+    if not (isinstance(ident, str) and bill.ID_RE.fullmatch(ident)):
+        return False  # it has heard of this machine, and what it knows it by cannot be read any more
+    held["seq"] = seq = held["seq"] + 1
     try:
         store.save("state", instance, state)  # before it goes out, so that none repeats it
     except (OSError, ValueError):
         pass
-    if _goodbye(send, server, bill._version(), ident, seq + 1, BYE_SECONDS):
-        say(UNTOLD)
+    return not _goodbye(send, server, bill._version(), ident, seq, BYE_SECONDS)
 
 
 def disconnect(args, bill, send):
@@ -581,22 +767,38 @@ def disconnect(args, bill, send):
             raise _Stop("Nothing was changed.")
         address = servers[0]["address"]
     else:
-        raise _Stop("Say which server:\n    watchbill disconnect <address>\nConnected: " + _listed(servers))
+        raise _Stop("Say which server:\n    %s disconnect <address>\nConnected: %s" % (_typed(), _listed(servers)))
+    instance = store.instance()
     with _changing():
         servers = _servers()
         server = next((one for one in servers if one["address"] == address), None)
         if server is None:
             raise _Stop("That server is not connected. Connected: " + (_listed(servers) or "none"))
-        _deaf()  # from here on it is done to the end
+        heard = _heard(instance, address)[0] is not None  # before a running reporter forgets it
+        _deaf()  # from here on it is done to the end, but for the waits
         left = [one for one in servers if one is not server]
-        store.save_servers(left)
+        through = _save_through(left) if os.path.islink(_config()) else None
+        if through is None:
+            store.save_servers(left)
     say("Disconnected " + address)
-    instance = store.instance()
+    if through:
+        say("watchbill.json is a link: the key is removed from the file that it leads to, %s.%s"
+            % (_plain(through, 1000), "" if left else " The link is removed too."))
+    untold = _left_untold(address)
     # a reporter that runs sees this and says goodbye by itself
-    if not (store.holder(instance) is not None and _fresh(_dict(store.load("health", instance)).get("at"), time.time())):
-        _tell(server, bill, send)
+    running = store.holder(instance) is not None and _fresh(_dict(store.load("health", instance)).get("at"), time.time())
+    if heard:
+        say("Telling the server\u2026")
+        if not running or left:
+            told, stopped = _until_stopped((lambda: _await_word(instance, address)) if running else (lambda: _tell(server, bill, send)))
+            if stopped:
+                say(UNKNOWN)
+            elif told is not True:
+                say(UNTOLD)
+    if untold:
+        say(CONTAINERS)
     if not left:
-        _clean_up()
+        _clean_up(address if heard and running else None)
     return 0
 
 
@@ -616,18 +818,6 @@ def _link_state():
 def _on_path():
     folder = os.path.realpath(os.path.dirname(os.path.expanduser(LINK)))
     return any(os.path.isabs(part) and os.path.realpath(part) == folder for part in os.environ.get("PATH", "").split(os.pathsep))
-
-
-def _typed():
-    """The word or path that a person types for the launcher."""
-    if _link_state() == "ours" and _on_path():
-        return "watchbill"
-    path, user = _launcher(), os.path.expanduser("~")
-    if path.startswith(user + os.sep):
-        short = "~" + path[len(user):]
-        if shlex.quote(short[1:]) == short[1:]:
-            return short
-    return shlex.quote(path)
 
 
 def _report_setup():
@@ -693,11 +883,18 @@ class _Times:
 VERBS = {"connect": connect, "status": status, "disconnect": disconnect}
 
 
+def _help():
+    word = _typed()
+    return "\n".join("%s %-23s %s" % (word, verb, what) for verb, what in (
+        ("connect <address>", "Show your sessions on a Watchbill server"), ("status", "See what is connected"),
+        ("disconnect <address>", "Stop showing them there")))
+
+
 def _run(argv):
     if any(KEY_MARK in word for word in argv):  # it is on a command line already: nothing is done with it
         raise _Stop(NOT_AFTER)
     if not argv or argv[0] not in VERBS:
-        say(HELP)
+        say(_help())
         return 0 if argv in (["help"], ["--help"], ["-h"]) else 1
     bill = _load("watchbill")
     bill._short_times(connect=_Times())  # the self-test's
@@ -706,27 +903,22 @@ def _run(argv):
 
 def main(argv):
     """The verbs of `watchbill`. Whatever happens, no traceback, which could show a value. A verb that asks leaves the
-    terminal as it found it, and what was typed or pasted and not read is thrown away: it would reach the shell."""
+    terminal as it found it (_terminal). Each way in which connect ends without success says that nothing was saved."""
     _listen()
-    terminal = None
-    if argv[:1] in (["connect"], ["disconnect"]) and os.isatty(0):
-        with contextlib.suppress(termios.error):
-            terminal = termios.tcgetattr(0)
+    asks = argv[:1] in (["connect"], ["disconnect"]) and os.isatty(0)
     try:
-        return _run(argv)
+        with _terminal() if asks else contextlib.nullcontext():
+            return _run(argv)
     except _Stop as stop:
         words = stop.words
     except _Signal:
-        words = "\nStopped. Nothing was saved."
+        words = "\nStopped." + ("" if argv[:1] == ["connect"] else " Nothing was changed.")
     except OSError as error:
         words = "This could not be done: %s." % (error.strerror or "the system refused it")
     except Exception:
         words = "Something went wrong inside Watchbill."
-    finally:
-        if terminal:
-            _deaf()
-            with contextlib.suppress(termios.error):
-                termios.tcsetattr(0, termios.TCSAFLUSH, terminal)
+    if argv[:1] == ["connect"] and not _saved and "Nothing was saved." not in words:
+        words += (" " if words.endswith("Stopped.") else "\n") + "Nothing was saved."
     try:
         say(words)
     except OSError:  # nobody reads it any more: nothing more is written, also not at the end of the process
@@ -735,10 +927,12 @@ def main(argv):
 
 
 def _own_main(argv):
-    if argv == ["setup"]:
-        return setup()
-    if argv == ["link"]:
-        return link()
+    if argv in (["setup"], ["link"]):
+        try:
+            return setup() if argv == ["setup"] else link()
+        except OSError as error:
+            say("The watchbill command could not be set up: %s." % (error.strerror or "the system refused it"))
+            return 1
     if argv == ["--selftest"]:
         return selftest()
     print("usage: watchbill_connect.py setup | link | --selftest", file=sys.stderr)
@@ -826,7 +1020,8 @@ def selftest():
             return [body for body, _ in list(self.got) if "bye" in body["reporter"]]
 
     TIMES = {"ROUND_SECONDS": 0.2, "REST_SECONDS": 0.02, "FIRST_SECONDS": 0.5, "send.FIRST_WAIT": 0.2, "send.JUMP_LOOK": 0.05,
-             "connect.SECONDS": 1.5, "connect.BYE_SECONDS": 1, "connect.GONE_SECONDS": 6}
+             "connect.SECONDS": 1.5, "connect.BYE_SECONDS": 1, "connect.GONE_SECONDS": 8, "connect.ADOPT_SECONDS": 6,
+             "connect.TOLD_SECONDS": 4, "PART_SECONDS": 2, "BYE_SECONDS": 3}
 
     class Home:
         def __init__(self, **times):
@@ -933,6 +1128,20 @@ def selftest():
         def type(self, text):
             os.write(self.master, text.encode())
 
+        def pour(self, text):
+            """A paste that is larger than the terminal takes at once."""
+            data, end = text.encode(), time.monotonic() + 8
+            os.set_blocking(self.master, False)
+            try:
+                while data and time.monotonic() < end:
+                    if select.select([], [self.master], [], 0.01)[1]:
+                        with contextlib.suppress(BlockingIOError):
+                            data = data[os.write(self.master, data[:1024]):]
+                    self._read(0)
+            finally:
+                os.set_blocking(self.master, True)
+            return not data
+
         def echoes(self):
             return bool(termios.tcgetattr(self.slave)[3] & termios.ECHO)
 
@@ -978,7 +1187,7 @@ def selftest():
         call.type("1\n")
         check("the terminal shows nothing of the key", call.sees("not shown): ") and call.hidden(), call.text())
         call.type("\n  %s  \n\n" % KEY)
-        check("connected, with exit code 0", call.done() == 0 and "Connected. Your sessions show up within a few seconds." in call.text(), call.text())
+        check("connected, with exit code 0", call.done() == 0 and "Connected. 1 session stands there now." in call.text(), call.text())
         check("the terminal is as it was", call.echoes())
         check("no question of http for this machine", "unencrypted" not in call.text(), call.text())
         check("what is saved: the address in its form, the key without blanks", home.config() == {server.address: ("everything", KEY)}, home.config())
@@ -1015,8 +1224,14 @@ def selftest():
 
         again = Call(home, "connect", server.address)
         check("the same address again: it says so before it asks", again.sees("Type 1 or 2: ") and again.text().index("connected already") < again.text().index("What should"), again.text())
-        check("and replaces key and choice", again.answer("2", KEY2) and again.done() == 0 and "Only sessions on projects that name this server show up there." in again.text()
+        check("and replaces key and choice", again.answer("2", KEY2) and again.done(15) == 0 and "Only sessions on projects that name this server show up there." in again.text()
               and home.config() == {server.address: ("work", KEY2)}, again.text())
+        team, other = Server(), Home()
+        call = Call(other, "connect", team.address)
+        check("a team's server for which there is nothing", call.answer("2") and call.done(15) == 0
+              and "Only sessions on projects that name this server show up there." in call.text(), call.text())
+        check("status says that there is nothing to send to a team's server",
+              until(lambda: "Nothing to send yet: no session is on a project that names this server." in other.run("status")[1]), other.run("status"))
 
     def with_a_running_reporter():
         server, home = Server(), Home()
@@ -1028,7 +1243,7 @@ def selftest():
         check("disconnect with a running reporter", code == 0 and "Disconnected " + server.address in out and UNTOLD not in out, out)
         check("that one says goodbye by itself", len(server.byes()) == byes + 1 and server.byes()[-1]["reporter"]["id"] == server.got[-2][0]["reporter"]["id"],
               server.byes())
-        check("it has gone, and what it kept is removed", not home.pids() and "What Watchbill kept on this machine is removed." in out
+        check("it has gone, and what it kept is removed", not home.pids() and "What Watchbill kept in %s is removed." % home.path("watchbill") in out
               and os.listdir(home.path("watchbill")) == [] and not home.config(), (out, home.pids(), os.listdir(home.path("watchbill"))))
 
     IDENT = "4c1a8f3e-92d7-4b05-bc6e-27a0f5d1983b"
@@ -1074,7 +1289,7 @@ def selftest():
         os.rmdir(home.path("watchbill", "state")) if not os.listdir(home.path("watchbill", "state")) else None
         os.mkdir(home.path("watchbill", "status", "folder.json"))
         code, out = home.run("disconnect", address)
-        check("a server that is away cannot be told", code == 0 and UNTOLD in out and "removed" in out and not home.config(), out)
+        check("a server that is away cannot be told", code == 0 and UNTOLD in out and "is removed" in out and not home.config(), out)
         left = sorted(os.path.relpath(os.path.join(folder, name), home.path("watchbill"))
                       for folder, folders, files in os.walk(home.path("watchbill")) for name in files + folders)
         check("what was kept goes, and no link, no other file and no folder with something in it", left ==
@@ -1091,11 +1306,11 @@ def selftest():
     def refusals():
         server, home = Server(), Home()
         code, out = home.run("connect", server.address)
-        check("no terminal: refused", code == 1 and out.strip() == IN_A_TERMINAL and not server.got and not home.config(), out)
+        check("no terminal: refused", code == 1 and out.strip() == IN_A_TERMINAL + "\nNothing was saved." and not server.got and not home.config(), out)
         master, slave = pty.openpty()
         done = subprocess.run([sys.executable, "-I", home.script, "connect", server.address], env=home.env, stdin=slave, stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT, timeout=20)
-        check("nor with the output elsewhere", done.returncode == 1 and done.stdout.decode().strip() == IN_A_TERMINAL, done.stdout)
+        check("nor with the output elsewhere", done.returncode == 1 and done.stdout.decode().strip() == IN_A_TERMINAL + "\nNothing was saved.", done.stdout)
         os.close(master)
         os.close(slave)
         for words in (("connect", server.address, KEY), ("connect", KEY), ("connect", server.address + "/" + KEY), ("disconnect", KEY),
@@ -1105,9 +1320,14 @@ def selftest():
             out = done.stdout.decode()
             check("a key on the line: revoke it, and it is not repeated", done.returncode == 1 and "revoke it" in out and "shell's history" in out and KEY not in out, out)
         code, out = home.run("connect", "watch.example.com")
-        check("no address of a server", code == 1 and "no address of a server" in out, out)
+        check("no address of a server", code == 1 and "no address of a server" in out and "Nothing was saved." in out, out)
+        code, out = home.run("connect", "HTTP://HomeServer:8080/watchbill/")
+        check("a path after host and port", code == 1 and "Leave out what follows the host and the port: http://homeserver:8080" in out
+              and "Nothing was saved." in out, out)
+        code, out = home.run("connect", server.address, "x")
+        check("two words after connect", "Nothing was saved." in out, out)
         call = Call(home, "connect", "http://8.8.8.8")
-        check("http to a public address", call.done() == 1 and "use https" in call.text() and "Type 1" not in call.text(), call.text())
+        check("http to a public address", call.done() == 1 and "use https" in call.text() and "Nothing was saved." in call.text() and "Type 1" not in call.text(), call.text())
         code, out = home.run("connect")
         check("no address at all", code == 1 and "watchbill connect <address>" in out, out)
         code, out = home.run("conect", "x")
@@ -1115,7 +1335,7 @@ def selftest():
         servers = [(Server().address, "work", KEY) for _ in range(3)]
         home.connected(*servers)
         call = Call(home, "connect", server.address)
-        check("a fourth server: which three there are", call.done() == 1 and all(one[0] in call.text() for one in servers) and "Type 1" not in call.text(), call.text())
+        check("a fourth server: which three there are", call.done() == 1 and "Nothing was saved." in call.text() and "%s disconnect <address>" % home.path("bin", "watchbill") in call.text() and all(one[0] in call.text() for one in servers) and "Type 1" not in call.text(), call.text())
         home.write("watchbill.json", '{"servers": [{"address": "https://a.example.com", "key": "%s"' % KEY)
         call = Call(home, "connect", server.address)
         check("a configuration that cannot be read is not written over", call.done() == 1 and "cannot be read" in call.text()
@@ -1128,6 +1348,7 @@ def selftest():
         check("a key with a space inside asks again", call.answer("1", "two words") and call.sees("not shown): ", 2) and call.hidden(), call.text())
         call.type(KEY2 + "\n")
         check("the key of another server is not sent", call.sees("not shown): ", 3) and "That is the key of https://other.example.com" in call.text()
+              and "disconnect https://other.example.com" in call.text() and "has moved" in call.text()
               and call.hidden() and not server.got, call.text())
         call.type("\n")
         check("three times at most", call.done() == 1 and "Nothing was saved." in call.text() and list(home.config()) == ["https://other.example.com"]
@@ -1213,8 +1434,9 @@ def selftest():
                                                                          "/more": {"project": {"id": "p2", "name": "Lantern"}}}}})
         home.write("watchbill/health/host.json", {"at": time.time() - 500, "ended": "KeyError at watchbill.py:12", "sessions": 7, "servers": {
             own: {"ok_at": 1700000000.0, "error": "The server cannot be reached", "status": {"p1": "pending"}},
-            team: {"ok_at": time.time(), "error": None, "status": {"p1": "pending", "p2": "removed", "p3": "member"}}}})
+            team: {"ok_at": time.time(), "error": None, "refused": "projects[0].id", "status": {"p1": "pending", "p2": "removed", "p3": "member"}}}})
         code, out = home.run("status")
+        check("a report that was held back", "One report was not sent, because something in it was wrong. Please report this." in out, out)
         check("why a server is not reported to, and when it last answered", "Not reporting: The server cannot be reached. Last answered on " in out, out)
         check("the projects that wait or were removed, of the team's alone", out.count("waits for an admin") == 1 and "Orchard[2J: waits" in out
               and "Lantern: an admin removed you" in out and "\x1b" not in out, out)
@@ -1250,7 +1472,7 @@ def selftest():
             done = subprocess.run([path, *words], env=home.env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20)
             return done.returncode, done.stdout.decode()
 
-        check("the launcher runs the command", launched("status") == (0, "No server is connected. Connect one:\n    watchbill connect <address>\n"), launched("status"))
+        check("the launcher runs the command, and the next step is as it can be typed", launched("status") == (0, "No server is connected. Connect one:\n    %s connect <address>\n" % path), launched("status"))
         newer = home.plug("2.0.0")
         os.rename(home.plugin, home.plugin + "-gone")
         check("the plugin's folder is gone", launched("status") == (1, "Start a Claude Code session once, then try again.\n"), launched("status"))
@@ -1260,6 +1482,7 @@ def selftest():
         os.unlink(home.path("watchbill", "root"))
         check("without a root", launched("status") == (1, "Start a Claude Code session once, then try again.\n"), launched("status"))
         home.plugin, own = newer, os.path.join(newer, "scripts", "watchbill_connect.py")
+        home.script = os.path.join(newer, "scripts", "watchbill.py")
 
         local = os.path.join(home.user, ".local", "bin")
         link_ = os.path.join(local, "watchbill")
@@ -1267,6 +1490,14 @@ def selftest():
         code, out = home.run("link", script=own, env=env)
         check("link makes it, and the word is enough then", code == 0 and os.readlink(link_) == path and "    watchbill connect <address>" in out, out)
         check("and again", home.run("link", script=own, env=env)[0] == 0)
+        check("with the link first on the PATH, the verbs say the word", "    watchbill connect <address>" in home.run("status", env=env)[1])
+        first = os.path.join(home.top, "first")
+        os.makedirs(first)
+        shutil.copy(shutil.which("true"), os.path.join(first, "watchbill"))
+        other = dict(env, PATH=first + os.pathsep + env["PATH"])
+        for words, script in ((("status",), None), (("link",), own), (("setup",), own), (("help",), None)):
+            out = home.run(*words, script=script, env=other)[1]
+            check("another program of the name comes first: %s names the path" % words[0], "%s connect <address>" % path in out, out)
         os.unlink(link_)
         with open(link_, "w") as fh:
             fh.write("something of the person's")
@@ -1274,6 +1505,16 @@ def selftest():
             code, out = home.run(verb, script=own, env=env)
             check("%s: something else at the link's place stays, and is named" % verb, "~/.local/bin/watchbill is something else" in out
                   and open(link_).read() == "something of the person's" and "%s connect" % path in out, out)
+        shutil.move(home.path("bin"), home.path("bin.kept"))
+        home.write("bin", "a file in the way")
+        code, out = home.run("setup", script=own, env=env)
+        check("setup with something in the way: a sentence", code == 1 and "could not be set up" in out and "Traceback" not in out, out)
+        os.unlink(home.path("bin"))
+        shutil.move(home.path("bin.kept"), home.path("bin"))
+        with open(os.path.join(os.path.dirname(HERE), "commands", "watchbill.md"), encoding="utf-8") as fh:
+            command = fh.read()
+        check("the command: the question promises the name only with the folder on the PATH", "is not on your PATH, so `watchbill` cannot be typed by its name" in command)
+        check("the command: the person puts the address in", "the person puts the server's address" in command)
         with open(path, "w") as fh:
             fh.write("#!/bin/sh\necho mine\n")
         code, out = home.run("setup", script=own, env=env)
@@ -1303,6 +1544,163 @@ def selftest():
         os.close(slave)
         check("what was pasted beyond an answer is thrown away", b"LEFT False" in out, out.replace(KEY.encode(), b"KEY"))
 
+    def pastes():
+        """The key is pasted again, in two lines, or much too large: none of it is shown or sent."""
+        def slow():
+            time.sleep(1)
+            return 200, {"versions": [1]}, {}
+
+        server, home = Server(start=slow), Home()
+        call = Call(home, "connect", server.address)
+        check("it says that it tries the key", call.answer() and call.sees("Trying the key\u2026"), call.text())
+        shown = call.echoes()
+        call.type(KEY + "\n")
+        check("while the server is slow the terminal stays hidden", not shown and call.done(15) == 0 and KEY not in call.text() and call.echoes(), call.text())
+        for name, end in (("with its line end", "\n"), ("without one", "")):
+            home.connected()
+            os.unlink(home.path("watchbill.json"))
+            server = Server()
+            call = Call(home, "connect", server.address)
+            call.answer("1", "FIRSTHALF")
+            time.sleep(0.2)
+            call.type("SECONDHALF" + end)
+            check("a paste with a line break and a pause, %s: no key, and no half of it is sent" % name, call.sees("more than one line")
+                  and call.sees("not shown): ", 2) and call.hidden() and not server.got and "HALF" not in call.text(), call.text())
+            call.type("\x03")
+            check("and stopped there", call.done() == 1 and call.echoes())
+        server = Server()
+        call = Call(home, "connect", server.address)
+        call.sees("Type 1 or 2: ")
+        call.type("1\n")
+        call.sees("not shown): ")
+        call.hidden()
+        poured = call.pour("PASTEDLINE-abcdefghijklmnopqrstuvwxyz\n" * 2700)
+        check("100 KB in many lines: no key, nothing shown, nothing sent", poured and call.sees("not shown): ", 2, 12) and "more than one line" in call.text()
+              and "PASTEDLINE" not in call.text() and not server.got, (poured, call.text()[:400]))
+        call.type("\x03")
+        check("and stopped there", call.done() == 1 and "PASTEDLINE" not in call.text() and call.echoes(), call.text()[:400])
+
+    def says_what_it_has_seen():
+        server, home = Server(), Home()
+        with open(os.path.join(home.bin, "claude"), "w") as fh:
+            fh.write("#!/bin/sh\necho '[]'\n")
+        call = Call(home, "connect", server.address)
+        check("no session", call.answer() and call.done(15) == 0 and "Connected. No session runs here yet." in call.text(), call.text())
+        server, home = Server(), Home(**{"connect.ADOPT_SECONDS": 1})
+        with open(os.path.join(home.bin, "claude"), "w") as fh:
+            fh.write("#!/bin/sh\nexit 1\n")
+        call = Call(home, "connect", server.address)
+        check("no report comes", call.answer() and call.done(15) == 0 and "Connected. The reporter starts with your next session." in call.text(), call.text())
+
+    def while_the_reporter_leaves():
+        release = threading.Event()
+
+        def holds(body):
+            if "bye" in body["reporter"] and body["reporter"]["seq"] > 1:
+                release.wait(8)
+            return 200, {"ok": True, "projects": []}, {}
+
+        old, new, home = Server(holds), Server(), Home(**{"PART_SECONDS": 8, "BYE_SECONDS": 8})
+        home.connected((old.address, "everything", KEY))
+        home.run("run")
+        check("a reporter runs", until(lambda: old.got), old.got)
+        pid = home.pids()
+        os.unlink(home.path("watchbill.json"))
+        check("it says its last goodbye", until(old.byes), old.got)
+        call = Call(home, "connect", new.address)
+        asked = call.answer("1", KEY2)
+        until(lambda: new.got)
+        time.sleep(0.3)
+        release.set()
+        check("connect while it leaves: the new server gets the sessions", asked and call.done(15) == 0 and "Connected. 1 session stands there now." in call.text()
+              and until(lambda: [body for body, _ in new.got if body["sessions"]]), (call.text(), new.got))
+        check("from the same reporter", home.pids() == pid, (pid, home.pids()))
+
+    def goodbyes_of_a_running_reporter():
+        def refuses(body):
+            if "bye" in body["reporter"] and body["reporter"]["seq"] > 1:
+                return 500, {}, {}
+            return 200, {"ok": True, "projects": []}, {}
+
+        hang = threading.Event()
+
+        def hangs(body):
+            if "bye" in body["reporter"] and body["reporter"]["seq"] > 1:
+                hang.wait(20)
+            return 200, {"ok": True, "projects": []}, {}
+
+        first, second, home = Server(refuses), Server(refuses), Home(**{"connect.TOLD_SECONDS": 6})
+        home.connected((first.address, "everything", KEY), (second.address, "everything", KEY2))
+        home.run("run")
+        until(lambda: first.got and second.got)
+        time.sleep(0.3)
+        code, out = home.run("disconnect", first.address)
+        check("a running reporter that could not tell it: the same sentence", code == 0 and "Telling the server\u2026" in out and UNTOLD in out, out)
+        code, out = home.run("disconnect", second.address)
+        check("so for the last one", code == 0 and UNTOLD in out and "is removed" in out and out.index(UNTOLD) < out.index("is removed"), out)
+        server, home = Server(hangs), Home(**{"connect.TOLD_SECONDS": 20, "connect.GONE_SECONDS": 20, "PART_SECONDS": 20})
+        home.connected((server.address, "everything", KEY))
+        home.run("run")
+        until(lambda: server.got)
+        time.sleep(0.3)
+        call = Call(home, "disconnect", server.address)
+        check("it says that it tells", call.sees("Telling the server\u2026"), call.text())
+        until(server.byes)
+        began = time.monotonic()
+        call.type("\x03")
+        check("Ctrl+C ends the wait, not the removal", call.done(6) == 0 and time.monotonic() - began < 4 and "not known whether the server was told" in call.text()
+              and not home.config() and not os.path.exists(home.path("watchbill", "state")) and "Traceback" not in call.text(), call.text())
+        hang.set()
+
+    def linked_configuration():
+        server, home = Server(), Home()
+        target = os.path.join(home.top, "dotfiles.json")
+        home.connected(("https://a.example.com", "work", KEY), ("https://b.example.com", "work", KEY2))
+        os.rename(home.path("watchbill.json"), target)
+        os.symlink(target, home.path("watchbill.json"))
+        number = os.stat(target).st_ino
+        call = Call(home, "connect", server.address)
+        check("a link: refused before the key is asked for", call.done() == 1 and "watchbill.json is a link. Your key would land where it leads. Put a plain file there,"
+              " or remove the link." in call.text() and "Type 1" not in call.text() and "Nothing was saved." in call.text(), call.text())
+        code, out = home.run("disconnect", "https://a.example.com")
+
+        def held():
+            with open(target) as fh:
+                return fh.read()
+
+        check("disconnect changes the file it leads to, in place", code == 0 and KEY not in held() and KEY2 in held() and os.stat(target).st_ino == number
+              and os.path.islink(home.path("watchbill.json")) and list(home.config()) == ["https://b.example.com"] and target in out, (out, held()))
+        code, out = home.run("disconnect", "https://b.example.com")
+        check("and with the last one the key is gone from it, and the link with it", code == 0 and KEY2 not in held() and os.stat(target).st_ino == number
+              and not os.path.lexists(home.path("watchbill.json")) and target in out, (out, held()))
+
+    def small_words():
+        server, home = Server(), Home()
+        call = Call(home, "connect", server.address)
+        call.sees("Type 1 or 2: ")
+        call.type("wbk_typed_where_it_shows\n")
+        check("a key at another question: revoke it", call.sees("It stands on the screen now") and "revoke" in call.text() and call.sees("Type 1 or 2: ", 2), call.text())
+        call.type("\x03")
+        call.done()
+        other = "https://other.example.com"
+        home.connected((other, "work", KEY2), ("https://b.example.com", "work", KEY))
+        home.write("watchbill/state/lantern.json", {"servers": {other: {"id": IDENT, "seq": 4}}})
+        fd = os.open(home.path(), os.O_RDONLY)
+        fcntl.flock(fd, fcntl.LOCK_EX)  # a home on which the folder cannot be locked
+        try:
+            code, out = home.run("disconnect", "https://b.example.com")
+            check("the folder HOME is not what is locked", code == 0 and "Disconnected" in out, out)
+        except subprocess.TimeoutExpired as error:
+            check("the folder HOME is not what is locked", False, error)
+        finally:
+            os.close(fd)
+        check("no word of containers without their state", "Containers" not in out, out)
+        home.connected((other, "work", KEY2))
+        code, out = home.run("disconnect", other)
+        check("a container that does not run was not told", "Containers that are not running were not told: their sessions stand there as \"No signal\" and go after 3 days."
+              in out, out)
+        check("which folder was emptied", "What Watchbill kept in %s is removed." % home.path("watchbill") in out, out)
+
     def puts_back():
         """An error while the echo is off."""
         master, slave = pty.openpty()
@@ -1313,12 +1711,13 @@ def selftest():
 
         globals()["_read_line"] = fails
         try:
-            with open(os.devnull, "w") as null, contextlib.redirect_stdout(null):
+            with open(os.devnull, "w") as null, contextlib.redirect_stdout(null), _terminal(slave):
                 ask_hidden("", slave)
         except KeyError:
             check("the terminal is as it was after an error", termios.tcgetattr(slave)[3] & termios.ECHO)
         finally:
             globals()["_read_line"] = real
+            signal.signal(signal.SIGTSTP, signal.SIG_DFL)
             os.close(master)
             os.close(slave)
         master, slave = pty.openpty()
@@ -1346,7 +1745,8 @@ def selftest():
     try:
         case(puts_back)  # alone: it stands in for a function of this module
         cases = (connects, with_a_running_reporter, without_a_reporter, the_last_one, refusals, keys, stopped, http_away_from_home,
-                 servers_that_do_not_take_it, two_at_once, status_words, launcher, pasted)
+                 servers_that_do_not_take_it, two_at_once, status_words, launcher, pasted,
+                 pastes, says_what_it_has_seen, while_the_reporter_leaves, goodbyes_of_a_running_reporter, linked_configuration, small_words)
         threads = [threading.Thread(target=case, args=(one,), daemon=True) for one in cases]
         for thread in threads:
             thread.start()

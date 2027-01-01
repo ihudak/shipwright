@@ -34,7 +34,9 @@ Files below HOME/watchbill, both named after the instance and written as they ch
            {"version", "pid", "started", "at": when it was written, "ended": why the reporter ended | None,
             "sessions": how many are shown, "waiting": how many of them need their person,
             "list": why the list of sessions cannot be read | None,
-            "servers": {address: {"receives", "ok_at", "error", "status", "refused": why a report was not sent | None}},
+            "servers": {address: {"receives", "ok_at", "error", "status", "refused": why a report was not sent | None,
+                        "nothing": whether the last round had nothing for it}},
+            "byes": {address: whether the goodbye to a server that was disconnected was taken | None while on its way},
             "fault": {"what": the exception's type, "where": file and line, "at"} | None, "files": why one cannot be written | None}
            and "stopped": {"at", "version", "why"} of a reporter that could not begin, or ended by a fault. No key, and no
            text of an exception
@@ -44,9 +46,10 @@ It ends, with its state written and the lock let go:
   with a goodbye, to all servers side by side   after SIGTERM, SIGINT or SIGHUP, in 2 seconds in all; a second one ends it
                                                 at once, but for another one right after the first: a logout sends two.
                                                 After 5 minutes without a session, and where no server is connected any
-                                                more, in 10 seconds at most. After the first of these the list is read
-                                                once more: where a session has come meanwhile, the reporter goes on,
-                                                after a full wait, and at most 3 times in an hour
+                                                more, in 5. After the first of these the list is read once more, and
+                                                after the second the configuration: where a session or a server has
+                                                come meanwhile, the reporter goes on, after a full wait, and at most
+                                                3 times in an hour
   without one                                   where a newer version asks for the lock, the lock is lost, or the plugin's
                                                 folder is gone; and where the list could not be read for 30 minutes
 
@@ -117,6 +120,7 @@ OLD_SECONDS = 86400    # a mark or a snapshot that is older goes
 IDLE_SECONDS = 300     # without a session
 BLIND_SECONDS = 1800   # without a list that can be read
 BYE_SECONDS = 10       # for the goodbyes
+PART_SECONDS = 5       # for those to servers that were disconnected, since `disconnect` waits to hear of them
 MOST_RETURNS = 3       # so often, in RETURN_SECONDS, the reporter goes on after a goodbye, where a session came meanwhile
 RETURN_SECONDS = 3600
 SIGNAL_SECONDS = 2     # for all of the end after a signal, of which
@@ -296,10 +300,10 @@ TOLD = "It was told to end"
 
 
 class _End(Exception):
-    """The reporter ends: why, in words for a person, and how long its goodbyes may take, None for none. look: whether
-    it goes on all the same where a session has come meanwhile."""
+    """The reporter ends: why, in words for a person, and how long its goodbyes may take, None for none. look: called
+    after the goodbyes where what ended it can have changed meanwhile; where it says so, the reporter goes on."""
 
-    def __init__(self, why, seconds=None, look=False):
+    def __init__(self, why, seconds=None, look=None):
         super().__init__(why)
         self.why, self.seconds, self.look = why, seconds, look
 
@@ -315,7 +319,7 @@ class _Server:
     def __init__(self, server, before=None):
         self.server, self.line, self.over = server, None, False
         self.last = self.put_at = self.tried_at = None  # the report put last, and when: (clock, steady); the last try, steady
-        self.refused = None
+        self.refused, self.empty = None, False  # empty: the last round had nothing for it
         if isinstance(before, _Server):
             self.id, self.seq, self.told, self.tried_at = before.id, before.seq, before.told, before.tried_at
             return
@@ -401,6 +405,7 @@ class Reporter:
         self.lock = threading.Lock()
         self.servers, self.basis, self.over = {}, None, False
         self.parting = set()  # the servers that a goodbye is on its way to
+        self.byes = {}  # {address: whether its last goodbye was taken; None while it is on its way}
         self.reading, self.projects, self.why = None, {}, None
         self.load, self.memory = self.machines.Load(), self.machines.SessionsMemory()
         self.machine, self.git_name = _Asked(self, self.machines.machine), _Asked(self, self._name_in_git)
@@ -450,7 +455,7 @@ class Reporter:
                 self._rounds()
             except _End as end:
                 self._say_goodbyes(end)
-                if not (end.look and self._may_return() and self._session_came()):
+                if not (end.look and self._may_return() and end.look()):
                     return self._close(end.why)
                 self.returns.append(self.steady())
                 try:  # whatever the next round finds, neither it nor another goodbye follows at once
@@ -488,7 +493,7 @@ class Reporter:
         self._may_stay()
         servers = store.servers()
         if not servers:
-            raise _End("No server is connected any more", BYE_SECONDS)
+            raise _End("No server is connected any more", PART_SECONDS, look=self._server_came)
         self._follow(servers)
         machine, began = self.machine.renew(), self.steady()
         found, now = self._read()
@@ -499,7 +504,7 @@ class Reporter:
             machine = self.machine.value
         later = store.servers()  # the reading can take long: nothing goes by what was so before it
         if not later:
-            raise _End("No server is connected any more", BYE_SECONDS)
+            raise _End("No server is connected any more", PART_SECONDS, look=self._server_came)
         if later != servers:
             self._follow(later)
             servers = later
@@ -533,7 +538,7 @@ class Reporter:
         else:
             self.blind += passed
         if self.idle is not None and self.idle >= IDLE_SECONDS:
-            raise _End("There was no session any more", BYE_SECONDS, look=True)
+            raise _End("There was no session any more", BYE_SECONDS, look=self._session_came)
         if self.blind >= BLIND_SECONDS:
             raise _End("The list of sessions could not be read for long")
 
@@ -610,7 +615,7 @@ class Reporter:
                     one.over = True
                     self.servers[address] = _Server(wanted[address], one)
             if address not in wanted:
-                self._part(one, self.steady() + BYE_SECONDS)
+                self._part(one, self.steady() + PART_SECONDS)
             elif one.line:
                 one.line.finish(None, 0)
         for address, server in wanted.items():
@@ -624,6 +629,7 @@ class Reporter:
                                       accepted=lambda _, sent, at, one=one: self._accepted(one, sent, at), outdated=lambda _, one=one: self._outdated(one))
                 line.start()
                 one.line = line
+                self.byes.pop(address, None)
         self.known = {}
 
     def _make(self, one, basis, ident, seq, told, bye=False):
@@ -638,6 +644,8 @@ class Reporter:
         with self.lock:
             ident, seq, told = one.id, one.seq, one.told
         made = self._make(one, basis, ident, seq, told)
+        seen = basis.observed.get("blind_since") is None and basis.observed.get("read_at") is not None
+        one.empty = made is None and one.refused is None and seen
         with self.lock:
             if one.id != ident:  # its line took a new id, with a report of its own
                 return
@@ -731,9 +739,9 @@ class Reporter:
         sessions = self.observed.get("sessions")
         shown = [s for s in (sessions.values() if isinstance(sessions, dict) else ()) if isinstance(s, dict) and s.get("shown") is True]
         servers = {address: dict(one.line.health() if one.line else {"ok_at": None, "error": None, "status": {}},
-                                 receives=one.server["receives"], refused=one.refused) for address, one in list(self.servers.items())}
+                                 receives=one.server["receives"], refused=one.refused, nothing=one.empty) for address, one in list(self.servers.items())}
         value = {"version": self.version, "pid": os.getpid(), "started": self.started, "ended": ended, "sessions": len(shown),
-                 "waiting": sum(s.get("state") == "needs-you" for s in shown), "list": self.why, "servers": servers, "fault": self.fault,
+                 "waiting": sum(s.get("state") == "needs-you" for s in shown), "list": self.why, "servers": servers, "byes": dict(self.byes), "fault": self.fault,
                  "files": "; ".join(sorted(self.unwritten.values())) or None}
         if value != self.said or self.passed(self.said_at, REPEAT_SECONDS - ROUND_SECONDS):
             self.said, self.said_at = value, self.moment()
@@ -755,16 +763,22 @@ class Reporter:
 
     def _part(self, one, until):
         """Says goodbye to the server in a thread of its own, where it has heard anything under this id."""
+        address = one.server["address"]
         if one.line is None or not one.seq:
             if one.line:
                 one.line.finish(None, 0)
+            self.byes[address] = True  # it has heard nothing, so there is nothing to tell
             return
+        self.byes[address] = None
         self.parting.add(one)
         self.aside(self._say_goodbye, one, until)
 
     def _say_goodbye(self, one, until):
+        address = one.server["address"]
         try:
-            one.line.finish(self._last_report(one), max(0, until - self.steady()))
+            told = one.line.finish(self._last_report(one), max(0, until - self.steady()))
+            if address in self.byes:  # not where it was connected again meanwhile
+                self.byes[address] = bool(told)
         finally:
             self.parting.discard(one)
             self.bell.ring()
@@ -806,13 +820,26 @@ class Reporter:
         observed, self.why = found[0], found[3]
         if self.why is not None or all(session["gone_since"] is not None for session in observed["sessions"].values()):
             return False
-        self.idle = None
         with self.lock:
             self.observed = observed
+        self._go_on()
+        return True
+
+    def _server_came(self):
+        """Whether a server has been connected while the reporter said goodbye for want of one: the `run` of `connect`
+        found the lock taken, so nobody else would report to it."""
+        if not store.servers():
+            return False
+        self._go_on()
+        return True
+
+    def _go_on(self):
+        """After a goodbye: new lines, with the ids as they are."""
+        self.idle = None
+        with self.lock:
             for address, one in self.servers.items():
                 one.over = True  # its line has ended with the goodbye
                 self.servers[address] = _Server(one.server, one)
-        return True
 
     def _close(self, why):
         with self.lock:  # from here on no line sends anything or writes the state
@@ -1756,7 +1783,7 @@ def selftest(group=None):
             r._round()
             check("no server any more: it ends", False)
         except _End as end:
-            check("no server any more: it ends", end.seconds == BYE_SECONDS, end.why)
+            check("no server any more: it ends", end.seconds == PART_SECONDS, end.why)
 
     def a_lock_without_a_version():
         global TAKE_SECONDS
@@ -1877,6 +1904,19 @@ def selftest(group=None):
             change()
             many = len(reads)
             check("%s: nothing is read after it" % name, goes(r, 60, clock) == why and len(reads) == many, (r.said["ended"], len(reads) - many))
+        r, clock = reporter(look, OWN)
+        goes(r, 20, clock)
+        line, saved_servers_ = r.servers[OWN[0]].line, saved_servers
+        finish = line.finish
+
+        def connects_again(report, seconds):
+            saved_servers_(OWN)
+            return finish(report, seconds)
+
+        saved_servers()
+        line.finish = connects_again
+        check("a server came during the goodbye: it goes on, with a new line", goes(r, 60, clock) is None and r.servers[OWN[0]].line is not line
+              and r.servers[OWN[0]].line.sent and r.byes == {}, (r.said["ended"], r.byes))
         r, clock = reporter(look, OWN)
         goes(r, 200, clock)
         real = r.read.look
