@@ -15,11 +15,9 @@ packages holds what is installed against each lock file that git tracks. It give
   lock file pins is installed; `outdated`, a package that it pins is absent or stands in another version, or, as `why` says, they were installed for another system; or `unknown`, `why` saying what could
   not be compared. packages: up to MOST of them, {name, locked, installed}, installed null where it is absent, and more, how many besides. An optional package that is absent is none of them, since a
   package manager leaves one out that does not fit the machine, nor is one that npm pins as another's peer.
-- Left out of folders is a JavaScript lock file that does not count: one beside another, where the folder was last installed by the other's package manager, and one in a member of a workspace whose
-  lock file stands above it, unless the member was installed by its own.
-- by_hand: why an install without the code of packages does not restore this folder, so that a person has to make it, or null: Composer plugins, which put packages and files into their places, and a
-  package from a git repository, which has to be prepared by its own code (npm's ci refuses one, after it has emptied node_modules); and two JavaScript
-  lock files in one folder that nothing is installed in, of which one is the project's.
+- by_hand: why a person has to install here, or null: Composer plugins, which put packages and files into their places; a package from a git repository, which its own code has to prepare (npm's ci refuses
+  one, after it has emptied node_modules); and another lock file of JavaScript beside this one, or above it in a folder with a workspace, since nothing here can tell which one the project goes by. With
+  such another one, packages on disk that differ from a package-lock.json count only where npm's own record shows that npm installed the folder, which else is `unknown`.
 - tests: whether the folder has tests of its own, by its manifest, a member's, or a test runner's own file; where it has none, no test run rests on it. accepted: a person went on without it, and neither
   the lock file nor what is installed has changed since.
 - ask: the lock files of each folder that is missing or outdated, has tests and is not accepted.
@@ -65,7 +63,8 @@ MOST = 10              # names given of one list
 LONGEST = 200          # characters of a name
 LARGEST = 64 << 20     # bytes of a file that is read
 LOCKS = {"package-lock.json": "npm", "pnpm-lock.yaml": "pnpm", "yarn.lock": "yarn", "composer.lock": "composer"}
-ELSEWHERE = ("npm-shrinkwrap.json", "bun.lock", "bun.lockb", "uv.lock", "poetry.lock", "pdm.lock", "Pipfile.lock", "Gemfile.lock")
+SCRIPTS = ("npm-shrinkwrap.json", "bun.lock", "bun.lockb")  # of JavaScript too
+ELSEWHERE = (*SCRIPTS, "uv.lock", "poetry.lock", "pdm.lock", "Pipfile.lock", "Gemfile.lock")
 RUNNERS = ("phpunit.xml", "phpunit.xml.dist", "phpunit.dist.xml")
 MEMORY = ("dev-workflows", "test-environment.json")
 
@@ -270,7 +269,7 @@ _GIT = re.compile(r"git[+:@]|[^#]*\.git#|https://codeload\.github\.com/")
 
 
 def by_hand(folder, manager):
-    """Why an install that runs no code of a package does not restore this folder, or None."""
+    """Why an install that runs no code of a package does not restore this folder, or None; rival gives the other reason for a person to install."""
     lock = next(name for name, held in LOCKS.items() if held == manager)
     held = read(os.path.join(folder, lock)) or "" if manager in ("pnpm", "yarn") else data(os.path.join(folder, lock)) or {}
     what = "a run installs no package that comes from a git repository: %s"
@@ -292,35 +291,18 @@ def by_hand(folder, manager):
     return what % (", ".join(names[:MOST]) + (" and %d more" % (len(names) - MOST) if len(names) > MOST else "")) if names else None
 
 
-RECORDS = {"npm": ("node_modules/.package-lock.json",), "pnpm": ("node_modules/.pnpm/lock.yaml",), "yarn": ("node_modules/.yarn-integrity", "node_modules/.yarn-state.yml", ".pnp.cjs")}
-
-
-def member(above, folder):
-    """Whether the workspace of <above>, a folder on disk, names <folder>, a path from it, as a member."""
-    named = (data(os.path.join(above, "package.json")) or {}).get("workspaces")
-    named = named.get("packages") if isinstance(named, dict) else named
-    named = [str(name) for name in named] if isinstance(named, list) else []
-    named += re.findall(r"(?m)^[ \t]*-[ \t]*['\"]?([^'\"\n#]+?)['\"]?[ \t]*\r?$", read(os.path.join(above, "pnpm-workspace.yaml")) or "")
-    fits = lambda names: any(fnmatch.fnmatchcase(folder, name.lstrip("./").rstrip("/")) for name in names)
-    return fits(name for name in named if name[:1] != "!") and not fits(name[1:] for name in named if name[:1] == "!")
-
-
-def counts(top, lock, locks):
-    """(whether a lock file is one that its folder goes by, why it cannot be compared or None, why a person has to choose or None), <locks> being all that git tracks."""
-    folder, manager = os.path.dirname(lock), LOCKS[os.path.basename(lock)]
-    others = [other for other in locks if other != lock and LOCKS[os.path.basename(other)] != "composer"] if manager != "composer" else []
-    made = {}
-    for name, records in RECORDS.items():
-        for record in records:
-            with contextlib.suppress(OSError):
-                made[name] = max(made.get(name, 0), os.stat(os.path.join(top, folder, record)).st_mtime_ns)
-    for above in {os.path.dirname(other) for other in others} - {folder}:
-        if manager not in made and (not above or folder.startswith(above + "/")) and member(os.path.join(top, above), folder[len(above) + 1 if above else 0:]):
-            return False, None, None
-    beside, last = [os.path.basename(other) for other in others if os.path.dirname(other) == folder], max(made, key=made.get) if made else None
-    if manager != "composer" and last not in (None, manager):
-        return last not in [LOCKS[name] for name in beside], "%s installed this folder, and this is a lock file of %s" % (last, manager), None
-    return True, None, "only one of the lock files here is the project's: %s" % ", ".join(sorted([os.path.basename(lock), *beside])) if beside and not last else None
+def rival(top, lock, others):
+    """Why nobody but a person can tell whether the project goes by a lock file of JavaScript, or None; <others> are all those that git tracks."""
+    folder = os.path.dirname(lock)
+    beside = sorted(os.path.basename(other) for other in others if other != lock and os.path.dirname(other) == folder)
+    if beside:
+        return "the project can go by another lock file, which stands beside it: " + ", ".join(beside)
+    for other in others:
+        above = os.path.dirname(other)
+        if above != folder and (not above or folder.startswith(above + "/")):
+            if "workspaces" in (data(os.path.join(top, above, "package.json")) or {}) or os.path.isfile(os.path.join(top, above, "pnpm-workspace.yaml")):
+                return "the project can go by another lock file, that of the workspace above it: " + other
+    return None
 
 
 MANAGERS = {"npm": npm, "pnpm": pnpm, "yarn": yarn, "composer": composer}
@@ -383,14 +365,15 @@ def looked(repo):
     for file in tracked(repo, [*LOCKS, *ELSEWHERE, "package.json"]):
         named.setdefault(os.path.basename(file), []).append(file)
     locks, manifests = sorted(file for name in LOCKS for file in named.get(name, ())), named.get("package.json", [])
-    stands = {lock: counts(top, lock, locks) for lock in locks}
-    locks = [lock for lock in locks if stands[lock][0]]
+    scripts = [file for name in (*LOCKS, *SCRIPTS) for file in named.get(name, ()) if name != "composer.lock"]
     for lock in locks:
         folder, manager = os.path.dirname(lock), LOCKS[os.path.basename(lock)]
-        _, other, choose = stands[lock]
-        state, why, rows = ("unknown", other, []) if other else MANAGERS[manager](os.path.join(top, folder))
+        state, why, rows = MANAGERS[manager](os.path.join(top, folder))
+        other = rival(top, lock, scripts) if manager != "composer" else None
+        if manager == "npm" and other and state == "outdated" and not os.path.exists(os.path.join(top, folder, "node_modules", ".package-lock.json")):
+            state, why, rows = "unknown", "npm has not installed this folder, and " + other, []
         mark = mark_of(top, lock, state, why, rows)
-        out.append(({"lock": lock, "folder": folder or ".", "manager": manager, "state": state, "tests": tests_in(top, folder, manager, manifests, locks), "accepted": kept.get(lock) == mark, "why": why, "by_hand": choose or by_hand(os.path.join(top, folder), manager),
+        out.append(({"lock": lock, "folder": folder or ".", "manager": manager, "state": state, "tests": tests_in(top, folder, manager, manifests, locks), "accepted": kept.get(lock) == mark, "why": why, "by_hand": other or by_hand(os.path.join(top, folder), manager),
                      "packages": [{"name": said(name), "locked": said(locked), "installed": None if there is None else said(there)} for name, locked, there in rows[:MOST]], "more": max(0, len(rows) - MOST)}, mark))
     return out, sorted(file for name in ELSEWHERE for file in named.get(name, ()))
 
@@ -609,29 +592,22 @@ def selftest():
             put(top, change)
             same(row(top), want, what)
 
-        # which of several lock files counts
+        # several lock files of JavaScript
         listed = lambda files: [(entry["lock"], entry["state"], bool(entry["by_hand"])) for entry in packages(clone(files))["folders"]]
-        by_yarn = {"yarn.lock": yarn_lock, "node_modules/.yarn-integrity": {"lockfileEntries": entries}}
-        old = {"package-lock.json": npm_lock(**{"node_modules/old": {"version": "1.0.0"}})}
+        by_yarn, by_npm = {"yarn.lock": yarn_lock, "node_modules/.yarn-integrity": {"lockfileEntries": entries}}, dict(npm_files, **{"node_modules/.package-lock.json": npm_lock()})
+        old = dict(bare, **{"package-lock.json": npm_lock(**{"node_modules/old": {"version": "1.0.0"}})}, **disk())
         below = lambda files: {"a/b/" + name: held for name, held in files.items()}
-        root = lambda *names: dict({"package.json": dict(manifest, workspaces=list(names)), "yarn.lock": yarn_lock}, **by_yarn)
+        space = dict({"package.json": dict(manifest, workspaces=["a/*"])}, **by_yarn)
         for what, files, want in (
-                ("yarn installed it, and an old one of npm stands beside", dict(bare, **old, **by_yarn), [("yarn.lock", "fine", False)]), ("npm installed it", dict(npm_files, **{"yarn.lock": yarn_lock, "node_modules/.package-lock.json": npm_lock()}), [("package-lock.json", "fine", False)]),
-                ("nothing is installed: a person chooses", dict(bare, **{"yarn.lock": yarn_lock}), [("package-lock.json", "missing", True), ("yarn.lock", "missing", True)]), ("the other one is not tracked", dict(npm_files, **{"node_modules/.yarn-integrity": "{}"}), [("package-lock.json", "unknown", False)]),
-                ("a later yarn, without node_modules", dict(bare, **{"yarn.lock": "__metadata:\n", ".pnp.cjs": ""}), [("yarn.lock", "unknown", False)]), ("an old one in a member", dict(root("a/*"), **below(bare)), [("yarn.lock", "fine", False)]),
-                ("a folder that is no member", dict(root("c/*"), **below(bare)), [("a/b/package-lock.json", "missing", False), ("yarn.lock", "fine", False)]), ("or is taken out", dict(root("a/*", "!a/b"), **below(bare)), [("a/b/package-lock.json", "missing", False), ("yarn.lock", "fine", False)]),
-                ("a member with an install of its own", dict(root("a/*"), **below(dict(npm_files, **{"node_modules/.package-lock.json": npm_lock()}))), [("a/b/package-lock.json", "fine", False), ("yarn.lock", "fine", False)]),
-                ("a member by pnpm's file", dict({"package.json": manifest, "pnpm-workspace.yaml": "packages:\n  - 'a/*'\n", "pnpm-lock.yaml": pnpm_lock}, **below(bare)), [("pnpm-lock.yaml", "missing", False)]),
-                ("one in a folder beside the workspace", dict({"w/package.json": {"workspaces": ["*"]}, "w/yarn.lock": yarn_lock}, **{"abc/" + name: held for name, held in bare.items()}), [("abc/package-lock.json", "missing", False), ("w/yarn.lock", "missing", False)]),
-                ("Composer's beside one of npm, nothing installed", dict(bare, **{name: held for name, held in php.items() if "vendor" not in name}), [("composer.lock", "missing", False), ("package-lock.json", "missing", False)]),
-                ("Composer's beside one of npm", dict(npm_files, **{"node_modules/.package-lock.json": npm_lock()}, **php), [("composer.lock", "fine", False), ("package-lock.json", "fine", False)])):
-            same(listed(files), want, "the lock file that counts: " + what)
-        same(packages(clone(dict({"package.json": {"workspaces": ["a/*"]}, "package-lock.json": npm_lock()}, **below(bare))))["ask"], ["package-lock.json"], "the tests of such a member are those of the workspace")
-        both = clone(dict(npm_files, **{"yarn.lock": yarn_lock, "node_modules/.package-lock.json": npm_lock(), "node_modules/.yarn-integrity": {"lockfileEntries": entries}}))
-        for first, second, want in ((".package-lock.json", ".yarn-integrity", "yarn.lock"), (".yarn-integrity", ".package-lock.json", "package-lock.json")):
-            os.utime(os.path.join(both, "node_modules", first), (1000, 1000))
-            os.utime(os.path.join(both, "node_modules", second), (2000, 2000))
-            same([entry["lock"] for entry in packages(both)["folders"]], [want], "of two installs in one folder the later one counts: " + want)
+                ("yarn installed it, and an old one of npm stands beside", dict(old, **by_yarn), [("package-lock.json", "unknown", True), ("yarn.lock", "fine", True)]), ("npm installed it, and one of yarn does", dict(by_npm, **{"yarn.lock": yarn_lock}), [("package-lock.json", "fine", True), ("yarn.lock", "unknown", True)]),
+                ("npm installed it, and its packages are not as locked", dict(old, **{"yarn.lock": yarn_lock, "node_modules/.package-lock.json": npm_lock()}), [("package-lock.json", "outdated", True), ("yarn.lock", "unknown", True)]),
+                ("yarn installed it, and its packages are not as locked", dict(old, **dict(by_yarn, **{"node_modules/.yarn-integrity": {"lockfileEntries": {}}})), [("package-lock.json", "unknown", True), ("yarn.lock", "outdated", True)]),
+                ("nothing is installed", dict(bare, **{"yarn.lock": yarn_lock}), [("package-lock.json", "missing", True), ("yarn.lock", "missing", True)]), ("bun installed it", dict(old, **{"bun.lock": "{}"}), [("package-lock.json", "unknown", True)]),
+                ("one in a folder of a workspace", dict(space, **below(bare)), [("a/b/package-lock.json", "missing", True), ("yarn.lock", "fine", False)]), ("by pnpm's file", dict({"package.json": manifest, "pnpm-workspace.yaml": "", "pnpm-lock.yaml": pnpm_lock}, **below(bare)), [("a/b/package-lock.json", "missing", True), ("pnpm-lock.yaml", "missing", False)]),
+                ("one below a folder without a workspace", dict(bare, **below(bare)), [("a/b/package-lock.json", "missing", False), ("package-lock.json", "missing", False)]),
+                ("one beside the folder of a workspace", dict({"w/package.json": {"workspaces": ["*"]}, "w/yarn.lock": yarn_lock}, **{"wb/" + name: held for name, held in bare.items()}), [("w/yarn.lock", "missing", False), ("wb/package-lock.json", "missing", False)]),
+                ("Composer's beside one of npm, nothing installed", dict(bare, **{name: held for name, held in php.items() if "vendor" not in name}), [("composer.lock", "missing", False), ("package-lock.json", "missing", False)])):
+            same(listed(files), want, "several lock files: " + what)
         moving = clone({"package.json": manifest, "yarn.lock": yarn_lock, "node_modules/.yarn-integrity": {"systemParams": "x1-x64", "lockfileEntries": entries}})
         keep(moving, None, ["yarn.lock"])
         put(moving, {"node_modules/.yarn-integrity": {"systemParams": "x2-x64", "lockfileEntries": entries}})

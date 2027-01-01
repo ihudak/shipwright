@@ -28,13 +28,13 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/test-environment.py" packages --repo '<re
 choices: ["Install them now (Recommended)", "I install them myself (you'll be prompted to say when)", "Go on without it", "Cancel"]
 ```
 
-**Where the run cannot do it**, since a folder that counts has `by_hand`, or an install of this run has failed in one of them, the text says why, in the words of `by_hand` or of the install, and names for each folder the command that the project uses, its own documented one, or `composer install`, `npm ci`, `pnpm install --frozen-lockfile` or `yarn install --frozen-lockfile` in that folder. An install with the code of the packages is the user's to start:
+**Where the run cannot do it**, since a folder that counts has `by_hand`, or an install of this run has not restored one of them, the text says why, in the words of `by_hand` or of the install, and names for each folder the command that the project uses, its own documented one, or `composer install`, `npm ci`, `pnpm install --frozen-lockfile` or `yarn install --frozen-lockfile` in that folder. Where `by_hand` names another lock file, it names no command, since the wrong one puts old packages in the place of the right ones: it says which lock files stand there, to install by the one that the project goes by, and that one nobody uses can be deleted. An install with the code of the packages is the user's to start:
 
 ```
 choices: ["I install them myself (you'll be prompted to say when) (Recommended)", "Go on without it", "Cancel"]
 ```
 
-- **Install them now** → *The install*, below. Then make the call again. A folder whose install ended without an error and that still counts is as good as its lock file makes it: record what is still off, keep it as *Go on without it* does, and ask nothing about it. One whose install failed is asked about once more, by the second array.
+- **Install them now** → *The install*, below. Then make the call again. What is still to be asked about is put once more, by the second array, with what the install said; where it ended without an error, that a setting of this machine, such as `NODE_ENV=production`, or the lock file itself keeps these packages out.
 - **I install them myself** → ask in plain text to be told when it is done, then make the call again, and ask again where something is still not as locked. This is the answer for a project whose packages are installed in a container, or by a command of its own.
 - **Go on without it** → record each folder with what it lacks, and keep the answer: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/test-environment.py" keep --repo '<repo>' --lock '<lock>'`, `--lock` once for each folder that the question named. This clone is then not asked about them again before a lock file or what is installed changes.
 - **Cancel** → what the command says, and that packages which this run has installed stay installed.
@@ -49,7 +49,7 @@ Every install here is the lockfile-exact one of `${CLAUDE_PLUGIN_ROOT}/reference
 
 ## §2 Tests that fail before the change
 
-**Where.** As soon as a capture comes back `OK` or `PARTIAL`, before anything is edited, on the block that the run will go on with. A capture of any other `Status` is the command's own to act on. `<the file>` holds the whole `## Test Baseline` block; a run that holds the block alone writes it into a `command mktemp` file, and removes that file once the answer is acted on. Nothing of the block is recorded before this section lets the run go on with it.
+**Where.** As soon as a capture comes back `OK` or `PARTIAL`, before anything is edited, on the block that the run will go on with. A capture of any other `Status` is the command's own to act on. `<the file>` holds the whole `## Test Baseline` block; a run that holds the block alone writes it into a `command mktemp` file, and removes that file once the answer is acted on. No suite, note or caveat of the block is acted on before this section lets the run go on with it.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/test-environment.py" failures --repo '<repo>' --baseline '<the file>'
@@ -80,8 +80,8 @@ choices: ["Go on — these tests failed before this change (Recommended)", "I re
 
 Where `keep` exits otherwise than `0`, print its line and go on: the next run asks again.
 
-**One line says it all, `Before this change: …`**, composed once the run goes on, whatever the capture's `Status`, and left out where no test failed and every package was as locked: `<failing> of <total> tests failed`, whether that was accepted now or earlier in this clone, and the reason where one is known; and each folder whose packages were not as locked or not compared. Beneath it stands what an install of this run has to record (§1, *The install*, 2), a line for each. **The report has both ahead of its test results**, where its command says. The pull request has the first line, in the run's own words: never a `WHY: ` line there, nor any other line that a tool printed (`${CLAUDE_PLUGIN_ROOT}/references/code-handoff.md` §2.7).
+**One line says it, `Before this change: …`**, composed once the run goes on, whatever the capture's `Status`, of what there is: `<failing> of <total> tests failed`, whether that was accepted now or earlier in this clone, and the reason where one is known; and each folder whose packages are not as locked or were not compared. Where there is neither, there is no line. What an install of this run recorded is no part of it, and goes where the command says, line or no line. **The report has the line ahead of its test results**, where its command says. So has the pull request, in the run's own words: never a `WHY: ` line there, nor any other line that a tool printed (`${CLAUDE_PLUGIN_ROOT}/references/code-handoff.md` §2.7).
 
 ## §3 What a clone remembers
 
-`dev-workflows/test-environment.json` in the repository's git directory holds what a person accepted here: the failing tests by name, and each folder gone on without, or left as an install without an error made it, by a fingerprint of its lock file and of what is installed. It is in no commit and serves this clone alone. A test that passes in a later baseline leaves it, so it is asked about when it fails again. The report says where the file is the first time it is written; the user deletes it to be asked afresh.
+`dev-workflows/test-environment.json` in the repository's git directory holds what a person accepted here: the failing tests by name, and each folder gone on without, by a fingerprint of its lock file and of what is installed. It is in no commit and serves this clone alone. A test that passes in a later baseline leaves it, so it is asked about when it fails again. The report says where the file is the first time it is written; the user deletes it to be asked afresh.
