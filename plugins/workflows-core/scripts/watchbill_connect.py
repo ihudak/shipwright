@@ -496,7 +496,7 @@ def connect(args, bill, send):
 
     _save_seen(change, lambda servers: server in servers, NOT_SAVED % _typed())
     _saved = True
-    say("The key is good. Waiting for the first report\u2026")
+    say("The key is good. Waiting for the first report, up to %d seconds\u2026" % ADOPT_SECONDS)
     bill.start()
     line, stopped = _until_stopped(lambda: _adopted(bill, server, since[0]))
     if server not in store.servers():  # taken off while this waited
@@ -507,7 +507,7 @@ def connect(args, bill, send):
     elif line:
         say(line)
     elif store.holder(store.instance()) is not None and _fresh(_dict(store.load("health", store.instance())).get("at"), time.time()):
-        say("Connected. No report has gone out yet. %s status says more." % _typed())
+        say("Connected. Your sessions do not stand there yet. %s status says more." % _typed())
     else:
         bill.start()
         say("Connected. The reporter starts with your next session.")
@@ -1237,7 +1237,7 @@ def selftest():
         call.type("\n  %s  \n\n" % KEY)
         check("connected, with exit code 0", call.done() == 0 and "Connected. 1 session stands there now." in call.text(), call.text())
         check("the terminal is as it was", call.echoes())
-        check("after the save it says that it waits", "The key is good. Waiting for the first report\u2026" in call.text(), call.text())
+        check("after the save it says that it waits", "The key is good. Waiting for the first report, up to 6 seconds\u2026" in call.text(), call.text())
         check("no question of http for this machine", "unencrypted" not in call.text(), call.text())
         check("what is saved: the address in its form, the key without blanks", home.config() == {server.address: ("everything", KEY)}, home.config())
         check("in a file of 0600", os.stat(home.path("watchbill.json")).st_mode & 0o777 == 0o600)
@@ -1639,7 +1639,7 @@ def selftest():
         with open(os.path.join(home.bin, "claude"), "w") as fh:
             fh.write("#!/bin/sh\nexit 1\n")
         call = Call(home, "connect", server.address)
-        check("a reporter runs and no report comes", call.answer() and call.done(15) == 0 and "Connected. No report has gone out yet. %s status says more."
+        check("a reporter runs and no report comes", call.answer() and call.done(15) == 0 and "Connected. Your sessions do not stand there yet. %s status says more."
               % home.path("bin", "watchbill") in call.text(), call.text())
         server, home = Server(), Home(**{"connect.ADOPT_SECONDS": 1})
         os.makedirs(home.path())
@@ -1820,8 +1820,8 @@ def selftest():
 
         server, home = Server(takes_the_empty_one), Home(**{"connect.ADOPT_SECONDS": 3})
         call = Call(home, "connect", server.address)
-        check("a server that refuses the sessions: no number of them", call.answer() and call.done(20) == 0 and "stand" not in call.text()
-              and "Connected. No report has gone out yet." in call.text() and [1 for body, _ in server.got if body["sessions"]], (call.text(), len(server.got)))
+        check("a server that refuses the sessions: no number of them", call.answer() and call.done(20) == 0 and "there now" not in call.text()
+              and "Connected. Your sessions do not stand there yet." in call.text() and [1 for body, _ in server.got if body["sessions"]], (call.text(), len(server.got)))
         server, home = Server(), Home(**{"connect.ADOPT_SECONDS": 3})
         with open(os.path.join(home.bin, "claude"), "w") as fh:
             fh.write("#!/bin/sh\nexit 1\n")
@@ -1851,6 +1851,32 @@ def selftest():
         code = call.done(20)
         check("a server connected meanwhile ends the wait: nothing is removed, and the server was not told", code == 0 and time.monotonic() - began < 8
               and UNTOLD in call.text() and "is removed" not in call.text() and "has not ended" not in call.text() and os.path.isdir(home.path("watchbill", "state")), call.text())
+
+    def a_cold_start():
+        """With the real times, and a first reading of the list that is half a second slower than the others: ten of them."""
+        took = []
+
+        def one():
+            server, home = Server(), Home()
+            home.env["WATCHBILL_TEST_TIMES"] = "{}"
+            claude = os.path.join(home.bin, "claude")
+            with open(claude) as fh:
+                listed = fh.read().partition("\n")[2]
+            with open(claude, "w") as fh:
+                fh.write('#!/bin/sh\n[ -f "$HOME/read" ] || { : > "$HOME/read"; sleep 0.5; }\n' + listed)
+            call = Call(home, "connect", server.address)
+            answered = call.answer()
+            began = time.monotonic()
+            code = call.done(25)
+            took.append((answered and code == 0 and "Connected. 1 session stands there now." in call.text(), round(time.monotonic() - began, 1)))
+
+        threads = [threading.Thread(target=one, daemon=True) for _ in range(10)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(40)
+        check("a slow first reading: the sessions are named within 13 seconds, ten times out of ten",
+              len(took) == 10 and all(ok and seconds < 13 for ok, seconds in took), took)
 
     def sees_the_sessions():
         """connect's wait, on health files of its own making. Alone: it stands in for parts of the store."""
@@ -1924,7 +1950,7 @@ def selftest():
         cases = (connects, with_a_running_reporter, without_a_reporter, the_last_one, refusals, keys, stopped, http_away_from_home,
                  servers_that_do_not_take_it, two_at_once, status_words, launcher, pasted,
                  pastes, says_what_it_has_seen, while_the_reporter_leaves, goodbyes_of_a_running_reporter, linked_configuration, small_words, other_savers,
-                 what_connect_may_say, connected_while_disconnect_waits)
+                 what_connect_may_say, connected_while_disconnect_waits, a_cold_start)
         threads = [threading.Thread(target=case, args=(one,), daemon=True) for one in cases]
         for thread in threads:
             thread.start()
@@ -1945,9 +1971,11 @@ def selftest():
         listed = [one for one in arguments if "\n" in one]  # what ps gave; the words that the cases type on purpose are beside it
         check("nor in an argument of a process that stays", not [1 for one in listed for line in one.splitlines() if "--here" in line and "wbk_" in line])
     finally:
-        for home in homes:
-            case_home = home.clean
-            case(case_home)
+        ends = [threading.Thread(target=case, args=(home.clean,), daemon=True) for home in homes]  # side by side: there are many
+        for thread in ends:
+            thread.start()
+        for thread in ends:
+            thread.join(30)
         for stop in stops:
             stop()
         shutil.rmtree(temp, ignore_errors=True)

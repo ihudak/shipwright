@@ -20,7 +20,8 @@ an update can take the folder away.
 
 A round, every ROUND_SECONDS: what runs is read in a thread of its own, for READ_SECONDS at most, and each server's line
 (watchbill_send.py) is given the report that watchbill_report.build makes of it, where it says something new or the last
-one is about a minute old, and never two within ROUND_SECONDS. Where build gives none, where the net behind it refuses the
+one is about a minute old, and never two within nine tenths of ROUND_SECONDS: a try that began a few milliseconds late
+costs no round. What a server accepts is written into the health file at once. Where build gives none, where the net behind it refuses the
 report, and where a new one may not go yet, the one that waits is taken back. The configuration is read before and after
 the reading. What was read before the machine slept is thrown away. A reading that hangs counts as a list that cannot be
 read, and is not started a second time.
@@ -409,6 +410,7 @@ class Reporter:
         self.servers, self.basis, self.over = {}, None, False
         self.parting = set()  # the servers that a goodbye is on its way to
         self.byes = {}  # {address: whether its last goodbye was taken; None while it is on its way}
+        self.news = False  # a server has accepted a report, and the health file does not say so yet
         self.reading, self.projects, self.why = None, {}, None
         self.load, self.memory = self.machines.Load(), self.machines.SessionsMemory()
         self.machine, self.git_name = _Asked(self, self.machines.machine), _Asked(self, self._name_in_git)
@@ -444,6 +446,9 @@ class Reporter:
             left = until - self.steady()
             if left <= 0:
                 return False
+            if self.news and done is None:  # between two rounds
+                self.news = False
+                self._say()
             if done:  # a reading can take long, and a newer version does not wait for ever
                 self._may_stay()
             self.bell.wait(min(left, 1) if done else left)
@@ -662,7 +667,7 @@ class Reporter:
     def _may_go(self, one):
         """Whether the last report, and the last try of the line's, were long enough ago."""
         now = self.steady()
-        return all(at is None or now - at >= ROUND_SECONDS for at in (one.put_at and one.put_at[1], one.tried_at))
+        return all(at is None or now - at >= 0.9 * ROUND_SECONDS for at in (one.put_at and one.put_at[1], one.tried_at))
 
     def _put(self, one, made, at):
         """Under the lock."""
@@ -692,6 +697,8 @@ class Reporter:
             if not one.over:
                 one.told = self.report.remember(one.told, sent, at)
                 one.taken, one.taken_at = len(sent["sessions"]), at
+                self.news = True
+        self.bell.ring()
 
     def _outdated(self, one):
         """A new id for this server, and a whole new report with it, in one step. It is built before the lock is taken, and
@@ -1512,9 +1519,9 @@ def selftest(group=None):
         state["now"] = "busy"
         puts = [at for at, report, _ in line.puts if report]
         check("a change goes within two rounds", max(late) <= 10, late)
-        check("never two within 5 seconds", min(b - a for a, b in zip(puts, puts[1:])) >= 5, puts)
+        check("never two within 4.5 seconds", min(b - a for a, b in zip(puts, puts[1:])) >= 4.5, puts)
         tries = [at for at, _ in line.sent]
-        check("nor two tries", min(b - a for a, b in zip(tries, tries[1:])) >= 5, tries)
+        check("nor two tries", min(b - a for a, b in zip(tries, tries[1:])) >= 4.5, tries)
 
         line.away = True  # its tries come when the server is back, and not when a report is put
         goes(r, 120, clock)
@@ -1528,6 +1535,22 @@ def selftest(group=None):
         clock.go(5)
         r._round()
         check("and 5 seconds after it the change goes", len(line.puts) == many + 2 and line.puts[-1][1] and line.puts[-1][0] - tried >= 5, line.puts[many:])
+
+    def at_once():
+        r, clock = reporter(lambda *_: seen("a"), OWN)
+        goes(r, 20, clock)
+        one, before = r.servers[OWN[0]], r.basis
+        one.put_at, one.tried_at = (clock.at, clock.up), clock.up
+        clock.go(4.4)
+        soon = r._may_go(one)
+        clock.go(0.15)
+        check("a report goes 4.5 seconds after the last try, and not before", not soon and r._may_go(one), (soon, r._may_go(one)))
+        r._accepted(one, {"reporter": {"seq": one.seq}, "sessions": [{"id": "a"}, {"id": "b"}], "ended": []}, clock.at)
+        at = clock.at
+        r._wait(1)
+        held = store.load("health", "host")["servers"][OWN[0]]
+        check("what a server took stands in the health file at once, with no round before its time",
+              (held["taken"], held["taken_at"]) == (2, at) and r.basis is before, held)
 
     def sleeps():
         jump = []
@@ -2599,7 +2622,7 @@ def selftest(group=None):
     groups = {"a-day": (a_day,),
               "lines": (no_goodbye_loop, a_line_that_is_busy, leaves_while_away, a_lock_without_a_version, a_reading_hangs, another_scope_while_it_reads),
               "hooks": (hooks,),
-              "rest": (times_of_reports, sleeps, errors, full_disk, damaged_state, few_writes, reads_once_more, a_new_id, ends_early, what_is_read, small_parts)}
+              "rest": (times_of_reports, at_once, sleeps, errors, full_disk, damaged_state, few_writes, reads_once_more, a_new_id, ends_early, what_is_read, small_parts)}
     def case(run, *args):
         try:
             run(*args)
