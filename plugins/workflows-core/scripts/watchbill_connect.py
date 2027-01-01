@@ -607,6 +607,10 @@ def status(args, bill, send, now=None):
         say("The reporter runs, version %s. It sees %s." % (_plain(holder["version"] or health.get("version"), 40), seen))
         if health.get("list"):
             say("It cannot see your sessions just now: " + _words(health["list"]))
+        unlisted = health.get("unlisted")
+        if type(unlisted) is int and unlisted > 0:
+            say("%s here that Claude Code itself does not list, so %s missing on the wall. Containers that share a home can cause this:"
+                " update AI-Containers and start the container again." % (_count(unlisted, "session runs", "sessions run"), "it is" if unlisted == 1 else "they are"))
     else:
         stopped = _dict(health.get("stopped"))
         if holder is not None:
@@ -1260,6 +1264,18 @@ def selftest():
         check("and names no session", "secret plans" not in living[1] and KEY[:8] not in living[1], living)
         home.write("watchbill/status/a.json", {"at": 1})
         check("no such line once one has", "/workflows-core:statusline" not in home.run("status")[1])
+        check("and no word of a session that is missing", "does not list" not in living[1], living)
+        held = "watchbill/health/" + os.listdir(home.path("watchbill", "health"))[0]
+        os.kill(home.pids()[0], signal.SIGSTOP)  # so that it does not write its health file meanwhile
+        try:
+            for many, wanted in ((1, "1 session runs here that Claude Code itself does not list, so it is missing on the wall. Containers that share a home can cause this: update AI-Containers and start the container again.\n"),
+                                 (2, "2 sessions run here that Claude Code itself does not list, so they are missing on the wall. Containers that share a home can cause this: update AI-Containers and start the container again.\n"),
+                                 (0, None), (None, None), ("x", None), (True, None), (-1, None)):
+                home.write(held, dict(home.load(held), unlisted=many, at=time.time()))
+                got = home.run("status")
+                check("a session that Claude Code does not list: %r" % (many,), (wanted in got[1]) if wanted else "does not list" not in got[1], got)
+        finally:
+            os.kill(home.pids()[0], signal.SIGCONT)
 
         if os.path.isdir("/proc/self"):
             with open("/proc/%d/environ" % home.pids()[0], "rb") as fh:

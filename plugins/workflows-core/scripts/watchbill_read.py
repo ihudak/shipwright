@@ -40,6 +40,7 @@ that observe last returned of both: the folder of a session that has just ended 
   open      {id: [[command, when it started]]} of the run records of the sessions that were closed, {"id", "parted": True}
             among the known. Of those nothing else is read
   booted    when the system started; in a container, its first process
+  unlisted  how many sessions in a terminal run here that the list has not had for a minute, which observe does not take
 
 The list is read first, then the processes, and the end marks last: the other way round, a session that ends between two
 reads would be dead without a mark. `claude` gets PATH, HOME, CLAUDE_CONFIG_DIR, LANG and TMPDIR and nothing else, and is
@@ -103,6 +104,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TYPED = frozenset(("user",))  # measured on Claude Code 2.1.358: a name given by --name; one Claude made up says "auto"
 AGENTS_SECONDS = 8
 PS_SECONDS = 3
+UNLISTED_SECONDS = 60  # for so long a session has to be missing from the list
+SCAN_SECONDS = 15      # how often the processes are looked through for one
 GIT_SECONDS = 5
 UNIT_SECONDS = 5      # how often the document of a run's Epic or PRD is looked at again
 FOLDERS_SECONDS = 60  # how long the list of a specs tree's folders stands
@@ -704,7 +707,7 @@ def _claude():
 
 
 def _agents():
-    """(the sessions Claude Code lists, None), or (None, why not)."""
+    """(what Claude Code lists, None), or (None, why not)."""
     program = _claude()
     if program is None:
         return None, "claude was not found"
@@ -725,8 +728,7 @@ def _agents():
         listed = None
     if not isinstance(listed, list):
         return None, "claude agents printed no list of sessions"
-    return [e for e in listed if isinstance(e, dict) and isinstance(e.get("sessionId"), str) and e["sessionId"]
-            and type(e.get("pid")) is int and 0 < e["pid"] < 2 ** 31], None
+    return [e for e in listed if isinstance(e, dict)], None
 
 
 def _running(pid):
@@ -758,7 +760,7 @@ def _arguments(pids):
         return found
     for pid in pids:
         try:
-            with open("/proc/%d/cmdline" % pid, "rb") as fh:
+            with open(os.path.join(machine.ROOT, "proc", str(pid), "cmdline"), "rb") as fh:
                 found[pid] = fh.read(1 << 20).decode("utf-8", "replace").split("\0")
         except OSError:
             pass
@@ -904,8 +906,9 @@ def _boot_time():
 def look(now, known=()):
     """What can be read now, as watchbill_sessions.observe takes it. known: the sessions known before, and their ends."""
     began = time.monotonic()
-    agents, why = _agents()
-    listed = agents or []
+    every, why = _agents()
+    listed = [e for e in every or [] if isinstance(e.get("sessionId"), str) and e["sessionId"] and type(e.get("pid")) is int and 0 < e["pid"] < 2 ** 31]
+    agents = None if every is None else listed
     known = [s for s in known if isinstance(s, dict)]
     closed, known = [s["id"] for s in known if s.get("parted") and isinstance(s.get("id"), str)], [s for s in known if not s.get("parted")]
     pids = {e["pid"] for e in listed} | {s["pid"] for s in known if type(s.get("pid")) is int and 0 < s["pid"] < 2 ** 31}
@@ -951,7 +954,75 @@ def look(now, known=()):
         if isinstance(at, (int, float)):
             ends[sid] = at
     return {"agents": agents, "why": why, "alive": alive, "helper": helper, "typed": typed, "ends": ends,
-            "failures": failures, "runs": runs, "projects": projects, "changes": changes, "drawn": drawn, "runs_read": runs_read, "places": places, "gone": gone, "open": open_, "booted": booted}
+            "failures": failures, "runs": runs, "projects": projects, "changes": changes, "drawn": drawn, "runs_read": runs_read, "places": places, "gone": gone, "open": open_, "booted": booted,
+            "unlisted": _unlisted(every, now)}
+
+
+# ==== sessions that Claude Code does not list ====
+
+# the first word after `claude` with which it is no session that a person talks to, and the flags that make it none
+NO_SESSION = frozenset(("agents", "attach", "auth", "auto-mode", "config", "daemon", "doctor", "gateway", "import", "install", "logs", "mcp", "migrate-installer", "plugin", "plugins", "project",
+                        "purge", "remote-control", "respawn", "rm", "self-hosted-agent-proxy", "self-hosted-runner", "setup-token", "stop", "ultrareview", "update", "upgrade"))
+NO_SESSION_FLAGS = frozenset(("-p", "--print", "-v", "--version", "-h", "--help", "--bg", "--background", "--cloud", "--remote", "--desktop", "--init-only"))
+_missing = {}  # {(process id, its start): since when no list has had it}
+_scan = {}     # "at": when _unlisted was last asked; "read": (when the processes were read, what _claudes gave)
+
+
+def _is_session(words):
+    """Whether these are the arguments of a claude that a person talks to."""
+    before = words[1:words.index("--", 1)] if "--" in words[1:] else words[1:]
+    return not (before and before[0] in NO_SESSION or NO_SESSION_FLAGS & set(before))
+
+
+def _claudes():
+    """{process id: (its start, the claude processes above it, whether it is a session of this user's in a terminal)} of
+    the claude processes that /proc shows. Linux alone. A host sees those in its containers too, which have a reporter of
+    their own: they have more than one number there (NSpid)."""
+    try:
+        pids = [int(name) for name in os.listdir(os.path.join(machine.ROOT, "proc")) if name.isdigit()]
+    except OSError:
+        return {}
+    table = {pid: found for pid, found in ((pid, machine.process(pid)) for pid in pids) if found}
+    claudes = [pid for pid, (name, _) in table.items() if name == "claude"]
+    words, found = _arguments(claudes), {}
+    for pid in claudes:
+        fields, above, way = table[pid][1], [], {pid}
+        parent = int(fields[1])
+        while parent in table and parent not in way:  # the processes were read one after the other: a number can come twice
+            way.add(parent)
+            if table[parent][0] == "claude":
+                above.append(parent)
+            parent = int(table[parent][1][1])
+        try:
+            mine = os.stat(os.path.join(machine.ROOT, "proc", str(pid))).st_uid == os.getuid()
+        except OSError:
+            continue
+        spaces = re.search(r"^NSpid:(.*)$", machine.read_below("proc/%d/status" % pid, 8192), re.MULTILINE)
+        alone = mine and not above and spaces is not None and len(spaces.group(1).split()) == 1
+        found[pid] = fields[19], above, alone and fields[0] != "Z" and int(fields[4]) != 0 and pid in words and _is_session(words[pid])
+    return found
+
+
+def _unlisted(agents, now):
+    """How many sessions run in this process space that Claude Code's list (None where it could not be read) has not had for
+    UNLISTED_SECONDS: it keeps a file for each, named by the process id alone, and containers that share a home overwrite
+    each other's. 0 where that cannot be told, and on macOS."""
+    before, _scan["at"] = _scan.get("at"), now
+    if agents is None or before is None or not 0 <= now - before <= sessions.GAP:
+        _missing.clear()  # nobody looked meanwhile: the time begins anew
+    if machine.MACOS or agents is None:
+        return 0
+    if "read" not in _scan or not 0 <= now - _scan["read"][0] < SCAN_SECONDS:
+        _scan["read"] = now, _claudes()
+    claudes = _scan["read"][1]
+    listed = {entry["pid"] for entry in agents if type(entry.get("pid")) is int}
+    listed |= {above for pid in listed if pid in claudes for above in claudes[pid][1]}  # it has started the one on the list
+    lost = {(pid, start) for pid, (start, _, session) in claudes.items() if session and pid not in listed}
+    for one in set(_missing) - lost:
+        del _missing[one]
+    for one in lost:
+        _missing.setdefault(one, now)
+    return sum(now - since >= UNLISTED_SECONDS for since in _missing.values())
 
 
 # ==== selftest ====
@@ -996,7 +1067,7 @@ def selftest():
         return path
 
     def fresh():
-        for name in ("_projects", "_asking", "_units", "_reading", "_wanted", "_found_folders", "_changed", "_places", "_tops", "_gone", "_unplaced", "_placing", "_still"):
+        for name in ("_projects", "_asking", "_units", "_reading", "_wanted", "_found_folders", "_changed", "_places", "_tops", "_gone", "_unplaced", "_placing", "_still", "_missing", "_scan"):
             globals().get(name, {}).clear()
 
     def settle():
@@ -1241,6 +1312,96 @@ def selftest():
             for words, wanted in ((["claude", "-p"], True), (["claude", "--print", "x"], True), (["claude", "--", "-p"], False),
                                   (["claude", "say -p"], False), (["claude", "--permission-mode"], False), (["-p"], False)):
                 check("a -p run: %r" % words, _is_print(words) is wanted)
+
+            # a session that the list does not have
+            made_up, real_root = os.path.join(tmp, "system"), machine.ROOT
+
+            def process(pid, *words, name="claude", parent=1, tty=34817, spaces="7", state_="S", start=500):
+                for file, text in (("stat", "%d (%s) %s %d %d %d %d 0 0 %s\n" % (pid, name, state_, parent, pid, pid, tty, " ".join(["0"] * 12 + [str(start)] + ["0"] * 5))),
+                                   ("status", "Name:\t%s\n%s" % (name, "NSpid:\t%s\n" % spaces if spaces else "")), ("cmdline", "\0".join(("claude",) + words) + "\0")):
+                    put(os.path.join(made_up, "proc", str(pid), file), text)
+
+            def without(pid):
+                shutil.rmtree(os.path.join(made_up, "proc", str(pid)))
+
+            def on_list(*pids):
+                return [{"sessionId": "s-%d" % pid, "pid": pid} for pid in pids]
+
+            def counts(start, seconds, agents, step=5):
+                """What is counted in each round of so much time."""
+                return [_unlisted(agents, at) for at in range(start, start + seconds, step)]
+
+            if not machine.MACOS:
+                machine.ROOT = made_up
+                try:
+                    process(1, name="tini", parent=0, tty=0)
+                    for pid, words in ((20, ()), (21, ("--dangerously-skip-permissions", "fix the login")), (22, ("-n", "mcp")), (23, ("--resume", "x", "--", "-p"))):
+                        process(pid, *words)
+                        count = counts(1000, 130, [])
+                        check("a session that the list does not have: %r" % (words,), count[:12] == [0] * 12 and set(count[13:]) == {1}, count)
+                        check("one that has it again: not counted from that moment on", counts(1130, 60, on_list(pid)) == [0] * 12)
+                        check("nor before a minute has passed without it", counts(1190, 60, []) == [0] * 12 and counts(1250, 30, [])[-1] == 1)
+                        without(pid)
+                        check("nor once it is over", counts(1280, 60, [])[-1] == 0)
+                    for name, words, more in (("-p", ("-p", "x"), {}), ("--print behind another word", ("--model", "opus", "--print"), {}), ("agents", ("agents",), {}), ("mcp", ("mcp", "serve"), {}), ("--version", ("--version",), {}),
+                                              ("remote-control", ("remote-control",), {}), ("no terminal", (), {"tty": 0}), ("one of another program", (), {"name": "sleep"}), ("one that has ended", (), {"state_": "Z"}),
+                                              ("one in a container, seen from its host", (), {"spaces": "4711\t7"}), ("one of which that cannot be told", (), {"spaces": ""})):
+                        process(20, *words, **more)
+                        count = counts(2000, 200, [])
+                        check("no session: %s" % name, set(count) == {0}, count)
+                        without(20)
+                    process(20)
+                    process(30, name="bash", parent=20)
+                    process(31, parent=30)
+                    check("one below another is no session of its own", counts(3000, 120, on_list(20))[-1] == 0)
+                    check("and one that has started the session on the list is none either", counts(3200, 120, on_list(31))[-1] == 0)
+                    check("but both unlisted are one", counts(3400, 120, [])[-1] == 1)
+                    process(50, name="bash", parent=51)
+                    process(51, name="bash", parent=50)
+                    process(52, parent=51)
+                    check("numbers that were used again between two readings make no circle", 52 in _claudes())
+                    for pid in (50, 51, 52):
+                        without(pid)
+                    process(40)
+                    check("two are two", counts(3520, 120, [])[-1] == 2)
+                    count = counts(3640, 30, None) + counts(3670, 60, []) + counts(3730, 30, [])
+                    check("a list that cannot be read says nothing, and the minute begins anew", count[:18] == [0] * 18 and count[-1] == 2, count)
+                    count = counts(3760, 30, []) + counts(3900, 60, []) + counts(3960, 30, [])
+                    check("nor does the time that the machine slept", count[:6] == [2] * 6 and count[6:18] == [0] * 12 and count[-1] == 2, count)
+                    without(40)
+                    process(40, start=900)
+                    count = counts(3990, 60, [])
+                    check("another process with the number of one that is gone has a minute of its own", 1 in count and count[-1] == 1, count)
+                    real, os.getuid = os.getuid, lambda: real() + 1
+                    try:
+                        check("another user's are not looked at", set(counts(5000, 120, [])) == {0})
+                    finally:
+                        os.getuid = real
+                    shutil.rmtree(os.path.join(made_up, "proc"))
+                    check("no list of processes: nothing", set(counts(6000, 120, [])) == {0})
+                    process(20)
+                    check("one that the list has without the id of a session", set(counts(6500, 120, [{"pid": 20, "status": "busy"}, {"pid": "x"}])) == {0})
+                finally:
+                    machine.ROOT = real_root
+                check("look gives their number", look(7000.0)["unlisted"] == 0)
+                # a real one, in a terminal of its own
+                os.symlink(shutil.which("sleep"), os.path.join(tmp, "claude"))
+                code = "import fcntl, os, sys, termios; fcntl.ioctl(0, termios.TIOCSCTTY, 0); print(1, flush=True); os.execv(sys.argv[1], sys.argv[1:])"
+                ours, theirs = os.openpty()
+                lost = subprocess.Popen([sys.executable, "-I", "-c", code, os.path.join(tmp, "claude"), "60"], stdin=theirs, stdout=subprocess.PIPE, start_new_session=True)
+                children.append(lost)
+                lost.stdout.readline()
+                until = time.time() + 5
+                while machine.process(lost.pid)[0] != "claude" and time.time() < until:
+                    time.sleep(0.01)
+                count = _claudes().get(lost.pid)  # where a claude runs this self-test, it stands above it
+                check("a real process in a terminal", count and count[2] is (not count[1]), count)
+                os.close(ours), os.close(theirs)
+            machine.MACOS, real = True, machine.MACOS
+            try:
+                check("on macOS nothing is counted", set(counts(8000, 120, [])) == {0})
+            finally:
+                machine.MACOS = real
 
             # a typed name
             def record(process, **value):

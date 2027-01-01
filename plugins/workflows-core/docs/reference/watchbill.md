@@ -16,7 +16,9 @@ It runs in a terminal alone: `connect` refuses where there is none, so that no k
 
 One process for each home, container and `CLAUDE_CONFIG_DIR` of its own. A session start starts it, and so does a draw of the status line, which also brings it back where it is gone. It reads what runs about every 5 seconds, from `claude agents --json`, and tells each server on a change, and about once a minute else. It ends after 5 minutes without a session, and says goodbye to its servers.
 
-A container that is stopped leaves its reporter no time for that. Where containers share a home, a reporter of another one says goodbye for it after 10 minutes, and its sessions go from the page. Where none of them has a session, nobody does, and they stand there as **No signal** for 3 days. A container that was only paused comes back by itself.
+A container that is stopped leaves its reporter no time for that. Its sessions stand there as **No signal** until another container that shares its home has run for 10 minutes, whose reporter then says goodbye for it, else for 3 days. A container that was only paused comes back by itself.
+
+A session that `claude agents --json` does not list is missing on the page. On Linux, `watchbill status` says so where one has run in a terminal for over a minute.
 
 No session, hook or draw of the status line waits for the network. Calls have 10 seconds. A server that is away is tried again after 5 seconds, then after longer and longer waits, up to 5 minutes.
 

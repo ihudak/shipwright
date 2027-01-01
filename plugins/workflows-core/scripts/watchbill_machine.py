@@ -366,10 +366,16 @@ class Load:
 
 # ==== the memory of the sessions ====
 
+def process(pid):
+    """(the program's name, the fields of /proc/<pid>/stat from the state on), or None."""
+    before, _, after = read_below("proc/%d/stat" % pid, 4096).rpartition(")")
+    fields = after.split()
+    return (before.partition("(")[2], fields) if len(fields) > 21 else None
+
+
 def stat_fields(pid):
-    """The fields of /proc/<pid>/stat from the state on, or None."""
-    fields = read_below("proc/%d/stat" % pid, 4096).rpartition(")")[2].split()
-    return fields if len(fields) > 21 else None
+    found = process(pid)
+    return found and found[1]
 
 
 def _processes():

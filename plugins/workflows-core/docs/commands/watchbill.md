@@ -114,7 +114,7 @@ A container has its own processes, so it has its own reporter. With AI-Container
 - **The machine's name.** AI-Containers passes your host's short name into the container as `AI_MACHINE_NAME`. To change it, set it in `sandbox.local.env`. All reporters that give the same name share one card. In another kind of container, set `AI_MACHINE_NAME` yourself.
 - **A restricted container reaches only what is allowed.** Put the server's name into your project's `allowlist-domains.d/custom.txt`, or its address into `allowlist-cidrs.d/custom.txt`, and rebuild.
 - **A name such as `homeserver` may not resolve inside a container.** Connect with the server's IP address there. `localhost` in a container is the container itself.
-- **The session of a stopped container** goes from the page after about 10 minutes, while another container of the group has a session. Else it stands there as **No signal** for 3 days.
+- **The session of a stopped container** stands there as **No signal** until another container of the group has run for 10 minutes, else for 3 days.
 - **On a Mac**, a container sees only the load of Docker's virtual machine. The Mac's own load needs a session that runs on the Mac itself.
 
 ## What each server gets
@@ -148,6 +148,7 @@ Start with `watchbill status`.
 | `Not reporting: The server cannot be reached.` | Check that the server runs and that this machine reaches it. The reporter tries again by itself, and no session waits for it. |
 | `Not reporting: The server does not take this key.` | The key was revoked or mistyped. Make a new one and connect again. For a team's server this shows only once there is something to send it. |
 | No branch, context, cost or limits on a card | Install the [status line](statusline.md). Where you edited yours, it is never replaced: `/workflows-core:statusline` installs the new one and keeps a backup. |
+| `1 session runs here that Claude Code itself does not list` | Containers that share a home can cause this. Update AI-Containers and start the container again. |
 | A session in a container is missing | Connect inside that container group, and see *Containers* above: the allowlist, the server's name and `AI_MACHINE_NAME`. |
 | The Mac shows no load, or that of a virtual machine | Run a session on the Mac itself, outside any container. |
 | `Nothing to send yet: no session is on a project that names this server.` | A team's server. This is expected until a project's `project.yml` names it. |

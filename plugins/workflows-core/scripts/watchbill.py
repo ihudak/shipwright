@@ -36,6 +36,7 @@ Files below HOME/watchbill, both named after the instance and written as they ch
             "coming": how many are seen and not shown yet,
             "sessions": how many are shown, "waiting": how many of them need their person,
             "list": why the list of sessions cannot be read | None,
+            "unlisted": how many sessions run here that the list does not have: no server hears of them,
             "servers": {address: {"receives", "ok_at", "error", "status", "refused": why a report was not sent | None,
                         "nothing": whether the last round had nothing for it,
                         "taken", "taken_at": the sessions in the last report that it accepted, and when | None}},
@@ -403,7 +404,7 @@ class Reporter:
         self.send, self.read, gone = _load("watchbill_send"), _load("watchbill_read"), _load("watchbill_gone")
         self.report, self.machines = self.send.reports, self.read.machine
         self.sessions = self.report.sessions
-        _short_times(send=self.send, sessions=self.sessions, gone=gone)
+        _short_times(send=self.send, sessions=self.sessions, read=self.read, machine=self.machines, gone=gone)
         self.version, self.instance, self.held, self.bell, self.clock, self.steady = version, instance, lock, bell, clock, steady
         bell.at_second = self.machines.end_running
         self.started = clock()
@@ -415,7 +416,7 @@ class Reporter:
         self.parting = set()  # the servers that a goodbye is on its way to
         self.byes = {}  # {address: whether its last goodbye was taken; None while it is on its way}
         self.news = False  # a server has accepted a report, and the health file does not say so yet
-        self.reading, self.projects, self.why = None, {}, None
+        self.reading, self.projects, self.why, self.unlisted = None, {}, None, 0
         self.load, self.memory = self.machines.Load(), self.machines.SessionsMemory()
         self.machine, self.git_name = _Asked(self, self.machines.machine), _Asked(self, self._name_in_git)
         self.pruned_at = self.counted_at = self.idle = self.said = self.said_at = self.fault = None
@@ -530,7 +531,7 @@ class Reporter:
         if later != servers:
             self._follow(later)
             servers = later
-        observed, statuses, load, self.why = found
+        observed, statuses, load, self.why, self.unlisted = found
         if observed["copies"]:  # git has run for them already: on a Mac without git, asking it opens a window
             self.git_name.renew()
         basis = Basis(observed, machine, load, statuses, self.git_name.value, servers, now)
@@ -556,7 +557,7 @@ class Reporter:
             passed = 0
         if was_read:
             self.blind = 0
-            self.idle = None if self.observed["sessions"] else 0 if self.idle is None else self.idle + passed
+            self.idle = None if self.observed["sessions"] or self.unlisted else 0 if self.idle is None else self.idle + passed
         else:
             self.blind += passed
         if self.idle is not None and self.idle >= IDLE_SECONDS:
@@ -578,7 +579,7 @@ class Reporter:
                 now = self.clock()
                 seen = {"agents": None, "projects": self.projects}  # the folders are as they were read last
                 why = "The sessions could not be read within %g seconds" % READ_SECONDS
-                return (self.sessions.observe(self.observed, seen, now), self.basis.statuses if self.basis else {}, None, why), now
+                return (self.sessions.observe(self.observed, seen, now), self.basis.statuses if self.basis else {}, None, why, 0), now
             self.reading = None
             if reading is not mine:
                 continue  # it is from a round before
@@ -591,7 +592,7 @@ class Reporter:
 
     def gather(self, now):
         """All that a round reads: (the specs folders' projects, what observe gives, the snapshots of the status line, the
-        load, why the list cannot be read). It runs in a thread of its own, one at a time."""
+        load, why the list cannot be read, how many sessions it does not have). It runs in a thread of its own, one at a time."""
         before = self.observed
         known, ended, parted = before.get("sessions"), before.get("ended"), before.get("parted")
         seen = self.read.look(now, (list(known.values()) if isinstance(known, dict) else []) + (ended if isinstance(ended, list) else [])
@@ -615,7 +616,7 @@ class Reporter:
                 store.prune(kind, now - OLD_SECONDS, None)
             store.tidy(now - OLD_SECONDS)
         why = None if seen["agents"] is not None else seen["why"] or "The list of sessions cannot be read"
-        return seen["projects"], observed, statuses, load, why
+        return seen["projects"], observed, statuses, load, why, seen.get("unlisted", 0)
 
     def _name_in_git(self):
         program = shutil.which("git")
@@ -769,7 +770,7 @@ class Reporter:
         value = {"version": self.version, "pid": os.getpid(), "started": self.started, "ended": ended, "sessions": len(shown),
                  "coming": sum(isinstance(s, dict) and s.get("shown") is False and s.get("gone_since") is None
                                for s in (sessions.values() if isinstance(sessions, dict) else ())),
-                 "waiting": sum(s.get("state") == "needs-you" for s in shown), "list": self.why, "servers": servers, "byes": dict(self.byes), "fault": self.fault,
+                 "waiting": sum(s.get("state") == "needs-you" for s in shown), "list": self.why, "unlisted": self.unlisted, "servers": servers, "byes": dict(self.byes), "fault": self.fault,
                  "files": "; ".join(sorted(self.unwritten.values())) or None}
         if value != self.said or self.passed(self.said_at, REPEAT_SECONDS - ROUND_SECONDS):
             self.said, self.said_at = value, self.moment()
@@ -1258,6 +1259,27 @@ def selftest(group=None):
         before = len(server.got)
         check("the lock is free, and the next one goes on", until(lambda: len(server.got) > before) and len(set(server.ids())) == 1, server.ids())
 
+    def not_on_the_list():
+        """A claude in a terminal of its own, which Claude Code's list does not have."""
+        if not LINUX:
+            return
+        server = Server()
+        home = Home([server], IDLE_SECONDS=1.5, read__UNLISTED_SECONDS=0.5, read__SCAN_SECONDS=0.2, machine__ROOT="system")
+        home.env["WATCHBILL_TEST_TIMES"] = home.env["WATCHBILL_TEST_TIMES"].replace('"system"', json.dumps(os.path.join(home.top, "system")))
+        # of the system that the reporter sees: what really runs here is none of the case's business
+        process = os.path.join(home.top, "system", "proc", "4711")
+        os.makedirs(process)
+        for file, text in (("stat", "4711 (claude) S 1 4711 4711 34817 " + "0 " * 17), ("status", "NSpid:\t4711\n"), ("cmdline", "claude\0--resume\0")):
+            with open(os.path.join(process, file), "w") as fh:
+                fh.write(text)
+        home.run()
+        check("the health file tells of it", until(lambda: home.file("health").get("unlisted") == 1), home.file("health"))
+        time.sleep(2)
+        check("the reporter does not end for want of sessions", len(home.pids()) == 1 and not server.byes(), home.file("health"))
+        check("and the server hears nothing of it", server.last()["sessions"] == [] and "unlisted" not in json.dumps(server.reports()), server.last())
+        shutil.rmtree(process)
+        check("it ends once that one is over", home.gone() and len(server.byes()) == 1 and home.file("health")["ended"] == "There was no session any more", home.file("health"))
+
     def a_session_comes_late():
         """During the goodbye for want of sessions, which a server holds up. The `run` of its hook finds the lock taken."""
         release = threading.Event()
@@ -1665,6 +1687,15 @@ def selftest(group=None):
         check("nor as time without a list", ended == [None] * 20, ended)
         check("which ends it after 30 minutes awake", goes(blind, 800, clock3) == "The list of sessions could not be read for long")
         check("without a goodbye", [report for report, _ in blind.servers[OWN[0]].line.finished] == [None])
+
+        now = {"read": seen(unlisted=1)}
+        lost, clock5 = reporter(lambda *_: now["read"], OWN)
+        check("a session that the list does not have keeps it too", goes(lost, 900, clock5) is None and lost.said["unlisted"] == 1, lost.said)
+        now["read"] = seen(agents=None, why="x", unlisted=0)
+        goes(lost, 20, clock5)
+        check("where the list cannot be read nothing is said of it", lost.said["unlisted"] == 0, lost.said)
+        now["read"] = seen()
+        check("and without it the 5 minutes begin", goes(lost, 250, clock5) is None and goes(lost, 100, clock5) == "There was no session any more", lost.said)
 
         now = {"read": seen("a")}
         both, clock4 = reporter(lambda *_: now["read"], OWN)
@@ -2780,7 +2811,7 @@ def selftest(group=None):
             case(first_starts)
             children = {name: subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__), "--selftest", name], stdin=subprocess.DEVNULL,
                                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for name in groups}
-            beside = [(outlives_its_caller,), (a_group_of_containers,), (a_change_arrives,), (killed_hard,), (no_session,), (a_session_comes_late,), (signals, signal.SIGTERM), (signals, signal.SIGINT), (signals, signal.SIGHUP), (a_logout,),
+            beside = [(outlives_its_caller,), (a_group_of_containers,), (a_change_arrives,), (killed_hard,), (no_session,), (not_on_the_list,), (a_session_comes_late,), (signals, signal.SIGTERM), (signals, signal.SIGINT), (signals, signal.SIGHUP), (a_logout,),
                       (newer_version,), (an_old_one_that_stays,), (no_lock,), (no_list,), (claude_hangs,), (other_servers,), (from_a_hook,), (repositories,)]
             threads = [threading.Thread(target=case, args=one, daemon=True) for one in beside]
             for thread in threads:
