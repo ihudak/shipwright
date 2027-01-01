@@ -147,18 +147,24 @@ def _write(path, text, sync=False):
 
 # ==== the servers ====
 
+def address_form(address):
+    """The one form in which a server's address is kept and compared: scheme and host in lower case, no slash at the end.
+    None for what is no address of a server."""
+    parts = ADDRESS_RE.fullmatch(address.rstrip("/")) if isinstance(address, str) else None
+    if not parts:
+        return None
+    scheme, host, path = parts.groups()
+    return scheme.lower() + "://" + host.lower() + (path or "")
+
+
 def _server(entry):
     """The entry as it is kept, or None where it is damaged."""
     if not isinstance(entry, dict):
         return None
-    address, key, receives = entry.get("address"), entry.get("key"), entry.get("receives")
-    if not isinstance(address, str) or not isinstance(key, str) or receives not in RECEIVES:
+    address, key, receives = address_form(entry.get("address")), entry.get("key"), entry.get("receives")
+    if address is None or not isinstance(key, str) or not KEY_RE.fullmatch(key) or receives not in RECEIVES:
         return None
-    parts = ADDRESS_RE.fullmatch(address.rstrip("/"))
-    if not parts or not KEY_RE.fullmatch(key):
-        return None
-    scheme, host, path = parts.groups()
-    return {"address": scheme.lower() + "://" + host.lower() + (path or ""), "key": key, "receives": receives}
+    return {"address": address, "key": key, "receives": receives}
 
 
 def connected():
@@ -645,6 +651,8 @@ def selftest():
                 check(name + ": no key in the message", "k-secret" not in said, said)
             check("and nothing of it is saved", read(config) == kept)
             save_servers([dict(one, address="HTTPS://Box.Example:8443/Watch@Bill/"), dict(two, address="http://[::1]:80")])
+            check("the form of an address, for who compares one", [address_form(a) for a in ("HTTPS://Box.Example/Watch//", "https://me@x.example", "", None, 3)]
+                  == ["https://box.example/Watch", None, None, None, None])
             check("scheme and host are kept in lower case, the path as it is", [s["address"] for s in servers()] == ["https://box.example:8443/Watch@Bill", "http://[::1]:80"], servers())
 
             # what a broken-off save_servers left behind
