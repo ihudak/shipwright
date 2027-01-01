@@ -2599,7 +2599,7 @@ def selftest(group=None):
         hook_of(env, "mark", "end", given=b'{"session_id": "a"}')
         check("the session is closed with its command open", until(lambda: sids(own.last()) == [] and sids(team.last()) == []), (own.last(), team.last()))
         home.list(agent("a", cwd=specs, startedAt=int(time.time() * 1000)))
-        check("resumed: the team reads the same name as before", until(lambda: told(team)[0] is not None) and told(team)[0] == "bookstore-api", told(team))
+        check("resumed: the team reads the same name as before", until(lambda: told(team)[0] is not None and told(own)[0] is not None) and told(team)[0] == "bookstore-api", (told(team), told(own)))
         memory, before, many = os.path.join(home.user, ".claude", "projects", "orchard", "memory"), told(own), len(own.got)
         os.makedirs(memory)
         for words in (("init", "-q", "-b", "main"), ("remote", "add", "origin", "git@git.example.com:ana/dotfiles.git")):
