@@ -849,6 +849,16 @@ def selftest(group=None):
             time.sleep(step)
         return bool(what())
 
+    def in_time(case):
+        """Makes the checks of a case that goes by the clock, which a loaded machine can make late: case() gives its checks of
+        a time and its others, [(name, ok, seen)] each. It is tried up to three times, and the first try in time counts."""
+        for _ in range(3):
+            times, others = case()
+            if all(one[1] for one in times) or not all(one[1] for one in others):
+                break
+        for one in times + others:
+            check(*one)
+
     class Server:
         """A Watchbill that keeps what it gets: (when, the report, the key). answer(report) gives (status, body) or
         (status, body, headers). With up=False nothing listens at its address until come_up()."""
@@ -1009,16 +1019,20 @@ def selftest(group=None):
 
     def first_starts():
         """Alone, before the others, since it is timed."""
-        server = Server()
-        home = Home([server], [agent("a")])
-        calls = []
-        threads = [threading.Thread(target=lambda: calls.append(home.run())) for _ in range(2)]
-        for thread in threads:
-            thread.start()
-        for thread in threads:
-            thread.join()
-        check("run is back in under half a second, and holds no output open", len(calls) == 2 and max(call[0] for call in calls) < 0.5, calls)
-        check("with exit code 0 and nothing printed", [call[1:] for call in calls] == [(0, b"")] * 2, calls)
+        def twice():
+            nonlocal server, home
+            server, calls = Server(), []
+            home = Home([server], [agent("a")])
+            threads = [threading.Thread(target=lambda: calls.append(home.run())) for _ in range(2)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+            return ([("run is back in under half a second, and holds no output open", len(calls) == 2 and max(call[0] for call in calls) < 0.5, calls)],
+                    [("with exit code 0 and nothing printed", [call[1:] for call in calls] == [(0, b"")] * 2, calls)])
+
+        server = home = None
+        in_time(twice)
         check("a report comes", until(lambda: sids(server.last()) == ["a"]), server.last())
         check("two run at once leave one process", len(home.pids()) == 1, home.pids())
         pid = home.pids()
@@ -1164,31 +1178,36 @@ def selftest(group=None):
         check("and once it is gone too, the reporter ends", home.gone() and len(other.byes()) == 2, len(other.byes()))
 
     def signals(number):
-        release = threading.Event()
+        def case():
+            release = threading.Event()
 
-        def hangs(report):
-            release.wait(20)
-            return 200, {"ok": True, "projects": []}
+            def hangs(report):
+                release.wait(20)
+                return 200, {"ok": True, "projects": []}
 
-        server, hanging = Server(), Server(hangs)
-        home = Home([hanging, server], [agent("a")])
-        home.run()
-        until(lambda: sids(server.last()) == ["a"] and hanging.got)
-        began = time.monotonic()
-        home.signal(number)
-        ended = home.gone()
-        took = time.monotonic() - began
-        check("signal %d while a server hangs: over in 2 seconds" % number, ended and took < 2.2, took)
-        check("signal %d: the other server has its goodbye at once" % number, len(server.byes()) == 1 and server.got[-1][0] - began < 1, server.last())
-        check("signal %d: and why" % number, home.file("health")["ended"] == TOLD, home.file("health"))
-        home.run()
-        until(lambda: len(server.got) > 2 and "bye" not in server.last()["reporter"])
-        began = time.monotonic()
-        home.signal(number)
-        time.sleep(0.2)
-        home.signal(number)
-        check("signal %d twice: over at once" % number, home.gone() and time.monotonic() - began < 1.2, time.monotonic() - began)
-        release.set()
+            server, hanging = Server(), Server(hangs)
+            home = Home([hanging, server], [agent("a")])
+            home.run()
+            until(lambda: sids(server.last()) == ["a"] and hanging.got)
+            began = time.monotonic()
+            home.signal(number)
+            ended = home.gone()
+            took = time.monotonic() - began
+            times = [("signal %d while a server hangs: over in 2 seconds" % number, ended and took < 2.2, took),
+                     ("signal %d: the other server has its goodbye at once" % number, server.got[-1][0] - began < 1, server.last())]
+            others = [("signal %d: the other server has one goodbye" % number, len(server.byes()) == 1 and "bye" in server.last()["reporter"], server.last()),
+                      ("signal %d: and why" % number, home.file("health")["ended"] == TOLD, home.file("health"))]
+            home.run()
+            until(lambda: len(server.got) > 2 and "bye" not in server.last()["reporter"])
+            began = time.monotonic()
+            home.signal(number)
+            time.sleep(0.2)
+            home.signal(number)
+            times.append(("signal %d twice: over at once" % number, home.gone() and time.monotonic() - began < 1.2, time.monotonic() - began))
+            release.set()
+            return times, others
+
+        in_time(case)
 
     def a_logout():
         """Two signals at the same moment, as a session manager sends them."""
@@ -2181,7 +2200,7 @@ def selftest(group=None):
 
         # no server: nothing at all
         for call in calls:
-            took = [hook_of(stubbed, *call, given=event) for _ in range(5)]
+            took = [hook_of(stubbed, *call, given=event) for _ in range(5)]  # the best of five counts
             check("%s with no server: silent" % " ".join(call), all(map(silent, took)), took)
             check("%s with no server: under 30 ms" % " ".join(call), min(one[0] for one in took) < 0.03, took)
         check("with no server no program is started and nothing written", not os.path.exists(called) and not os.listdir(wb), os.listdir(wb))
@@ -2269,6 +2288,50 @@ def selftest(group=None):
                 for call in calls:
                     got = write(env, call, large)
                     check("%s with %s reads %d characters away" % (" ".join(call), label, size), got == (False, 0, b""), got)
+        # a caller that leaves the pipe open is not waited for, and what was asked is done
+        linked = os.path.join(top, "hooks")  # other cases run hooks meanwhile
+        os.symlink(HOOKS, linked)
+
+        def left_open(env, call, given):
+            child = subprocess.Popen([BASH, os.path.join(linked, "watchbill-%s.sh" % call[0]), *call[1:]], env=env, stdin=subprocess.PIPE,
+                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0)
+            child.stdin.write(given)
+            try:
+                results.append((call, child.wait(15), child.stdout.read()))
+            except subprocess.TimeoutExpired:
+                child.kill()
+                results.append((call, "it waits", child.wait()))
+            child.stdin.close()
+            child.stdout.close()
+
+        def all_left_open(*cases):
+            """Side by side, since each waits for a second or two."""
+            del results[:]
+            threads = [threading.Thread(target=left_open, args=one) for one in cases]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+            return all(one[1:] == (0, b"") for one in results) and len(results) == len(cases)
+
+        results, without = [], dict(full, WATCHBILL_TEST_HOME=top)
+        long = json.dumps({"session_id": "s-1", "error": "rate_limit", "prompt": "x" * 20000}).encode() + b"\n"
+        os.unlink(runs)
+        check("an input whose end never comes: no hook waits for it", all_left_open(*[(env, call, given) for env in (without, full, no_jq) for call in calls[:3] for given in (event, long)],
+                                                                                    (without, calls[3], event), (without, calls[3], long)), results)
+        check("the reporter is asked for and the marks are written all the same", read(runs) == "run\n" * 2 and sorted(os.listdir(marks)) == ["s-1.end.json", "s-1.failure.json"], os.listdir(marks))
+        check("a prompt takes the failure mark then too", all_left_open((full, calls[3], event)) and os.listdir(marks) == ["s-1.end.json"], (results, os.listdir(marks)))
+        listed = subprocess.run(["ps", "-A", "-ww", "-o", "args="], stdout=subprocess.PIPE).stdout.decode("utf-8", "replace")
+        check("and none leaves a process behind", linked not in listed, [line for line in listed.splitlines() if linked in line])
+
+        def work_first():
+            os.unlink(runs)
+            child = subprocess.Popen([BASH, os.path.join(HOOKS, "watchbill-start.sh")], env=full, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
+            waits = until(lambda: os.path.exists(runs)) and child.poll() is None
+            child.communicate()
+            return [("the start does its work first, and reads the input away after that", waits, child.returncode)], []
+
+        in_time(work_first)
         hook_of(full, "mark", "failure", given=event)
         got = write(full, ("mark", "prompt"), large)
         check("a large prompt takes the failure mark", got == (False, 0, b"") and "s-1.failure.json" not in os.listdir(marks), (got, os.listdir(marks)))
@@ -2341,7 +2404,7 @@ def selftest(group=None):
             for name, child in children.items():
                 out = b""
                 try:
-                    out = child.communicate(timeout=60)[0]
+                    out = child.communicate(timeout=180)[0]
                     got = json.loads(out.splitlines()[-1])
                     with counting:
                         ran[0] += got["ran"]

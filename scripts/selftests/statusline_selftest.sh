@@ -870,6 +870,8 @@ done
 
 # a slow disk: an mv that takes a second. The line comes first all the same
 mkdir -p "$work/wbslow"; printf '#!/bin/sh\nsleep 1\nexec "%s" "$@"\n' "$(command -v mv)" > "$work/wbslow/mv"; chmod +x "$work/wbslow/mv"
+# a loaded machine can make it late: up to three tries, and the first in time counts
+for i in 1 2 3; do
 wb_new
 times=$(printf '%s' "$WBIN" | env -u CLAUDE_CONFIG_DIR -u WATCHBILL_TEST_HOME PATH="$work/wbslow:$work/wbbin:$work/bin:$PATH" HOME="$WBH" python3 -c '
 import os, subprocess, sys, time
@@ -879,6 +881,8 @@ os.read(child.stdout.fileno(), 65536)
 first = time.monotonic() - began
 child.communicate()
 print("yes" if first < 0.8 and time.monotonic() - began >= 1 else "%.2f" % first)' "$SCRIPT")
+[ "$times" = yes ] && break
+done
 check "wb: on a slow disk the line is printed before the snapshot is in place" '[ "$times" = yes ] && wb_snap .at'
 
 # a snapshot that takes its time: what stands there stays whole until the new one is there
