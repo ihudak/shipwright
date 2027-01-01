@@ -20,8 +20,8 @@ argument, environment or other file. Words of a server are never printed: what i
 
 Two calls of connect or disconnect change the configuration one after the other, by a lock in /tmp beside the reporter's,
 and each reads it again under that lock. That lock does not hold between a host and containers, or two containers, that
-share a home, so each reads the file once more after SETTLE_SECONDS and, where its change is not there, does it again,
-REPEATS times at most. A configuration that cannot be read whole is not written over. Where it is a link,
+share a home, so each reads the file once more after SETTLE_SECONDS and, where its change is not there, says so and does
+nothing else: done a second time, it could bring back a server that was disconnected meanwhile. A configuration that cannot be read whole is not written over. Where it is a link,
 connect refuses, and disconnect changes the file that it leads to, in place.
 
 connect and disconnect say what they have seen of the reporter, from its health file, and not what should follow.
@@ -74,7 +74,6 @@ ALIVE_SECONDS = 120     # a health file that is older says nothing of a living r
 ADOPT_SECONDS = 15      # how long connect waits to see the reporter take the server up
 TOLD_SECONDS = 12       # how long disconnect waits for a running reporter's goodbye
 SETTLE_SECONDS = 0.5    # how long after a save the file is read again
-REPEATS = 3             # how often a change that another saver has undone is done again
 PASTE_SECONDS = 0.5     # what follows the key's line this soon belongs to it
 KEY_TRIES = 3
 MOST_KEY = 512
@@ -101,7 +100,9 @@ UNENCRYPTED = ("The key crosses your network unencrypted, and a laptop in anothe
                " address there. https:// avoids both.")
 UNTOLD = "The server could not be told. Your sessions stand there as \"No signal\" and go after 3 days."
 UNKNOWN = "Not waiting any longer. It is not known whether the server was told."
-CHANGED = "This did not work: something else keeps changing your saved servers. Nothing was saved."
+AT_ONCE = "the servers on this machine were changed at the same moment."
+NOT_SAVED = "Your server is not saved: " + AT_ONCE + " Look with %s status, and connect again if you still want to."
+STILL_THERE = "The server is still connected: " + AT_ONCE + " Run this again."
 CONTAINERS = ("Containers and other Claude folders that are not running were not told: their sessions stand there as \"No signal\" and go after"
               " 3 days.")
 SHOWN = "That looks like a key. It stands on the screen now: revoke it on the server's page, and make a new one."
@@ -336,17 +337,16 @@ def _save_through(servers):
     return target
 
 
-def _save_seen(change, there):
+def _save_seen(change, there, lost):
     """change(servers) saves a change on what is there, under the lock; there(servers) says whether it is in them. Gives
-    the servers as they were read when it was seen to have stayed. _Stop where another saver undoes it each time."""
-    for _ in range(1 + REPEATS):
-        with _changing():
-            change(_servers())
-        time.sleep(SETTLE_SECONDS)
-        servers = _servers()
-        if there(servers):
-            return servers
-    raise _Stop(CHANGED)
+    the servers as they are read SETTLE_SECONDS later. _Stop(lost) where the change is not in them: it is not done again."""
+    with _changing():
+        change(_servers())
+    time.sleep(SETTLE_SECONDS)
+    servers = _servers()
+    if not there(servers):
+        raise _Stop(lost)
+    return servers
 
 
 def _listed(servers):
@@ -405,6 +405,7 @@ def _ask_key(send, address, others):
 def _adopted(bill, server, since):
     """What the reporter has been seen to do with the server, as the line that says it, or None where nothing was seen
     within ADOPT_SECONDS. since: when it was saved, or 0 where it was connected in just this way before."""
+    most = _load("watchbill_report").MOST_SESSIONS  # the most that a report holds
     instance, until = store.instance(), time.monotonic() + ADOPT_SECONDS
     again = time.monotonic() + 2
     while True:
@@ -413,16 +414,18 @@ def _adopted(bill, server, since):
         at = _time(health.get("at"))
         if (at and at >= since and _fresh(at, time.time()) and health.get("ended") is None and held.get("receives") == server["receives"]
                 and store.holder(instance) is not None):
-            answered = _time(held.get("ok_at"))
+            answered = _time(held.get("taken_at"))
             accepted = answered is not None and answered >= since and not held.get("error")
             if server["receives"] == "work":
                 if accepted or held.get("nothing") is True and not held.get("error"):
                     return "Connected. Only sessions on projects that name this server show up there."
-            elif accepted:
-                count = health.get("sessions")
-                if type(count) is not int or count <= 0:
+            elif accepted:  # a number is said only of a report that the server took and that holds them all
+                seen, coming = health.get("sessions"), health.get("coming")
+                count = min(seen, most) if type(seen) is int and seen >= 0 else None
+                if count == held.get("taken") == 0 and not coming:
                     return "Connected. No session runs here yet."
-                return "Connected. %s there now." % _count(count, "session stands", "sessions stand")
+                if count and held.get("taken") == count:
+                    return "Connected. %s there now." % _count(count, "session stands", "sessions stand")
         if time.monotonic() >= until:
             return None
         if time.monotonic() >= again:  # one that was on its way out has let its lock go by now
@@ -491,10 +494,14 @@ def connect(args, bill, send):
         else:
             store.save_servers(servers + [server])
 
-    _save_seen(change, lambda servers: server in servers)
+    _save_seen(change, lambda servers: server in servers, NOT_SAVED % _typed())
     _saved = True
+    say("The key is good. Waiting for the first report\u2026")
     bill.start()
     line, stopped = _until_stopped(lambda: _adopted(bill, server, since[0]))
+    if server not in store.servers():  # taken off while this waited
+        _saved = False
+        raise _Stop(NOT_SAVED % _typed())
     if stopped:
         say("Connected. Not waiting for the first report.")
     elif line:
@@ -653,8 +660,11 @@ def _living():
 
 
 def _gone():
+    """Whether the reporters have gone; None where a server has been connected meanwhile, so that one goes on."""
     until = time.monotonic() + GONE_SECONDS
     while _living():
+        if store.connected():
+            return None
         if time.monotonic() >= until:
             return False
         time.sleep(0.1)
@@ -738,6 +748,14 @@ def _clean_up(address=None):
     """After the last server. The reporters first: one that runs would write its files again. address: that server,
     where the reporter that runs here is to tell it; its word is read before the files go."""
     gone, stopped = _until_stopped(_gone)
+    if gone is None and not stopped:  # it is not the last any more: nothing is removed
+        if address:
+            told, stopped = _until_stopped(lambda: _await_word(store.instance(), address))
+            if stopped:
+                say(UNKNOWN)
+            elif told is not True:
+                say(UNTOLD)
+        return
     if address:
         if stopped:
             say(UNKNOWN)
@@ -812,7 +830,7 @@ def disconnect(args, bill, send):
         else:
             store.save_servers(rest)
 
-    left = _save_seen(change, lambda servers: all(one["address"] != address for one in servers))
+    left = _save_seen(change, lambda servers: all(one["address"] != address for one in servers), STILL_THERE)
     say("Disconnected " + address)
     if through:
         say("watchbill.json is a link: the key is removed from the file that it leads to, %s.%s"
@@ -1219,6 +1237,7 @@ def selftest():
         call.type("\n  %s  \n\n" % KEY)
         check("connected, with exit code 0", call.done() == 0 and "Connected. 1 session stands there now." in call.text(), call.text())
         check("the terminal is as it was", call.echoes())
+        check("after the save it says that it waits", "The key is good. Waiting for the first report\u2026" in call.text(), call.text())
         check("no question of http for this machine", "unencrypted" not in call.text(), call.text())
         check("what is saved: the address in its form, the key without blanks", home.config() == {server.address: ("everything", KEY)}, home.config())
         check("in a file of 0600", os.stat(home.path("watchbill.json")).st_mode & 0o777 == 0o600)
@@ -1764,29 +1783,99 @@ def selftest():
             thread.start()
             return stop, done
 
-        for times, name in ((1, "once"), (99, "again and again")):
-            server, home = Server(), Home()
-            home.connected((KEPT_ONE, "work", KEY2))
-            stop, done = beside(home, lambda config: server.address in config, [(KEPT_ONE, KEY2), (OTHER, KEY2)], times)
-            call = Call(home, "connect", server.address)
-            answered, code = call.answer(), call.done(20)
-            stop.set()
-            if times == 1:
-                check("connect, another saver %s: both stand there" % name, answered and code == 0 and len(done) == 1
-                      and set(home.config()) == {KEPT_ONE, OTHER, server.address}, (code, home.config(), call.text()))
-            else:
-                check("connect, another saver %s: it says so" % name, answered and code == 1 and len(done) == 4 and "did not work" in call.text()
-                      and "Nothing was saved." in call.text() and "Connected" not in call.text() and server.address not in home.config(), (done, call.text()))
-            server, home = Server(), Home()
-            home.connected((server.address, "work", KEY), (KEPT_ONE, "work", KEY2))
-            stop, done = beside(home, lambda config: server.address not in config, [(server.address, KEY), (KEPT_ONE, KEY2), (OTHER, KEY2)], times)
-            code, out = home.run("disconnect", server.address)
-            stop.set()
-            if times == 1:
-                check("disconnect, another saver %s: it is gone, and theirs stays" % name, code == 0 and len(done) == 1 and set(home.config()) == {KEPT_ONE, OTHER}, (home.config(), out))
-            else:
-                check("disconnect, another saver %s: it says so" % name, code == 1 and len(done) == 4 and "did not work" in out and "Nothing was saved." in out
-                      and "Disconnected" not in out and server.address in home.config(), (done, out))
+        server, home = Server(), Home()
+        home.connected((KEPT_ONE, "work", KEY2))
+        stop, done = beside(home, lambda config: server.address in config, [(KEPT_ONE, KEY2), (OTHER, KEY2)], 1)
+        call = Call(home, "connect", server.address)
+        answered, code = call.answer(), call.done(20)
+        stop.set()
+        check("connect, a save that is lost: it says so, and saves nothing again", answered and code == 1 and len(done) == 1
+              and set(home.config()) == {KEPT_ONE, OTHER} and "Your server is not saved: the servers on this machine were changed at the same moment. Look with %s status,"
+              " and connect again if you still want to." % home.path("bin", "watchbill") in call.text() and "Connected" not in call.text(), (home.config(), call.text()))
+
+        server, home = Server(), Home()
+        home.connected((server.address, "work", KEY), (KEPT_ONE, "work", KEY2))
+        stop, done = beside(home, lambda config: server.address not in config, [(server.address, KEY), (KEPT_ONE, KEY2), (OTHER, KEY2)], 1)
+        code, out = home.run("disconnect", server.address)
+        stop.set()
+        check("disconnect, a removal that is lost: it says so, and does nothing else", code == 1 and len(done) == 1 and set(home.config()) == {server.address, KEPT_ONE, OTHER}
+              and "The server is still connected: the servers on this machine were changed at the same moment. Run this again." in out
+              and "Disconnected" not in out and not server.got, (home.config(), out))
+
+        server, home = Server(), Home(**{"connect.SETTLE_SECONDS": 3})
+        home.connected((KEPT_ONE, "work", KEY2))
+        call = Call(home, "connect", server.address)
+        answered = call.answer()
+        saved = until(lambda: server.address in home.config())
+        times = dict(json.loads(home.env["WATCHBILL_TEST_TIMES"]), **{"connect.SETTLE_SECONDS": 0.1})
+        code, out = home.run("disconnect", server.address, env=dict(home.env, WATCHBILL_TEST_TIMES=json.dumps(times)))
+        check("disconnect while connect looks at its save: the server is gone, and the key with it", answered and saved and code == 0 and call.done(20) == 1
+              and list(home.config()) == [KEPT_ONE] and KEY not in open(home.path("watchbill.json")).read() and "Your server is not saved" in call.text(), (out, home.config(), call.text()))
+
+    def what_connect_may_say():
+        def takes_the_empty_one(body):
+            if body["sessions"]:
+                return 400, {"error": "x", "field": "sessions[0]"}, {}
+            return 200, {"ok": True, "projects": []}, {}
+
+        server, home = Server(takes_the_empty_one), Home(**{"connect.ADOPT_SECONDS": 3})
+        call = Call(home, "connect", server.address)
+        check("a server that refuses the sessions: no number of them", call.answer() and call.done(20) == 0 and "stand" not in call.text()
+              and "Connected. No report has gone out yet." in call.text() and [1 for body, _ in server.got if body["sessions"]], (call.text(), len(server.got)))
+        server, home = Server(), Home(**{"connect.ADOPT_SECONDS": 3})
+        with open(os.path.join(home.bin, "claude"), "w") as fh:
+            fh.write("#!/bin/sh\nexit 1\n")
+        call = Call(home, "connect", server.address)
+        check("connected, and it waits", call.answer() and call.sees("Waiting for the first report"), call.text())
+        os.unlink(home.path("watchbill.json"))
+        check("taken off meanwhile: it says so in place of its last sentence", call.done(20) == 1 and "Your server is not saved" in call.text()
+              and "Connected." not in call.text() and "starts with" not in call.text(), call.text())
+
+    def connected_while_disconnect_waits():
+        def refuses_late(body):
+            if "bye" in body["reporter"] and body["reporter"]["seq"] > 1:
+                time.sleep(1.5)
+                return 500, {}, {}
+            return 200, {"ok": True, "projects": []}, {}
+
+        server, new = Server(refuses_late), Server()
+        home = Home(**{"connect.GONE_SECONDS": 30, "connect.TOLD_SECONDS": 4, "PART_SECONDS": 3})
+        home.connected((server.address, "everything", KEY))
+        home.run("run")
+        until(lambda: server.got)
+        time.sleep(0.3)
+        call = Call(home, "disconnect", server.address)
+        check("it waits for the reporter", call.sees("Telling the server") and until(server.byes), call.text())
+        home.connected((new.address, "everything", KEY2))
+        began = time.monotonic()
+        code = call.done(20)
+        check("a server connected meanwhile ends the wait: nothing is removed, and the server was not told", code == 0 and time.monotonic() - began < 8
+              and UNTOLD in call.text() and "is removed" not in call.text() and "has not ended" not in call.text() and os.path.isdir(home.path("watchbill", "state")), call.text())
+
+    def sees_the_sessions():
+        """connect's wait, on health files of its own making. Alone: it stands in for parts of the store."""
+        server = {"address": "https://home.example.com", "key": KEY, "receives": "everything"}
+
+        class Bill:
+            def start(self):
+                pass
+
+        def says(sessions, coming, taken):
+            now = time.time() + 1
+            health = {"at": now, "ended": None, "sessions": sessions, "coming": coming,
+                      "servers": {server["address"]: {"receives": "everything", "ok_at": now, "error": None, "taken": taken, "taken_at": now}}}
+            real = store.load, store.holder, globals()["ADOPT_SECONDS"]
+            store.load, store.holder, globals()["ADOPT_SECONDS"] = (lambda *_: health), (lambda *_: {"version": "1"}), 0.2
+            try:
+                return _adopted(Bill(), server, now - 1)
+            finally:
+                store.load, store.holder, globals()["ADOPT_SECONDS"] = real
+
+        check("a report with all that is seen", says(3, 0, 3) == "Connected. 3 sessions stand there now.", says(3, 0, 3))
+        check("with fewer: no answer yet", says(3, 0, 2) is None and says(3, 0, 0) is None and says(3, 0, None) is None)
+        check("none that is seen", says(0, 0, 0) == "Connected. No session runs here yet.")
+        check("one that is still held back is not none", says(0, 1, 0) is None, says(0, 1, 0))
+        check("more than a report holds", says(250, 0, 200) == "Connected. 200 sessions stand there now.", says(250, 0, 200))
 
     def puts_back():
         """An error while the echo is off."""
@@ -1831,9 +1920,11 @@ def selftest():
 
     try:
         case(puts_back)  # alone: it stands in for a function of this module
+        case(sees_the_sessions)
         cases = (connects, with_a_running_reporter, without_a_reporter, the_last_one, refusals, keys, stopped, http_away_from_home,
                  servers_that_do_not_take_it, two_at_once, status_words, launcher, pasted,
-                 pastes, says_what_it_has_seen, while_the_reporter_leaves, goodbyes_of_a_running_reporter, linked_configuration, small_words, other_savers)
+                 pastes, says_what_it_has_seen, while_the_reporter_leaves, goodbyes_of_a_running_reporter, linked_configuration, small_words, other_savers,
+                 what_connect_may_say, connected_while_disconnect_waits)
         threads = [threading.Thread(target=case, args=(one,), daemon=True) for one in cases]
         for thread in threads:
             thread.start()

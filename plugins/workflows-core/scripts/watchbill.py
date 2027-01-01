@@ -32,10 +32,12 @@ Files below HOME/watchbill, both named after the instance and written as they ch
            reading and the counts of changes alone only once a minute, while there are sessions
   health   for a person who asks why nothing is on the wall, at least once a minute while the reporter lives:
            {"version", "pid", "started", "at": when it was written, "ended": why the reporter ended | None,
+            "coming": how many are seen and not shown yet,
             "sessions": how many are shown, "waiting": how many of them need their person,
             "list": why the list of sessions cannot be read | None,
             "servers": {address: {"receives", "ok_at", "error", "status", "refused": why a report was not sent | None,
-                        "nothing": whether the last round had nothing for it}},
+                        "nothing": whether the last round had nothing for it,
+                        "taken", "taken_at": the sessions in the last report that it accepted, and when | None}},
             "byes": {address: whether the goodbye to a server that was disconnected was taken | None while on its way},
             "fault": {"what": the exception's type, "where": file and line, "at"} | None, "files": why one cannot be written | None}
            and "stopped": {"at", "version", "why"} of a reporter that could not begin, or ended by a fault. No key, and no
@@ -320,6 +322,7 @@ class _Server:
         self.server, self.line, self.over = server, None, False
         self.last = self.put_at = self.tried_at = None  # the report put last, and when: (clock, steady); the last try, steady
         self.refused, self.empty = None, False  # empty: the last round had nothing for it
+        self.taken = self.taken_at = None  # the sessions in the last report that it accepted, and when
         if isinstance(before, _Server):
             self.id, self.seq, self.told, self.tried_at = before.id, before.seq, before.told, before.tried_at
             return
@@ -688,6 +691,7 @@ class Reporter:
         with self.lock:
             if not one.over:
                 one.told = self.report.remember(one.told, sent, at)
+                one.taken, one.taken_at = len(sent["sessions"]), at
 
     def _outdated(self, one):
         """A new id for this server, and a whole new report with it, in one step. It is built before the lock is taken, and
@@ -739,8 +743,11 @@ class Reporter:
         sessions = self.observed.get("sessions")
         shown = [s for s in (sessions.values() if isinstance(sessions, dict) else ()) if isinstance(s, dict) and s.get("shown") is True]
         servers = {address: dict(one.line.health() if one.line else {"ok_at": None, "error": None, "status": {}},
-                                 receives=one.server["receives"], refused=one.refused, nothing=one.empty) for address, one in list(self.servers.items())}
+                                 receives=one.server["receives"], refused=one.refused, nothing=one.empty,
+                                 taken=one.taken, taken_at=one.taken_at) for address, one in list(self.servers.items())}
         value = {"version": self.version, "pid": os.getpid(), "started": self.started, "ended": ended, "sessions": len(shown),
+                 "coming": sum(isinstance(s, dict) and s.get("shown") is False and s.get("gone_since") is None
+                               for s in (sessions.values() if isinstance(sessions, dict) else ())),
                  "waiting": sum(s.get("state") == "needs-you" for s in shown), "list": self.why, "servers": servers, "byes": dict(self.byes), "fault": self.fault,
                  "files": "; ".join(sorted(self.unwritten.values())) or None}
         if value != self.said or self.passed(self.said_at, REPEAT_SECONDS - ROUND_SECONDS):
@@ -767,7 +774,7 @@ class Reporter:
         if one.line is None or not one.seq:
             if one.line:
                 one.line.finish(None, 0)
-            self.byes[address] = True  # it has heard nothing, so there is nothing to tell
+            self.byes.setdefault(address, not one.seq)  # told only where it has heard nothing; a word that is there stays
             return
         self.byes[address] = None
         self.parting.add(one)
@@ -1917,6 +1924,18 @@ def selftest(group=None):
         line.finish = connects_again
         check("a server came during the goodbye: it goes on, with a new line", goes(r, 60, clock) is None and r.servers[OWN[0]].line is not line
               and r.servers[OWN[0]].line.sent and r.byes == {}, (r.said["ended"], r.byes))
+        r, clock = reporter(look, OWN)
+        goes(r, 20, clock)
+        line = r.servers[OWN[0]].line
+
+        def refused(report, seconds):  # the goodbye is not taken, and another server is connected meanwhile
+            saved_servers(TEAM)
+            return False
+
+        saved_servers()
+        line.finish = refused
+        goes(r, 60, clock)
+        check("a goodbye that failed stays failed, whatever comes after it", r.byes == {OWN[0]: False} and list(r.servers) == [TEAM[0]], (r.byes, list(r.servers)))
         r, clock = reporter(look, OWN)
         goes(r, 200, clock)
         real = r.read.look
