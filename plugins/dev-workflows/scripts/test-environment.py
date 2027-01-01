@@ -623,6 +623,7 @@ def selftest():
                 ("a member with an install of its own", dict(root("a/*"), **below(dict(npm_files, **{"node_modules/.package-lock.json": npm_lock()}))), [("a/b/package-lock.json", "fine", False), ("yarn.lock", "fine", False)]),
                 ("a member by pnpm's file", dict({"package.json": manifest, "pnpm-workspace.yaml": "packages:\n  - 'a/*'\n", "pnpm-lock.yaml": pnpm_lock}, **below(bare)), [("pnpm-lock.yaml", "missing", False)]),
                 ("one in a folder beside the workspace", dict({"w/package.json": {"workspaces": ["*"]}, "w/yarn.lock": yarn_lock}, **{"abc/" + name: held for name, held in bare.items()}), [("abc/package-lock.json", "missing", False), ("w/yarn.lock", "missing", False)]),
+                ("Composer's beside one of npm, nothing installed", dict(bare, **{name: held for name, held in php.items() if "vendor" not in name}), [("composer.lock", "missing", False), ("package-lock.json", "missing", False)]),
                 ("Composer's beside one of npm", dict(npm_files, **{"node_modules/.package-lock.json": npm_lock()}, **php), [("composer.lock", "fine", False), ("package-lock.json", "fine", False)])):
             same(listed(files), want, "the lock file that counts: " + what)
         same(packages(clone(dict({"package.json": {"workspaces": ["a/*"]}, "package-lock.json": npm_lock()}, **below(bare))))["ask"], ["package-lock.json"], "the tests of such a member are those of the workspace")
