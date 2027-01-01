@@ -63,7 +63,8 @@ WORDS = {"on": "on", "threats": "threats", "off": "off", "": "off", "1": "on", "
 # customer's answers, which a person confirms before they are frozen (/brd-reconcile), a review's verdict set aside or answered by a
 # draft that no review reads, a design that gives way to another one, an
 # offer's hours and the profile behind them, our answer to a customer, an Epic's answer to what another Epic asks of it
-# (workflows-core:epic-requests), whether a decision of an ARD changes, and what confirms a summary of the run's own work, however a run words it:
+# (workflows-core:epic-requests), what becomes of its own request that was refused and of work that it leaves to nobody (workflows-core:settle-requests), whether a decision of an ARD
+# changes, and what confirms a summary of the run's own work, however a run words it:
 # every *Confirm…* but the two that TAKEN weighs.
 # Anywhere: a text to give (TEXT), which can stand behind the mark too. Anywhere before the mark: something the user does, an
 # acceptance recorded in the user's name, a large download. None of the three is read in the mark's reason, whose words are the run's own: `it downloads any address` holds nothing
@@ -73,9 +74,9 @@ WORDS = {"on": "on", "threats": "threats", "off": "off", "": "off", "1": "on", "
 # none, that nothing of it is left, and a risk accepted, each of them whole: what would ask for a text next says "for the
 # reason above" where the question gives that text.
 # LEFT holds those that only their own words tell: worded anew, one drops out in silence, so the self-test looks for each in
-# the family's commands, and for a new label with a word of WEIGHTY that stands neither here nor in TAKEN.
-LEFT = ("Accept all as recommended", "Accept it", "Accept it with a change", "All correct (Recommended", "Both have", "Carry it", "Change the decision", "Change this design as proposed", "Confirm the answer", "Depart from it", "Fix it as drafted", "It belongs here", "Keep it — the sibling", "Keep this design", "Not a threat", "No rest", "Not this design's", "Proceed as if the verdict", "Proceed — no BLOCKER", "Refuse it", "Replace it", "Same requirement as",
-        "Take the correction", "Take the list as it stands", "Use it as shown", "Use these hours", "The decision stands")
+# the family's commands, and for a new label with a word of WEIGHTY that stands neither here nor in TAKEN. One that ends in `[[` goes on with the key of an Epic.
+LEFT = ("Accept all as recommended", "Accept it", "Accept it with a change", "All correct (Recommended", "Ask [[", "Both have", "Carry it", "Change the decision", "Change this design as proposed", "Confirm the answer", "Depart from it", "Fix it as drafted", "It belongs here", "Keep it — the sibling", "Keep this design", "Leave the request as it is", "Not a threat", "No rest", "Not this design's", "Plan a new Epic", "Proceed as if the verdict", "Proceed — no BLOCKER", "Refuse it", "Rely on", "Replace it", "Same requirement as",
+        "Settle it in this Epic", "Take it into this Epic", "Take the correction", "Take the list as it stands", "Use it as shown", "Use these hours", "The decision stands")
 # In the question's own text: /brd-interview closes each question of the team's with it, since its options' words are new each time.
 TEAMS = "Your answer is recorded as the team's decision."
 TEXT = r"you'll (?:be prompted|pick)"
@@ -439,6 +440,7 @@ def selftest():
             check("the user's with threats too: " + label, taken(q("Q?", label, "Other way"), where=home(verb="threats")) is None)
         because = " (Recommended — [[ACME-1-03]]'s design answers it so: not a threat, nothing to give to the architect, and it downloads what I accepted)"
         for opens in LEFT + ("Approve & continue", "Stop here", "Confirm — write it", "Override and accept the finding"):
+            opens += "ACME-1-04]]" if opens.endswith("[[") else ""  # a mark never stands right behind the brackets that open a key
             if not THREATS.search(opens):
                 check("a mark's reason takes nothing from the user: " + opens, [taken(q("Q?", opens + because, "Other way"), where=home(verb=v)) for v in ("on", "threats")] == [None, None])
         for opens in ("Answer it in this design, by a Rule it has to keep", "Defer to design", "B"):
@@ -452,6 +454,24 @@ def selftest():
         for label in ("All correct as listed (Recommended)", "Write it on Fable (Recommended)", "Re-review the edited <artifact> once (Recommended)", "Apply them (Recommended)", "Branch + commit + push + open PR to main (Recommended)", "Resume — skip settled stages (Recommended)", "Defer to design (Recommended)",
                       "Answer it in this design, by a Rule it has to keep (Recommended)", "Leave them out of the commit (Recommended)", "Keep the Rule (Recommended)", "Confirm these components (Recommended)", "Confirm this set (Recommended)", "Install them now (Recommended)", "Leave it open (Recommended)", "fetch + pull default branch (Recommended)", "It no longer applies — withdraw it (Recommended)"):
             check("taken: " + label, taken(q("Q?", label, "Other way")) == {"Q?": label})
+
+        # The labels by which a run on an Epic settles its own requests, and the work that it leaves to nobody: a person's to answer, every one (workflows-core:settle-requests)
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "references", "settle-requests.md"), encoding="utf-8") as fh:
+            offered = {label for array in re.findall(r"`choices: (\[[^`\n]*\])`", fh.read()) for label in json.loads(array)}
+        may = {"Rely on [[C]]", "Ask [[C]] instead", "Take it into this Epic", "Find a way without it (you'll be prompted)", "Plan a new Epic", "Leave the request as it is", "Ask [[B]] for it", "Settle it in this Epic as proposed"}
+        never = {"Ask [[D]] instead", "It is enough", "It is not enough", "I cannot say yet", "Yes, the work was done", "No, it was not done", "I cannot tell", "Nothing more is needed (you'll be prompted for why)", "It is still needed", "It was done before the takeover",
+                  "Another one of these (you'll be prompted for which)", "Yes, write it so", "No, ask me again", "Settle it in this Epic in another way (you'll be prompted)", "Leave the text as it is"}
+        bare = {label for label in offered if not label.endswith("<recommended>")} - may
+        got = {label[:-len("<recommended>")] for label in offered if label.endswith("<recommended>")}
+        check("the labels that can be marked there: a new one is weighed here first", got == may, sorted(got ^ may))
+        check("and those that never are", bare == never, sorted(bare ^ never))
+        for label in sorted(got):
+            check("nothing in a label comes out of a document but the key of an Epic: " + label, not re.search(r"[<>`]", label) and set(re.findall(r"\[\[([^\]]*)\]\]", label)) <= {"B", "C", "D"}, label)
+            # what stands in the place of the key, or behind the label, can look like an option that is taken
+            for key in ("ACME-1-04", "Leave it open", "Keep the Rule", "B", "Record an [AD#3] for it") if "[[" in label else ("",):
+                for behind in ("", " — Defer to design", " [[ACME-1-03]]'s design answers it", ": rest nothing on it, settle it here as proposed"):
+                    shown_ = re.sub(r"(?<=\[\[)[BCD](?=\]\])", lambda _: key, label) + behind + " (Recommended — it fits, and no rule speaks against it)"
+                    check("left to the user at either level: " + shown_, [taken(q("Q?", shown_, "Other way"), where=home(verb=v)) for v in ("on", "threats")] == [None, None])
 
         # the labels the family's commands show today, where this script stands in its repository beside them
         plugins = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

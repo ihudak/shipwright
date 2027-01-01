@@ -11,7 +11,7 @@
 | tidy up after merging a run's pull requests, and see what comes next | [`/after-merge`](commands/after-merge.md) |
 | see where every Epic of a PRD stands, whose it is, and what comes next | [`/epic-report`](commands/epic-report.md) |
 | know why an Epic needs a command, has to wait or is not decided, or write down what it waits for | [What an Epic needs](reference/what-an-epic-needs.md) |
-| ask another Epic for something, or answer such a request, with a command or by hand | [Requests between Epics](requests-between-epics.md) |
+| ask another Epic for something, answer such a request, or settle one that was refused, with a command or by hand | [Requests between Epics](requests-between-epics.md) |
 | let a long command take its recommended answers by itself | [`/answer-recommended`](commands/answer-recommended.md) |
 | find out, with evidence, why a run went wrong | [`/diagnose-session`](commands/diagnose-session.md) |
 | skip cost or feedback, or pin one model for a run | [Run flags](reference/environment.md#run-flags) |
@@ -48,4 +48,4 @@
 
 ## Status
 
-This plugin ships 10 slash commands, 17 agents, and 50 reference files. Most of what it carries is not a command: it is the shared corpus and the agents the sibling plugins in this family — `dev-workflows`, `product-workflows`, `docs-workflows` and `security-workflows` — read and dispatch, kept here so more than one plugin can depend on one copy. All four declare it, which is what makes it shared rather than merely reused.
+This plugin ships 10 slash commands, 17 agents, and 51 reference files. Most of what it carries is not a command: it is the shared corpus and the agents the sibling plugins in this family — `dev-workflows`, `product-workflows`, `docs-workflows` and `security-workflows` — read and dispatch, kept here so more than one plugin can depend on one copy. All four declare it, which is what makes it shared rather than merely reused.

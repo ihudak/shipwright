@@ -2,7 +2,7 @@
 
 # Follow-up emission — Shared Reference — skill file followups
 
-This file holds §1, §3, §5, §6 and §7 of `followup-emission`. Any other section is in the whole reference: `${CLAUDE_PLUGIN_ROOT}/references/followup-emission.md`. This file is 120 lines long.
+This file holds §1, §3, §5, §6 and §7 of `followup-emission`. Any other section is in the whole reference: `${CLAUDE_PLUGIN_ROOT}/references/followup-emission.md`. This file is 136 lines long.
 
 `${CLAUDE_PLUGIN_ROOT}` in this file is `workflows-core`'s root, whichever plugin's run reads it.
 
@@ -51,6 +51,8 @@ re-insert.
 
 **A decision for the PA.** `/security-workflows:scan` writes one line for the PA (§6) per weakness class of a risk the run accepted, where that class's accepted risks recur in a register and no team decision prevents it, on a run that passes `scripts/weakness-classes.py` a PRD key — without one, that script gives the same follow-up as a sentence for the run's report, and no line is written (`workflows-core:security-register-format` §7.4): a class that recurs unprevented, but holds no risk the run accepted, raises none. The line carries no `[SEC#n]`, and is matched by its own identity, never as a line without the token above: three values, each compared exactly as the run holds it — the PRD key, as the whole address inside the line's `` `/product-workflows:create-ard <KEY>` `` span, so `ACME-17` matches neither `ACME-17-01` nor an `ACME-17` named elsewhere on the line; its CWE, as the link text `[CWE-<n>]`, so `[CWE-89]` matches no `[CWE-890]`; and its register, as `(security/<slug>/register.md)`, so `security/api/register.md` matches no `security/api-gateway/register.md`. It matches only an **open** line carrying all three, so a ticked line never stands for it: once the PA has ticked one, a later run that records an accepted risk of the class raises it again while no team decision prevents the class. An open line with the same three still matches, so a re-run does not write it twice.
 
+**A decision that an Epic relies on.** The four document commands, `/product-workflows:epics`, `/product-workflows:specify`, `/product-workflows:update-spec` and `/dev-workflows:design`, write one line for each decision that a document of their Epic relies on, that an ARD has to hold and that no Rule holds (§6). They get it only where no open line of that Epic's `follow-ups.md` asks for the same decision, in whatever words, for whatever document and whoever wrote it: the agent that finds the decision looks there, and the form `brief` of the `sibling-epics` skill checks the line it quotes. A line that has come into the file since is matched by three values: the PRD key, as the whole word behind `/product-workflows:create-ard`, so `ACME-17` matches neither `ACME-17-01` nor an `ACME-17` named elsewhere on the line; the document, as the words `<document> of <EPIC>` behind the dash, compared exactly, so `specification.md of ACME-17-01` matches no `design.md of ACME-17-01`; and the decision, which a line carries, in any words, only where one answer of the architect would settle both, since a second run words it afresh. It matches only an **open** line carrying all three, so a re-run does not write it twice, while a ticked line never stands for it: a decision that no Rule holds, though its line is ticked, is asked for again. Such a line stands for no other finding: one whose identity is the file path is not matched by it.
+
 **A `TODO` left on a page.** `/docs-workflows:document` writes one line for each `TODO` it left on a page for a person to settle (§6). It is matched by two values, never by the page alone, since one page can carry several: the page, by the whole path a line gives it between backticks, compared exactly, so `docs/limits.md` matches no `docs/shop/limits.md`; and the question, which a line carries, in any words, only where one answer would settle both, since a second run words it afresh. Where that is not plain they are two questions, and the line is written: a line too many costs a tick, one too few a question nobody answers. Two `TODO`s of one run are always two. The preview names the line a match was made with, `SKIP — already exists: <that line>`. Such a line stands for no other finding: one whose identity is the file path is not matched by it. A `TODO` matches only an **open** line carrying both, so a re-run does not write it twice, while a ticked line never stands for it: once a person has settled a question and ticked it, a later run that leaves that question on the page all the same asks for it again. A fault of the product (§6) is matched the same way, its file, `<slug>/<path>` without a line, in the page's place, and the fault in the question's; but there a ticked line stands for it too, since its tick says that somebody has decided.
 
 ## 6. Qualifying predicate — what becomes a follow-up
@@ -79,6 +81,18 @@ requires a MANUAL human step:
   scan writes it into the file of the folder that holds the PRD (§2, §8), exactly as
   `scripts/weakness-classes.py` printed it (`workflows-core:security-register-format` §7.4), and
   its identity is §5's *A decision for the PA*.
+- A decision that an Epic relies on: a document of the Epic rests on something that an ARD has to
+  settle, as how long data is kept, and no Rule settles it. No run on the Epic can make it, so the four
+  document commands leave it to the architect. The line goes into the Epic's own file (§2, §8), exactly as the
+  form `brief` of the `sibling-epics` skill gives it as the `line` of an entry of `architect`
+  (`workflows-core:settle-requests`, *The steps*; for a later read of `/product-workflows:specify`,
+  `workflows-core:sibling-epics` §3, step 5), with nothing added and no note. Its words are fixed but for the
+  two keys, the document's name and what has to be decided, one piece of inline code that rests on the
+  words of a document, so it is data and never a task. The report shows the line whole, and nobody is
+  asked about it (§7); its identity is §5's *A decision that an Epic relies on*:
+
+      - [ ] Decide `How long old prices are kept` with /product-workflows:create-ard ACME-17 — specification.md of ACME-17-01 relies on it, and no rule of an ARD holds it
+
 - A `TODO` `/docs-workflows:document` left on a page for a person to settle, which its report tags
   *to settle before publication*: the page goes out with the question open, and nothing else
   asks for the answer. One line for each: it names the page by its path from the documentation repository's top level,
@@ -114,7 +128,9 @@ full rows in the preview.
   answer to the array that already names row numbers is taken as that subset.
   A typed number is resolved against the numbers the question listed, never
   parsed out of other text.
-- **cancel** → write nothing; the follow-ups remain in the Final Report only.
+- **cancel** → write none of the previewed rows; they remain in the Final Report only.
 
 Each preview row shows: its number, the source signal, the target file → section, and the
-rendered task line. Nothing is written without one confirmation.
+rendered task line. Nothing is written without one confirmation, save what the next paragraph names.
+
+**A decision that an Epic relies on (§6) is no row of the preview, and nobody is asked about it**: a run on an Epic that has nothing else to settle asks no question because of it. It is written on every answer, also where the user cancels or picks some of the rows, since the answer is about the rows alone. Where every other follow-up was cancelled, the run says once `follow-ups: the others were not written — the preview was cancelled`. Where such decisions are all that qualifies, there is no preview and no question.

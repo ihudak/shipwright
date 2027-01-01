@@ -5,6 +5,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.150.0] — 2026-12-31
+
+**A refused request keeps every document of the Epic that asked from being finished until it is settled.** `/epics`, `/specify` and `/update-spec`, run on that Epic, show you the reason and which other Epic could do the work, and ask for a solution before any question about the content.
+
+**Update `workflows-core` 1.213.0, `product-workflows` 3.150.0 and `dev-workflows` 4.107.0 together on every computer first**, those of your colleagues among them, and restart Claude Code there. Beside an older `workflows-core`, these three commands settle nothing: they name each refusal with its reason, as before, finish the document all the same, and say that `workflows-core` has to be updated.
+
+**A request that was refused before this release is asked about too**, at the next run that writes a document of the Epic that asked. Once it is settled, no run asks about it again. Your documents are read as they stand, and nothing has to be converted.
+
+### Added
+
+- **A question for each refused request, with the solutions that apply**: rely on an Epic that holds the work already, ask another one that it fits, take the work into this Epic, find a way without it, or plan a new Epic. An agent first holds the work against every other Epic of the PRD, by five checks, and you see each of them with a quotation that a script has looked up, or with what the agent did not find. The run recommends the first solution that applies, where it can recommend one, and passes over every Epic that has refused this work. An answer in your own words counts too. It makes no difference whether the other Epic refused the request in an answer, or whether somebody accepted in `/dev-workflows:conformance` that the work falls short. [`/specify`](docs/commands/specify.md#requests-between-epics) describes the questions in full.
+- **What only you know is asked first**: whether a change with which another Epic has accepted your request is enough, whether the work was done where that Epic no longer exists, and whether you need anything more where a check could not tell the work from the code. A change that is not enough counts as a refusal, and so does work that was not done or of which you cannot tell. For a request to an Epic that yours has taken over, the run offers the same solutions, and writes an open `Need not decided` where you cannot decide yet.
+- **Work that your Epic leaves to another one, although neither of the two holds it, is asked about in the same way**, whatever documents the other Epic has. You can also leave the text as it is, and the report then names the work. Where a request asks for it already, nothing is asked. `/specify` also names, in its report and in the pull request, what the new specification itself leaves to others, and the next run asks about that.
+- **You see what a solution writes before it is written**, in the plan of `/epics`, the play-backs of `/specify` and the list of `/update-spec`: each line, the work that the Epic takes in as a requirement, and each passage that changes. The plan and the list show such a passage in its old and its new words. One in another document of the Epic stays as it is, and is named with the command that writes that document.
+- **A line for the architect** in the Epic's `follow-ups.md`, where a document relies on a decision that no ARD holds. It names `/create-ard`, and nobody is asked about it. `/specify` and `/update-spec` write no other follow-up.
+
+### Changed
+
+- **A run ends where a refused request gets no solution, also where nobody can answer**, as in one started with `claude -p`: with `EPICS_REFUSAL_UNSETTLED`, `SPECIFY_REFUSAL_UNSETTLED` or `UPDATE_SPEC_REFUSAL_UNSETTLED`, before it writes into the document. The same holds for a request whose Epic no longer exists, unless you say that the work was done. The stop names each such request with its reason, and the command to run again. Before, the run only named the refusal and went on. `/epics` on several Epics leaves out the one concerned and goes on with the others. A change on which you cannot say anything yet, and work that your Epic leaves to another one, hold nothing up.
+- **A solution whose lines cannot be read back is taken back, and its document is not handed off.** The report names the solution and the command that asks for one anew. `/update-spec` does not start on a specification with a change that is not merged, so there you first merge the revision as it stands, or take it back.
+- **`/specify` keeps what you have settled in `_session.md`**, so a later session asks only for what is missing, and once more about a request that the other Epic has answered anew. *Hand it off* goes on as a resumed session does where a request of the Epic has been refused since.
+- **`/epics` on an Epic and `/update-spec` compare the Epic with the others on each run**, also where nobody has asked anything of it, which is one more read by an agent.
+
 ## [3.149.1] — 2026-12-31
 
 **The look for passwords leaves ids and Epic keys alone.** This release stands alone: nothing breaks beside an older plugin of the family.

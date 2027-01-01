@@ -59,7 +59,7 @@ Nobody writes this down anywhere. It follows from the lines above and from the c
 
 Where more than one of them fits, the first in this table holds. Where Epic B is gone and no other Epic has taken it over, the request has none of them, and shows that the Epic no longer exists, unless Epic A has called it settled.
 
-When a request of Epic A has been answered, the next run that writes Epic A's document ticks it and puts the answer behind it, `accepted` or `refused`. That is there for a reader and decides nothing. A tick that somebody sets at a request by hand decides nothing either.
+When a request of Epic A has been answered, the next run that writes Epic A's document ticks it and puts the answer behind it, `accepted` or `refused`. That is there for a reader and decides nothing. A tick that somebody sets at a request by hand decides nothing either. What you decide after a refusal or a change stands under [After a refusal](#after-a-refusal).
 
 ## How to answer a request by hand
 
@@ -73,7 +73,87 @@ You work on Epic B, and a document of Epic A asks it for something.
 
 One answer is enough. Where several documents of your Epic answer the same request, the latest one counts: the design before the specification, and the specification before the `epic.md`. Two different answers in one document count as none, so take the old one out when you change your mind.
 
-On Epic A, you write a word on an answer in the same way: the key of Epic B, the words of your own request, and, on a change, what Epic B says behind `instead:`, each between quotation marks. *Enough* and *not enough* on one change in one document count as none, so here too the old one goes when you change your mind.
+On Epic A, you write a word on an answer in the same way: the key of Epic B, the words of your own request, and, on a change, what Epic B says behind `instead:`, each between quotation marks. *Enough* and *not enough* on one change in one document count as none, so here too the old one goes when you change your mind. The next part shows each of these lines where you need it.
+
+## After a refusal
+
+You work on Epic A. Epic B has refused what you asked for, does something else in its place, or no longer exists. So nobody does this work as you need it, while your documents may still count on it.
+
+**Until a refused request is settled, no run finishes an `epic.md`, a specification or a design of Epic A.** It makes no difference whether Epic B has refused it in an answer, or whether somebody has accepted in a check that the work falls short. You settle it in one of these runs, or by hand before the next one.
+
+### In a run
+
+`/product-workflows:epics`, `/product-workflows:specify`, `/product-workflows:update-spec` and `/dev-workflows:design`, run on Epic A, ask you about these requests before they ask anything about the content of the document. Each answer is yours to give, also with the [recommended answers](commands/answer-recommended.md) switched on.
+
+- **After a change**, the run shows what Epic B does instead and which requirement holds it, and asks whether that is enough. If it is not, the request counts as refused. If you cannot say yet, the run writes nothing about it and goes on, and the next one asks again.
+- **Where Epic B no longer exists**, the run asks whether the work was done before the Epic was removed. If it was, the request is settled. If it was not, or if you cannot tell, the request counts as refused.
+- **After a refusal**, the run shows the reason and asks what is to become of the work.
+
+Before that last question, an agent holds the work against every other Epic of the PRD: whether it belongs in a repository that the Epic works in, whether it serves what the Epic is for, whether the Epic leaves it out of its scope, whether a rule of an architecture document speaks against it, and which Epic holds it already. You see each of these points with a quotation from the documents, or with what the agent looked for and did not find. These are the solutions, and the run recommends the first that fits your case:
+
+1. Rely on another Epic, which holds the work already.
+2. Ask another Epic, one that the work fits.
+3. Take the work into Epic A.
+4. Find a way without the work.
+5. Plan a new Epic for it.
+
+An Epic that has refused this work is passed over. Where the only one that fits is still a draft on a branch, the run names the branch and recommends nothing, since that Epic can be asked only once it is merged. Where the agent could not judge the work, the run says why and asks for a solution in your own words. You can answer in your own words in every other case too.
+
+The run then changes each passage of its document that counts on Epic B for the work, writes the work in as a requirement where Epic A takes it, and adds the lines that stand under [By hand](#by-hand). You see all of it before it is written. A passage in another document of Epic A stays as it is, and the report names it with the command that writes that document.
+
+**A refusal cannot be put off.** Where the run gets no solution when it asks a second time, or where nobody can answer, it ends before it writes the document, and names the request, the reason and the command to run again. Where `/product-workflows:epics` works on several Epics, it leaves out the one concerned and goes on with the others.
+
+Two more kinds of requests get a question, and the run goes on where you leave one open. For a request to an Epic that Epic A has taken over, it offers the same solutions, and writes an open `Need not decided` where you cannot decide yet. Of a request that was accepted and whose work a check could not tell from the code, it asks whether you need anything more.
+
+### By hand
+
+**After a refusal**, change your own text first: name the Epic that does the work now, write the work into Epic A as a requirement, or say how Epic A does without it. Then add a line that says that the request is settled. Any document of Epic A can hold it. It has the key of Epic B, the words of your request between quotation marks, and behind the dash, in a few words, how it was settled:
+
+```markdown
+- Settled with [[ACME-7-02]]: "Remove the column old_price one release later" — the column stays, and Order intake no longer reads it
+```
+
+Where you ask another Epic, write the request to that one beside it, in the same words. Ask none that has refused this work, and none that is not merged yet:
+
+```markdown
+- Settled with [[ACME-7-02]]: "Remove the column old_price one release later" — ACME-7-03 is asked instead
+- Asked of [[ACME-7-03]]: Remove the column old_price one release later, in its specification.md.
+```
+
+If Epic A has settled the same words with that other Epic before, take that line out, since it would settle the new request too.
+
+Where a new Epic has to do the work, say so in place of the new request:
+
+```markdown
+- Settled with [[ACME-7-02]]: "Remove the column old_price one release later" — a new Epic is to do the work
+- Need for a new Epic: Remove the column old_price one release later
+```
+
+Leave the refused request itself where it is. The line that settles it repeats its words, and counts for nothing without it.
+
+**After a change**, say whether it is enough, and repeat behind the dash what Epic B says behind `instead:`. Either it is:
+
+```markdown
+- Change is enough from [[ACME-7-02]]: "Remove the column old_price one release later" — "The column stays, empty, until June"
+```
+
+Or it is not:
+
+```markdown
+- Change is not enough from [[ACME-7-02]]: "Remove the column old_price one release later" — "The column stays, empty, until June"
+```
+
+The request then counts as refused, so settle it as well. Both lines stay in your documents.
+
+**Where Epic B no longer exists** and the work was done, the line that settles the request says so:
+
+```markdown
+- Settled with [[ACME-7-02]]: "Remove the column old_price one release later" — the work was done before the Epic was removed
+```
+
+Where it was not done, go on as after a refusal. Where one other Epic has taken Epic B over, your request goes to that one from then on, and you write nothing. Where Epic A has taken it over itself, the work is its own to settle, as after a refusal.
+
+**Merge it.** Until then the request stays as it was for everybody else, and a new one is shown as not merged.
 
 ## Which words have to stay the same
 
@@ -87,7 +167,7 @@ A line that opens with one of the nine and lacks a part counts for nothing. Each
 
 ## Which commands do this for you
 
-- `/product-workflows:epics`, `/product-workflows:specify`, `/product-workflows:update-spec` and `/dev-workflows:design`, run on Epic B, ask you about each request that waits, and write the answer that you choose. Where a requirement of Epic B holds the work already, they answer without a question and say so. Run on Epic A, they tick what has been answered, name each refusal, and name each change on which Epic A has not said yet whether it is enough. Where a document of another Epic cannot be read, their report names it, since nobody can tell what it asks for.
+- `/product-workflows:epics`, `/product-workflows:specify`, `/product-workflows:update-spec` and `/dev-workflows:design`, run on Epic B, ask you about each request that waits, and write the answer that you choose. Where a requirement of Epic B holds the work already, they answer without a question and say so. Run on Epic A, they tick what has been answered, ask you whether a change is enough, and settle each refused request with you before they finish the document ([After a refusal](#after-a-refusal)). They also look for work that a document of Epic A leaves to another Epic and that neither of the two holds, and ask you who is to do it. Where a document of another Epic cannot be read, their report names it, since nobody can tell what it asks for.
 - `/dev-workflows:conformance` looks in the code for everything that an answer of the Epic names. Where you accept there that some of it falls short, it first tells you which request this refuses.
 - [`/epic-report`](commands/epic-report.md) lists what Epics ask of each other by a reading of its own, and does not show these states.
 
