@@ -43,7 +43,8 @@ It ends, with its state written and the lock let go:
                                                 at once, but for another one right after the first: a logout sends two.
                                                 After 5 minutes without a session, and where no server is connected any
                                                 more, in 10 seconds at most. After the first of these the list is read
-                                                once more: where a session has come meanwhile, the reporter goes on
+                                                once more: where a session has come meanwhile, the reporter goes on,
+                                                after a full wait, and at most 3 times in an hour
   without one                                   where a newer version asks for the lock, the lock is lost, or the plugin's
                                                 folder is gone; and where the list could not be read for 30 minutes
 
@@ -112,6 +113,8 @@ OLD_SECONDS = 86400    # a mark or a snapshot that is older goes
 IDLE_SECONDS = 300     # without a session
 BLIND_SECONDS = 1800   # without a list that can be read
 BYE_SECONDS = 10       # for the goodbyes
+MOST_RETURNS = 3       # so often, in RETURN_SECONDS, the reporter goes on after a goodbye, where a session came meanwhile
+RETURN_SECONDS = 3600
 SIGNAL_SECONDS = 2     # for all of the end after a signal, of which
 LAST_SECONDS = 0.3     # are for what comes after the goodbyes
 PAIR_SECONDS = 0.5     # another signal this soon after the first belongs to it
@@ -399,6 +402,7 @@ class Reporter:
         self.pruned_at = self.counted_at = self.idle = self.said = self.said_at = self.fault = None
         self.lasting = self.saved_at = None  # what the state file holds, without the times, and when it was written
         self.blind, self.unwritten = 0, {}
+        self.returns = []  # when it went on after a goodbye
 
     def aside(self, work, *args):
         """A thread that no end waits for."""
@@ -441,8 +445,13 @@ class Reporter:
                 self._rounds()
             except _End as end:
                 self._say_goodbyes(end)
-                if not (end.look and self._session_came()):
+                if not (end.look and self._may_return() and self._session_came()):
                     return self._close(end.why)
+                self.returns.append(self.steady())
+                try:  # whatever the next round finds, neither it nor another goodbye follows at once
+                    self._wait(ROUND_SECONDS)
+                except _End as told:
+                    return self._close(told.why)
 
     def _rounds(self):
         while True:
@@ -768,9 +777,16 @@ class Reporter:
         while self.parting and self.steady() < until():
             self.bell.wait(until() - self.steady())
 
+    def _may_return(self):
+        """Whether the reporter may go on after one more goodbye: not too often, whatever brings it there. The next `run`
+        starts a new one."""
+        self.returns = [at for at in self.returns if self.steady() - at < RETURN_SECONDS]
+        return len(self.returns) < MOST_RETURNS
+
     def _session_came(self):
         """Whether a session has started while the reporter said goodbye for want of one: the `run` of its hook found the
-        lock taken, so nobody else would tell of it. Then the reporter goes on, with new lines and its ids as they are."""
+        lock taken, so nobody else would tell of it. Then the reporter goes on, with new lines and its ids as they are.
+        This reading has to have it: observe also keeps one that is missing from the list, or from a list that cannot be read."""
         found = None
         try:
             while found is None:  # the machine can sleep over the reading
@@ -781,8 +797,9 @@ class Reporter:
             self.note(error)
             return False
         observed, self.why = found[0], found[3]
-        if not observed["sessions"]:
+        if self.why is not None or all(session["gone_since"] is not None for session in observed["sessions"].values()):
             return False
+        self.idle = None
         with self.lock:
             self.observed = observed
             for address, one in self.servers.items():
@@ -1825,6 +1842,97 @@ def selftest():
         r.read.look = lambda now, known: real(now, known) if not r.servers[OWN[0]].line.finished else seen(agents=None, why="x")
         check("a list that cannot be read then: it ends", goes(r, 400, clock) == "There was no session any more")
 
+    def no_goodbye_loop():
+        """Whatever becomes of the list after the reporter went on, it does not say goodbye again and again."""
+        class TooMany(BaseException):
+            """Ends a loop that no wait interrupts."""
+
+        def parts(look, during):
+            """A reporter whose lines note the goodbyes, and call during() in each: (it, its time, when they were)."""
+            byes = []
+
+            class Parting(Line):
+                def finish(self, report, seconds):
+                    if report:
+                        byes.append(self.clock())
+                        if len(byes) > 20:
+                            raise TooMany()
+                        during()
+                    return super().finish(report, seconds)
+
+            r, clock = reporter(look, OWN, lines=Parting)
+            return r, clock, byes
+
+        for name in ("the list cannot be read", "the round raises", "the session is gone"):
+            now, reads, before = {"read": seen()}, [], []
+
+            def look(at, known):
+                reads.append(at)
+                found = now["read"]
+                if now.get("next") is not None:  # the one reading after the goodbye sees the session
+                    now["read"], now["next"] = now["next"], None
+                if isinstance(found, Exception):
+                    raise found
+                return found
+
+            def during():
+                before.append(len(reads))
+                now.update(read=seen("a"), next={"the list cannot be read": seen(agents=None, why="x"), "the round raises": KeyError("x"), "the session is gone": seen()}[name])
+
+            r, clock, byes = parts(look, during)
+            try:
+                ended = goes(r, 330, clock)
+                check("%s after it went on: it lives, with one goodbye" % name, ended is None and len(byes) == 1, (ended, byes[:5]))
+                after = reads[before[0]:]  # the one reading, and the next round's
+                check("%s: a full wait lies between the goodbye and the next round" % name, after[1] - byes[0] >= ROUND_SECONDS, (byes, after[:3]))
+                if name == "the session is gone":
+                    continue
+                check("%s for good: it ends after the time for that" % name, goes(r, 1700, clock) is None and goes(r, 200, clock) == "The list of sessions could not be read for long"
+                      and len(byes) == 1, (r.said["ended"], byes))
+            except TooMany:
+                check("%s after it went on: no goodbye without a pause" % name, False, byes[:5])
+
+        # a session that comes and goes during each goodbye
+        now = {"until": 0}
+
+        def comes_and_goes(at, known):
+            return seen("a") if at < now["until"] else seen()
+
+        def stays(seconds):
+            now["until"] = clock.at + seconds
+
+        r, clock, byes = parts(comes_and_goes, lambda: stays(1))
+        try:
+            ended = goes(r, 7200, clock)
+            check("it goes on three times in an hour, and then it ends", ended == "There was no session any more" and len(byes) == 4 and byes[-1] - byes[0] < 3600, (ended, byes))
+        except TooMany:
+            check("it goes on three times in an hour", False, byes[:5])
+        now["until"] = 0
+        r, clock, byes = parts(comes_and_goes, lambda: stays(1000))
+        check("and as often as there is need, where it is not more in an hour", goes(r, 10000, clock) is None and len(byes) > 5, byes)
+
+        # what observe keeps from before is no session that came
+        r, clock = reporter(lambda *_: now["read"], OWN)
+        for name, read, came in (("a list that cannot be read", seen(agents=None, why="x"), False), ("one that no longer has it", seen(), False), ("one that has it", seen("a"), True)):
+            now["read"] = seen("a")
+            r._round()
+            check("a session is known", list(r.observed["sessions"]) == ["a"])
+            now["read"] = read
+            check("%s: whether a session came" % name, r._session_came() is came)
+
+        # a signal while it waits after the goodbye
+        now = {"read": seen()}
+        r, clock, byes = parts(lambda *_: now["read"], lambda: now.update(read=seen("a")))
+        quiet = clock.wait
+
+        def waits(seconds):
+            quiet(seconds)
+            if byes and clock.signal_at is None and not r.servers[OWN[0]].line:
+                clock.signal_at = clock.up
+
+        clock.wait = waits
+        check("a signal after the goodbye: the end, and no second goodbye", goes(r, 400, clock) == TOLD and len(byes) == 1, (r.said["ended"], byes))
+
     def a_new_id():
         r, clock = reporter(lambda *_: seen("a", project=ORCHARD), OWN, TEAM)
         goes(r, 30, clock)
@@ -2033,7 +2141,7 @@ def selftest():
         threads = [threading.Thread(target=case, args=one, daemon=True) for one in beside]
         for thread in threads:
             thread.start()
-        for run in (times_of_reports, sleeps, errors, full_disk, damaged_state, a_reading_hangs, leaves_while_away, a_line_that_is_busy, another_scope_while_it_reads, a_lock_without_a_version, few_writes, reads_once_more, a_new_id, ends_early, what_is_read, small_parts):
+        for run in (times_of_reports, sleeps, errors, full_disk, damaged_state, a_reading_hangs, leaves_while_away, a_line_that_is_busy, another_scope_while_it_reads, a_lock_without_a_version, few_writes, reads_once_more, no_goodbye_loop, a_new_id, ends_early, what_is_read, small_parts):
             case(run)
         for thread in threads:
             thread.join(60)
