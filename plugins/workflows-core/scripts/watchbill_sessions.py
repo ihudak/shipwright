@@ -8,7 +8,7 @@ and changes nothing it was handed. observe(before, seen, now) takes what it retu
 watchbill_read.look() gives, and returns:
 
   {"sessions": {id: Session}, "ended": [{"id", "how": "closed"|"crashed", "at"}], "blind_since": float|None,
-   "v", "read_at", "called_at", "blind_from", "keep"}
+   "v", "read_at", "called_at", "blind_from", "keep", "helpers"}
 
 The whole of it holds only what JSON holds, so it is stored and comes back as `before` after a restart. A `before` that
 is damaged or of another form gives a fresh start. A Session:
@@ -23,16 +23,22 @@ is damaged or of another form gives a fresh start. A Session:
   shown      False until its second reading; only a shown session is sent
   gone_since since when it is missing from the list while its process lives, else None
   busy       whether its last known status was busy
-  busy_from  the first reading of its last busy period, else None; a failure mark from before it counts no more
+  busy_from  the last reading before its last busy period (at first sight, that reading), else None
+  busy_at    the last reading in which its status was busy, else None
+  listed_from  the first reading of its present stay in the list, in one process
+  helper     whether it is a `claude -p` run
   name, typed, title    title is the name where nobody typed it, and then name is empty
   command    {"name", "works", "started", "ended"} or None; unit, project: dicts or None
 
-A missing session is closed at once where its end mark is newer than its start, or its process now runs another
-session (`/clear`). The command is that of the newest run record there is, so an outer command is current again when
+A failure mark counts for a done or stopped session as _mark_counts says. A missing session is closed at once where its
+end mark is newer than its present stay, or its process now runs another session (`/clear`); a `claude -p` run that never
+had a run record is never crashed. Where the machine has started since the last list that was read, all from before are
+closed, also while the list cannot be read. The command is that of the newest run record there is, so an outer command is current again when
 the one typed inside it ends; where no record is left, the last one has ended.
 
-Every period is measured from what was last seen. Where more than GAP seconds lie since the last list that was read
-(the machine slept, or the list could not be read), a missing session counts as missing since now. Nothing is reported
+Every period is measured from what was last seen. Where more than GAP seconds lie between two calls (the machine slept),
+a missing session counts as missing since now, whether the list can be read or not. A `claude -p` run with no usable start
+time is young until read for HELPER_SECONDS ("helpers": {id: first reading}, of those left out). Nothing is reported
 while blind_since is set. An end is held for END_SECONDS from its "at"; one that is held when more than SLEPT_SECONDS
 lie between two calls is held for SEND_SECONDS more at least ("keep": {id: until}), so that it can still be sent.
 
@@ -60,6 +66,7 @@ if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" 
 FORM = 1             # of what observe returns; another one starts fresh
 MISSING_SECONDS = 60  # how long a missing session with a live process, or a list that cannot be read, stays as before
 HELPER_SECONDS = 60   # a `claude -p` run without a command is left out while younger than this
+MARK_SECONDS = 15     # how much older than the last busy reading a failure mark may be
 END_SECONDS = 600     # how long an end is repeated
 SLEPT_SECONDS = 60    # a longer time between two calls: the reporter did not run, so no end was sent
 SEND_SECONDS = 120    # how long an end is then still repeated, at least
@@ -112,7 +119,8 @@ SESSION = {
     "id": _text, "kind": lambda v: v in ("interactive", "background"), "pid": lambda v: type(v) is int, "folder": _text,
     "state": lambda v: v in STATES, "reason": _text, "failure": lambda v: _optional(v, _text), "since": _number, "started": _number,
     "readings": lambda v: v in (1, 2), "shown": lambda v: isinstance(v, bool), "gone_since": lambda v: _optional(v, _number),
-    "busy": lambda v: isinstance(v, bool), "busy_from": lambda v: _optional(v, _number), "name": _text, "typed": lambda v: isinstance(v, bool), "title": _text,
+    "busy": lambda v: isinstance(v, bool), "busy_from": lambda v: _optional(v, _number), "busy_at": lambda v: _optional(v, _number),
+    "listed_from": _number, "helper": lambda v: isinstance(v, bool), "name": _text, "typed": lambda v: isinstance(v, bool), "title": _text,
     "command": lambda v: _optional(v, _command), "unit": lambda v: _optional(v, _unit), "project": lambda v: _optional(v, _dict),
 }
 TIMES = ("read_at", "called_at", "blind_from", "blind_since")
@@ -120,7 +128,7 @@ TIMES = ("read_at", "called_at", "blind_from", "blind_since")
 
 def _held(before):
     """A copy of what observe returned last, or a fresh start where it is not that."""
-    fresh = dict({key: None for key in TIMES}, v=FORM, sessions={}, ended=[], keep={})
+    fresh = dict({key: None for key in TIMES}, v=FORM, sessions={}, ended=[], keep={}, helpers={})
     if not (_dict(before) and before.get("v") == FORM and _dict(before.get("sessions")) and isinstance(before.get("ended"), list)):
         return fresh
     if not all(key in before and _optional(before[key], _number) for key in TIMES):
@@ -128,13 +136,17 @@ def _held(before):
     for sid, session in before["sessions"].items():
         if not (_dict(session) and session.get("id") == sid and all(k in session and fits(session[k]) for k, fits in SESSION.items())):
             return fresh
-    keep = before.get("keep")
-    if not (_dict(keep) and all(_number(until) for until in keep.values())):
-        return fresh
+    for key in ("keep", "helpers"):
+        times = before.get(key)
+        if not (_dict(times) and all(_number(at) for at in times.values())):
+            return fresh
     for end in before["ended"]:
         if not (_dict(end) and _text(end.get("id")) and end.get("how") in ("closed", "crashed") and _number(end.get("at"))):
             return fresh
-    return copy.deepcopy(before)
+    try:
+        return copy.deepcopy(before)
+    except RecursionError:  # nested too deep to be anything observe returned
+        return fresh
 
 
 def _of(seen, key, kind):
@@ -205,13 +217,25 @@ def _command_of(session, runs, now):
         session["project"] = copy.deepcopy(last["project"])  # else it keeps the one it had
 
 
-def _read_session(sid, entry, old, seen, now):
+def _mark_counts(at, session):
+    """The one rule on the time of a failure mark. It tells of a turn that failed, and counts where both hold:
+    it is not before the last reading ahead of the session's last busy period (busy_from), since the turn may have begun
+    and failed anywhere after that reading, while the list still said idle or already said busy; and it is at most
+    MARK_SECONDS before the last reading in which the session was busy (busy_at), since a session that stays busy after
+    a failure has gone on. For a session never read busy every mark counts."""
+    return ((session["busy_from"] is None or at >= session["busy_from"])
+            and (session["busy_at"] is None or at >= session["busy_at"] - MARK_SECONDS))
+
+
+def _read_session(sid, entry, old, seen, now, read_at):
     """The session as the list has it now."""
     background = entry.get("kind") == "background"
     started = entry.get("startedAt")
     started = started / 1000 if _number(started) else old["started"] if old else now
     session = old or {"id": sid, "state": None, "reason": "", "failure": None, "since": None, "readings": 0, "shown": False,
-                      "busy": False, "busy_from": None, "command": None, "unit": None, "project": None}
+                      "busy": False, "busy_from": None, "busy_at": None, "command": None, "unit": None, "project": None}
+    if old is None or old["gone_since"] is not None or old["pid"] != entry["pid"]:
+        session["listed_from"] = now
     word = _word(entry, background)
     state = word or session["state"] or "done"
     reason, failure = (session["reason"], session["failure"]) if word is None else ("", None)
@@ -220,12 +244,14 @@ def _read_session(sid, entry, old, seen, now):
         reason = REASONS.get(waiting_for, OTHER_REASON) if _text(waiting_for) else OTHER_REASON
     status = entry.get("status")
     if _text(status) and status in STATUS:  # an unknown one says nothing about the period
-        if status == "busy" and not session["busy"]:
-            session["busy_from"] = now
+        if status == "busy":
+            if not session["busy"]:
+                session["busy_from"] = now if old is None or read_at is None else read_at
+            session["busy_at"] = now
         session["busy"] = status == "busy"
     mark = _of(seen, "failures", dict).get(sid)
-    if state == "done" and _dict(mark) and _text(mark.get("kind")) and _number(mark.get("at")):
-        if session["busy_from"] is None or mark["at"] >= session["busy_from"]:
+    if state in ("done", "stopped") and _dict(mark) and _text(mark.get("kind")) and _number(mark.get("at")):
+        if _mark_counts(mark["at"], session):
             state, failure = "stopped", mark["kind"]
     if state != session["state"]:
         session["since"] = started if session["state"] is None and state == "done" else now
@@ -236,27 +262,29 @@ def _read_session(sid, entry, old, seen, now):
     session.update(kind="background" if background else "interactive", pid=entry["pid"],
                    folder=entry.get("cwd") if _text(entry.get("cwd")) else "", state=state, reason=reason, failure=failure,
                    started=started, readings=readings, shown=session["shown"] or readings == 2, gone_since=None,
-                   name=name if typed else "", typed=typed, title="" if typed else name)
+                   helper=entry["pid"] in _of(seen, "helper", set), name=name if typed else "", typed=typed, title="" if typed else name)
     _command_of(session, _of(seen, "runs", dict).get(sid), now)
     return session
 
 
-def _helper_run(entry, seen, now):
-    """A young `claude -p` run that runs no command: plugins make many that last seconds."""
+def _helper_run(entry, seen, now, since):
+    """A young `claude -p` run that runs no command: plugins make many that last seconds. Without a usable start time it
+    is as old as the readings of it, the first of them at since."""
     started = entry.get("startedAt")
     return (entry["pid"] in _of(seen, "helper", set) and not _records(_of(seen, "runs", dict).get(entry["sessionId"]))
-            and now - (started / 1000 if _number(started) else now) < HELPER_SECONDS)
+            and now - (started / 1000 if _number(started) else since) < HELPER_SECONDS)
 
 
 def _gone(session, seen, now, restarted, gap, pids):
     """What becomes of a session that the list does not have: (the session or None, how it ended or None)."""
     mark = _of(seen, "ends", dict).get(session["id"])
-    marked = _number(mark) and mark > session["started"]  # an older one is of an earlier run of this id
+    marked = _number(mark) and mark > session["listed_from"]  # an older one is of an earlier stay under this id
     # pids: those of the listed sessions, none of which is this one
     if restarted or marked or session["pid"] in pids or session["pid"] not in _of(seen, "alive", set):
         if not session["shown"]:
             return None, None  # no server has heard of it
-        crashed = not (marked or restarted or session["pid"] in pids or session["kind"] == "background")
+        helped = session["helper"] and session["command"] is None  # a command stays on the session once it had one
+        crashed = not (marked or restarted or helped or session["pid"] in pids or session["kind"] == "background")
         return None, "crashed" if crashed else "closed"
     if session["gone_since"] is None or gap:
         session["gone_since"] = now
@@ -270,6 +298,10 @@ def _too_long(since, now):
     return since is not None and not 0 <= now - since <= GAP
 
 
+def _newest(ended):
+    return sorted(ended, key=lambda end: end["at"])[-MOST_ENDS:]
+
+
 def observe(before, seen, now):
     """What is so now, from what was so before and what was just read. The module's docstring gives the form."""
     held = _held(before)
@@ -279,22 +311,31 @@ def observe(before, seen, now):
     ended = [end for end in held["ended"] if now - end["at"] <= END_SECONDS or now <= keep.get(end["id"], now - 1)]
     keep = {end["id"]: keep[end["id"]] for end in ended if end["id"] in keep}
     old, agents = held["sessions"], seen.get("agents")
+    booted, read_at = seen.get("booted"), held["read_at"]
+    restarted = read_at is not None and _number(booted) and booted > read_at
+    gap = _too_long(called_at, now)
+    helpers = {sid: now if gap else at for sid, at in held["helpers"].items()}
 
     if not isinstance(agents, list):
-        if held["blind_from"] is None or (held["blind_since"] is None and _too_long(held["called_at"], now)):
+        for sid, session in list(old.items()):
+            if restarted:  # its process is gone, whatever the list would say
+                how = _gone(session, seen, now, restarted, gap, set())[1]
+                if how:
+                    ended = [end for end in ended if end["id"] != sid] + [{"id": sid, "how": how, "at": now}]
+                del old[sid]
+            elif gap and session["gone_since"] is not None:
+                session["gone_since"] = now
+        if held["blind_from"] is None or (held["blind_since"] is None and gap):
             held["blind_from"] = now
         if now - held["blind_from"] >= MISSING_SECONDS:
             held["blind_since"] = held["blind_from"]
-        held.update(ended=ended, keep=keep, called_at=now)
+        held.update(ended=_newest(ended), keep=keep, helpers=helpers, called_at=now)
         return held
 
-    booted, read_at = seen.get("booted"), held["read_at"]
-    restarted = read_at is not None and _number(booted) and booted > read_at
-    gap = _too_long(read_at, now)
     listed, sessions = _listed(agents), {}
     for sid, entry in listed.items():
-        if sid in old or not _helper_run(entry, seen, now):
-            sessions[sid] = _read_session(sid, entry, old.get(sid), seen, now)
+        if sid in old or not _helper_run(entry, seen, now, helpers.get(sid, now)):
+            sessions[sid] = _read_session(sid, entry, old.get(sid), seen, now, read_at)
     pids = {entry["pid"] for entry in listed.values()}
     for sid, session in old.items():
         if sid in listed:
@@ -305,7 +346,8 @@ def observe(before, seen, now):
         if how:
             ended = [end for end in ended if end["id"] != sid] + [{"id": sid, "how": how, "at": now}]
     ended = [end for end in ended if not sessions.get(end["id"], {}).get("shown")]  # it runs again
-    return {"v": FORM, "sessions": sessions, "ended": sorted(ended, key=lambda end: end["at"])[-MOST_ENDS:], "keep": keep,
+    helpers = {sid: helpers.get(sid, now) for sid in listed if sid not in sessions}
+    return {"v": FORM, "sessions": sessions, "ended": _newest(ended), "keep": keep, "helpers": helpers,
             "blind_since": None, "blind_from": None, "read_at": now, "called_at": now}
 
 
@@ -484,6 +526,31 @@ def selftest():
         got = one(step(busy, seen(agent(status="idle"), failures=bad), T + 10))
         check("a damaged mark is no mark: %r" % (bad,), got.get("state") == "done", got)
 
+    # the time of a failure mark
+    def failed_at(at, kind="rate_limit"):
+        return {"a": {"kind": kind, "at": at}}
+
+    idle2 = two(agent(status="idle"))  # idle at T and T+5
+    turn = step(idle2, seen(agent(), failures=failed_at(T + 9.9)), T + 10)
+    got = rounds(turn, seen(agent(status="idle"), failures=failed_at(T + 9.9)), T + 15, T + 60)
+    check("a turn that fails within one round: stopped", one(got).get("state") == "stopped", one(got))
+    for at, wanted in ((T + 5, "stopped"), (T + 4.9, "done")):
+        got = step(step(idle2, seen(agent(), failures=failed_at(at)), T + 10), seen(agent(status="idle"), failures=failed_at(at)), T + 15)
+        check("a mark at %g, the last reading before the busy period at +5" % (at - T), one(got).get("state") == wanted, one(got))
+    long = rounds(two(agent()), seen(agent(), failures=failed_at(T + 7)), T + 10, T + 600)
+    got = one(step(long, seen(agent(status="idle"), failures=failed_at(T + 7)), T + 605))
+    check("ten busy minutes after a mark: done", got.get("state") == "done", got)
+    long = rounds(two(agent()), seen(agent()), T + 10, T + 40)
+    for at, wanted in ((T + 25, "stopped"), (T + 24.9, "done")):
+        got = one(step(long, seen(agent(status="idle"), failures=failed_at(at)), T + 45))
+        check("a mark at %g, last read busy at +40" % (at - T), got.get("state") == wanted, got)
+
+    # a background session that stopped by its own state
+    got = one(step(two(bg("working", "busy")), seen(bg("failed"), failures=failed_at(T + 8)), T + 10))
+    check("its mark says why", (got.get("state"), got.get("failure")) == ("stopped", "rate_limit"), got)
+    got = one(step(two(bg("working", "busy")), seen(bg("failed"), failures=failed_at(T - 60)), T + 10))
+    check("an old mark does not", (got.get("state"), got.get("failure")) == ("stopped", None), got)
+
     # -p runs
     young, old = agent(started=T - 20), agent(started=T - 60)
     check("a young -p run is left out", two(young, helper={10})["sessions"] == {}, two(young, helper={10}))
@@ -496,6 +563,27 @@ def selftest():
     check("left out up to its minute", got["sessions"] == {}, got)
     got = step(got, seen(young, helper={10}), T + 40)
     check("then held back like any other", one(got).get("shown") is False, got)
+
+    nostart = agent(startedAt=None)
+    got = rounds({}, seen(nostart, helper={10}), T, T + 55)
+    check("a -p run with no start time is left out", got["sessions"] == {}, got)
+    got = step(got, seen(nostart, helper={10}), T + 60)
+    check("until it was read for a minute", one(got).get("shown") is False, got)
+    slept = step(step({}, seen(nostart, helper={10}), T), seen(nostart, helper={10}), T + 9000)
+    check("a sleep does not make that minute", slept["sessions"] == {}, slept)
+    got = rounds(step(rounds({}, seen(nostart, helper={10}), T, T + 30), seen(), T + 35), seen(nostart, helper={10}), T + 40, T + 95)
+    check("one that was gone between begins anew", got["sessions"] == {}, got)
+    got = rounds({}, seen(nostart, helper={10}), T, T + 30)
+    got = rounds(got, unread, T + 35, T + 55)
+    got = step(got, seen(nostart, helper={10}), T + 60)
+    check("a list that could not be read does not begin it anew", one(got).get("shown") is False, got)
+
+    helped = two(agent(started=T - 70), helper={10})
+    got = step(helped, seen(), T + 10)
+    check("a -p run without a command that is gone is closed", ends(got) == [("a", "closed", T + 10)], got)
+    helped = two(agent(started=T - 70), helper={10}, runs=run)
+    got = step(step(helped, seen(agent(started=T - 70), helper={10}), T + 10), seen(), T + 15)
+    check("one that ran a command has crashed", ends(got) == [("a", "crashed", T + 15)], got)
 
     # gone, the process alive
     base = two(agent())
@@ -537,6 +625,16 @@ def selftest():
     check("one never shown just goes", list(got["sessions"]) == ["b"] and got["ended"] == [], got)
     got = step(base, seen(agent(sid="b", pid=11), alive={10, 11}), T + 10)
     check("another process is no reason", "a" in got["sessions"] and got["ended"] == [], got)
+
+    # the end mark and the session's stay in the list
+    back = step(step(base, seen(alive={10}), T + 10), seen(agent()), T + 15)
+    got = step(back, seen(ends={"a": T + 12}), T + 20)
+    check("a mark from before this stay: crashed", ends(got) == [("a", "crashed", T + 20)], got)
+    got = step(back, seen(ends={"a": T + 17}), T + 20)
+    check("one of this stay: closed", ends(got) == [("a", "closed", T + 20)], got)
+    again = step(base, seen(agent(pid=11), ends={"a": T + 8}), T + 10)
+    got = step(again, seen(ends={"a": T + 8}), T + 15)
+    check("another process is another stay", ends(got) == [("a", "crashed", T + 15)], got)
 
     # ends
     gone1 = step(base, seen(), T + 10)
@@ -589,6 +687,34 @@ def selftest():
     got = step(got, unread, T + 20)
     got = rounds(got, unread, T + 25, T + 75)
     check("each blindness begins anew", got["blind_since"] is None, got)
+
+    # the list read only now and then
+    got = base
+    for i in range(2, 60):
+        got = step(got, seen(alive={10}) if i % 7 == 0 else unread, T + 5 * i)
+    check("one good reading in seven: a missing session goes", got["sessions"] == {}, got)
+    got = base
+    for i in range(1, 30):
+        got = step(got, seen(alive={10}) if i % 3 == 0 else unread, T + 5 + 13 * i)
+    check("two calls in three failing: it goes", got["sessions"] == {}, got)
+    missing = step(base, seen(alive={10}), T + 10)
+    woke = step(missing, unread, T + 30000)
+    check("missing, a sleep, the first call fails: since now", one(woke).get("gone_since") == T + 30000, woke)
+    got = step(woke, seen(alive={10}), T + 30005)
+    check("and stays", one(got).get("gone_since") == T + 30000, got)
+    got = step(step(base, unread, T + 30000), seen(alive={10}), T + 30005)
+    check("a sleep, the first call fails, then missing: since then", one(got).get("gone_since") == T + 30005, got)
+
+    # the machine has started, and the list cannot be read
+    after = dict(unread, booted=T + 800)
+    got = step(base, after, T + 900)
+    check("closed at once", got["sessions"] == {} and ends(got) == [("a", "closed", T + 900)], got)
+    got = step(step(got, after, T + 905), seen(booted=T + 800), T + 910)
+    check("and said once", ends(got) == [("a", "closed", T + 900)], got)
+    got = step(step({}, seen(agent()), T), after, T + 900)
+    check("one never shown just goes, unread", got["sessions"] == {} and got["ended"] == [], got)
+    got = step(base, dict(unread, booted=T + 2), T + 10)
+    check("a start before the last reading closes nothing", "a" in got["sessions"] and got["ended"] == [], got)
 
     # a gap
     got = step(base, seen(alive={10}), T + 8000)
@@ -656,9 +782,16 @@ def selftest():
     fresh = step({}, seen(agent()), T + 20)
     spoiled = [None, 3, [], "x", {"sessions": {}}, {"sessions": {"a": {"state": "working"}}, "ended": []}, dict(whole, v=0),
                dict(whole, sessions=[]), dict(whole, ended=[{"id": "a"}]), dict(whole, ended=3), dict(whole, read_at="x"), dict(whole, blind_from="x"),
-               dict(whole, blind_since=[]), dict(whole, keep=3), dict(whole, keep={"a": "x"})]
+               dict(whole, blind_since=[]), dict(whole, keep=3), dict(whole, keep={"a": "x"}),
+               dict(whole, helpers=3), dict(whole, helpers={"a": None})]
+    deep = {}
+    for _ in range(100000):
+        deep = {"x": deep}
+    nested = copy.deepcopy(whole)
+    nested["sessions"]["a"]["project"] = deep
+    spoiled.append(nested)
     for key, value in (("state", "gone"), ("pid", None), ("pid", []), ("since", None), ("since", 10 ** 400), ("readings", "2"), ("shown", 1),
-                       ("gone_since", "x"), ("busy", 1), ("busy_from", "x"), ("command", {"name": "design"}), ("command", 3), ("project", 3), ("kind", "x")):
+                       ("gone_since", "x"), ("busy", 1), ("busy_from", "x"), ("busy_at", "x"), ("listed_from", None), ("helper", 1), ("command", {"name": "design"}), ("command", 3), ("project", 3), ("kind", "x")):
         damaged = copy.deepcopy(whole)
         damaged["sessions"]["a"][key] = value
         spoiled.append(damaged)
@@ -667,7 +800,7 @@ def selftest():
             got = observe(value, seen(agent()), T + 20)
         except Exception as e:
             got = e
-        check("a before that is damaged starts fresh: %.80r" % (value,), got == fresh, got)
+        check("a before that is damaged starts fresh: %s" % (type(value).__name__,), got == fresh, got)
 
     # what came from look that is not as it should be
     try:
