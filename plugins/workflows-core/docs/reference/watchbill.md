@@ -16,7 +16,7 @@ It runs in a terminal alone: `connect` refuses where there is none, so that no k
 
 One process for each home, container and `CLAUDE_CONFIG_DIR` of its own. A session start starts it, and so does a draw of the status line, which also brings it back where it is gone. It reads what runs about every 5 seconds, from `claude agents --json`, and tells each server on a change, and about once a minute else. It ends after 5 minutes without a session, and says goodbye to its servers.
 
-No session, hook or draw of the status line waits for the network. Calls have 10 seconds. A server that is away is tried again, at most every 5 minutes.
+No session, hook or draw of the status line waits for the network. Calls have 10 seconds. A server that is away is tried again after 5 seconds, then after longer and longer waits, up to 5 minutes.
 
 **Network.** `https` is checked against the name of the address. `http` goes only to this machine and to home-network addresses. No redirect is followed, and no proxy is used. The key goes to its own server alone.
 
@@ -27,10 +27,10 @@ Everything is below `~/.claude/dev-workflows/`, which does not move with `CLAUDE
 | File or folder | What it holds | How long |
 |---|---|---|
 | `watchbill.json` | Each server's address, its API key and what it receives. | Until you disconnect the server. |
-| `watchbill/status/` | For each session, all that Claude Code hands the status line, with the branch, changed lines, account, plan and usage limits. | A day after a session is gone. |
-| `watchbill/edits/` | For each session, the time and folder of each change of a file: no file's name, no content. The last 1,000 to 2,000. | A day after a session is gone and cannot be resumed with an open command. |
-| `watchbill/marks/` | When a session ended, and what kind of failure stopped it. | A day after a session is gone. |
-| `watchbill/state`, `watchbill/health` | The sessions and projects the reporter has seen, what each server has, and how each server answers. No key. | While it runs; those of a gone container, a day. |
+| `watchbill/status/` | For each session, all that Claude Code hands the status line, with the branch, changed lines, account, plan and usage limits. | A day after it was written last; those of a running session stay. |
+| `watchbill/edits/` | For each session, the time and folder of each change of a file: no file's name, no content. The last 1,000 to 2,000. | A day after it was written last; those of a session that runs, or can be resumed with an open command, stay. |
+| `watchbill/marks/` | When a session ended, and what kind of failure stopped it. | A day after it was written last; those of a running session stay. |
+| `watchbill/state`, `watchbill/health` | The sessions and projects the reporter has seen, what each server has, and how each server answers. No key. | A container's or Claude folder's go after 7 days with nothing written; the running one's stay until you disconnect the last server. |
 | `watchbill/root`, `watchbill/asked/` | Where the plugin is, and when the status line last started the reporter. | Until the last server is disconnected; `root` stays. |
 | `bin/watchbill` | The command, which [`/watchbill`](../commands/watchbill.md) writes. | Until you remove it. |
 

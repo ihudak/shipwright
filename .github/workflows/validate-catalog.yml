@@ -700,20 +700,6 @@ jobs:
           done
           exit $status
 
-      - name: The Watchbill reporter's copy of the report's schema is the server's
-        # The reporter's self-test holds each report it builds against a copy of the server's schema, and the copy
-        # against the SHA-256 in the note beside it, so a copy edited with its note passes there. Here the file of the
-        # noted commit is read from the server's public repository and compared byte for byte. It fails too where that
-        # commit is not there: a contract is copied from a pushed commit.
-        run: |
-          set -o pipefail
-          fixtures=plugins/workflows-core/scripts/fixtures
-          commit=$(jq -r .commit "$fixtures/watchbill-report.schema.source.json")
-          path=$(jq -r .path "$fixtures/watchbill-report.schema.source.json")
-          git init -q "$RUNNER_TEMP/watchbill"
-          git -C "$RUNNER_TEMP/watchbill" fetch -q --depth 1 https://github.com/ihudak/shipwright-watchbill "$commit"
-          git -C "$RUNNER_TEMP/watchbill" show "FETCH_HEAD:$path" | cmp - "$fixtures/watchbill-report.schema.json"
-
       - name: Self-test the Watchbill reporter's files and lock
         # Its failure modes are silent: a file of keys that others can read, a second reporter on one home, or a damaged file that stops every round.
         run: python3 plugins/workflows-core/scripts/watchbill_store.py --selftest
@@ -802,3 +788,17 @@ jobs:
         # once: a mutant whose text an edit has taken away. A check made to assert less shows
         # only in a run.
         run: python3 scripts/selftests/mutants.py --check
+
+      - name: The Watchbill reporter's copy of the report's schema is the server's
+        # The reporter's self-test holds each report it builds against a copy of the server's schema, and the copy
+        # against the SHA-256 in the note beside it, so a copy edited with its note passes there. Here the file of the
+        # noted commit is read from the server's public repository and compared byte for byte. It fails too where that
+        # commit is not there: a contract is copied from a pushed commit.
+        run: |
+          set -o pipefail
+          fixtures=plugins/workflows-core/scripts/fixtures
+          commit=$(jq -r .commit "$fixtures/watchbill-report.schema.source.json")
+          path=$(jq -r .path "$fixtures/watchbill-report.schema.source.json")
+          git init -q "$RUNNER_TEMP/watchbill"
+          git -C "$RUNNER_TEMP/watchbill" fetch -q --depth 1 https://github.com/ihudak/shipwright-watchbill "$commit"
+          git -C "$RUNNER_TEMP/watchbill" show "FETCH_HEAD:$path" | cmp - "$fixtures/watchbill-report.schema.json"

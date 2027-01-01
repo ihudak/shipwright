@@ -14,11 +14,11 @@ On the server's page every Claude Code session of the machine has a card, with i
 - **Stopped**: an error or a usage limit ended its last turn, or it crashed.
 - **No signal**: the server hears nothing from the machine.
 
-Your own server also shows the machine's load, and, with the [status line](statusline.md), each session's folder, branch, context, cost, model and limits. A session that you start shows up after about 15 seconds.
+Your own server also shows the machine's load, and, with the [status line](statusline.md), each session's branch, context, cost, model and limits. A session that you start shows up after about 15 seconds.
 
 ## Connect a machine
 
-You need a running server ([how to install one](https://github.com/ihudak/shipwright-watchbill/blob/main/docs/install.md)) and, on the machine, Linux or macOS with `python3` 3.9 or newer, `bash` 5 or newer and `jq`. After you install or update this plugin, restart Claude Code.
+You need a running server ([how to install one](https://github.com/ihudak/shipwright-watchbill/blob/main/docs/install.md)) and, on the machine, Linux or macOS with `python3` 3.9 or newer, `bash` 5 or newer and `jq`. After you [install](../getting-started.md) or update this plugin, restart Claude Code.
 
 **1. Set up the command.** Type this in Claude Code:
 
@@ -82,7 +82,7 @@ The page can show each session where it sits on your desk. Start a session with 
 claude -n "S1D2P1 fix the login"
 ```
 
-`S1D2` is the place: screen 1, virtual desktop 2. What follows it only sorts the sessions on that desktop from left to right, so `S1D2P1` stands before `S1D2P2`. Upper and lower case count the same. The card's summary is what you typed after the place, here `fix the login`.
+`S1D2` is the place: screen 1, virtual desktop 2. What follows it only sorts the sessions on that desktop from left to right, so `S1D2P1` stands before `S1D2P2`. Upper and lower case count the same. The card's summary is what you typed after the place, here `fix the login`. Of a name without a place, the whole name is the summary.
 
 Names are optional: a session without a place is shown too. **A team's server shows the summary** to the others in the project, so type nothing private into a session's name.
 
@@ -145,8 +145,8 @@ Start with `watchbill status`.
 |---|---|
 | `The reporter does not run.` | It starts with your next session. It ends by itself after 5 minutes without one, so this is normal on an idle machine. |
 | `Not reporting: The server cannot be reached.` | Check that the server runs and that this machine reaches it. The reporter tries again by itself, and no session waits for it. |
-| `Not reporting: The server does not take this key.` | The key was revoked or mistyped. Make a new one and connect again. |
-| No folder, branch, cost or limits on a card | Install the [status line](statusline.md). Where you edited yours, it is never replaced: `/workflows-core:statusline` installs the new one and keeps a backup. |
+| `Not reporting: The server does not take this key.` | The key was revoked or mistyped. Make a new one and connect again. For a team's server this shows only once there is something to send it. |
+| No branch, context, cost or limits on a card | Install the [status line](statusline.md). Where you edited yours, it is never replaced: `/workflows-core:statusline` installs the new one and keeps a backup. |
 | A session in a container is missing | Connect inside that container group, and see *Containers* above: the allowlist, the server's name and `AI_MACHINE_NAME`. |
 | The Mac shows no load, or that of a virtual machine | Run a session on the Mac itself, outside any container. |
 | `Nothing to send yet: no session is on a project that names this server.` | A team's server. This is expected until a project's `project.yml` names it. |
