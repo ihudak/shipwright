@@ -22,13 +22,14 @@ What others may read (repo)
   Of these it is the one in which the command made the most changes. Where a command in WRITES has changed another one of its
   family, its specs do not count. Before its first change it is the folder in which the command began, where that is its
   specs' repository, has the owner of that, or is in no repository. When the command is over, the name stays as it is. In
-  doubt there is none.
+  doubt there is none, and none once the command has changed a repository that others must not read and none of its family.
 
 For both
   - The name stays until another repository has a quarter more changes, and at least LEAD more.
   - A change in a folder in no repository counts for nothing where there is a repository: a command keeps its notes in such.
+    A home folder that is kept in git is no repository.
   - A change below Claude Code's own folder, such as a memory file, counts for nothing, save in here for a session that
-    stands there, and in repo for a command that began there.
+    stands there, and in repo for a command that began there, where only the repository in which it began counts.
   - An empty name stands for one that must not be sent.
 
 Whose a change is
@@ -36,11 +37,14 @@ Whose a change is
   it was the newest one in both readings, with no more than UNSEEN_SECONDS between them. So what was changed between the end
   of an inner command and the next reading, while no reporter ran, or while the machine slept is nobody's. Where that, or
   what the file of changes has lost, may have been the first change of a command in another repository, nobody knows the
-  first one, and so it is with a command whose beginning was not seen: then its specs alone make the family.
+  first one, and so it is with a command whose beginning was not seen: then its specs alone make the family. The same holds
+  for a command that had changed no other repository when its session was closed, once the session is resumed: private work
+  can begin there as well.
 
 Where a folder lies
-  Only as git said it after the command began, and within PLACED_SECONDS of the change, or where git could say nothing after
-  it: a folder can be gone, or hold another repository by now. A change waits for that answer as long.
+  For repo only as git said it after the command began, and within PLACED_SECONDS of the change, or where git could say
+  nothing after it: a folder can be gone, or hold another repository by now. A change waits for that answer as long. For
+  here, which its person alone reads, the last answer does.
 
 follow(session, runs, seen, now) brings six fields of a session up to date. runs: its open run records, each with its
 command, started and specs. Of seen, what watchbill_read.look() gives, it goes by these:
@@ -76,10 +80,11 @@ A Work:
   stands     what tells the repository of its name from others, where that goes by changes, else None
   name       what repo is while the project comes from this run
 
-part(parted, before, sessions, seen, now) gives what is kept of sessions that are gone, {id: {"at", "work", "followed",
-"newest"}}: a session can be resumed with its id, days later, while its command is still open. It is kept until the run's
-record is gone, as seen["open"] says it, {id: [[command, when it started]]}, and for the MOST_PARTED that went last.
-back(parted, id) gives the fields for a session that comes back.
+part(parted, before, sessions, seen, now) gives what is kept of sessions that are gone, {id: {"at", "process", "work",
+"followed", "newest"}}: a session can be resumed with its id, days later, while its command is still open. It is kept until
+the run's record is gone, as seen["open"] says it, {id: [[command, when it started]]}, and for the MOST_PARTED that went
+last. back(parted, id, pid, started, read_at) gives the fields for a session that comes back, in that process; read_at is
+when the list was read last, without it.
 
 --selftest exits 0 when every case passes and 1 otherwise. It goes through watchbill_sessions.observe. Python standard
 library only, 3.9 on, Linux and macOS.
@@ -176,7 +181,8 @@ def _works(value):
 
 def are_parted(value):
     """Whether it can be what part() gave."""
-    return _dict(value) and all(_dict(one) and _number(one.get("at")) and _works(one.get("work")) and "followed" in one and _optional(one["followed"], _followed)
+    return _dict(value) and all(_dict(one) and _number(one.get("at")) and isinstance(one.get("process"), list) and _works(one.get("work"))
+                                and "followed" in one and _optional(one["followed"], _followed)
                                 and "newest" in one and _optional(one["newest"], _run) for one in value.values())
 
 
@@ -220,11 +226,14 @@ def _place(places, folder, since=None, changed=None):
     return key, name
 
 
-def _one_of_its(place, base):
-    """The place as one that counts, or None: what lies below Claude Code's own folder does so only where base, the place of
-    the session's folder, lies there too."""
-    if place and place[0].startswith(OWN):
-        return (place[0][len(OWN):], place[1]) if base and base[0].startswith(OWN) else None
+def _is_own(place):
+    return bool(place) and place[0].startswith(OWN)
+
+
+def _unmarked(place, counts=True):
+    """The place without the mark of Claude Code's own folder, or None where it has one and does not count."""
+    if _is_own(place):
+        return (place[0][len(OWN):], place[1]) if counts else None
     return place
 
 
@@ -268,13 +277,13 @@ def _here(session, times, folders, places, gone, drawn, now):
     changed = folders[bisect.bisect_right(times, now - HOUR):bisect.bisect_right(times, now)]
     counts, names, of = ({}, {}), {}, {}  # counts: of the mere folders, of the repositories
     for folder, count in collections.Counter(changed).items():
-        place = _one_of_its(_place(places, folder), stands)
+        place = _unmarked(_place(places, folder), _is_own(stands))
         if place:
             key, names[place[0]] = place
             of[folder] = key
             which = counts[key.startswith(REPOSITORY)]
             which[key] = which.get(key, 0) + count
-    stands = _one_of_its(stands, stands)
+    stands = _unmarked(stands)
     for which in reversed(counts):
         key = _leader(which, session["held"], lambda keys: next(of[folder] for folder in reversed(changed) if of.get(folder) in keys))
         if key is not None:
@@ -339,12 +348,11 @@ def _name_work(one, over, listed, places, drawn, now):
         one["begun"][1:] = _place(places, one["begun"][0], since, since) or (None, None)
     begun = one["begun"][1:] if one["begun"] and one["begun"][1] else None
     if one["specs"][1] is None and not over:
-        specs = _place(places, one["specs"][0], since)
-        one["specs"][1] = _one_of_its(specs, specs)[0] if specs else None
+        one["specs"][1] = (_unmarked(_place(places, one["specs"][0], since)) or (None,))[0]
 
     for folder, (count, at) in list(one["waiting"].items()):
         known = _place(places, folder, since, at)
-        place = _one_of_its(known, begun)
+        place = _unmarked(known, known and begun and known[0] == begun[0])
         if place and place[0].startswith(REPOSITORY):
             key, name = place
             _, before, last = one["repos"].get(key) or (name, 0, at)
@@ -354,7 +362,7 @@ def _name_work(one, over, listed, places, drawn, now):
     while one["early"]:
         at, folder, sure = one["early"][0]
         known, specs = _place(places, folder, since, at), one["specs"][1]
-        place = _one_of_its(known, begun)
+        place = _unmarked(known, known and begun and known[0] == begun[0])
         if known and (not place or not place[0].startswith(REPOSITORY) or place[0] == specs):
             del one["early"][0]
             continue
@@ -373,7 +381,7 @@ def _name_work(one, over, listed, places, drawn, now):
     elif one["early"] is None:
         one["name"] = ""  # it has changed something elsewhere, and nobody knows where, or others must not read it
     elif begun:
-        key, name = _one_of_its(begun, begun)
+        key, name = _unmarked(begun)
         one["name"] = name if not key.startswith(REPOSITORY) or _akin(key, one["specs"][1]) else ""
 
 
@@ -384,7 +392,7 @@ def part(parted, before, sessions, seen, now):
         over = session["command"] and session["command"]["ended"] is not None and (session["command"]["name"], session["command"]["started"])
         work = [one for one in session["work"] if (one["command"], one["started"]) != over]
         if sid not in sessions and work:
-            kept[sid] = {"at": now, "work": work, "followed": session["followed"], "newest": session["newest"]}
+            kept[sid] = {"at": now, "process": [session["pid"], session["started"]], "work": work, "followed": session["followed"], "newest": session["newest"]}
     for sid, one in list(kept.items()):
         if sid in still:
             kept[sid] = one = dict(one, work=[work for work in one["work"] if [work["command"], work["started"]] in still[sid]])
@@ -393,9 +401,15 @@ def part(parted, before, sessions, seen, now):
     return dict(sorted(kept.items(), key=lambda item: item[1]["at"])[-MOST_PARTED:])
 
 
-def back(parted, sid):
-    """The fields of a session that was gone, as they were; none of one that was not."""
-    return {name: value for name, value in parted.get(sid, {}).items() if name != "at"}
+def back(parted, sid, pid, started, read_at):
+    """The fields of a session that was gone; none of one that was not. In another process it was closed meanwhile: what its
+    commands have not changed until then, nobody knows from now on."""
+    one = parted.get(sid)
+    if one is None:
+        return {}
+    work = one["work"] if one["process"] == [pid, started] else [dict(work, first="" if work["first"] is None else work["first"]) for work in one["work"]]
+    followed = one["followed"] and [one["followed"][0], one["followed"][1] if read_at is None else read_at]  # it was not in the list then
+    return {"work": work, "followed": followed, "newest": one["newest"]}
 
 
 # ==== selftest ====
@@ -796,6 +810,19 @@ def selftest():
     day.change(MEMORY)
     day.change(NOTES, 9)
     check("where a command can work", (day.go(2), day.here) == ("dotfiles", "dotfiles"), (day.repo, day.here))
+    PLUGIN = CLAUDE + "/plugins/marketplaces/tools"
+    day.disk[PLUGIN] = ("own " + repository("tools", "h/ana")[0], "tools")
+    day.change(PLUGIN, 30)
+    check("but only in the repository in which it began", (day.go(2), day.here) == ("dotfiles", "tools"), (day.repo, day.here))
+    day = Days(drawn=CLAUDE, cwd=CLAUDE)
+    day.disk[PLUGIN] = ("own " + repository("tools", "h/ana")[0], "tools")
+    day.start()
+    day.draw(CLAUDE, ago=-2)
+    day.go(2)
+    day.change(PLUGIN)
+    day.go(2)
+    day.change(APP)
+    check("so another one there is no first change", day.go(2) == "orchard-app", day.repo)
     day = Days()
     day.start()
     day.go(2)
@@ -1109,16 +1136,40 @@ def selftest():
     for name, more in (("", {}), (", and the list cannot be read at first", {"agents": None})):
         day = left(1, booted=T + 20, **more)
         check("also where the machine was started anew" + name, day.go(3) == "orchard-app", day.repo)
-    day = Days()
-    day.start()
-    day.go(2)
-    day.leave()
-    day.go(3, 5, agents=[])
-    day.go(1, 3600, agents=[])
-    day.more = {"started": day.now + 1}
-    day.go(2)
-    day.change(APP)
-    check("a run that had changed nothing when its session was closed can still make its first change", day.go(3) == "orchard-app", day.repo)
+    def unchanged(hours):
+        """Closed when its command had changed nothing yet, and back after so many hours in another process."""
+        day = Days()
+        day.start()
+        day.go(2)
+        day.leave()
+        day.go(3, 5, agents=[])
+        day.go(1, hours * 3600, agents=[])
+        day.go(1, 5, agents=[])
+        day.more = {"started": day.now + 1}
+        return day
+
+    for hours in (0, 30):
+        day = unchanged(hours)
+        day.go(2)
+        day.change(SECRET, 3)
+        check("closed with nothing changed, and resumed after %d hours for private work: nothing of that" % hours, (day.go(3), day.here) == ("", "secret"), (day.repo, day.here))
+        day.change(API)
+        check("but what has the owner of its specs, after %d hours" % hours, day.go(2) == "bookstore-api", day.repo)
+    for name, folder, wanted in (("is not touched by that", NOTES, "orchard-app"), ("and changed something meanwhile may have made its first change", SECRET, "")):
+        day = Days()
+        day.start()
+        day.go(2)
+        for _ in range(20):
+            day.go(1, 5, agents=[])  # its process lives
+        check("missing from the list for over a minute", day.state["sessions"] == {} and list(day.state["parted"]) == ["a"], day.state["parted"])
+        day.change(folder, ago=20)
+        day.go(2)
+        day.change(APP)
+        check("a session that stayed open %s" % name, day.go(2) == wanted, day.repo)
+    day = unchanged(1)
+    day.start("/fix", ago=-2)
+    day.change(APP, ago=-4)
+    check("a command that begins in the first round of a resumed session is seen from its beginning", day.go(3) == "orchard-app" and one(day.state)["command"]["name"] == "fix", day.repo)
     day = Days()
     day.start()
     day.go(2)
@@ -1138,7 +1189,7 @@ def selftest():
     day.go(2)
     day.leave(open={})
     check("of a run that is over nothing is kept", day.state["parted"] == {}, day.state["parted"])
-    several = {"s%02d" % i: {"at": T + i, "work": [], "followed": [T, T], "newest": None} for i in range(60)}
+    several = {"s%02d" % i: {"at": T + i, "process": [10, T], "work": [], "followed": [T, T], "newest": None} for i in range(60)}
     day = Days()
     day.start()
     day.go(2)
@@ -1336,7 +1387,8 @@ def selftest():
         damaged = copy.deepcopy(day.state)
         damaged["sessions"]["a"]["work"] = bad
         check("damaged work is a fresh start: %.60r" % (bad,), sessions.observe(damaged, seen(agent()), day.now + 5) == step({}, seen(agent()), day.now + 5))
-    for bad in (None, 3, {"a": 3}, {"a": {"at": T}}, {"a": {"at": "x", "work": [good], "followed": None, "newest": None}}, {"a": {"at": T, "work": [3], "followed": None, "newest": None}}):
+    for bad in (None, 3, {"a": 3}, {"a": {"at": T}}, {"a": {"at": "x", "process": [10, T], "work": [good], "followed": None, "newest": None}},
+                {"a": {"at": T, "process": [10, T], "work": [3], "followed": None, "newest": None}}, {"a": {"at": T, "work": [good], "followed": None, "newest": None}}):
         check("and so is what was kept of a closed one: %.60r" % (bad,), sessions.observe(dict(day.state, parted=bad), seen(agent()), day.now + 5) == step({}, seen(agent()), day.now + 5))
     day = Days()
     day.start()

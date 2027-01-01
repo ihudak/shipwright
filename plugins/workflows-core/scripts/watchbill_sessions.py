@@ -367,7 +367,7 @@ def _read_session(sid, entry, old, seen, copies, parted, now, read_at):
     session = old or {"id": sid, "state": None, "reason": "", "failure": None, "since": None, "readings": 0, "shown": False,
                       "busy": False, "busy_from": None, "busy_at": None, "command": None, "unit": None, "project": None, **LATER,
                       "followed": None if read_at is None else [read_at, read_at],  # it was not in the list then
-                      **repos.back(parted, sid)}
+                      **repos.back(parted, sid, entry["pid"], started, read_at)}
     if old is None or old["gone_since"] is not None or old["pid"] != entry["pid"]:
         session["listed_from"] = now
     if old is None or old["pid"] != entry["pid"]:

@@ -59,8 +59,8 @@ began there; after a reading that failed, 20 seconds later.
 place_of is where a folder lies: the repository's address, or its folder where it has no remote, and its name, the last part
 of the one or the other; a worktree has those of its repository. For a folder in no repository the last part of its path
 stands for it. The person's home folder in git is no repository here, and its name, which mostly is their user name, is "".
-What lies below Claude Code's own folder, ~/.claude or CLAUDE_CONFIG_DIR, is marked (OWN in watchbill_repos.py). Whether a
-name may be sent is not judged here.
+What lies below Claude Code's own folder, ~/.claude or CLAUDE_CONFIG_DIR, is marked (OWN in watchbill_repos.py), also where
+it is a link into another repository. Whether a name may be sent is not judged here.
 
 unit_of(specs, keys, kind) finds the Epic or PRD folder of a run's keys below specifications/ and its title.
 
@@ -594,11 +594,13 @@ def _home():
     return os.path.realpath(os.path.expanduser("~"))
 
 
-def _is_own(real):
-    """Whether the real path lies in Claude Code's own folder."""
-    for folder in (os.path.join(os.path.expanduser("~"), ".claude"), os.environ.get("CLAUDE_CONFIG_DIR")):
-        if folder and (real + "/").casefold().startswith(os.path.realpath(folder).casefold() + "/"):
-            return True
+def _is_own(*paths):
+    """Whether one of the paths of a folder, as it was given and the real one, lies in Claude Code's own folder, by that one's
+    path as it is given or the real one: what is in there can be a link to somewhere else."""
+    for own in (os.path.join(os.path.expanduser("~"), ".claude"), os.environ.get("CLAUDE_CONFIG_DIR")):
+        for top in (os.path.normpath(own), os.path.realpath(own)) if own else ():
+            if any((path + "/").casefold().startswith(top.casefold() + "/") for path in paths):
+                return True
     return False
 
 
@@ -644,7 +646,7 @@ def place_of(folder, now, since):
         if place is None:
             return None
     key, name = place or ("folder " + real, "" if real == "/" or _is(real, _home()) else os.path.basename(os.path.normpath(folder)))
-    return [repos.OWN + key if _is_own(real) else key, name], at
+    return [repos.OWN + key if _is_own(os.path.normpath(folder), real) else key, name], at
 
 
 def _ask_places(sid, now):
@@ -1507,6 +1509,28 @@ def selftest():
             os.makedirs(claudes + "-notes")
             check("nor one whose name begins like it", place(claudes + "-notes")[0].startswith("folder "), place(claudes + "-notes"))
             shutil.rmtree(os.path.join(claudes, ".git"))
+            dots = repository(os.path.join(user, "dotfiles"), "git@h.example:ana/dotfiles.git")
+            os.makedirs(os.path.join(dots, "claude", "review"))
+            os.symlink(os.path.join(dots, "claude"), os.path.join(claudes, "skills"))
+            linked = [place(os.path.join(claudes, "skills")), place(os.path.join(claudes, "skills", "review")), place(os.path.join(dots, "claude"))]
+            own = ["own repository h.example/ana/dotfiles", "dotfiles"]
+            check("a folder below it that is a link into another repository is marked, and not that repository", linked == [own, own, [own[0][4:], "dotfiles"]], linked)
+            os.symlink(os.path.join(dots, "claude"), os.path.join(other, "skills"))
+            os.symlink(other, os.path.join(tmp, "config-link"))
+            for config, paths in ((other, (other,)), (os.path.join(tmp, "config-link"), (other, os.path.join(tmp, "config-link")))):
+                os.environ["CLAUDE_CONFIG_DIR"] = config
+                got = [place(os.path.join(folder, "skills")) for folder in paths]
+                check("as CLAUDE_CONFIG_DIR names it, and as it is: %s" % os.path.basename(config), got == [own] * len(paths), got)
+            del os.environ["CLAUDE_CONFIG_DIR"]
+            os.rename(claudes, os.path.join(tmp, "claude-real"))
+            os.symlink(os.path.join(tmp, "claude-real"), claudes)
+            got = [place(os.path.join(folder, rest)) for folder in (claudes, os.path.join(tmp, "claude-real")) for rest in ("skills", os.path.join("projects", "orchard"))]
+            check("where it is a link itself, by either path", [one[0][:4] for one in got] == ["own "] * 4, got)
+            os.unlink(claudes)
+            os.rename(os.path.join(tmp, "claude-real"), claudes)
+            os.symlink(api, os.path.join(shop, "api-link"))
+            got = [place(os.path.join(shop, "api-link", "src")), place(os.path.join(claudes, "..", "orchard-app"))]
+            check("a project that is reached through a link, or past it, is not marked", got == [remote, [repos.REPOSITORY + os.path.join(inner, ".git"), "orchard-app"]], got)
 
             for url, wanted in (("https://h.example/team/My%20App.git", "My App"), ("https://h.example/team/b%C3%BCcher", "b\u00fccher"), ("https://h.example/team/a%2Fb", "a/b"), ("https://h.example/team/100%", "100%")):
                 git(alone, "remote", "add", "origin", url)
