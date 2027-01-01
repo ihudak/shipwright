@@ -210,6 +210,14 @@ is none of these, though the user decides it: it is marked. Where no option is m
 text may say what the run would answer, and says that the answer is the user's. A run adds no gate of its
 own where its command has none.
 
+**A command can have every question marked**, as `/product-workflows:update-spec` does. There a question with options that
+carries no mark, by its list or by any text, this one's among them, is marked all the same: on the option that
+the run would answer, `(Recommended — yours to decide: <why>)`, `<why>` what it has read that speaks for it. Where nothing it
+has read does, that is the option which changes least and can be asked about again, and `<why>` says so. The
+hook leaves a mark in these words to the user, at each level. So a sentence that no option is recommended, or that has the
+question's text say so, does not hold there, and nothing else about the question changes: a mark that a list has stays as it is, no option is
+added, and none is worded anew. A question whose choices a script gives (the `ask` of its JSON) stands as the script gives it.
+
 **What a hook answered is never told as the user's.** Such an answer comes with a note, *These answers were
 given by the answer-recommended hook, not by the user in person*; once a compaction has taken the note,
 `~/.claude/dev-workflows/answer-recommended/<session id>.md` lists them, the id what
@@ -217,8 +225,8 @@ given by the answer-recommended hook, not by the user in person*; once a compact
 record that names one later says *taken automatically*, never *you confirmed* or *as you decided*, in place of
 a command's own *you chose it* too; and no step that needs the user's own confirmation rests on one, save a play-back gate held as `workflows-core:grilling-technique` *With the recommended answers switched on, a gate asks about the run's own assumptions alone* says.
 
-**A call holds marked questions or unmarked ones, never both**: one unmarked, or marked on an option that
-needs a text, sends the whole call to the user, and the marked ones wait with it. Keep the order, and end
+**A call holds marked questions or unmarked ones, never both**: one unmarked, marked on an option that
+needs a text, or marked as the user's to decide, sends the whole call to the user, and the marked ones wait with it. Keep the order, and end
 the call where the kind changes. Questions that a command itself puts into one call stay together.
 
 When no option is safe to recommend across the runs that reach a prompt, omit the marker and say so

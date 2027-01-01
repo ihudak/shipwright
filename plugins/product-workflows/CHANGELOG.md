@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.151.0] — 2027-01-01
+
+Needs `workflows-core` 1.214.0. Beside an older one, `/update-spec` says so in one line and asks as before.
+
+### Changed
+
+- **Every question of `/update-spec` that has options recommends one, and says why.** Until now several did not, as whether a change that another Epic made is enough, what became of a request whose Epic no longer exists, or a finding of the review that needs a decision. Where the answer is yours, the option ends in `(Recommended — yours to decide: …)`, and the question reaches you with the recommended answers switched on too.
+- **Where `/update-spec` could not read a branch that may hold a newer version of a document it builds on, it recommends to cancel**, and says what settles that. Before, it recommended nothing.
+
 ## [3.150.0] — 2027-01-01
 
 **A refused request keeps every document of the Epic that asked from being finished until it is settled.** `/epics`, `/specify` and `/update-spec`, run on that Epic, show you the reason and which other Epic could do the work, and ask for a solution before any question about the content.

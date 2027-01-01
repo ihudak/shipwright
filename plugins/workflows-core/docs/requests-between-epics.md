@@ -83,7 +83,7 @@ You work on Epic A. Epic B has refused what you asked for, does something else i
 
 ### In a run
 
-`/product-workflows:epics`, `/product-workflows:specify`, `/product-workflows:update-spec` and `/dev-workflows:design`, run on Epic A, ask you about these requests before they ask anything about the content of the document. Each answer is yours to give, also with the [recommended answers](commands/answer-recommended.md) switched on.
+`/product-workflows:epics`, `/product-workflows:specify`, `/product-workflows:update-spec` and `/dev-workflows:design`, run on Epic A, ask you about these requests before they ask anything about the content of the document. Each answer is yours to give, also with the [recommended answers](commands/answer-recommended.md) switched on. One can be taken for you, and only where you chose the level `threats`: to rely on an Epic that holds the work already, where the run recommends that.
 
 - **After a change**, the run shows what Epic B does instead and which requirement holds it, and asks whether that is enough. If it is not, the request counts as refused. If you cannot say yet, the run writes nothing about it and goes on, and the next one asks again.
 - **Where Epic B no longer exists**, the run asks whether the work was done before the Epic was removed. If it was, the request is settled. If it was not, or if you cannot tell, the request counts as refused.
