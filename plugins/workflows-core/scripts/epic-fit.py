@@ -547,7 +547,7 @@ class Brief:
             return out
         if not re.search(r"(?m)^[ \t]*needs[ \t]*:", reply):
             self.say("The agent's reply has no list `needs`, so what %s leaves to others is not known." % self.view.asker)
-        elif re.search(r"(?m)^[ \t]*needs[ \t]*:[ \t]*\n[ \t]*-[ \t]+[^{\s]", reply):
+        elif re.search(r"(?m)^[ \t]*needs[ \t]*:[ \t]*(?:[^\[\s]|\r?\n[ \t]*-[ \t]+[^{\s])", reply):
             self.say("The list `needs` of the agent's reply is not in its form, so what %s leaves to others is not known." % self.view.asker)
         rows = S.quoted(reply, whole=True)
         for where, what, said, entry in rows:
@@ -717,7 +717,7 @@ class Brief:
         line, words = entry["solution"] and entry["solution"]["lines"].get("settled"), _words(item)
         if not entry["solution"] and not _opened(entry["answer"], SETTLES.get(entry["do"], ())) or entry["solution"] and not isinstance(line, str):
             return False
-        held = [_flat(row["raw"]).partition(" ")[2] for row in self.view.start.get("own_lines", ()) if row["document"] == self.view.writes]
+        held = [re.sub(r"\A[-*+] (?:\[[ xX]\] )?", "- ", _flat(row["raw"])) for row in self.view.start.get("own_lines", ()) if row["document"] == self.view.writes]
         return any(raw == _flat(line) if line else bool(words) and R.reads_back(raw, "settled", item["asked"]["key"], words) for raw in held)
 
     def without_a_word(self, item, entry):
@@ -1638,6 +1638,9 @@ def group_epic_fit_brief(t, bench):
                ([(None, "`Somebody has to keep the prices`", "The agent quotes no words of ACME-7-01 for it.")], [R.shown(HISTORY)]), "a found need without a quotation is named: " + what)
     got = bench.brief(bench.begun(), "status: OK\nneeds:\n  - id: n1\n    named: ACME-7-02\narchitect: []\n")
     t.same((got["needs"], got["report"]), ([], ["The list `needs` of the agent's reply is not in its form, so what ACME-7-01 leaves to others is not known."]), "a list in another form of YAML")
+    for what, head in (("a remark behind the colon", "needs:  # what is left"), ("something else there", "needs: see below")):
+        t.same(bench.brief(bench.begun(), _found(_need()).replace("needs:", head))["report"], ["The list `needs` of the agent's reply is not in its form, so what ACME-7-01 leaves to others is not known."], "a list that cannot be read: " + what)
+    t.same([bench.brief(bench.begun(), "status: OK\nneeds: []%s\narchitect: []\n" % more)["report"] for more in ("", "  # none")], [[], []], "an empty list")
     for what, reply in (("another form", "I found nothing."), ("no list `needs`", "status: OK\nclaims: []\n")):
         got = bench.brief(bench.begun(), reply)
         t.same((got["needs"], got["report"]), ([], ["The agent's reply has no list `needs`, so what ACME-7-01 leaves to others is not known."]), "a reply that says nothing about needs: " + what)
@@ -1730,10 +1733,20 @@ def group_what_an_earlier_session_has_settled(t, bench):
         elif want == "again":
             t.check(isinstance(got["again"][0]["why"], str) and got["again"][0]["why"] in got["report"], "and so does the entry: " + what)
     here = bench.item(do=None, once_merged={"settled": True, "change_enough": None, "line": None})
-    line = lambda text, document="specification.md": dict(bench.start["own_lines"][0], raw="- " + text, document=document)
+    line = lambda text, document="specification.md": dict(bench.start["own_lines"][0], raw=text, document=document)
     for what, text, document, want in (("its own line", solution["lines"]["settled"], "specification.md", "solved"), ("another one", F.build("settled", key="ACME-7-02", words=WORK, how="somebody else did it"), "specification.md", "again"), ("its own, in another document", solution["lines"]["settled"], "epic.md", "again")):
         got = bench.brief(bench.begun(here, own_lines=[line(text, document)]), solved=[entry()])
         t.same(([part for part in ("solved", "again") for _ in got[part]], [held.get("written") for held in got["solved"]], got["works"], len(got["report"])), ([want], [True] if want == "solved" else [], [], int(want == "again")), "settled by the draft that the run goes on with: " + what)
+    # the same by what `start` gives of a real document, whatever the form in which the line stands there
+    real = Bench(t, fresh=True)
+    path, kept = os.path.join(real.root, *_at("01", "specification.md").split("/")), base()[_at("01", "specification.md")]
+    for what, text, ends in (("as it was written", "%s", "\n"), ("set in under another item", "- Settled by now\n  %s", "\n"), ("with the line ends of Windows", "%s", "\r\n"), ("with a tick", "%s", "\n")):
+        said = solution["lines"]["settled"].replace("- ", "- [x] ", 1) if "tick" in what else solution["lines"]["settled"]
+        with open(path, "w", encoding="utf-8", newline="") as fh:
+            fh.write((kept.rstrip("\n") + "\n" + text % said + "\n").replace("\n", ends))
+        start = json.loads(json.dumps(R.start(types.SimpleNamespace(specs=real.root, ref="main", epic=["ACME-7-01"], writes="specification.md"))))
+        got = real.brief(start, solved=[entry()])
+        t.same(([held.get("written") for held in got["solved"]], got["again"], got["works"]), ([True], [], []), "settled by the line in the draft, " + what)
     own, over = [line(solution["lines"]["settled"])], {"do": "change", "answer": "It is not enough"}
     got = bench.brief(bench.begun(here, own_lines=own), solved=[entry(**over)])
     t.same((got["solved"], len(got["report"])), ([entry(**dict(over, answer=None), written=True)], 1), "and without the word on a change that stands no more")
