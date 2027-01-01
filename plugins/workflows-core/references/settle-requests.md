@@ -43,7 +43,7 @@ They come behind the read of the siblings, whose index is `<index>` below and wh
 
 ## The questions
 
-**Each is a call of its own, and the user answers it in person**, also with `/workflows-core:answer-recommended` switched on, which knows these labels by their opening words. So a label is never worded anew, and it holds nothing out of a document but the key of an Epic. `<recommended>` is ` (Recommended — <why>)` on the one solution whose `recommended` is true, `<why>` being its `why` in a few words of the run's own, and nothing on every other.
+**Each is a call of its own, and the user answers it in person**, also with `/workflows-core:answer-recommended` switched on, which knows these labels by their opening words. One answer is the exception: at the level `threats` its hook takes *Rely on [[C]]* where that is the recommended one, for a request and for a found need alike, since the program has looked up what the Epic holds. What it took is told as *taken automatically*, in the list or the plan that the command shows, in the report and in the pull request. So a label is never worded anew, and it holds nothing out of a document but the key of an Epic. `<recommended>` is ` (Recommended — <why>)` on the one solution whose `recommended` is true and whose `amiss` is null, `<why>` being its `why` in a few words of the run's own, and nothing on every other.
 
 **The text of each gives**
 
@@ -53,7 +53,7 @@ They come behind the read of the siblings, whose index is `<index>` below and wh
 
 Where that is too long for one question, *A question's own text has a limit* of `workflows-core:escalation-rules` says what to do. The quotations of the checks go into the file first, each check keeping its name and whether it holds. The words, a reason, a request that would be written and a proposal are never shortened.
 
-**What became of a request** (step 2). None of these has a mark, and the text says so, since only this Epic's own people know the answer.
+**What became of a request** (step 2). None of these has a mark, and the text says so, since only this Epic's own people know the answer (save in a command that has every question marked: `workflows-core:escalation-rules` core).
 
 | `do` | What the text has besides | Choices |
 |---|---|---|

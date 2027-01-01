@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.108.1] — 2027-01-01
+
+### Changed
+
+- The page of `/design` says that `/workflows-core:answer-recommended threats` takes the recommendation to rely on an Epic that holds the work already (`workflows-core` 1.214.0). The command itself is unchanged.
+
 ## [4.108.0] — 2027-01-01
 
 **A change no longer counts as tested where the tests could not run.** `/implement`, `/fix`, `/upgrade` and `/vuln` look at the installed packages before they run a test, and put tests that fail already to you. Before, a run went on without a word when nearly every test failed because a package was missing or old.

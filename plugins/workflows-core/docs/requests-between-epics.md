@@ -83,7 +83,7 @@ You work on Epic A. Epic B has refused what you asked for, does something else i
 
 ### In a run
 
-`/product-workflows:epics`, `/product-workflows:specify`, `/product-workflows:update-spec` and `/dev-workflows:design`, run on Epic A, ask you about these requests before they ask anything about the content of the document. Each answer is yours to give, also with the [recommended answers](commands/answer-recommended.md) switched on.
+`/product-workflows:epics`, `/product-workflows:specify`, `/product-workflows:update-spec` and `/dev-workflows:design`, run on Epic A, ask you about these requests before they ask anything about the content of the document. Each answer is yours to give, also with the [recommended answers](commands/answer-recommended.md) switched on. One can be taken for you, and only where you chose the level `threats`: to rely on an Epic that holds the work already, where the run recommends that.
 
 - **After a change**, the run shows what Epic B does instead and which requirement holds it, and asks whether that is enough. If it is not, the request counts as refused. If you cannot say yet, the run writes nothing about it and goes on, and the next one asks again.
 - **Where Epic B no longer exists**, the run asks whether the work was done before the Epic was removed. If it was, the request is settled. If it was not, or if you cannot tell, the request counts as refused.
@@ -97,7 +97,7 @@ Before that last question, an agent holds the work against every other Epic of t
 4. Find a way without the work.
 5. Plan a new Epic for it.
 
-An Epic that has refused this work is passed over. Where the only one that fits is still a draft on a branch, the run names the branch and recommends nothing, since that Epic can be asked only once it is merged. It recommends nothing either where a line in another document of Epic A says already that the work is settled with that Epic, or where two folders have its key. Where the agent could not judge the work, the run says why and asks for a solution in your own words. You can answer in your own words in every other case too.
+An Epic that has refused this work is passed over. Where the only one that fits is still a draft on a branch, the run names the branch and recommends nothing, since that Epic can be asked only once it is merged. It recommends nothing either where a line in another document of Epic A says already that the work is settled with that Epic, or where two folders have its key. (`/product-workflows:update-spec` recommends an answer in these cases too: it is marked as yours to decide, and says what would have to come first.) Where the agent could not judge the work, the run says why and asks for a solution in your own words. You can answer in your own words in every other case too.
 
 The run then changes each passage of its document that counts on Epic B for the work, writes the work in as a requirement where Epic A takes it, and adds the lines that stand under [By hand](#by-hand). You see all of it before it is written. A passage in another document of Epic A stays as it is, and the report names it with the command that writes that document.
 

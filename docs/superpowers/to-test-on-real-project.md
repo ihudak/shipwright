@@ -1624,3 +1624,10 @@ On a PHP project with Composer and one with npm, each in a clone of its own.
 - **BASELINE-KNOWN — two tests that always fail.** Accept them once: expect the next run to name them in one line and to ask nothing. Break a third: expect a question about that one alone. Repair one of the two and run, then break it again: expect it asked about.
 - **BASELINE-SWITCH — with `/workflows-core:answer-recommended` on.** Expect *Install them now* to be taken, and the question on failing tests to come to you.
 - **A miss looks like this**: a run that measures a change against tests of which most fail, without a word; a package called fine that is not as the lock file says; a question about a folder that has no tests; a lock file changed by the install.
+
+## Recommended answers — `workflows-core` 1.214.0, `product-workflows` 3.151.0
+
+- **RELY-TAKEN — a refused request whose work a third Epic holds**, with `/workflows-core:answer-recommended threats`, then `/product-workflows:update-spec <EPIC>`. Expect *Rely on [[KEY]]* taken, the list, the report and the pull request to say so, and the quoted words in that Epic's merged document. The same at `on`: expect the question.
+- **RELY-OTHER — the same where no Epic holds the work and one fits.** Expect *Ask [[KEY]] instead* recommended, and the question to reach you at `threats` too.
+- **EVERY-QUESTION-MARKED — `/product-workflows:update-spec <EPIC>`** on an Epic with a change to judge, a request whose Epic is gone, and a changed input. Expect exactly one recommended option in each question that has options, save the one on an open run of the session; *yours to decide*, with a reason, in the mark of each that had none before; and none of those taken with the switch on.
+- **UNREAD-BRANCH — the same in a partial clone (`git clone --filter=blob:none`) that has lost its connection after the fetch**, with a `spec/` branch that changes the specification. Expect at the list the line that it could not be read here whether the branch holds a change to the specification, *Cancel* recommended with what settles it, and no automatic answer there.

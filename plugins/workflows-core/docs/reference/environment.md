@@ -221,7 +221,7 @@ A stopped run you resume on a session on Fable or Mythos, or under `--enforce-mo
 
 ## `$WORKFLOWS_ANSWER_RECOMMENDED`
 
-- **`$WORKFLOWS_ANSWER_RECOMMENDED`** — whether each session answers a question with its recommended option by itself: `on`, or `threats`, which does so for what becomes of a threat too. It is what [`/workflows-core:answer-recommended`](../commands/answer-recommended.md) does for one session, for every session that has the variable.
+- **`$WORKFLOWS_ANSWER_RECOMMENDED`** — whether each session answers a question with its recommended option by itself: `on`, or `threats`, which does so for what becomes of a threat too, and where the recommendation is that an Epic relies on another one that holds the work already. It is what [`/workflows-core:answer-recommended`](../commands/answer-recommended.md) does for one session, for every session that has the variable.
 
 **Resolution.** What was typed in the session comes first: `on`, `threats` and `off` each win over the variable there, also after a resume. Then the variable, matched case-insensitively, without the spaces or quotes round it. `1`, `true` and `yes` read as `on`; `0`, `false` and `no` as `off`.
 

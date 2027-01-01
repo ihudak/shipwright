@@ -9,7 +9,7 @@ A long command such as `/specify` or `/design` asks many questions, and most of 
 ```
 
 - **`on`**, or nothing: from now on, in this session.
-- **`threats`**: the same, and the [answers about threats](#threats) too.
+- **`threats`**: the same, and the [answers about threats](#threats) too, and that an Epic [relies on another one](#an-epic-that-holds-the-work-already) which holds the work already.
 - **`off`**: every question reaches you again.
 - **`status`**: whether it is on, at which level and by what, how many answers it has taken, and the file that lists them.
 
@@ -51,10 +51,11 @@ It answers only where each question of the dialog has **exactly one** recommende
 - to confirm what your customer answered, before `/brd-reconcile` records it as their decision;
 - for each decision of your team in `/brd-interview`, its table and its closing list among them, since the register goes to your customer; and where `/brd-intake` takes two of their requirements for one;
 - where the recommended answer would undo one you gave yourself on that very point, in this run or in an earlier one whose record the run has read, as where a rule of the architecture document speaks against what you decided, unless a document above has changed since. Claude still says what it recommends: the option then ends in `(Recommended — reverses your answer: …)`;
+- where the option ends in `(Recommended — yours to decide: …)`. `/product-workflows:update-spec` recommends an answer to nearly every question with options, and marks so each one that is yours, as what became of a request or whether the text before the review is right;
 - before a review that ended in BLOCK is passed after all, also with a fix that the run has drafted, since no review reads that fix;
 - unless you [switched that on too](#threats): before a threat is dropped, given to another Epic or to the architect, or its risk accepted (save, in `/design`, one that a line of the documents or of the code makes impossible, as a second agent found: it is written down as not arising, with that line);
 - before what another run or Epic asks for is taken in where that is in doubt, before a [request of another Epic](../requests-between-epics.md) is accepted, as asked or with a change, or refused, before another Epic is asked for something or told that its design has to change, and before a decision of an ARD is changed or upheld;
-- before a request of your own Epic that was refused gets a solution, and before work that your Epic leaves to one that does not hold it is given to somebody or taken in; and to say whether a change is enough, or what became of a request whose Epic no longer exists or whose work a check could not tell from the code ([After a refusal](../requests-between-epics.md#after-a-refusal));
+- before a request of your own Epic that was refused gets a solution, and before work that your Epic leaves to one that does not hold it is given to somebody or taken in, save, with `threats`, where the recommendation is to [rely on an Epic that holds the work already](#an-epic-that-holds-the-work-already); and to say whether a change is enough, or what became of a request whose Epic no longer exists or whose work a check could not tell from the code ([After a refusal](../requests-between-epics.md#after-a-refusal));
 - for the profile a proposal is priced against and for the hours of its packages, and before `/brd-reconcile` turns down or puts off a change your customer asked for;
 - where the answer needs a text from you;
 - to go on over tests that fail before the run has changed anything, or to repair them first;
@@ -87,6 +88,17 @@ It works on every question Claude asks in that session, also outside the command
 - **At either level the run no longer asks for threats of your own** after the last candidate. It says where you can still add one.
 - **You see every answer taken so once**, in one list before the document is written: the risks accepted and the threats given away or dropped first. An answer to a finding of the review comes later, and stands in the final report.
 - **An accepted risk whose review date has passed** stays a person's to answer. A threat that a design sent back to the architect is taken automatically only where the checking agent finds that the architecture has to answer it, or that one line rules it out, where it is kept as it stands; `/create-ard` then does not record it as answered by you, and puts it again while the design still sends it back.
+
+### An Epic that holds the work already
+
+Another Epic can have refused what yours asks for, or your document can leave work to an Epic that does not hold it. `/epics`, `/specify`, `/update-spec` and `/design` then ask you for a solution.
+
+| The recommended answer | `on` | `threats` |
+|---|---|---|
+| Rely on a third Epic, whose documents hold the work already | asked | taken |
+| Ask another Epic, take the work in, find a way without it, plan a new Epic, or leave the text as it is | asked | asked |
+
+Relying on such an Epic gives nobody new work. It is recommended only where an agent has found the work in that Epic's merged documents, and a script has found the quoted words there. The report and the pull request say that the answer was taken automatically.
 
 ### What is shown and no longer confirmed
 

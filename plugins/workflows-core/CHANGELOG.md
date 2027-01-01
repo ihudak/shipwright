@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.214.0] — 2027-01-01
+
+Update `product-workflows` to 3.151.0 with it.
+
+### Added
+
+- **`/answer-recommended threats` also takes *Rely on [[KEY]]*, where that is the recommended answer**: another Epic refused what yours asked for, or your document leaves work to an Epic that does not hold it, and a third Epic holds that work already. It is recommended only where a script has found the quoted words in that Epic's merged documents. To ask another Epic, to take the work into your own, to find a way without it or to plan a new Epic stays yours to answer, and at the level `on` all of it does.
+- **A recommendation that is never taken for you**: an option that ends in `(Recommended — yours to decide: …)` says what the run would answer and why, and the question still reaches you at each level. `/product-workflows:update-spec` uses it.
+
 ## [1.213.1] — 2027-01-01
 
 ### Changed
