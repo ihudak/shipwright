@@ -32,8 +32,8 @@ is damaged or of another form gives a fresh start. A Session:
   name, typed, title    title is the name where nobody typed it, and then name is empty
   command    {"name", "works", "started", "ended"} or None; unit, project: dicts or None
   specs      the folder of the run its project comes from, or "": a path on this machine, which no report holds
-  sure       whether the folder was read within SURE_SECONDS of the start of that run. Else nothing says that it held
-             the same repository then, and no team is told of the session
+  sure       whether it is known that the folder held this repository when that run began: it was read within SURE_SECONDS
+             of the start, or the key of the run's Epic or PRD was found there. Else no team is told of the session
   timely     [[command, when it started]] of its runs, as far as they are open, for which that is so
   waits      whether a new run began in that folder, which was not read since
 
@@ -285,10 +285,10 @@ def _look_at_copies(held, seen, now):
 
 def _command_of(session, runs, copies, now):
     """The command of the newest record that counts, with its unit, project and folder. Where none is left, the last one
-    has ended. The module's docstring says when the session stays as it was."""
+    has ended. The module's docstring says when the session stays as it was, and when it is sure."""
     held, records, session["waits"] = session["command"], _records(runs), False
     session["timely"] = [[run["command"], run["started"]] for run in records if [run["command"], run["started"]] in session["timely"]
-                         or _dict(run.get("project")) and now - run["started"] <= SURE_SECONDS]
+                         or _dict(run.get("project")) and (now - run["started"] <= SURE_SECONDS or _unit(run.get("unit")) and run["unit"].get("found") is True)]
     last = max(records, key=lambda run: (run["started"], run["command"])) if records else None
     if held and held["ended"] is None and not any(_is_run(held, run) for run in records):
         held["ended"] = now
@@ -937,6 +937,17 @@ def selftest():
           back["command"] == {"name": "design", "works": True, "started": T - 50, "ended": None} and back["unit"] == epic, back)
     got = [one(two(agent(), runs={"a": [record("/specify", T - ago, epic, orchard)]}))["sure"] for ago in (20, 54, 61, 500)]
     check("sure: the folder was read within a minute of the run's start", got == [True, True, False, False], got)
+    hour = T - 3600
+    there, not_there = dict(epic, title="", found=True), dict(epic, found=False)
+    for name, run, wanted in (("whose key was found in the folder", record("/design", hour, there, orchard), True), ("whose key was not", record("/design", hour, not_there, orchard), False),
+                              ("without a key", record("/ready", hour, None, orchard), False), ("whose folder was not read", record("/design", hour, there), False),
+                              ("read in time, whose key is not found", record("/design", T - 20, not_there, orchard), True)):
+        got = one(two(agent(), runs={"a": [run]}))
+        check("sure of a run " + name, got["sure"] is wanted and set(got["unit"] or epic) == {"key", "title"}, got)
+    got = step(two(agent(), runs={"a": [record("/design", hour, there, orchard)]}), seen(agent(), runs={"a": [record("/design", hour, not_there, orchard)]}), T + 10)
+    check("found once, it stays so while the run is open", one(got)["sure"] is True, one(got))
+    got = one(step(got, seen(agent()), T + 15))
+    check("and when it is over", got["sure"] is True and got["command"]["ended"] == T + 15, got)
     both = step({}, seen(agent(), runs={"a": [design]}), T)
     both = rounds(both, seen(agent(), runs={"a": [design, record("/ready", T + 3, None, orchard)]}), T + 5, T + 205)
     both = step(both, seen(agent(), runs={"a": [design]}), T + 210)
@@ -1016,7 +1027,7 @@ def selftest():
     check("200 copies, those read last", len(lots["copies"]) == 200 and "/s/1-39" not in lots["copies"] and "/s/1-40" in lots["copies"], list(lots["copies"])[:3])
 
     # another repository at the same path
-    secret = {"key": "LAMP-4-05", "title": "Secret rest"}
+    secret = {"key": "LAMP-4-05", "title": "Secret rest", "found": True}
     for name, before, runs in (("an idle session", ended, {}), ("a run that goes on", running, {"a": [dict(design, project=lantern)]}),
                                ("a run that began before that was seen", ended, {"a": [record("/fix", T + 18, secret, lantern, "/s/Orchard")]})):
         moved = step(step(before, seen(agent(), runs=runs, **copies(Orchard=orchard)), T + 15), seen(agent(), runs=runs, **copies(Orchard=lantern)), T + 20)
@@ -1027,7 +1038,7 @@ def selftest():
         got = one(step(moved, seen(agent(), runs=runs, **copies(Orchard=lantern)), T + 25))
         check("%s: nor later" % name, (got["project"], got["unit"], got["command"]) == (None, None, None), got)
         got = one(step(moved, seen(agent(), runs={"a": runs.get("a", []) + [record("/specify", T + 24, secret, lantern, "/s/Orchard")]}, **copies(Orchard=lantern)), T + 30))
-        check("%s: a new run has those of the new one" % name, (got["project"], got["unit"], got["command"] and got["command"]["name"]) == (lantern, secret, "specify"), got)
+        check("%s: a new run has those of the new one" % name, (got["project"], got["unit"], got["command"] and got["command"]["name"]) == (lantern, {"key": "LAMP-4-05", "title": "Secret rest"}, "specify"), got)
     got = step(moved, seen(agent(), **copies(50.0, Orchard=newer)), T + 30)
     check("an older clone of the first one in its place: what was said of it stays", said(got) == ("Orchard 2", 50.0, 50.0, T + 30) and [c["project"] for c in got["left"]] == [orchard, lantern], got["left"])
     got = step(moved, seen(agent(), **copies(100.0, Orchard=newer)), T + 30)

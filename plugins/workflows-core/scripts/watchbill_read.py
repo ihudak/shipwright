@@ -18,7 +18,8 @@ that observe last returned of both: the folder of a session that has just ended 
   failures  {id: {"kind", "at"}} of their StopFailure marks
   runs      {id: [{"command", "started", "unit", "project", "specs"}]} of the run records specs-git.py keeps
             (specs_git_state.py), without those that no longer protect their run; specs is the folder as the record has
-            it, or "". project is what the folder gave when it was read after the run had begun, and None until then: the
+            it, or "". unit is {"key", "title", "found"}, found saying whether the key's folder stands in these specs: of
+            a run that began long ago, that shows which repository it is on. project is what the folder gave when it was read after the run had begun, and None until then: the
             folder may hold another repository than it did for the run before
   projects  {specs folder: {"project", "tip", "moved"}}, the last reading of each folder that this process has read, the one read
             last at the end. tip is the age of that copy of project.yml: the commit time of the ref it was read from, or a
@@ -33,7 +34,8 @@ reads would be dead without a mark. `claude` gets PATH, HOME, CLAUDE_CONFIG_DIR,
 killed after 8 seconds with all it started. No call of look reads a specs folder, whose mount may not answer: the project
 and the unit are read in the background. Until then the project is None, and the unit has its key and an empty title. An
 Epic command's run has no unit at all until then, unless one of its keys goes on from another (ORCH-010-02 of ORCH-010):
-the run may be on a PRD, whose key must not be told as an Epic's. A title is given with the project of its own repository alone.
+the run may be on a PRD, whose key must not be told as an Epic's. A title, and that a key was found, is given with the
+project of its own repository alone.
 
 project_of(specs) is the project a specs folder belongs to. Its address is one form of all the ways to write origin's
 URL (address_of), or local:<folder name> where there is no remote, and its id is then `addr:` and the SHA-256 of that
@@ -428,11 +430,11 @@ def _title(heading, key):
 
 
 def unit_of(specs, keys, kind, now=None):
-    """{"key", "title"} of the one folder below specifications/ that one of the keys names, as an Epic's or a PRD's;
+    """{"key", "title", "found"} of the one folder below specifications/ that one of the keys names, as an Epic's or a PRD's;
     None where none does. A folder is a key's where its name begins with EPIC- or PRD- and the key, and its document's
     `key:` is that key; where the document has none, the name decides, and a key that only begins a longer one (LAMP-4 of
     LAMP-4-05) does not name it. A key that names two folders names none, and after a search that stopped at its limit no
-    folder is the only one: no title."""
+    folder is the only one: no title, and not found."""
     now = time.time() if now is None else now
     prefix, document = ("EPIC", "epic.md") if kind == "epic" else ("PRD", "prd.md")
     keys = [k for k in keys if isinstance(k, str) and KEY_RE.fullmatch(k) and len(k) <= 100]
@@ -450,14 +452,14 @@ def unit_of(specs, keys, kind, now=None):
         found = []
         for path in folders:
             name = os.path.basename(path)
-            if begins.fullmatch(name):
+            if begins.fullmatch(name) and os.path.isdir(path) and not os.path.islink(path):  # the list can be a minute old
                 own, heading = _read_document(os.path.join(path, document))
                 if own == key if own else named.fullmatch(name):
                     found.append(heading)
         if found and not whole:
-            return {"key": key, "title": ""}
+            return {"key": key, "title": "", "found": False}
         if len(found) == 1:
-            return {"key": key, "title": _title(found[0], key)}
+            return {"key": key, "title": _title(found[0], key), "found": True}
     return None
 
 
@@ -466,7 +468,7 @@ def _likely(keys, kind):
     run's keys; where none does, the run may be on a PRD, and there is none yet."""
     if kind == "epic":
         keys = [k for k in keys if any(k.startswith(other + "-") for other in keys)]
-    return {"key": keys[0], "title": ""} if keys else None
+    return {"key": keys[0], "title": "", "found": False} if keys else None
 
 
 def _read_units(specs, now):
@@ -485,8 +487,8 @@ def _read_units(specs, now):
 
 
 def _unit_soon(specs, keys, kind, now, project=None):
-    """The unit as it was last read, reading again in the background where that is due. Without its title where it was
-    read in another repository than that of the project: the folder holds another one by now."""
+    """The unit as it was last read, reading again in the background where that is due. Without its title, and not found,
+    where it was read in another repository than that of the project: the folder holds another one by now."""
     keys = tuple(dict.fromkeys(k for k in keys if isinstance(k, str) and KEY_RE.fullmatch(k) and len(k) <= 100))
     query = (specs, keys, kind)
     held = _units.get(query)
@@ -496,7 +498,7 @@ def _unit_soon(specs, keys, kind, now, project=None):
     if held is None:
         return _likely(keys, kind)
     if held[1] and project and held[2] != project["address"]:
-        return dict(held[1], title="")
+        return dict(held[1], title="", found=False)
     return dict(held[1]) if held[1] else None
 
 
@@ -918,14 +920,14 @@ def selftest():
             put(os.path.join(where, "prd.md"), "---\nkey: LAMP-4\n---\n# LAMP-4: The shop\n")
             put(os.path.join(epic, "epic.md"), "---\n# not this\n---\n```\n# nor this\n```\n## nor this\n# [LAMP-4-05] Export of reading lists\n# later\n")
             got = unit_of(tree, ["LAMP-4", "LAMP-4-05"], "epic", 1100.0)
-            check("the Epic's folder and its heading", got == {"key": "LAMP-4-05", "title": "Export of reading lists"}, got)
-            check("the PRD of the same keys", unit_of(tree, ["LAMP-4-05", "LAMP-4"], "prd", 1200.0) == {"key": "LAMP-4", "title": "The shop"})
+            check("the Epic's folder and its heading", got == {"key": "LAMP-4-05", "title": "Export of reading lists", "found": True}, got)
+            check("the PRD of the same keys", unit_of(tree, ["LAMP-4-05", "LAMP-4"], "prd", 1200.0) == {"key": "LAMP-4", "title": "The shop", "found": True})
             check("a PRD's key names no Epic", unit_of(tree, ["LAMP-4"], "epic", 1300.0) is None)
             put(os.path.join(epic, "epic.md"), "# Export of lists\n")
             os.utime(os.path.join(epic, "epic.md"), (5, 5))
             check("a changed document is read again", unit_of(tree, ["LAMP-4-05"], "epic", 1400.0)["title"] == "Export of lists")
             put(os.path.join(where, "EPIC-LAMP-4-06", "notes.md"), "x")
-            check("a folder of exactly that name, with no epic.md", unit_of(tree, ["LAMP-4-06"], "epic", 1500.0) == {"key": "LAMP-4-06", "title": ""})
+            check("a folder of exactly that name, with no epic.md", unit_of(tree, ["LAMP-4-06"], "epic", 1500.0) == {"key": "LAMP-4-06", "title": "", "found": True})
             put(os.path.join(tree, "specifications", "a", "b", "c", "EPIC-LAMP-9", "epic.md"), "# deep\n")
             check("no deeper than 3 levels", unit_of(tree, ["LAMP-9"], "epic", 1600.0) is None)
             put(os.path.join(tmp, "outside", "EPIC-LAMP-8", "epic.md"), "# outside\n")
@@ -933,7 +935,7 @@ def selftest():
             check("no link is followed", unit_of(tree, ["LAMP-8"], "epic", 1700.0) is None)
             os.makedirs(os.path.join(where, "EPIC-LAMP-4-07"))
             os.symlink(os.path.join(tmp, "outside", "EPIC-LAMP-8", "epic.md"), os.path.join(where, "EPIC-LAMP-4-07", "epic.md"))
-            check("not for the document either", unit_of(tree, ["LAMP-4-07"], "epic", 1800.0) == {"key": "LAMP-4-07", "title": ""})
+            check("not for the document either", unit_of(tree, ["LAMP-4-07"], "epic", 1800.0) == {"key": "LAMP-4-07", "title": "", "found": True})
             os.makedirs(os.path.join(tree, "specifications", "EPIC-LAMP-4-06-copy"))
             check("a key that names two folders names none", unit_of(tree, ["LAMP-4-06"], "epic", 1900.0) is None)
             check("keys of another form", unit_of(tree, [None, "..", "*"], "epic", 2000.0) is None and unit_of(os.path.join(tmp, "none"), ["LAMP-4"], "prd", 2100.0) is None)
@@ -943,20 +945,22 @@ def selftest():
             put(os.path.join(numbers, "specifications", "PRD-ACME-1-2024", "EPIC-LAMP-4-2027-roadmap", "epic.md"), "---\nkey: 'LAMP-4'  # x\n---\n# Roadmap\n")
             put(os.path.join(numbers, "specifications", "EPIC-LAMP-4-05-export", "epic.md"), "---\nkey: LAMP-4-05\n---\n# Export\n")
             put(os.path.join(numbers, "specifications", "EPIC-LAMP-4-06", "epic.md"), "# no key\n")
-            check("a title that begins with a number: the document's key decides", unit_of(numbers, ["LAMP-4"], "epic", 100.0) == {"key": "LAMP-4", "title": "Roadmap"}
-                  and unit_of(numbers, ["ACME-1"], "prd", 100.0) == {"key": "ACME-1", "title": "2024"}, unit_of(numbers, ["LAMP-4"], "epic", 100.0))
+            check("a title that begins with a number: the document's key decides", unit_of(numbers, ["LAMP-4"], "epic", 100.0) == {"key": "LAMP-4", "title": "Roadmap", "found": True}
+                  and unit_of(numbers, ["ACME-1"], "prd", 100.0) == {"key": "ACME-1", "title": "2024", "found": True}, unit_of(numbers, ["LAMP-4"], "epic", 100.0))
             put(os.path.join(numbers, "specifications", "EPIC-LAMP-7-x", "epic.md"), "---\nkey: LAMP-8\n---\n# Other\n")
             check("a document with another key is not that folder's", unit_of(numbers, ["LAMP-7"], "epic", 200.0) is None)
             check("the folder list is kept for a minute", unit_of(numbers, ["LAMP-7"], "epic", 200.0) is None and
                   put(os.path.join(numbers, "specifications", "EPIC-LAMP-7", "epic.md"), "# Seven\n") is None and
                   unit_of(numbers, ["LAMP-7"], "epic", 259.0) is None and (unit_of(numbers, ["LAMP-7"], "epic", 260.0) or {}).get("title") == "Seven")
+            os.rename(os.path.join(numbers, "specifications", "EPIC-LAMP-7"), os.path.join(numbers, "gone"))
+            check("a folder that is gone since it was listed is not found", unit_of(numbers, ["LAMP-7"], "epic", 261.0) is None, unit_of(numbers, ["LAMP-7"], "epic", 261.0))
             globals()["MOST_FOLDERS"], most = 2, MOST_FOLDERS
             try:
                 fresh()
                 got = unit_of(numbers, ["LAMP-4-05"], "epic", 300.0)
             finally:
                 globals()["MOST_FOLDERS"] = most
-            check("a search that stopped at its limit calls no key unique", got == {"key": "LAMP-4-05", "title": ""}, got)
+            check("a search that stopped at its limit calls no key unique, and none found", got == {"key": "LAMP-4-05", "title": "", "found": False}, got)
 
             # the list, from a stand-in claude
             def claude(script):
@@ -1082,7 +1086,7 @@ def selftest():
             got = look(104.0, known)["runs"]
             run = (got.get("s-2") or [{}])[0]
             check("a run: bare command, start, Epic", (run.get("command"), run.get("started"), run.get("unit")) ==
-                  ("design", 50.0, {"key": "ORCH-010-02", "title": "Export"}), got)
+                  ("design", 50.0, {"key": "ORCH-010-02", "title": "Export", "found": True}), got)
             check("and its project", {k: run["project"][k] for k in project} == project, run)
             check("a command that works on nothing has no unit, and a known session has its runs",
                   [(r["command"], r["unit"]) for r in got.get("s-old", [])] == [("ready", None)], got)
@@ -1127,8 +1131,8 @@ def selftest():
                 put(epic, "# ORCH-010-02: Secret rest\n")
                 of_run(180.0), settle()
                 got = of_run(181.0)
-                check("a title of the new one never stands beside the project of the old one",
-                      got["project"]["address"] == "h.example/team/orchard-specs" and got["unit"] == {"key": "ORCH-010-02", "title": ""}, got)
+                check("a title of the new one never stands beside the project of the old one, nor is a key found there found here",
+                      got["project"]["address"] == "h.example/team/orchard-specs" and got["unit"] == {"key": "ORCH-010-02", "title": "", "found": False}, got)
                 of_run(235.0), settle(), of_run(236.0), settle()
                 got = of_run(241.0)
                 check("but beside its own", got["project"]["address"] == "h.example/ana/private-specs" and got["unit"]["title"] == "Secret rest", got)
@@ -1258,7 +1262,7 @@ def selftest():
                 time.sleep(0.2)
                 took, threads = time.time() - began, len(set(hung))
                 check("look returns, and reads nothing of the folder itself", took < 3 and threading.current_thread() not in hung, (took, len(hung)))
-                check("until it was read, a unit has its key and no title", got.get("unit") == {"key": "ORCH-010-02", "title": ""} and got.get("project") is None, got)
+                check("until it was read, a unit has its key and no title, and is not found", got.get("unit") == {"key": "ORCH-010-02", "title": "", "found": False} and got.get("project") is None, got)
                 check("a thread that hangs is not started a second time", threads == 2, threads)
             finally:
                 gate.set()

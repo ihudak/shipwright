@@ -24,8 +24,8 @@ Where it is in doubt whether a session is a team's, it is left out. A session go
   - the copy of project.yml in its own folder names the team's server (observed["copies"]), and is of the repository that
     the session's project is of;
   - the running process has read that folder (observed["read"]): what a state file says can be hours old;
-  - the folder was read soon after the run began (sure in watchbill_sessions.py): else it may have held another
-    repository then;
+  - the folder was read soon after the run began, or the key of the run's Epic or PRD was found in it (sure in
+    watchbill_sessions.py): else it may have held another repository then;
   - no copy of the same repository that does not name the server is as new or newer. Such a copy names none or another,
     has another id, or is without project.yml. It counts in whatever folder it was read, whether a session is there or
     not, and also where that folder holds another repository by now. The same repository is one with the same address or
@@ -891,8 +891,9 @@ def selftest():
             """What the folder gives from now on."""
             self.folders[specs] = dict({"project": project, "tip": tip}, **({"moved": moved} if moved else {}))
 
-        def run(self, sid, specs, title="reading lists", key="ORCH-1-01", command="design"):
-            self.runs.setdefault(sid, []).append({"command": command, "started": self.now, "unit": {"key": key, "title": title}, "specs": specs})
+        def run(self, sid, specs, title="reading lists", key="ORCH-1-01", command="design", ago=0, found=False):
+            unit = {"key": key, "title": title, "found": found} if key else None
+            self.runs.setdefault(sid, []).append({"command": command, "started": self.now - ago, "unit": unit, "specs": specs})
 
         def restart(self, after=5):
             """Another process: it has read no folder yet."""
@@ -1009,6 +1010,30 @@ def selftest():
     world.go(13)
     world.gives(OLD, orchard, 100.0)
     check("a folder that was read long after the run began: who knows what it held then", world.theirs(5) == [] and first(world.go(server=own)).get("project") == "p-orchard")
+
+    # a team's server is connected while sessions run: the first reading comes an hour after the run began
+    def connected(**more):
+        world = Rounds()
+        world.run("a", OLD, ago=3600, **more)
+        check("nothing before the folder was read", world.theirs(2) == [])
+        world.gives(OLD, orchard, 100.0)
+        return world
+
+    got = connected(found=True).go()
+    check("its key stands in that repository: told in the first report after the reading, with its title", listed(got) == ["a"] and first(got)["epic"] == {"key": "ORCH-1-01", "title": "reading lists"}
+          and first(got)["summary"] == "design, reading lists", got)
+    for name, more in (("a key that is not found", dict(title="")), ("no key", dict(key=None, command="ready")), ("a key of another repository, private before", dict(key="LAMP-4-05", title=""))):
+        world = connected(**more)
+        check("%s: not told" % name, world.theirs(30) == [], name)
+        world.runs["a"] = []
+        world.run("a", OLD, title="")
+        check("%s: but the next command is" % name, world.theirs() == ["a"], name)
+    world = Rounds()
+    world.gives(OLD, lantern, 100.0)
+    world.run("a", OLD, "Secret rest", "LAMP-4-05", found=True)
+    world.go(3)
+    world.gives(OLD, orchard, 200.0)
+    check("a private run whose folder holds the team's repository now: not told, whatever was found", world.theirs(30) == [])
 
     # after a start
     def restarted(after=5):
