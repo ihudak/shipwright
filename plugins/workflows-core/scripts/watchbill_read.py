@@ -32,10 +32,10 @@ that observe last returned of both: the folder of a session that has just ended 
   drawn     {id: [when, the folder]} that the status line drew last for it
   runs_read [until when changes and drawn were read whole, when the runs had been read after them]
   places    {folder: [when git was asked last, when it answered last, what tells the place from others, its name]} of the
-            folders of the last hour's changes, of the sessions and of drawn, as far as this process knows them. One that is
-            gone by now keeps what it was. Git is asked again for a folder that was changed a minute after its answer, for
-            each of them once a run has begun after it, and else after PLACE_SECONDS; in the background, for each session in
-            a thread of its own
+            folders of the last hour's changes, of the sessions, of drawn and of the runs' specs, as far as this process knows
+            them. One that is gone by now keeps what it was. Git is asked again for a folder that was changed a minute after
+            its answer, for each of them once a run has begun after it, and else after PLACE_SECONDS; in the background, for
+            each session and each specs folder in a thread of its own
   booted    when the system started; in a container, its first process
 
 The list is read first, then the processes, and the end marks last: the other way round, a session that ends between two
@@ -533,8 +533,8 @@ def _unit_soon(specs, keys, kind, now, project=None):
 _changed = {}  # a session's id: (where its file was read to, when it changed something, the folders of these changes)
 _places = {}   # a folder: (when git was asked, what it gave last [what tells the place from others, its name] or None, when that was)
 _tops = {}     # the top folder of a repository: (when git was asked, what it said: [what tells it from others, its name], or None)
-_unplaced = {}  # a session's id: {a folder that is still to be looked up: how old an answer may be}
-_placing = {}  # a session's id: the thread that asks
+_unplaced = {}  # a session's id, or a specs folder: {a folder that is still to be looked up: how old an answer may be}
+_placing = {}  # the same: the thread that asks
 
 
 def _is_change(entry):
@@ -641,7 +641,8 @@ def _place_soon(sid, folder, now, since):
 
 
 def _look_for_places(sid, folders, changes, runs, now):
-    """The folders whose place the session's judgment needs, asked for in the background where that is due."""
+    """The folders whose place the session's judgment needs, asked for in the background where that is due. sid: the
+    session, or whatever else has a thread of its own for it."""
     began = max((run["started"] + 1 for run in runs), default=0)
     times, changed = changes
     # a change waits for its place no longer than PLACED_SECONDS: those of the last rounds need one that is new enough
@@ -868,6 +869,8 @@ def look(now, known=()):
     runs_read = [until, now + time.monotonic() - began]
     wanted = {folder for sid, folder in living.items() for folder in _look_for_places(
         sid, [folder, drawn.get(sid, [None, None])[1]], changes[sid], runs.get(sid, ()), now)}
+    for specs in {run["specs"] for found in runs.values() for run in found}:  # in a thread of its own: it may be on a mount that does not answer
+        wanted.update(_look_for_places(specs, [specs], [[], []], [run for found in runs.values() for run in found if run["specs"] == specs], now))
     places = {folder: [asked, learned, *place] for folder, (asked, place, learned) in list(_places.items()) if place and folder in wanted}
     for sid in set(_changed) - set(living):
         del _changed[sid]
@@ -1450,8 +1453,8 @@ def selftest():
             check("until when they were read, and when the runs had been", 5000 <= got["runs_read"][0] <= got["runs_read"][1] < 5005, got["runs_read"])
             check("git has not answered yet, and nobody waits for it", got["places"] == {}, got["places"])
             got = seen_at(5005.0, older)
-            check("the place of each folder: of the changes, of the sessions, and the one drawn", got["places"] == {
-                folder: [5000.0, 5000.0, *place(folder)] for folder in (api, src, os.path.join(shop, "notes"), alone, tree)}, got["places"])
+            check("the place of each folder: of the changes, of the sessions, of the specs, and the one drawn", got["places"] == {
+                folder: [5000.0, 5000.0, *place(folder)] for folder in (api, src, os.path.join(shop, "notes"), alone, tree, specs)}, got["places"])
             for name, given in (("a damaged line", '[5001.5, "/x'), ("no change", [5001]), ("a time that is none", ["5001", api]), ("true", [True, api]), ("no number", '[NaN, "/x"]'),
                                 ("no whole path", [5001, "x"]), ("a path with a NUL", [5001, "/x\0y"]), ("a deep nest", "[" * 100000), ("half a character", '[5001, "/\\ud800"]')):
                 noted("s-1", given)
@@ -1489,18 +1492,19 @@ def selftest():
                 fresh()
                 store.drop("status", "s-1")
                 noted("s-1", [9990, api])
-                check("first each of them", asks(10000.0) == sorted((alone, api)), asked)
+                check("first each of them", asks(10000.0) == sorted((alone, api, specs)), asked)
                 check("then none", asks(10005.0) == [], asked)
                 noted("s-1", [10050, api])
                 check("nor one that is changed again within a minute", asks(10051.0) == [], asked)
                 noted("s-1", [10061, api])
                 check("after that the one that is changed", asks(10062.0) == [api], asked)
                 run_record("s-1", "/design", started=time.strftime(state.STAMP, time.gmtime(10070)))
-                check("when a run begins the session's folder", asks(10072.0) == [alone], asked)
+                check("when a run begins the session's folder, and that of its specs", asks(10072.0) == sorted((alone, specs)), asked)
+                check("whose owner says which repositories others may read of", seen_at(10073.0)["places"].get(specs, [None] * 3)[2] == sessions.REPOSITORY + "h.example/team/orchard-specs", _places.get(specs))
                 noted("s-1", [10073, api])
                 check("and one that is changed in it", asks(10074.0) == [api], asked)
                 check("once", asks(10079.0) == [], asked)
-                check("each of them again after ten minutes", asks(10600.0) == [] and asks(10700.0) == sorted((alone, api)), asked)
+                check("each of them again after ten minutes", asks(10600.0) == [] and asks(10700.0) == sorted((alone, api, specs)), asked)
                 away = os.path.join(shop, "trees", "feature-bookstore-api")
                 noted("s-1", [10701, away])
                 asks(10702.0)
@@ -1518,7 +1522,7 @@ def selftest():
                 noted("s-1", *[[10840, folder] for folder in (api, src, os.path.join(api, "src", "deep"), broken, os.path.join(broken, ".git"))])
                 fresh()
                 asks(10841.0)
-                check("git runs once for all folders of a repository, also where it cannot read it", sorted(asked_of) == sorted([alone, api, broken]), asked_of)
+                check("git runs once for all folders of a repository, also where it cannot read it", sorted(asked_of) == sorted([alone, api, broken, specs]), asked_of)
                 del asked_of[:]
                 noted("s-1", [10890, src], [10890, os.path.join(api, "tests")])
                 os.mkdir(os.path.join(api, "tests"))
@@ -1613,7 +1617,7 @@ def selftest():
                 took, threads = time.time() - began, len(set(hung))
                 check("look returns, and reads nothing of the folder itself", took < 3 and threading.current_thread() not in hung, (took, len(hung)))
                 check("until it was read, a unit has its key and no title, and is not found", got.get("unit") == {"key": "ORCH-010-02", "title": "", "found": False} and got.get("project") is None, got)
-                check("a thread that hangs is not started a second time", threads == 2, threads)
+                check("a thread that hangs is not started a second time: one for the project, the unit and the place", threads == 3, threads)
             finally:
                 gate.set()
                 for name, call in real.items():

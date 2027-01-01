@@ -40,9 +40,9 @@ Where it is in doubt whether a session is a team's, it is left out. A session go
 An end goes by the same rule, with the folder and the project of its session. So two clones that disagree keep a project
 from a team until the one with the older copy is fetched, or the newer one is the one that names the server.
 
-Everybody who shares the project reads a session's `repo`, also on a server that receives everything. So it is the
-repository of the run that gave the session its project (repo in watchbill_sessions.py), and nothing where that is not
-known. The one where the session works now stands in the details, and in `repo` where the session has no project, since its
+Everybody who shares the project reads a session's `repo`, also on a server that receives everything. So it is a
+repository of the run that gave the session its project, and of that run's family (repo in watchbill_sessions.py), and
+nothing where that is not known. The one where the session works now stands in the details, and in `repo` where the session has no project, since its
 person alone sees it then. A name that is a path, an address or nothing to look at is left out: a server would refuse the
 whole report.
 
@@ -835,7 +835,7 @@ def selftest():
                      "since": T - 60, "started": T - 3600, "readings": 2, "shown": True, "gone_since": None, "busy": True, "busy_from": T - 60,
                      "busy_at": T, "listed_from": T - 3600, "marks_from": T - 3600, "helper": False, "name": "", "typed": False,
                      "title": "MARK title of " + sid, "command": command(), "unit": unit, "project": orchard, "specs": "/home/ana/FOLDER-OF-SPECS/" + sid, "sure": True, "waits": False, "timely": [],
-                     "repo": "orchard-app", "here": "MARK-here", "work": [], "followed": T, "newest": None}, **more)
+                     "repo": "orchard-app", "here": "MARK-here", "work": [], "followed": [T, T], "newest": None}, **more)
 
     def end(sid, at=T, how="closed", project=orchard):
         return {"id": sid, "how": how, "at": at, "project": project, "specs": "/home/ana/FOLDER-OF-SPECS/" + sid, "sure": True}

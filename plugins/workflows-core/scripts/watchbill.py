@@ -1826,7 +1826,8 @@ def selftest(group=None):
             # a file is changed in every round
             def changing(at, known):
                 times = [at - 5 * i for i in range(int(at - START) // 5, -1, -1)]
-                return seen("a", project=ORCHARD, changes={"a": [times, ["/dev/api"] * len(times)]}, places={"/dev/api": [at, at, "repository x", "bookstore-api"]})
+                return seen("a", project=ORCHARD, changes={"a": [times, ["/dev/api"] * len(times)]},
+                            places={"/dev/api": [at, at, "repository h/team/api", "bookstore-api"], "/specs": [at, at, "repository h/team/specs", "orchard-specs"]})
 
             r, clock = reporter(changing, OWN)
             goes(r, 30, clock)
@@ -1834,7 +1835,7 @@ def selftest(group=None):
             written.clear()
             goes(r, 600, clock)
             held = store.load("state", "host")["observed"]["sessions"]["a"]
-            check("nor in each round for a change more in the same repository", 9 <= len(states()) <= 13 and held["repo"] == "bookstore-api" and held["work"][0]["repos"]["repository x"][1] > 80, (states(), held))
+            check("nor in each round for a change more in the same repository", 9 <= len(states()) <= 13 and held["repo"] == "bookstore-api" and held["work"][0]["repos"]["repository h/team/api"][1] > 80, (states(), held))
         finally:
             store.save = real
 
@@ -2463,19 +2464,19 @@ def selftest(group=None):
         home = Home([own, (team, "work", KEY)])
         env = dict(home.env, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
 
-        def repository(name, **files):
+        def repository(name, owner="ana", **files):
             path = os.path.join(home.top, "dev", "clone-of-" + name)
             os.makedirs(os.path.join(path, ".dev-workflows"))
             for file, text in files.items():
                 with open(os.path.join(path, ".dev-workflows", file + ".yml"), "w") as fh:
                     fh.write(text)
             for words in (("init", "-q", "-b", "main"), ("add", "-A"), ("-c", "user.name=Ana", "-c", "user.email=ana@example.com", "-c", "maintenance.auto=false", "commit", "-q", "--allow-empty", "-m", "x"),
-                          ("remote", "add", "origin", "git@git.example.com:ana/%s.git" % name), ("update-ref", "refs/remotes/origin/main", "HEAD")):
+                          ("remote", "add", "origin", "git@git.example.com:%s/%s.git" % (owner, name)), ("update-ref", "refs/remotes/origin/main", "HEAD")):
                 subprocess.run(["git", "-C", path, *words], env=env, check=True, stdout=subprocess.DEVNULL)
             return path
 
         specs = repository("orchard-specs", project="id: p-orchard\nname: Orchard\nkey: ORCH\nserver: %s\n" % team.address)
-        api, private = repository("bookstore-api"), repository("private-client")
+        api, private = repository("bookstore-api"), repository("private-client", owner="client")
 
         def changes(folder, times):
             given = json.dumps({"session_id": "a", "cwd": "/", "tool_input": {"file_path": os.path.join(folder, "x")}}).encode()
@@ -2503,9 +2504,11 @@ def selftest(group=None):
               (told(own), told(team)))
         changes(api, 5)
         check("then where the command makes its changes", until(lambda: told(team)[0] == "bookstore-api" and told(own) == ("bookstore-api",) * 2), (told(own), told(team)))
+        changes(private, 12)
+        check("it is broken off, which nobody can see, and private work begins: that is for the person alone", until(lambda: told(own) == ("bookstore-api", "private-client")) and told(team)[0] == "bookstore-api", (told(own), told(team)))
         os.unlink(record)
         check("the command is over", until(lambda: "endedAt" in team.last()["sessions"][0].get("command", {})) and told(team)[0] == "bookstore-api", team.last())
-        changes(private, 12)
+        changes(private, 3)
         check("what is changed after it is for the person alone", until(lambda: told(own)[1] == "private-client") and told(own)[0] == "bookstore-api", told(own))
         before = len(team.got)
         check("the team hears of it in no report, and of no folder", until(lambda: len(team.got) > before + 1) and "private-client" not in json.dumps(team.reports()) and home.top not in json.dumps(team.reports())
