@@ -8,12 +8,29 @@
 # SessionEnd hook has 1.5 seconds. Without jq a pattern finds the two values.
 # Prints nothing, since what a UserPromptSubmit hook prints goes into the conversation.
 # Always exits 0 — must never block Claude.
+# A shell can hand its options on to every bash it starts (SHELLOPTS, BASHOPTS, GLOBIGNORE): none
+# of them may change the exit code, what is printed, or what is done.
+{ set +x; } 2>/dev/null
 exec >/dev/null 2>&1
+set +efuvC
+set +o posix
+shopt -u nullglob failglob nocasematch
+unset GLOBIGNORE
+
+# The input is read away before an end: where nobody reads it, Claude Code's write of a large prompt
+# fails with a broken pipe. With bash alone, save before bash 4, which has no `read -N`.
+drain() {
+    if [ "${BASH_VERSINFO[0]:-0}" -ge 4 ]; then
+        while IFS= read -r -N 65536 _; do :; done
+    else
+        cat
+    fi
+}
 
 # HOME below is the reporter's folder (watchbill_store.py)
 home=${WATCHBILL_TEST_HOME:-~/.claude/dev-workflows}
-[ -f "$home/watchbill.json" ] || exit 0
-[ "${BASH_VERSINFO[0]:-0}" -ge 5 ] || exit 0
+[ -f "$home/watchbill.json" ] || { drain; exit 0; }
+[ "${BASH_VERSINFO[0]:-0}" -ge 5 ] || { drain; exit 0; }
 # ASCII ranges in the patterns, and a decimal point in $EPOCHREALTIME
 LC_ALL=C LC_NUMERIC=C
 
@@ -21,7 +38,7 @@ which="${1:-}"
 marks="$home/watchbill/marks"
 if [ "$which" = prompt ]; then
     found=("$marks"/*.failure.json)
-    [ -e "${found[0]}" ] || exit 0
+    [ -e "${found[0]:-}" ] || { drain; exit 0; }
 fi
 
 # the input holds the prompt or the failure's message: it goes to no file and no argument
@@ -38,7 +55,7 @@ elif [[ $input == \{* ]]; then
     [[ $input =~ $pattern ]] && kind="${BASH_REMATCH[1]}"
 fi
 # it becomes a file's name
-[[ $sid =~ ^[A-Za-z0-9_-]{1,100}$ ]] || exit 0
+[[ $sid =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$ ]] || exit 0
 
 # write <file> <text>: a file of 0600 beside its target, moved over it. The reporter prunes a
 # watchbill-tmp- file that was left behind.

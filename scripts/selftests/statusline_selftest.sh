@@ -798,12 +798,6 @@ wb_calls() {
 }
 wb_mode() { python3 -c 'import os, sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777)[2:])' "$1"; }
 wb_snap() { jq -e "$1" "$WB/watchbill/status/wb-1.json" >/dev/null 2>&1; }
-# wb_age <seconds>: moves the time of the snapshot to that many seconds from now
-wb_age() {
-  sed "1s/^{\"at\":[0-9]*/{\"at\":$(( $(date +%s) + $1 ))/" "$WB/watchbill/status/wb-1.json" > "$work/aged"
-  cp "$work/aged" "$WB/watchbill/status/wb-1.json"
-}
-
 wb_new none; wb_draw "$WBIN"; bare=$RAW
 check "wb: with no server nothing is written or started" '[ -z "$ERR" ] && [ ! -e "$WB/watchbill" ] && wb_calls 0'
 : > "$WB/watchbill.json"; wb_draw "$WBIN"
@@ -819,13 +813,9 @@ check "wb: nothing is left beside it" '[ "$(ls "$WB/watchbill/status")" = wb-1.j
 check "wb: no e-mail address or branch is an argument of jq" '[ -s "$work/jqargs" ] && ! grep -q "ana@example.com" "$work/jqargs" && ! grep -q "feat/lantern" "$work/jqargs"'
 check "wb: the reporter is started, with no locale set where the caller had none" 'wb_calls 1 && grep -qx "run LC_ALL=- LC_NUMERIC=-" "$WBH/called"'
 
-wb_draw "${WBIN/Opus/Sonnet}"
-check "wb: within 4 seconds the snapshot is not written again" 'wb_snap ".input.model.display_name == \"Opus\""'
-check "wb: nor the reporter started again within a minute" 'wb_calls 1'
-wb_age -5; wb_draw "${WBIN/Opus/Sonnet}"
-check "wb: after that it is written again" 'wb_snap ".input.model.display_name == \"Sonnet\""'
-wb_age 600; wb_draw "$WBIN"
-check "wb: a time in the future holds nothing up" 'wb_snap ".input.model.display_name == \"Opus\""'
+sleep 1; wb_draw "${WBIN/Opus/Sonnet}"
+check "wb: of two drawings a second apart the later one stands" 'wb_snap ".input.model.display_name == \"Sonnet\""'
+check "wb: and the reporter is not started again within a minute" 'wb_calls 1'
 for when in -61 3600; do
   rm -f "$WBH/called"
   for f in "$WB"/watchbill/asked/*; do echo "$(( $(date +%s) + when ))" > "$f"; done
@@ -849,10 +839,72 @@ for root in "$work/nowhere" wbroot ""; do
 done
 cd "$here_was" || exit 2
 
-for sid in ../x "a b" "$(printf 'a%.0s' $(seq 1 101))"; do
+for sid in ../x "a b" -x _x "$(printf 'a%.0s' $(seq 1 101))"; do
   wb_new; wb_draw "$(printf %s "$WBIN" | jq -c --arg s "$sid" '.session_id = $s')"
   check "wb: a session id of ${#sid} characters that can name no file gets none" '[ -z "$(find "$WBH" -name "*.json" -path "*watchbill/*")" ] && [ -z "$ERR" ]'
 done
+
+# drawn [limit]: wb_draw in a process that is ended after 5 seconds, so that a draw that hangs fails its case
+wb_bounded() {
+  RAW=$(printf '%s' "$WBIN" | env -u CLAUDE_CONFIG_DIR -u WATCHBILL_TEST_HOME PATH="$work/wbbin:$work/bin:$PATH" HOME="$WBH" python3 -c '
+import subprocess, sys
+try:
+    sys.exit(subprocess.run(["bash", sys.argv[1]], timeout=5).returncode)
+except subprocess.TimeoutExpired:
+    sys.exit(124)' "$SCRIPT" 2>"$WBH/stderr"); CODE=$?; ERR=$(cat "$WBH/stderr")
+}
+wb_new; wb_draw "$WBIN"; wb_calls 1; asked=$(ls "$WB"/watchbill/asked/*); name=${asked##*/}
+ln "$asked" "$WBH/other-name"; echo 1 > "$asked"; wb_draw "$WBIN"
+check "wb: the time of a start is written beside and moved over it" '[ "$(cat "$WBH/other-name")" = 1 ] && [ "$(cat "$asked")" -gt 1 ] && [ "$(ls "$WB/watchbill/asked")" = "$name" ]'
+for what in pipe link folder; do
+  wb_new; mkdir "$WB/watchbill/asked"; echo 1 > "$WBH/target"
+  case $what in
+    pipe) mkfifo "$WB/watchbill/asked/$name" ;;
+    link) ln -s "$WBH/target" "$WB/watchbill/asked/$name" ;;
+    folder) mkdir "$WB/watchbill/asked/$name" ;;
+  esac
+  wb_bounded
+  check "wb: a $what where the time of a start belongs is passed over, and nothing is started" \
+    '[ "$CODE" = 0 ] && [ -z "$ERR" ] && wb_calls 0 && [ "$(cat "$WBH/target")" = 1 ] && [ "$(ls -A "$WB/watchbill/asked")" = "$name" ] && [ ! -f "$WB/watchbill/asked/$name" -o -L "$WB/watchbill/asked/$name" ]'
+done
+
+# a slow disk: an mv that takes a second. The line comes first all the same
+mkdir -p "$work/wbslow"; printf '#!/bin/sh\nsleep 1\nexec "%s" "$@"\n' "$(command -v mv)" > "$work/wbslow/mv"; chmod +x "$work/wbslow/mv"
+wb_new
+times=$(printf '%s' "$WBIN" | env -u CLAUDE_CONFIG_DIR -u WATCHBILL_TEST_HOME PATH="$work/wbslow:$work/wbbin:$work/bin:$PATH" HOME="$WBH" python3 -c '
+import os, subprocess, sys, time
+began = time.monotonic()
+child = subprocess.Popen(["bash", sys.argv[1]], stdout=subprocess.PIPE)
+os.read(child.stdout.fileno(), 65536)
+first = time.monotonic() - began
+child.communicate()
+print("yes" if first < 0.8 and time.monotonic() - began >= 1 else "%.2f" % first)' "$SCRIPT")
+check "wb: on a slow disk the line is printed before the snapshot is in place" '[ "$times" = yes ] && wb_snap .at'
+
+# a snapshot that takes its time: what stands there stays whole until the new one is there
+mkdir -p "$work/wbhalf"
+cat > "$work/wbhalf/jq" <<EOF
+#!/bin/sh
+case "\$*" in *WB_AT*) "$work/wbbin/jq" "\$@" > "$work/half.\$\$"; head -c 20 "$work/half.\$\$"; sleep 1; tail -c +21 "$work/half.\$\$" ;; *) exec "$work/wbbin/jq" "\$@" ;; esac
+EOF
+chmod +x "$work/wbhalf/jq"
+wb_new; wb_draw "$WBIN"
+wb_draw "${WBIN/Opus/Sonnet}" PATH="$work/wbhalf:$work/wbbin:$work/bin:$PATH" & half=$!
+sleep 0.6
+check "wb: while a snapshot is being written the one before it stands, whole" 'wb_snap ".input.model.display_name == \"Opus\""'
+wait "$half"
+check "wb: and then the new one" 'wb_snap ".input.model.display_name == \"Sonnet\""'
+
+# several drawings at the same moment, of one session and of another
+wb_new; pids=""
+for i in 1 2 3 4 5 6 7 8; do
+  ( WB_I=$i; in=${WBIN/Opus/Opus $i}; [ $i -gt 6 ] && in=${in/wb-1/wb-2}
+    printf '%s' "$in" | env -u CLAUDE_CONFIG_DIR -u WATCHBILL_TEST_HOME PATH="$work/wbbin:$work/bin:$PATH" HOME="$WBH" bash "$SCRIPT" >"$WBH/line.$i" 2>"$WBH/err.$i" ) & pids="$pids $!"
+done
+wait $pids
+check "wb: drawings at the same moment print nothing on stderr and their whole line" '[ -z "$(cat "$WBH"/err.*)" ] && [ "$(grep -l "Opus" "$WBH"/line.* | wc -l)" -eq 8 ]'
+check "wb: and leave one whole snapshot for each session, and no other file" 'wb_snap ".input.model.display_name | startswith(\"Opus \")" && jq -e ".input.session_id == \"wb-2\"" "$WB/watchbill/status/wb-2.json" >/dev/null && [ "$(ls "$WB/watchbill/status" | tr "\n" " ")" = "wb-1.json wb-2.json " ] && [ "$(ls "$WB/watchbill/asked" | wc -l)" -eq 1 ]'
+for i in $(seq 1 60); do [ -s "$WBH/called" ] && break; sleep 0.05; done
 
 wb_new; : > "$WB/watchbill/status"; : > "$WB/watchbill/asked"; wb_draw "$WBIN"
 check "wb: where nothing can be written the line is the same, and nothing is started" '[ -z "$ERR" ] && [ "$RAW" = "$bare" ] && wb_calls 0'

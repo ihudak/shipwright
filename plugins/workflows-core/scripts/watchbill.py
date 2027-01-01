@@ -580,6 +580,7 @@ class Reporter:
                 store.prune(kind, now - OLD_SECONDS, observed["sessions"])
             for kind in ("state", "health"):  # those of other instances stay
                 store.prune(kind, now - OLD_SECONDS, None)
+            store.tidy(now - OLD_SECONDS)
         why = None if seen["agents"] is not None else seen["why"] or "The list of sessions cannot be read"
         return seen["projects"], observed, statuses, load, why
 
@@ -821,7 +822,8 @@ class Reporter:
 
 # ==== selftest ====
 
-def selftest():
+def selftest(group=None):
+    """group: None for the whole self-test, or the name of one of the groups that it runs in processes of their own."""
     import glob
     import hashlib
     import http.server
@@ -2041,7 +2043,17 @@ def selftest():
                 path = os.path.join(store.home(), "watchbill", kind, name)
                 open(path, "a").close()
                 os.utime(path, (START - age, START - age))
+        asked = os.path.join(store.home(), "watchbill", "asked")
+        os.makedirs(asked, exist_ok=True)
+        for folder, name, age in ((asked, "old_host_", 90000), (asked, "watchbill-tmp-old", 90000), (asked, "new_host_", 80000),
+                                  (os.path.dirname(asked), "watchbill-tmp-root-1", 90000), (os.path.dirname(asked), "root", 90000)):
+            path = os.path.join(folder, name)
+            open(path, "a").close()
+            os.utime(path, (START - age, START - age))
         r._round()
+        check("the times of old starts and what is left of a write of the root go", os.listdir(asked) == ["new_host_"]
+              and sorted(n for n in os.listdir(os.path.dirname(asked)) if n.startswith(("watchbill-tmp-", "root"))) == ["root"],
+              (os.listdir(asked), os.listdir(os.path.dirname(asked))))
         check("old marks of sessions that are gone go", store.names("marks") == ["a.end"] and store.names("status") == ["a"], store.names("marks"))
         for kind in ("state", "health"):
             check("what a broken-off save of the %s left goes, and nothing else there" % kind, sorted(os.listdir(os.path.join(store.home(), "watchbill", kind)))
@@ -2128,7 +2140,7 @@ def selftest():
     BASH = shutil.which("bash")
     OLD_BASH = subprocess.run([BASH, "-c", '[ "${BASH_VERSINFO[0]}" -ge 5 ]']).returncode != 0  # the hooks do nothing there
 
-    def call_hook(env, name, *words, given=None):
+    def hook_of(env, name, *words, given=None):
         """(seconds, exit code, output) of one hook, over when nobody holds its output open."""
         began = time.monotonic()
         done = subprocess.run([BASH, os.path.join(HOOKS, "watchbill-%s.sh" % name), *words], env=env, input=given or b"",
@@ -2169,7 +2181,7 @@ def selftest():
 
         # no server: nothing at all
         for call in calls:
-            took = [call_hook(stubbed, *call, given=event) for _ in range(5)]
+            took = [hook_of(stubbed, *call, given=event) for _ in range(5)]
             check("%s with no server: silent" % " ".join(call), all(map(silent, took)), took)
             check("%s with no server: under 30 ms" % " ".join(call), min(one[0] for one in took) < 0.03, took)
         check("with no server no program is started and nothing written", not os.path.exists(called) and not os.listdir(wb), os.listdir(wb))
@@ -2178,23 +2190,23 @@ def selftest():
         open(os.path.join(wb, "watchbill.json"), "w").close()
 
         # the start
-        check("start notes the root and calls run", silent(call_hook(full, "start", given=event)) and read(root) == plugin + "\n" and read(runs) == "run\n", all_files())
+        check("start notes the root and calls run", silent(hook_of(full, "start", given=event)) and read(root) == plugin + "\n" and read(runs) == "run\n", all_files())
         check("the root is 0600, its folder 0700", (os.stat(root).st_mode & 0o777, os.stat(os.path.dirname(root)).st_mode & 0o777) == (0o600, 0o700))
         inode = os.stat(root).st_ino
-        call_hook(full, "start")
+        hook_of(full, "start")
         check("the same root is not written again", os.stat(root).st_ino == inode and read(runs) == "run\nrun\n", read(runs))
         with open(root, "w") as fh:
             fh.write("/old\n")
-        call_hook(full, "start")
+        hook_of(full, "start")
         check("another one is", read(root) == plugin + "\n", read(root))
-        check("start without python3: silent", silent(call_hook(no_jq, "start")))
-        check("start from a root with no script: nothing", silent(call_hook(dict(full, CLAUDE_PLUGIN_ROOT=stubs), "start")) and read(root) == plugin + "\n", read(root))
+        check("start without python3: silent", silent(hook_of(no_jq, "start")))
+        check("start from a root with no script: nothing", silent(hook_of(dict(full, CLAUDE_PLUGIN_ROOT=stubs), "start")) and read(root) == plugin + "\n", read(root))
 
         # the marks, with jq and without
         for label, env in (("jq", full), ("no jq", no_jq)):
             shutil.rmtree(marks, ignore_errors=True)
             began = time.time()
-            took = call_hook(env, "mark", "end", given=event)
+            took = hook_of(env, "mark", "end", given=event)
             path = os.path.join(marks, "s-1.end.json")
             mark = json.loads(read(path))
             check("%s: the end mark, within 300 ms" % label, silent(took) and took[0] < 0.3 and list(mark) == ["at"] and began - 0.01 <= mark["at"] <= time.time() + 0.01
@@ -2202,28 +2214,71 @@ def selftest():
             check("%s: a mark is 0600, its folder 0700" % label, (os.stat(path).st_mode & 0o777, os.stat(marks).st_mode & 0o777) == (0o600, 0o700))
             for given, kind in (({"error": "rate_limit", "error_details": SECRET}, "rate_limit"), ({"error": "Not a word"}, "unknown"),
                                 ({"error": "a" * 41}, "unknown"), ({}, "unknown")):
-                took = call_hook(env, "mark", "failure", given=json.dumps(dict(given, session_id="s-1", last_assistant_message=SECRET)).encode())
+                took = hook_of(env, "mark", "failure", given=json.dumps(dict(given, session_id="s-1", last_assistant_message=SECRET)).encode())
                 mark = json.loads(read(os.path.join(marks, "s-1.failure.json")))
                 check("%s: the failure mark holds the word %s and nothing else of the input" % (label, kind),
                       silent(took) and sorted(mark) == ["at", "kind"] and mark["kind"] == kind, mark)
-            call_hook(env, "mark", "failure", given=b'{"session_id": "s-2", "error": "overloaded"}')
-            check("%s: a prompt takes its own session's failure mark" % label, silent(call_hook(env, "mark", "prompt", given=event))
+            hook_of(env, "mark", "failure", given=b'{"session_id": "s-2", "error": "overloaded"}')
+            check("%s: a prompt takes its own session's failure mark" % label, silent(hook_of(env, "mark", "prompt", given=event))
                   and sorted(os.listdir(marks)) == ["s-1.end.json", "s-2.failure.json"], os.listdir(marks))
             before = all_files()
-            for given in (b"", b"not json", b'"session_id": "s-3"', b'{"session_id": "../s-3"}', b'{"session_id": "%s"}' % (b"a" * 101), b'{"session_id": 3}', b"[1]"):
-                results = [call_hook(env, "mark", which, given=given) for which in ("end", "failure", "prompt")]
+            for given in (b"", b"not json", b'"session_id": "s-3"', b'{"session_id": "../s-3"}', b'{"session_id": "-s-3"}', b'{"session_id": "_s-3"}', b'{"session_id": "%s"}' % (b"a" * 101), b'{"session_id": 3}', b"[1]"):
+                results = [hook_of(env, "mark", which, given=given) for which in ("end", "failure", "prompt")]
                 check("%s: %r leaves no mark" % (label, given[:30]), all(map(silent, results)) and all_files() == before, (results, all_files()))
         os.unlink(os.path.join(marks, "s-2.failure.json"))
         if os.path.exists(called):
             os.unlink(called)
-        check("a prompt with no failure mark starts no process", silent(call_hook(stubbed, "mark", "prompt", given=event)) and not os.path.exists(called))
+        check("a prompt with no failure mark starts no process", silent(hook_of(stubbed, "mark", "prompt", given=event)) and not os.path.exists(called))
+        # options that a shell hands on to every bash it starts change neither the exit code nor what is done
+        handed = {"SHELLOPTS": "errexit:nounset:noglob:noclobber:xtrace", "BASHOPTS": "nullglob:failglob:nocasematch", "GLOBIGNORE": "*"}
+        for label, env in (("jq", full), ("no jq", no_jq)):
+            env = dict(env, **handed)
+            shutil.rmtree(marks, ignore_errors=True)
+            results = [hook_of(env, "mark", "end", given=event), hook_of(env, "mark", "failure", given=b'{"session_id": "s-1", "error": "NOT_A_WORD"}')]
+            check("%s, handed options: the marks are written" % label, all(map(silent, results)) and sorted(os.listdir(marks)) == ["s-1.end.json", "s-1.failure.json"]
+                  and json.loads(read(os.path.join(marks, "s-1.failure.json")))["kind"] == "unknown", (results, os.listdir(marks)))
+            took = hook_of(env, "mark", "prompt", given=event)
+            check("%s, handed options: a prompt takes the failure mark" % label, silent(took) and os.listdir(marks) == ["s-1.end.json"], (took, os.listdir(marks)))
+            results = [hook_of(env, "mark", "prompt", given=event), hook_of(env, "mark", "end", given=b"not json")]
+            check("%s, handed options: nothing to do is silent" % label, all(map(silent, results)), results)
+        with open(root, "w") as fh:
+            fh.write("/old\n")
+        took = hook_of(dict(full, **handed), "start", given=event)
+        check("handed options: the start notes the root and calls run", silent(took) and read(root) == plugin + "\n", (took, read(root)))
+        took = [hook_of(dict(stubbed, WATCHBILL_TEST_HOME=top, **handed), *call, given=event) for call in calls]
+        check("handed options: with no server all are silent", all(map(silent, took)), took)
+
+        # a hook reads its input away: a caller that writes a large prompt is not left with a broken pipe
+        def write(env, call, given):
+            child = subprocess.Popen([BASH, os.path.join(HOOKS, "watchbill-%s.sh" % call[0]), *call[1:]], env=env, stdin=subprocess.PIPE,
+                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0)
+            broken, rest = False, memoryview(given)
+            try:
+                while rest:
+                    rest = rest[child.stdin.write(rest):]
+                child.stdin.close()
+            except BrokenPipeError:
+                broken = True
+            out = child.stdout.read()
+            return broken, child.wait(20), out
+
+        os.unlink(os.path.join(marks, "s-1.end.json"))
+        for size in (100, 200000, 5000000):
+            large = json.dumps({"session_id": "s-1", "error": "rate_limit", "prompt": "x" * size}).encode()
+            for label, env in (("no server", dict(full, WATCHBILL_TEST_HOME=top)), ("a server", full), ("no python3, no jq", no_jq)):
+                for call in calls:
+                    got = write(env, call, large)
+                    check("%s with %s reads %d characters away" % (" ".join(call), label, size), got == (False, 0, b""), got)
+        hook_of(full, "mark", "failure", given=event)
+        got = write(full, ("mark", "prompt"), large)
+        check("a large prompt takes the failure mark", got == (False, 0, b"") and "s-1.failure.json" not in os.listdir(marks), (got, os.listdir(marks)))
         shutil.rmtree(marks)
         open(marks, "w").close()  # a file where the folder belongs
-        results = [call_hook(env, "mark", which, given=event) for env in (full, no_jq) for which in ("end", "failure", "prompt")]
+        results = [hook_of(env, "mark", which, given=event) for env in (full, no_jq) for which in ("end", "failure", "prompt")]
         check("where nothing can be written the marks are silent", all(map(silent, results)), results)
         shutil.rmtree(os.path.join(wb, "watchbill"))
         open(os.path.join(wb, "watchbill"), "w").close()
-        check("and so is the start", silent(call_hook(full, "start")))
+        check("and so is the start", silent(hook_of(full, "start")))
 
     def from_a_hook():
         """From the SessionStart hook to reports at a server, with the marks and the status line's snapshot."""
@@ -2241,20 +2296,25 @@ def selftest():
         def says(state):
             return until(lambda: first()[0].get("state") == state)
 
-        check("the hook starts the reporter", call_hook(env, "start")[1:] == (0, b"") and until(lambda: sids(server.last()) == ["a"]), server.last())
+        check("the hook starts the reporter", hook_of(env, "start")[1:] == (0, b"") and until(lambda: sids(server.last()) == ["a"]), server.last())
         given = json.dumps({"session_id": "a", "model": {"display_name": "Opus"}, "workspace": {"current_dir": "/home/ana/lantern"}}).encode()
         line = subprocess.run([BASH, os.path.join(HERE, "statusline-command.sh")], env=dict(env, HOME=home.user), input=given, stdout=subprocess.PIPE,
                               stderr=subprocess.PIPE, timeout=20)
         check("the status line's snapshot is in a report", not line.stderr and until(lambda: first()[0].get("details", {}).get("model") == "Opus"), (line, first()))
-        call_hook(env, "mark", "failure", given=b'{"session_id": "a", "error": "rate_limit"}')
+        hook_of(env, "mark", "failure", given=b'{"session_id": "a", "error": "rate_limit"}')
         check("a failure mark stops the session", says("stopped") and first()[0].get("reason") == "Usage limit", first())
-        call_hook(env, "mark", "prompt", given=b'{"session_id": "a"}')
+        hook_of(env, "mark", "prompt", given=b'{"session_id": "a"}')
         check("a prompt takes that back", says("done"), first())
-        call_hook(env, "mark", "end", given=b'{"session_id": "a"}')
+        hook_of(env, "mark", "end", given=b'{"session_id": "a"}')
         home.list()
         check("after the end mark the session is gone, and not as one that crashed", until(lambda: sids(server.last()) == []), server.last())
 
     # ---- all of them ----
+    # the cases in this process change its environment and its modules, so they run one after another; each group of them
+    # runs in a process of its own, beside the others and the cases that start reporters
+    groups = {"a-day": (a_day,),
+              "lines": (no_goodbye_loop, a_line_that_is_busy, leaves_while_away, a_lock_without_a_version, a_reading_hangs, another_scope_while_it_reads),
+              "rest": (times_of_reports, sleeps, errors, full_disk, damaged_state, few_writes, reads_once_more, a_new_id, ends_early, what_is_read, small_parts, hooks)}
     def case(run, *args):
         try:
             run(*args)
@@ -2266,18 +2326,32 @@ def selftest():
     os.environ["HOME"] = os.path.join(temp, "nobody")  # nothing of the person's own is read
     os.mkdir(os.environ["HOME"])
     try:
-        case(first_starts)
-        beside = [(outlives_its_caller,), (a_change_arrives,), (killed_hard,), (no_session,), (a_session_comes_late,), (signals, signal.SIGTERM), (signals, signal.SIGINT), (signals, signal.SIGHUP), (a_logout,),
-                  (newer_version,), (an_old_one_that_stays,), (no_lock,), (no_list,), (claude_hangs,), (other_servers,), (from_a_hook,)]
-        threads = [threading.Thread(target=case, args=one, daemon=True) for one in beside]
-        for thread in threads:
-            thread.start()
-        for run in (times_of_reports, sleeps, errors, full_disk, damaged_state, a_reading_hangs, leaves_while_away, a_line_that_is_busy, another_scope_while_it_reads, a_lock_without_a_version, few_writes, reads_once_more, no_goodbye_loop, a_new_id, ends_early, what_is_read, small_parts, hooks):
-            case(run)
-        for thread in threads:
-            thread.join(60)
-        check("every case is over", not any(thread.is_alive() for thread in threads))
-        case(a_day)
+        if group is None:
+            case(first_starts)
+            children = {name: subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__), "--selftest", name], stdin=subprocess.DEVNULL,
+                                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for name in groups}
+            beside = [(outlives_its_caller,), (a_change_arrives,), (killed_hard,), (no_session,), (a_session_comes_late,), (signals, signal.SIGTERM), (signals, signal.SIGINT), (signals, signal.SIGHUP), (a_logout,),
+                      (newer_version,), (an_old_one_that_stays,), (no_lock,), (no_list,), (claude_hangs,), (other_servers,), (from_a_hook,)]
+            threads = [threading.Thread(target=case, args=one, daemon=True) for one in beside]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(60)
+            check("every case is over", not any(thread.is_alive() for thread in threads))
+            for name, child in children.items():
+                out = b""
+                try:
+                    out = child.communicate(timeout=60)[0]
+                    got = json.loads(out.splitlines()[-1])
+                    with counting:
+                        ran[0] += got["ran"]
+                        failed.extend(got["failed"])
+                except (subprocess.TimeoutExpired, ValueError, KeyError, IndexError):
+                    child.kill()
+                    check("the cases of the group %s came to their end" % name, False, out[-1200:])
+        else:
+            for run in groups[group]:
+                case(run)
         # the key stands in the configuration alone
         found = []
         for folder, _, files in os.walk(temp):
@@ -2287,7 +2361,7 @@ def selftest():
                 if name != "watchbill.json" and KEY.encode() in data or SECRET.encode() in data:
                     found.append(os.path.join(folder, name))
         check("the key is in no file but the configuration", not found, found)
-        check("nor in an argument or an output", outputs and not [text for text in outputs if KEY in text or SECRET in text])
+        check("nor in an argument or an output", (outputs or group) and not [text for text in outputs if KEY in text or SECRET in text])
     finally:
         threading.excepthook = hook
         for home in homes:
@@ -2304,6 +2378,9 @@ def selftest():
         for stop in stops:
             stop()
         shutil.rmtree(temp, ignore_errors=True)
+    if group:
+        print(json.dumps({"ran": ran[0], "failed": failed}))
+        return 1 if failed else 0
     for line in failed:
         print("FAIL " + line[:1500])
     print("watchbill.py: %d checks, %d failed" % (ran[0], len(failed)))
@@ -2316,8 +2393,8 @@ def main(argv):
         return 0
     if argv == ["run", "--here"]:
         os._exit(here())  # no thread that hangs holds the end up
-    if argv == ["--selftest"]:
-        return selftest()
+    if argv[:1] == ["--selftest"] and len(argv) <= 2:  # the second word is the self-test's own, for a group of its cases
+        return selftest(*argv[1:])
     print("usage: watchbill.py run [--here] | --selftest", file=sys.stderr)
     return 2
 

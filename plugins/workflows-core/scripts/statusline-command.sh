@@ -1014,33 +1014,29 @@ if [ -f "$_wb_home/watchbill.json" ] && [ "${BASH_VERSINFO[0]:-0}" -ge 5 ]; then
   umask 077
 
   # The snapshot, HOME/watchbill/status/<session>.json: what Claude Code handed over and what was
-  # worked out above, at most every 4 seconds for a session, by the time the last one opens with.
+  # worked out above. Each draw writes it, in its own time and not in the background, so that an older
+  # one does not land over a newer one.
   # It can hold an e-mail address and folders, so no value of it is an argument of a process,
   # which every user of the machine can read: jq takes them from its input and its environment.
-  if [[ $session_id =~ ^[A-Za-z0-9_-]{1,100}$ ]] && type -P jq >/dev/null 2>&1; then
-    _wb_file="$_wb_dir/status/$session_id.json" _wb_head=""
-    [ -f "$_wb_file" ] && read -r -n 40 _wb_head 2>/dev/null < "$_wb_file"
-    _wb_age=-1
-    [[ $_wb_head =~ ^\{\"at\":([0-9]{1,12}), ]] && _wb_age=$(( _wb_now - 10#${BASH_REMATCH[1]} ))
-    if (( _wb_age < 0 || _wb_age >= 4 )); then
-      {
-        [ -d "$_wb_dir/status" ] || mkdir -p "$_wb_dir/status"
-        _wb_tmp="$_wb_dir/status/watchbill-tmp-$$-$RANDOM"
-        printf '%s' "$input" \
-          | WB_AT="$_wb_now" WB_BRANCH="$branch" WB_ADDED="$git_added" WB_REMOVED="$git_removed" \
-            WB_ACCOUNT="$_id_name" WB_PLAN="$_id_plan" WB_ROUTE="$_id_route" WB_VERSION="$_id_pv" \
-            WB_USAGE="$plan_usage_lines" jq -cn '
-              def number: (tonumber? // null);
-              input | select(type == "object")
-              | {at: (env.WB_AT | number), input: ., branch: env.WB_BRANCH,
-                 added: (env.WB_ADDED | number), removed: (env.WB_REMOVED | number),
-                 account: env.WB_ACCOUNT, plan: env.WB_PLAN, route: env.WB_ROUTE, shipwright: env.WB_VERSION,
-                 usage: [env.WB_USAGE | split("\n")[] | split("\u001f") | select(length > 0 and .[0] != "")
-                         | {name: .[0], percent: (.[1] // "" | number), resets_at: (.[2] // "" | number),
-                            note: (.[3] // "")}]}' > "$_wb_tmp" \
-          && [ -s "$_wb_tmp" ] && mv -f "$_wb_tmp" "$_wb_file" || rm -f "$_wb_tmp"
-      } >/dev/null 2>&1
-    fi
+  if [[ $session_id =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$ ]] && type -P jq >/dev/null 2>&1; then
+    _wb_file="$_wb_dir/status/$session_id.json"
+    {
+      [ -d "$_wb_dir/status" ] || mkdir -p "$_wb_dir/status"
+      _wb_tmp="$_wb_dir/status/watchbill-tmp-$$-$RANDOM"
+      printf '%s' "$input" \
+        | WB_AT="$_wb_now" WB_BRANCH="$branch" WB_ADDED="$git_added" WB_REMOVED="$git_removed" \
+          WB_ACCOUNT="$_id_name" WB_PLAN="$_id_plan" WB_ROUTE="$_id_route" WB_VERSION="$_id_pv" \
+          WB_USAGE="$plan_usage_lines" jq -cn '
+            def number: (tonumber? // null);
+            input | select(type == "object")
+            | {at: (env.WB_AT | number), input: ., branch: env.WB_BRANCH,
+               added: (env.WB_ADDED | number), removed: (env.WB_REMOVED | number),
+               account: env.WB_ACCOUNT, plan: env.WB_PLAN, route: env.WB_ROUTE, shipwright: env.WB_VERSION,
+               usage: [env.WB_USAGE | split("\n")[] | split("\u001f") | select(length > 0 and .[0] != "")
+                       | {name: .[0], percent: (.[1] // "" | number), resets_at: (.[2] // "" | number),
+                          note: (.[3] // "")}]}' > "$_wb_tmp" \
+        && [ -s "$_wb_tmp" ] && mv -f "$_wb_tmp" "$_wb_file" || rm -f "$_wb_tmp"
+    } >/dev/null 2>&1
   fi
 
   # The reporter, started where it may be missing: at most once a minute, and `run` ends at once by
@@ -1055,11 +1051,22 @@ if [ -f "$_wb_home/watchbill.json" ] && [ "${BASH_VERSINFO[0]:-0}" -ge 5 ]; then
     _wb_name="${_wb_name//[^A-Za-z0-9]/_}"
     (( ${#_wb_name} <= 200 )) || _wb_name="${_wb_name: -200}"
     _wb_file="$_wb_dir/asked/$_wb_name" _wb_last="" _wb_age=-1
-    [ -f "$_wb_file" ] && read -r _wb_last 2>/dev/null < "$_wb_file"
+    # something else than a plain file there (a pipe would be waited for) is passed over: not read,
+    # not written, and nothing is started
+    _wb_plain=1
+    if [ -e "$_wb_file" ] || [ -L "$_wb_file" ]; then
+      if [ -f "$_wb_file" ] && [ ! -L "$_wb_file" ]; then
+        read -r _wb_last 2>/dev/null < "$_wb_file"
+      else
+        _wb_plain=0
+      fi
+    fi
     [[ $_wb_last =~ ^[0-9]{1,12}$ ]] && _wb_age=$(( _wb_now - 10#$_wb_last ))
     # where the time cannot be written, nothing is started: else every draw would start one
-    if (( _wb_age < 0 || _wb_age >= 60 )) \
-       && { [ -d "$_wb_dir/asked" ] || mkdir -p "$_wb_dir/asked"; printf '%s\n' "$_wb_now" > "$_wb_file"; } 2>/dev/null; then
+    _wb_tmp="$_wb_dir/asked/watchbill-tmp-$$"
+    if (( _wb_plain && (_wb_age < 0 || _wb_age >= 60) )) \
+       && { [ -d "$_wb_dir/asked" ] || mkdir -p "$_wb_dir/asked"
+            printf '%s\n' "$_wb_now" > "$_wb_tmp" && mv -f "$_wb_tmp" "$_wb_file" || { rm -f "$_wb_tmp"; false; }; } 2>/dev/null; then
       (
         if [ -n "$_lc_all" ]; then export LC_ALL="$_lc_all"; else unset LC_ALL; fi
         if [ -n "$_lc_numeric" ]; then export LC_NUMERIC="$_lc_numeric"; else unset LC_NUMERIC; fi

@@ -9,6 +9,8 @@ with CLAUDE_CONFIG_DIR; a self-test sets WATCHBILL_TEST_HOME, which stands for t
 
   HOME/watchbill.json                 {"servers": [{"address", "key", "receives"}]}; there only while a server is connected
   HOME/watchbill/<kind>/<name>.json   kind: state, health, marks or status
+  HOME/watchbill/root                 one line, the plugin's folder, which the SessionStart hook writes
+  HOME/watchbill/asked/<name>         when the status line last started the reporter, for one machine and config folder
   /tmp/watchbill-<uid>-<home8>-<instance>.lock    flock-ed by the running reporter; one line, its version and process id
   /tmp/watchbill-<uid>-<home8>-<instance>.leave   a request to that reporter to end, ignored after a minute
 
@@ -336,6 +338,28 @@ def prune(kind, before, keep=()):
                 removed += 1
             except OSError:
                 pass
+    return removed
+
+
+def tidy(before):
+    """Removes what the status line and the SessionStart hook leave in HOME/watchbill and no kind holds, where it was written
+    before then, and says how many: the times of starts in asked/, and what a broken-off write of root left."""
+    top = os.path.join(home(), "watchbill")
+    removed = 0
+    for folder, start in ((os.path.join(top, "asked"), ""), (top, TEMP)):
+        try:
+            files = os.listdir(folder)
+        except OSError:
+            continue
+        for file in files:
+            path = os.path.join(folder, file)
+            held = _file(path) if file.startswith(start) else None
+            if held and held.st_mtime < before:
+                try:
+                    os.unlink(path)
+                    removed += 1
+                except OSError:
+                    pass
     return removed
 
 
@@ -776,6 +800,17 @@ def selftest():
             prune("marks", 1e12)
             save("marks", "new", {})
             os.utime(os.path.join(folder, "new.json"), (1000, 1000))
+            top = os.path.join(home(), "watchbill")
+            old = [os.path.join(top, "asked", "host_"), os.path.join(top, "asked", "watchbill-tmp-1"), os.path.join(top, "watchbill-tmp-root-1")]
+            stays = [os.path.join(top, "asked", "fresh_"), os.path.join(top, "root"), os.path.join(top, "watchbill-tmp-root-2")]
+            for path in old + stays:
+                put(path, b"1")
+            for path in old + [os.path.join(top, "root")]:
+                os.utime(path, (500, 500))
+            os.mkdir(os.path.join(top, "asked", "folder_"))
+            got = tidy(600)
+            check("tidy takes old start times and old temporaries of the root, and nothing else", got == 3 and not any(map(os.path.exists, old))
+                  and all(map(os.path.exists, stays + [os.path.join(top, "asked", "folder_")])), (got, os.listdir(top)))
             for what, call in (("names", lambda: names("logs")), ("prune", lambda: prune("..", 1))):
                 raises(what + " refuses another kind", ValueError, call)
             save("marks", "gone", {})

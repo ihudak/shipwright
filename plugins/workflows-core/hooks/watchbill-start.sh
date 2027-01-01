@@ -5,7 +5,26 @@
 # server is connected it does nothing: no process, no file.
 # Prints nothing, since what a SessionStart hook prints goes into the conversation.
 # Always exits 0 — must never block Claude.
+# A shell can hand its options on to every bash it starts (SHELLOPTS, BASHOPTS, GLOBIGNORE): none
+# of them may change the exit code, what is printed, or what is done.
+{ set +x; } 2>/dev/null
 exec >/dev/null 2>&1
+set +efuvC
+set +o posix
+shopt -u nullglob failglob nocasematch
+unset GLOBIGNORE
+
+# The input is read away before an end: where nobody reads it, Claude Code's write of a large prompt
+# fails with a broken pipe. With bash alone, save before bash 4, which has no `read -N`.
+drain() {
+    if [ "${BASH_VERSINFO[0]:-0}" -ge 4 ]; then
+        while IFS= read -r -N 65536 _; do :; done
+    else
+        cat
+    fi
+}
+# nothing of the input is asked for
+drain
 
 # HOME below is the reporter's folder (watchbill_store.py)
 home=${WATCHBILL_TEST_HOME:-~/.claude/dev-workflows}
@@ -21,7 +40,7 @@ dir="$home/watchbill"
 old=""
 [ -f "$dir/root" ] && IFS= read -r old < "$dir/root"
 if [ "$old" != "$root" ]; then
-    printf '%s\n' "$root" > "$dir/root.$$" && mv -f "$dir/root.$$" "$dir/root" || rm -f "$dir/root.$$"
+    printf '%s\n' "$root" > "$dir/watchbill-tmp-root-$$" && mv -f "$dir/watchbill-tmp-root-$$" "$dir/root" || rm -f "$dir/watchbill-tmp-root-$$"
 fi
 
 command -v python3 || exit 0
