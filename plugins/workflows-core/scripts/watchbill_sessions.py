@@ -7,7 +7,7 @@ The reporter's other scripts load it by path. It is the judgment alone: it reads
 and changes nothing it was handed. observe(before, seen, now) takes what it returned last ({} at first) and what
 watchbill_read.look() gives, and returns:
 
-  {"sessions": {id: Session}, "ended": [{"id", "how": "closed"|"crashed", "at"}], "blind_since": float|None,
+  {"sessions": {id: Session}, "ended": [{"id", "how": "closed"|"crashed", "at", "project", "project_at"}], "blind_since": float|None,
    "v", "read_at", "called_at", "blind_from", "keep", "helpers"}
 
 The whole of it holds only what JSON holds, so it is stored and comes back as `before` after a restart. A `before` that
@@ -30,13 +30,17 @@ is damaged or of another form gives a fresh start. A Session:
   marks_from while never read busy, a failure mark before this time does not count
   name, typed, title    title is the name where nobody typed it, and then name is empty
   command    {"name", "works", "started", "ended"} or None; unit, project: dicts or None
+  specs      the folder of the run its project comes from, or "": a path on this machine, which no report holds
+  project_at when that project was read last, else None
 
 A failure mark counts for a done or stopped session as _mark_counts says. A missing session is closed at once where its
 end mark is newer than its present stay, or its process now runs another session (`/clear`); a `claude -p` run that never
 had a run record is never crashed. Where the machine has started since the last list that was read, all from before are
 closed, also while the list cannot be read. The command is that of the newest run record there is, so an outer command is current again when
 the one typed inside it ends; where no record is left, the last one has ended. The project is that run's too: while it is
-not read yet there is none, and never the project of the run before.
+not read yet there is none, and never the project of the run before. It is taken anew in each round in which its folder is
+among the projects that look gives, also when the run is over: project.yml may name no server any more, or another one. An
+end keeps the last project of its session.
 
 Every period is measured from what was last seen. Where more than GAP seconds lie between two calls (the machine slept),
 a missing session counts as missing since now, whether the list can be read or not. A `claude -p` run with no usable start
@@ -124,7 +128,9 @@ SESSION = {
     "busy": lambda v: isinstance(v, bool), "busy_from": lambda v: _optional(v, _number), "busy_at": lambda v: _optional(v, _number),
     "listed_from": _number, "marks_from": _number, "helper": lambda v: isinstance(v, bool), "name": _text, "typed": lambda v: isinstance(v, bool), "title": _text,
     "command": lambda v: _optional(v, _command), "unit": lambda v: _optional(v, _unit), "project": lambda v: _optional(v, _dict),
+    "specs": _text, "project_at": lambda v: _optional(v, _number),
 }
+LATER = {"specs": "", "project_at": None}  # what stands for a field that an older version did not keep
 TIMES = ("read_at", "called_at", "blind_from", "blind_since")
 
 
@@ -136,7 +142,8 @@ def _held(before):
     if not all(key in before and _optional(before[key], _number) for key in TIMES):
         return fresh
     for sid, session in before["sessions"].items():
-        if not (_dict(session) and session.get("id") == sid and all(k in session and fits(session[k]) for k, fits in SESSION.items())):
+        if not (_dict(session) and session.get("id") == sid and all(k in session or k in LATER for k in SESSION)
+                and all(fits(session.get(k, LATER.get(k))) for k, fits in SESSION.items())):
             return fresh
     keep, helpers = before.get("keep"), before.get("helpers")
     if not (_dict(keep) and all(_number(at) for at in keep.values())):
@@ -144,12 +151,15 @@ def _held(before):
     if not (_dict(helpers) and all(isinstance(v, list) and len(v) == 2 and _number(v[0]) and type(v[1]) is int for v in helpers.values())):
         return fresh
     for end in before["ended"]:
-        if not (_dict(end) and _text(end.get("id")) and end.get("how") in ("closed", "crashed") and _number(end.get("at"))):
+        if not (_dict(end) and _text(end.get("id")) and end.get("how") in ("closed", "crashed") and _number(end.get("at"))
+                and _optional(end.get("project"), _dict) and _optional(end.get("project_at"), _number)):
             return fresh
     try:
-        return copy.deepcopy(before)
+        held = copy.deepcopy(before)
     except RecursionError:  # nested too deep to be anything observe returned
         return fresh
+    held["sessions"] = {sid: dict(LATER, **session) for sid, session in held["sessions"].items()}
+    return held
 
 
 def _of(seen, key, kind):
@@ -216,10 +226,19 @@ def _command_of(session, runs, now):
     session["command"] = {"name": last["command"], "works": last["command"] in WORKS, "started": last["started"], "ended": None}
     unit = last.get("unit")
     session["unit"] = {"key": unit["key"], "title": unit.get("title")} if _unit(unit) else None
+    session["specs"] = last["specs"] if _text(last.get("specs")) else ""
     if _dict(last.get("project")):
-        session["project"] = copy.deepcopy(last["project"])
+        session.update(project=copy.deepcopy(last["project"]), project_at=now)
     elif held is None or (held["name"], held["started"]) != (last["command"], last["started"]):
-        session["project"] = None  # another run: what it works on must not be told to the team of the project before
+        session.update(project=None, project_at=None)  # another run: what it works on must not be told to the team of the project before
+
+
+def _renew(several, seen, now):
+    """The project of each of the sessions as its folder has it now, where that was read. Else the session keeps its own."""
+    projects = _of(seen, "projects", dict)
+    for session in several:
+        if session["specs"] and _dict(projects.get(session["specs"])):
+            session.update(project=copy.deepcopy(projects[session["specs"]]), project_at=now)
 
 
 def _mark_counts(at, session):
@@ -243,7 +262,7 @@ def _read_session(sid, entry, old, seen, now, read_at):
     started = started / 1000 if usable else old["started"] if old else now
     same = old is not None and old["pid"] == entry["pid"]  # a command line that cannot be read once changes nothing
     session = old or {"id": sid, "state": None, "reason": "", "failure": None, "since": None, "readings": 0, "shown": False,
-                      "busy": False, "busy_from": None, "busy_at": None, "command": None, "unit": None, "project": None}
+                      "busy": False, "busy_from": None, "busy_at": None, "command": None, "unit": None, "project": None, **LATER}
     if old is None or old["gone_since"] is not None or old["pid"] != entry["pid"]:
         session["listed_from"] = now
     if old is None or old["pid"] != entry["pid"]:
@@ -311,6 +330,12 @@ def _too_long(since, now):
     return since is not None and not 0 <= now - since <= GAP
 
 
+def _with(ended, session, how, now):
+    """The ends with that of this session, which takes the place of an earlier one."""
+    end = {"id": session["id"], "how": how, "at": now, "project": session["project"], "project_at": session["project_at"]}
+    return [other for other in ended if other["id"] != session["id"]] + [end]
+
+
 def _newest(ended):
     return sorted(ended, key=lambda end: end["at"])[-MOST_ENDS:]
 
@@ -334,7 +359,7 @@ def observe(before, seen, now):
             if restarted:  # its process is gone, whatever the list would say
                 how = _gone(session, seen, now, restarted, gap, set())[1]
                 if how:
-                    ended = [end for end in ended if end["id"] != sid] + [{"id": sid, "how": how, "at": now}]
+                    ended = _with(ended, session, how, now)
                 del old[sid]
             elif gap and session["gone_since"] is not None:
                 session["gone_since"] = now
@@ -342,6 +367,7 @@ def observe(before, seen, now):
             held["blind_from"] = now
         if now - held["blind_from"] >= MISSING_SECONDS:
             held["blind_since"] = held["blind_from"]
+        _renew(old.values(), seen, now)
         held.update(ended=_newest(ended), keep=keep, helpers=helpers, called_at=now)
         return held
 
@@ -360,8 +386,9 @@ def observe(before, seen, now):
         if kept:
             sessions[sid] = kept
         if how:
-            ended = [end for end in ended if end["id"] != sid] + [{"id": sid, "how": how, "at": now}]
+            ended = _with(ended, session, how, now)
     ended = [end for end in ended if not sessions.get(end["id"], {}).get("shown")]  # it runs again
+    _renew(sessions.values(), seen, now)
     helpers = {sid: [helpers.get(sid, [now])[0], entry["pid"]] for sid, entry in listed.items() if sid not in sessions}
     return {"v": FORM, "sessions": sessions, "ended": _newest(ended), "keep": keep, "helpers": helpers,
             "blind_since": None, "blind_from": None, "read_at": now, "called_at": now}
@@ -790,8 +817,9 @@ def selftest():
     orchard, lantern = {"id": "o", "name": "Orchard"}, {"id": "l", "name": "Lantern"}
     epic, prd = {"key": "ORCH-010-02", "title": "Export of reading lists"}, {"key": "ORCH-010", "title": "Reading lists"}
 
-    def record(command, started, unit=None, project=None):
-        return {"command": command, "started": started, "unit": unit, "project": project}
+    def record(command, started, unit=None, project=None, specs=None):
+        return {"command": command, "started": started, "unit": unit, "project": project,
+                "specs": specs or "/s/" + (project or {"name": "new"})["name"]}
 
     design = record("/design", T - 50, epic, orchard)
     running = two(agent(), runs={"a": [design]})
@@ -827,6 +855,35 @@ def selftest():
     check("so is the outer one that is current again", got["command"]["name"] == "design" and got["project"] is None, got)
     got = one(step(running, unread, T + 10))
     check("blind: the command is as before", got["command"]["ended"] is None, got)
+
+    # the project is read anew, also when its run is over
+    check("the folder of its run, and when its project was read", (one(running).get("specs"), one(running).get("project_at")) == ("/s/Orchard", T + 5), one(running))
+    check("of a session without a run", (one(two(agent())).get("specs"), one(two(agent())).get("project_at")) == ("", None), one(two(agent())))
+    newer, apart = dict(orchard, name="Orchard 2"), {"/s/Orchard": dict(orchard, name="Orchard 2"), "/s/other": lantern}
+    got = one(step(ended, seen(agent(), projects=apart), T + 20))
+    check("an idle session takes the project as it is now", got["project"] == newer and got.get("project_at") == T + 20 and got["command"]["ended"] == T + 10, got)
+    got = one(step(running, seen(agent(), runs={"a": [design]}, projects=apart), T + 20))
+    check("one with a run too", got["project"] == newer, got)
+    for name, more in (("whose folder was not read", dict(projects={"/s/other": lantern})), ("where nothing was read", {}), ("where it is no project", dict(projects={"/s/Orchard": None})),
+                       ("where projects are none", dict(projects=3))):
+        got = one(step(ended, seen(agent(), **more), T + 20))
+        check("a session %s keeps its project, and the time of its reading" % name, got["project"] == orchard and got.get("project_at") == T + 5, got)
+    got = one(step(ended, dict(unread, projects=apart), T + 20))
+    check("also while the list cannot be read", got["project"] == newer, got)
+    got = one(step(ended, seen(alive={10}, projects=apart), T + 20))
+    check("and while it is missing from the list", got["project"] == newer and got["gone_since"] == T + 20, got)
+    got = step(ended, seen(agent(), runs={"a": [record("/ready", T + 18)]}), T + 20)
+    check("a new run in another folder: that one's, not read yet", (one(got)["project"], one(got).get("project_at"), one(got).get("specs")) == (None, None, "/s/new"), one(got))
+    got = one(step(got, seen(agent(), projects={"/s/new": lantern}), T + 25))
+    check("read when the run is over already", got["project"] == lantern and got["command"]["ended"] == T + 25, got)
+    got = step(two(agent(), agent("b", pid=11), runs={"a": [design]}), seen(), T + 10)["ended"]
+    check("an end says whose it was, and when that was read", [(e["id"], e.get("project"), e.get("project_at", 0)) for e in got] == [("a", orchard, T + 5), ("b", None, None)], got)
+    earlier = copy.deepcopy(step(ended, seen(agent(), agent("b", pid=11)), T + 15))
+    earlier["ended"] = [{"id": "x", "how": "closed", "at": T + 14}]
+    for name in ("specs", "project_at"):
+        earlier["sessions"]["a"].pop(name, None)
+    got = step(earlier, seen(agent(), projects=apart), T + 20)
+    check("what an older version kept is no fault", one(got)["project"] == orchard and one(got)["command"]["ended"] == T + 10 and [e["id"] for e in got["ended"]] == ["x"], got)
     for bad in (None, 3, [None], [{"command": 3, "started": T}], [{"command": "/design"}], [{"command": "/design", "started": "x"}]):
         got = one(two(agent(), runs={"a": bad}))
         check("damaged records are none: %r" % (bad,), got.get("command") is None, got)
@@ -836,7 +893,7 @@ def selftest():
     whole = step(whole, seen(agent()), T + 15)
     fresh = step({}, seen(agent()), T + 20)
     spoiled = [None, 3, [], "x", {"sessions": {}}, {"sessions": {"a": {"state": "working"}}, "ended": []}, dict(whole, v=0),
-               dict(whole, sessions=[]), dict(whole, ended=[{"id": "a"}]), dict(whole, ended=3), dict(whole, read_at="x"), dict(whole, blind_from="x"),
+               dict(whole, sessions=[]), dict(whole, ended=[{"id": "a"}]), dict(whole, ended=[{"id": "x", "how": "closed", "at": T, "project": 3}]), dict(whole, ended=3), dict(whole, read_at="x"), dict(whole, blind_from="x"),
                dict(whole, blind_since=[]), dict(whole, keep=3), dict(whole, keep={"a": "x"}),
                dict(whole, helpers=3), dict(whole, helpers={"a": None})]
     deep = {}
@@ -846,7 +903,7 @@ def selftest():
     nested["sessions"]["a"]["project"] = deep
     spoiled.append(nested)
     for key, value in (("state", "gone"), ("pid", None), ("pid", []), ("since", None), ("since", 10 ** 400), ("readings", "2"), ("shown", 1),
-                       ("gone_since", "x"), ("busy", 1), ("busy_from", "x"), ("busy_at", "x"), ("listed_from", None), ("marks_from", None), ("helper", 1), ("command", {"name": "design"}), ("command", 3), ("project", 3), ("kind", "x")):
+                       ("gone_since", "x"), ("busy", 1), ("busy_from", "x"), ("busy_at", "x"), ("listed_from", None), ("marks_from", None), ("helper", 1), ("command", {"name": "design"}), ("command", 3), ("project", 3), ("kind", "x"), ("specs", 3), ("specs", None), ("project_at", "x")):
         damaged = copy.deepcopy(whole)
         damaged["sessions"]["a"][key] = value
         spoiled.append(damaged)

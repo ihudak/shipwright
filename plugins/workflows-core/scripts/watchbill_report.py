@@ -7,7 +7,7 @@ The reporter's other scripts load it by path. Here it is decided which of a mach
 server gets. It is the judgment alone: it reads no file and no clock, starts nothing, and changes nothing it was handed.
 
   build(...)                  the report for one server, or None where that server must get nothing
-  remember(told, report, now) what build needs to know the next time of what this server was told
+  remember(told, report, now) what the server has, once it accepted that report: build needs it the next time
   changed(before, report)     whether a report is worth sending at once
   refused(report)             why a report must not be sent, or None: the net behind build, which build never asks
 
@@ -17,32 +17,40 @@ the table *What is sent to whom* (docs/what-is-sent.md there) promises for a tea
 from named fields, in _shared and _identity; the rest is added for `everything` alone. So a field that is new in any of
 the arguments reaches no team by itself.
 
-Where it is in doubt whether a session is a team's, it is left out. A session keeps the copy of project.yml that was read
-while its last command ran. So another session's copy of the same project that was read later, or at the same time, and
-does not name the server counts against it. A project without project.yml (`addr:`) is never a team's.
+Where it is in doubt whether a session is a team's, it is left out. Two sessions can hold different copies of one
+project.yml, from two clones or from two times. So a session goes to a team only where its copy was read later
+(project_at) than each copy of the same repository that does not name the server: one that names none or another, one
+with another id, and one without project.yml. What is one repository is told by its address, and by the ids, `was`
+among them, where a copy has no address. Copies read at the same time that contradict each other are a doubt, and so is a
+time that is not known. A project without project.yml (`addr:`) is never a team's.
 
 build takes:
   observed   what watchbill_sessions.observe returns. Nothing is told while blind_since is set or no list was read yet
   machine    what watchbill_machine.machine() gives, or None
   load       what its Load.value() gives, or None, with sessionsMemoryBytes beside it where that is known
   statuses   {session id: the snapshot of the status line}: {"at", "input", "branch", "added", "removed", "account",
-             "plan", "route", "usage": [{"name", "percent", "resets_at", "note"}]}. One from before the session's
-             present process counts as missing
+             "plan", "route", "shipwright", "usage": [{"name", "percent", "resets_at", "note"}]}. One from before the
+             session's present process counts as missing
   server     the server, as watchbill_store.servers() gives it: {"address", "key", "receives"}
   reporter   {"id", "seq", "version"}, and "bye": True in the last report of a reporter that ends
   git_name   the person's name in git, or None
   now        the time
   servers    all connected servers, in that form: a person's own server is told which of them get a project
-  told       what remember gave the last time for this server, None at first
+  told       what remember gave last for this server, None at first
 
-What a team's server was told is not to be seen in observed: an end does not name its project there, and a session that
-went over to another project only has the new one. So the caller keeps `told` for each server's address, beside observed
-in its state file, and after each build, sent or not and None too, sets it to remember(told, report, now):
+What a team's server knows is not to be seen in observed. So the caller keeps `told` for each server's address, beside
+observed in its state file, and sets it to remember(told, report, now) once the server has accepted that report: not
+when it is built, nor when it is sent, and not for None. So `told` is what the server has:
 
-  {"sessions": [id], "ended": [id], "empty_since": float|None}   the ids in the last report; since when it has no session
+  {"sessions": [id], "ended": [id], "empty_since": float|None}   the ids in the last report that it accepted; when it
+                                                                 accepted the first one without a session, else None
 
-With it a session that ended or left its project goes from the team's wall: a team is told of the end of a session that
-was in the last report alone, and gets a report without sessions for QUIET_SECONDS once nothing is left, then None.
+With it a session that ended or left its project goes from the team's wall. While the server has a session and none is
+left, a report without sessions is built, for as long as the server is away and after a restart of the reporter too; then
+for QUIET_SECONDS after the first such report was accepted; then None. An end is told to a team where the server has heard
+of the session, and where the session's last project was still the team's: not of one that went to another project while
+the server was away, nor of one whose reports never came there. observed holds an end for ten minutes. A server that is
+away for longer learns from the empty report that the session is gone, and not how it ended.
 
 What cannot be sent is left out field by field. A field that the format requires takes the object with it, and no other
 session. Text goes on one line, without control characters, and is cut to the 200 characters that a server keeps. Where
@@ -315,6 +323,7 @@ def _details(session, snapshot, limits):
         "limits": [_kept({"name": name, "percent": percent, "resetsAt": _time(at), "note": note})
                    for name, percent, at, note in limits[:MOST_LISTED]],
         "claudeVersion": _text(given.get("version")),
+        "shipwrightVersion": _text(snapshot.get("shipwright")),
         "name": _text(session.get("name")) if typed else "",
         "title": "" if typed else _text(session.get("title")),
         "runningMs": _count(of("cost", "total_duration_ms")),
@@ -345,41 +354,56 @@ def _machine(machine, load):
 
 # ==== whose a session is ====
 
-def _read_at(session):
-    """When the session's copy of project.yml was read last: now while its command runs, else when that ended."""
-    command = _dict(session.get("command"))
-    if "ended" in command and command["ended"] is None:
-        return float("inf")
-    return command.get("ended") if _between(command.get("ended"), 0, LAST_TIME) else 0
+def _read_at(holder, unknown):
+    """When the copy of project.yml that a session or an end holds was read; where that cannot be told, what is given for it."""
+    return holder.get("project_at") if _between(holder.get("project_at"), 0, LAST_TIME) else unknown
 
 
-def _of_team(several, address):
-    """Those of the sessions whose project names the server of this address. The module's docstring says when another
-    session's copy of the same project counts against it."""
-    address, named, against = store.address_form(address), [], {}
+def _repository(project):
+    """(the address of the project's repository or "", the ids it goes by or went by)"""
+    address = project.get("address")
+    return address if isinstance(address, str) else "", frozenset(filter(None, (_id(project.get("id")), _id(project.get("was")))))
+
+
+def _one_repository(one, other):
+    return one[0] == other[0] if one[0] and other[0] else bool(one[1] & other[1])
+
+
+def _of_team(several, copies, address):
+    """Those of the sessions or ends whose project names the server of this address. copies: all that hold a copy of a
+    project, each of which can count against one. The module's docstring has the rule."""
+    address = store.address_form(address)
     if address is None:
         return []  # else it would be that of every project that names no server
-    for session in several:
-        project = _dict(session.get("project"))
-        ident, read = _id(project.get("id")), _read_at(session)
-        if not ident or ident.startswith(PRIVATE):
-            continue
-        same = (ident, _text(project.get("address")))
-        if store.address_form(project.get("server")) == address:
-            named.append((session, same, read))
-        else:
-            against[same] = max(read, against.get(same, 0))
-    return [session for session, same, read in named if same not in against or read > against[same]]
+
+    def names_it(project):
+        ident = _id(project.get("id"))
+        return bool(ident) and not ident.startswith(PRIVATE) and store.address_form(project.get("server")) == address
+
+    against = {}  # the repository: when a copy that does not name the server was read last
+    for holder in copies:
+        project = _dict(holder.get("project"))
+        if project and not names_it(project):
+            where = _repository(project)
+            against[where] = max(_read_at(holder, float("inf")), against.get(where, 0))
+    found = []
+    for holder in several:
+        project, read = _dict(holder.get("project")), _read_at(holder, 0)
+        if names_it(project):
+            where = _repository(project)
+            if all(read > at for other, at in against.items() if _one_repository(where, other)):
+                found.append(holder)
+    return found
 
 
-def _reached(several, servers):
+def _reached(several, copies, servers):
     """[(the address of a server, the ids of the projects that it gets, or None where it gets all)]"""
-    return [(server["address"], None if server["receives"] == "everything" else {s["project"]["id"] for s in _of_team(several, server["address"])})
+    return [(server["address"], None if server["receives"] == "everything" else {s["project"]["id"] for s in _of_team(several, copies, server["address"])})
             for server in servers if _address(server["address"])]
 
 
 def _told(value):
-    """What remember gave, or as at first where it is damaged."""
+    """What remember gave, or as of a server that has heard of nothing where it is damaged."""
     value = _dict(value)
     since = value.get("empty_since")
     return {"sessions": [sid for sid in _list(value.get("sessions")) if _id(sid)], "ended": [sid for sid in _list(value.get("ended")) if _id(sid)],
@@ -387,11 +411,8 @@ def _told(value):
 
 
 def remember(told, report, now):
-    """What build needs to know the next time, after it returned this report or None. The module's docstring gives the form."""
-    told = _told(told)
-    if report is None:
-        return told
-    since = told["empty_since"]
+    """What the server has, now that it accepted this report: see the module's docstring."""
+    since = _told(told)["empty_since"]
     return {"sessions": [s["id"] for s in report["sessions"]], "ended": [e["id"] for e in report["ended"]],
             "empty_since": None if report["sessions"] else now if since is None else since}
 
@@ -404,12 +425,12 @@ def _heard(session):
     return max(times, default=0), _text(session.get("id"))
 
 
-def _ends(observed, known):
-    """The last ends, of the sessions whose ids are known where that is no None."""
+def _ends(ends):
+    """The last of these ends, as they are sent."""
     found = []
-    for end in map(_dict, _list(observed.get("ended"))):
+    for end in ends:
         sid, at = _id(end.get("id")), _time(end.get("at"))
-        if sid and at and end.get("how") in ("closed", "crashed") and (known is None or sid in known):
+        if sid and at and end.get("how") in ("closed", "crashed"):
             found.append({"id": sid, "how": end["how"], "at": at})
     return sorted(found, key=lambda end: (end["at"], end["id"]))[-MOST_ENDS:]
 
@@ -431,15 +452,22 @@ def build(observed, machine, load, statuses, server, reporter, git_name, now, *,
     if observed.get("blind_since") is not None or observed.get("read_at") is None:
         return None
     everything = server.get("receives") == "everything"  # whatever else it says, it gets what a team gets
-    shown = [s for s in _dict(observed.get("sessions")).values() if _dict(s).get("shown") is True]
-    theirs = shown if everything else _of_team(shown, server.get("address"))
-    reached, told = _reached(shown, servers) if everything else [], _told(told)
+    running = [session for session in _dict(observed.get("sessions")).values() if isinstance(session, dict)]
+    shown = [session for session in running if session.get("shown") is True]
+    ends = [end for end in _list(observed.get("ended")) if isinstance(end, dict)]
+    copies, told, reached = running + ends, _told(told), []
+    if everything:
+        reached = _reached(shown, copies, servers)
+    else:
+        known = set(told["sessions"] + told["ended"])
+        shown = _of_team(shown, copies, server.get("address"))
+        ends = [end for end in _of_team(ends, copies, server.get("address")) if _id(end.get("id")) in known]
 
-    entries, projects = [], {}  # projects: {id: (when it was read, the project)}
-    for session in sorted(theirs, key=_heard, reverse=True):
+    entries, projects = [], {}  # projects: {id: (what makes this copy the newest, the project)}
+    for session in sorted(shown, key=_heard, reverse=True):
         if len(entries) == MOST_SESSIONS:
             break
-        held, read = _dict(session.get("project")), _read_at(session)
+        held = _dict(session.get("project"))
         project = _identity(held)
         if project and project["id"] not in projects and len(projects) == MOST_PROJECTS:
             project = None
@@ -451,13 +479,14 @@ def build(observed, machine, load, statuses, server, reporter, git_name, now, *,
         if everything:
             entry.update(_private(session, _snapshot(_dict(statuses).get(session["id"]), session), now))
         entries.append(entry)
+        read = _read_at(session, 0), entry["startedAt"], entry["id"]  # a steady choice between two read at the same time
         if project and (project["id"] not in projects or read > projects[project["id"]][0]):
             if everything:
                 where = [address for address, ids in reached if ids is None or project["id"] in ids]
                 project.update(_kept({"was": _id(held.get("was")), "address": _address(held.get("address")), "servers": where[:MOST_SERVERS]}))
             projects[project["id"]] = (read, project)
 
-    ended = _ends(observed, None if everything else set(told["sessions"] + told["ended"]))
+    ended = _ends(ends)
     if not (everything or entries or ended or told["sessions"]):
         if told["empty_since"] is None or now - told["empty_since"] > QUIET_SECONDS:
             return None
@@ -675,17 +704,17 @@ def selftest():
         return dict({"id": sid, "kind": "interactive", "pid": 42424, "folder": "/home/ana/MARK-" + sid, "state": "working", "reason": "", "failure": None,
                      "since": T - 60, "started": T - 3600, "readings": 2, "shown": True, "gone_since": None, "busy": True, "busy_from": T - 60,
                      "busy_at": T, "listed_from": T - 3600, "marks_from": T - 3600, "helper": False, "name": "", "typed": False,
-                     "title": "MARK title of " + sid, "command": command(), "unit": unit, "project": orchard}, **more)
+                     "title": "MARK title of " + sid, "command": command(), "unit": unit, "project": orchard, "specs": "/home/ana/FOLDER-OF-SPECS", "project_at": T}, **more)
 
-    def end(sid, at=T, how="closed"):
-        return {"id": sid, "how": how, "at": at}
+    def end(sid, at=T, how="closed", project=orchard):
+        return {"id": sid, "how": how, "at": at, "project": project, "project_at": at}
 
     def observed(*several, **more):
         return dict({"v": 1, "sessions": {s["id"]: s for s in several}, "ended": [], "blind_since": None, "blind_from": None,
                      "read_at": T, "called_at": T, "keep": {}, "helpers": {}}, **more)
 
     def snapshot(**more):
-        return dict({"at": T - 5, "branch": "MARK-branch", "added": 42421, "removed": 42422, "account": "MARK-account", "plan": "MARK-plan", "route": "",
+        return dict({"at": T - 5, "branch": "MARK-branch", "added": 42421, "removed": 42422, "account": "MARK-account", "plan": "MARK-plan", "route": "", "shipwright": "MARK-1.212.1",
                      "usage": [{"name": "5h", "percent": 1, "resets_at": None, "note": ""},
                                {"name": "7d-opus", "percent": 42.42, "resets_at": T + 9000, "note": "MARK-note"}],
                      "input": status_input()}, **more)
@@ -718,6 +747,7 @@ def selftest():
         if report is not None:
             wrong = fault(report)
             check("a server takes the report", wrong is None, wrong)
+            check("no report, of no scope, holds the specs folder", "FOLDER-OF-SPECS" not in json.dumps(report), report)
         return report
 
     def listed(report):
@@ -758,7 +788,7 @@ def selftest():
                                 ("another path", TEAM + "/x", False), ("another scheme", "http://watch.example.com", False), ("a port", TEAM + ":443", False),
                                 ("no address", "watch.example.com", False), ("a user", "https://ana@watch.example.com", False), ("an empty one", "", False),
                                 ("no text", 3, False), ("a list", [TEAM], False), ("none", None, False), ("a line break", TEAM + "\n", False)):
-        got = made(observed(session(project=dict(orchard, server=named)), session("z", project=dict(orchard, id="p-z", server=TEAM))))
+        got = made(observed(session(project=dict(orchard, server=named)), session("z", project=dict(orchard, id="p-z", address="x/z"))))
         check("project.yml names " + name, listed(got) == (["a", "z"] if wanted else ["z"]), got)
     for address in (None, "", "x", 3, [TEAM]):
         got = made(observed(session(project={k: v for k, v in orchard.items() if k != "server"}), session("b", project=dict(orchard, server=address))), dict(team, address=address))
@@ -772,38 +802,58 @@ def selftest():
     check("one that was seen once is not told yet", made(observed(session(shown=False, readings=1))) is None)
     check("nor to the own server", listed(made(observed(session(shown=False, readings=1)), own)) == [])
 
-    # several copies of one project.yml
-    gone, older = dict(orchard), command(ended=T - 100)
-    del gone["server"]
-    for name, one, two, wanted in (("read later, no longer names it", session(command=older), session("b", project=gone), None),
-                                   ("read as late, does not name it", session(), session("b", project=gone), None),
-                                   ("read before, did not name it yet", session(), session("b", project=gone, command=older), ["a"]),
-                                   ("names another server by now", session(command=older), session("b", project=dict(orchard, server=OTHER), command=command(ended=T - 50)), None),
-                                   ("of another repository says nothing of this one", session(command=older), session("b", project=dict(gone, address="x/copy")), ["a"]),
-                                   ("has a newer name", session(command=older), session("b", project=dict(orchard, name="Orchard 2")), ["a", "b"])):
-        got = made(observed(one, two))
-        check("another copy that " + name, listed(got) == wanted, got)
-    check("the name is the one that was read last", got and got["projects"] == [{"id": "p-orchard", "name": "Orchard 2", "key": "wbp_orchard", "approval": "admin"}], got)
-    got = made(observed(session(), session("b", command=older, project=dict(orchard, name="Old"))))
-    check("whatever the order", got and [p["name"] for p in got["projects"]] == ["Orchard"], got)
+    # several copies of one project.yml: one that does not name the server, and was not read before this one, counts against it
+    gone, before = {k: v for k, v in orchard.items() if k != "server"}, T - 100
+    deleted = {"id": orchard["was"], "name": "orchard", "address": orchard["address"]}
+    renamed = dict(gone, id="p-new", was=orchard["was"])
+
+    def bare(project):
+        return {k: v for k, v in project.items() if k != "address"}
+
+    for name, old, new in (("names no server", orchard, gone), ("has no project.yml any more", orchard, deleted), ("has another id and no server", orchard, renamed),
+                           ("has another id and names another server", orchard, dict(renamed, server=OTHER)), ("names another server", orchard, dict(orchard, server=OTHER)),
+                           ("has no address, and the same id", orchard, bare(gone)), ("has no address and no project.yml", orchard, bare(deleted)),
+                           ("has no project.yml, where the one before has no address", bare(orchard), deleted), ("has no id at all", orchard, dict(gone, id=None))):
+        for a, b, wanted in (((old, before), (new, T), None), ((old, T), (new, T), None), ((new, before), (old, T), ["b"]), ((old, None), (new, None), None),
+                             ((old, T), (new, None), None), ((old, None), (new, before), None)):
+            one, two = session(project=a[0], project_at=a[1]), session("b", project=b[0], project_at=b[1])
+            got = made(observed(one, two))
+            check("another copy that %s, read at %r and %r" % (name, a[1], b[1]), listed(got) == wanted, got)
+    for name, other in (("of another repository", dict(gone, address="x/copy")), ("of another one with no address", dict(bare(gone), id="p-x", was="addr:x")),
+                        ("that holds nothing", {}), ("that is none", None)):
+        check("a copy %s says nothing" % name, "a" in (listed(made(observed(session(project_at=before), session("b", project=other)))) or ()))
+    for times in ((before, T), (T, before)):
+        against = [session("b%d" % i, project=deleted, project_at=at) for i, at in enumerate(times)]
+        check("of several copies the last counts", made(observed(session(project_at=T - 50), *against)) is None)
+    against = session("b", project=deleted, shown=False, readings=1)
+    check("one of a session that is not shown yet counts", made(observed(session(project_at=before), against)) is None)
+    check("so does that of a session that has just ended", made(observed(session(project_at=before), ended=[end("b", project=deleted)])) is None)
+    got = made(observed(session(project_at=before), session("b", project=dict(orchard, name="Orchard 2"))))
+    check("two that name it, and the name that was read last", listed(got) == ["a", "b"] and [p["name"] for p in got["projects"]] == ["Orchard 2"], got)
+    got = made(observed(session(), session("b", project=dict(orchard, name="Old"), project_at=before)))
+    check("whatever the order", [p["name"] for p in got["projects"]] == ["Orchard"], got)
+    got = [made(observed(session(started=T - 90, busy_at=busy), session("b", project=dict(orchard, name="Old"))))["projects"][0]["name"] for busy in (T, None)]
+    check("read at the same time: that of the session that started last, whoever is busy", got == ["Orchard"] * 2, got)
 
     # what goes from a team's wall
     def rounds(*steps):
-        """[(ids, ends) or None] of the reports of a team's server, told kept from one to the next as JSON."""
+        """[(ids, ends) or None] of the reports of a team's server at each (now, what is observed, away). A report is
+        remembered where the server is not away, and comes back from JSON as after a restart."""
         told, found = None, []
-        for now, seen in steps:
+        for now, seen, *away in steps:
             report = made(seen, now=now, told=told)
             found.append(report and (listed(report), [e["id"] for e in report["ended"]]))
-            told = json.loads(json.dumps(remember(told, report, now), allow_nan=False))
+            if report and not away:
+                told = json.loads(json.dumps(remember(told, report, now), allow_nan=False))
         return found
 
     moved, nothing = session(project=lantern), observed()
     check("never one of theirs: nothing, ever", rounds((T, observed(moved)), (T + 5, nothing), (T + 9999, observed(moved))) == [None] * 3)
     got = rounds((T, observed(session())), (T + 5, observed(moved)), (T + 300, observed(moved)), (T + 605, observed(moved)), (T + 606, observed(moved)), (T + 9999, observed(moved)))
     check("gone to another project: ten minutes of empty reports, then none", got == [(["a"], []), ([], []), ([], []), ([], []), None, None], got)
-    got = rounds((T, observed(session())), (T + 5, observed(moved)), (T + 10, observed(ended=[end("a", T + 10)])), (T + 15, observed(ended=[end("a", T + 10)])))
+    got = rounds((T, observed(session())), (T + 5, observed(moved)), (T + 10, observed(ended=[end("a", T + 10, project=lantern)])), (T + 15, observed(ended=[end("a", T + 10, project=lantern)])))
     check("its end in the other project is not theirs", got == [(["a"], []), ([], []), ([], []), ([], [])], got)
-    got = rounds((T, observed(session(), session("b", project=lantern))), (T + 5, observed(ended=[end("a", T + 5), end("b", T + 5)])), (T + 300, observed(ended=[end("a", T + 5)])),
+    got = rounds((T, observed(session(), session("b", project=lantern))), (T + 5, observed(ended=[end("a", T + 5), end("b", T + 5, project=lantern)])), (T + 300, observed(ended=[end("a", T + 5)])),
                  (T + 604, observed(ended=[end("a", T + 5)])), (T + 606, nothing))
     check("ended: its end, and no other's, as long as it is repeated", got == [(["a"], []), ([], ["a"]), ([], ["a"]), ([], ["a"]), None], got)
     got = rounds((T, observed(session(), session("b"))), (T + 5, observed(session("b"), ended=[end("a", T + 5)])), (T + 500, observed(session("b"))), (T + 505, nothing), (T + 1105, nothing), (T + 1106, nothing))
@@ -818,12 +868,35 @@ def selftest():
     check("blind: nothing is told, and nothing forgotten", got == [(["a"], []), None, None, ([], ["a"])], got)
     got = rounds((T, observed(session())), (T + 5, nothing), (T + 10, observed(session("b"))), (T + 700, nothing), (T + 1300, nothing), (T + 1301, nothing))
     check("a new one starts it over", got == [(["a"], []), ([], []), (["b"], []), ([], []), ([], []), None], got)
+
+    # a server that is away hears of it when it is back
+    AWAY = True
+    crash = [end("a", T + 60, "crashed")]
+    got = rounds((T, observed(session())), (T + 65, observed(ended=crash), AWAY), (T + 660, observed(ended=crash), AWAY), (T + 665, nothing, AWAY), (T + 1800, nothing),
+                 (T + 1805, nothing), (T + 2400, nothing), (T + 2401, nothing))
+    check("away for half an hour: empty reports until one was taken, and ten minutes more", got == [(["a"], []), ([], ["a"]), ([], ["a"]), ([], []), ([], []), ([], []), ([], []), None], got)
+    got = rounds((T, observed(session())), (T + 5, observed(moved), AWAY), (T + 9 * 3600, observed(moved), AWAY), (T + 9 * 3600 + 5, observed(moved)))
+    check("for a session that went to another project too", got == [(["a"], [])] + [([], [])] * 3, got)
+    got = rounds((T, observed(session())), (T + 5, observed(moved), AWAY), (T + 10, observed(ended=[end("a", T + 10, project=lantern)]), AWAY), (T + 15, observed(ended=[end("a", T + 10, project=lantern)])))
+    check("one that went to another project while the server was away, and ended there: no end is told", got == [(["a"], [])] + [([], [])] * 3, got)
+    got = rounds((T, observed(session())), (T + 5, observed(moved), AWAY), (T + 10, observed(session()), AWAY), (T + 15, observed(ended=[end("a", T + 15)])))
+    check("one that came back: its end is theirs", got == [(["a"], []), ([], []), (["a"], []), ([], ["a"])], got)
+    got = rounds((T, observed(session()), AWAY), (T + 5, observed(ended=[end("a", T + 5)]), AWAY), (T + 10, observed(ended=[end("a", T + 5)])), (T + 15, nothing))
+    check("one that the server never heard of: no end, and no report", got == [(["a"], []), None, None, None], got)
+    got = rounds((T, observed(session("b"))), (T + 5, observed(session(), session("b")), AWAY), (T + 10, observed(session("b"), ended=[end("a", T + 10)])))
+    check("nor beside one that it has heard of", got == [(["b"], []), (["a", "b"], []), (["b"], [])], got)
+    got = rounds((T, observed(session())), (T + 5, observed(ended=[end("a", T + 5)])), (T + 10, observed(ended=[end("a", T + 5)]), AWAY), (T + 600, observed(ended=[end("a", T + 5)])), (T + 606, nothing))
+    check("an end that was taken is repeated as long as it is held", got == [(["a"], [])] + [([], ["a"])] * 3 + [None], got)
+    got = rounds((T, observed(session())), (T + 5, observed(ended=[end("a", T + 5, project=gone)])), (T + 10, observed(ended=[end("a", T + 5, project=None)])))
+    check("an end whose project is theirs no more, or not known, is not told", got == [(["a"], []), ([], []), ([], [])], got)
+
+    empty = made(observed(), own)
     for told in (None, 3, {}, [], {"sessions": 3, "ended": None, "empty_since": "x"}, {"sessions": [3, None], "empty_since": float("nan")}, {"empty_since": 10 ** 400}):
         check("damaged memory is none: %.40r" % (told,), made(nothing, told=told) is None)
-        check("and what is remembered after it is sound", remember(told, None, T) == {"sessions": [], "ended": [], "empty_since": None}, remember(told, None, T))
+        check("and what is remembered after it is sound", remember(told, empty, T) == {"sessions": [], "ended": [], "empty_since": T}, remember(told, empty, T))
     report = made(observed(session(), ended=[end("g")]), own)
     held = {"sessions": ["a"], "ended": ["g"], "empty_since": None}
-    check("what is remembered", remember(None, report, T) == held and remember(held, None, T + 5) == held, remember(None, report, T))
+    check("what is remembered", remember(None, report, T) == held, remember(None, report, T))
     check("a server that got everything and is a team's now is told that nothing is left", listed(made(observed(moved), told=held)) == [])
 
     for server in (own, team):
@@ -834,17 +907,29 @@ def selftest():
     # a run whose project was not read yet: the whole way from what look gives
     agent = {"sessionId": "a", "pid": 10, "kind": "interactive", "cwd": "/w", "name": "S1D1 x", "startedAt": int(T * 1000) - 9000, "status": "busy"}
     seen = {"agents": [agent], "why": None, "alive": {10}, "helper": set(), "typed": {"a"}, "ends": {}, "failures": {}, "booted": 0.0,
-            "runs": {"a": [{"command": "design", "started": T - 50, "unit": unit, "project": orchard}]}}
+            "runs": {"a": [{"command": "design", "started": T - 50, "unit": unit, "project": orchard, "specs": "/specs"}]}, "projects": {}}
     state = sessions.observe(sessions.observe({}, seen, T), seen, T + 5)
     check("the made-up sessions have the form of real ones", set(state["sessions"]["a"]) == set(session()) and set(state) == set(observed())
           and sessions._held(everywhere)["sessions"] == everywhere["sessions"], state)
     check("read: it is theirs", listed(made(state, now=T + 5)) == ["a"])
-    seen["runs"]["a"].append({"command": "design", "started": T + 8, "unit": {"key": "LAMP-4-05", "title": "MARK"}, "project": None})
+    seen["runs"]["a"].append({"command": "design", "started": T + 8, "unit": {"key": "LAMP-4-05", "title": "MARK"}, "project": None, "specs": "/other"})
     state = sessions.observe(state, seen, T + 10)
     got = made(state, now=T + 10, told={"sessions": ["a"], "ended": [], "empty_since": None})
     check("a new run whose project is not read yet is no team's", got and listed(got) == [] and "LAMP" not in json.dumps(got), got)
     got = first(made(state, own, now=T + 10))
     check("and stands without a project on the own server", got.get("id") == "a" and "project" not in got and got["epic"]["key"] == "LAMP-4-05", got)
+
+    # server: is taken out of project.yml, and the session is idle: the whole way too
+    idle = dict(seen, runs={}, projects={"/specs": orchard})
+    state = sessions.observe({}, dict(seen, runs={"a": [{"command": "design", "started": T - 50, "unit": unit, "project": orchard, "specs": "/specs"}]}), T)
+    state = sessions.observe(sessions.observe(state, idle, T + 5), idle, T + 10)
+    told = remember(None, made(state, now=T + 10), T + 10)
+    check("idle, and theirs", told["sessions"] == ["a"], told)
+    for name, project in (("taken out", gone), ("another", dict(orchard, server=OTHER)), ("gone with project.yml", deleted)):
+        got = made(sessions.observe(state, dict(idle, projects={"/specs": project}), T + 15), now=T + 15, told=told)
+        check("the server %s: no longer theirs in the same round" % name, got and listed(got) == [], got)
+    got = made(sessions.observe(state, dict(idle, agents=[], alive=set()), T + 15), now=T + 15, told=told)
+    check("its end, from what observe gives", got and [e["id"] for e in got["ended"]] == ["a"], got)
 
     # ---- the summary ----
     for name, typed, wanted, place in (("S1D1P1 reading lists", True, "reading lists", {"screen": 1, "desktop": 1, "order": "P1 reading lists"}),
@@ -927,14 +1012,14 @@ def selftest():
     everything = {
         "folder": "/home/ana/MARK-a", "addedFolders": ["/home/ana/MARK-specs"], "branch": "MARK-branch", "worktree": "MARK-tree", "linesAdded": 42425, "linesRemoved": 42426,
         "uncommittedAdded": 42421, "uncommittedRemoved": 42422, "contextPercent": 42.5, "contextWindow": 424200, "tokensIn": 42423, "tokensOut": 42424, "costUsd": 42.4242,
-        "model": "MARK-Opus", "effort": "MARK-high", "thinking": False, "agent": "MARK-agent", "account": "MARK-account", "plan": "MARK-plan", "claudeVersion": "MARK-2.1.358",
+        "model": "MARK-Opus", "effort": "MARK-high", "thinking": False, "agent": "MARK-agent", "account": "MARK-account", "plan": "MARK-plan", "claudeVersion": "MARK-2.1.358", "shipwrightVersion": "MARK-1.212.1",
         "title": "MARK title of a", "runningMs": 4242000,
         "limits": [{"name": "5h", "percent": 42, "resetsAt": "2027-01-01T11:40:00Z"}, {"name": "7d", "percent": 43.5, "resetsAt": "2027-01-04T10:40:00Z"},
                    {"name": "spend", "percent": 100, "note": "$42.42 / $500.00 monthly"}, {"name": "7d-opus", "percent": 42.42, "resetsAt": "2027-01-01T13:10:00Z", "note": "MARK-note"}]}
     a, b, _, d = got["sessions"]
     check("all that the contract knows of a snapshot", a.get("details") == everything, a.get("details"))
     known = set(schema["$defs"]["Report"]["properties"]["sessions"]["items"]["properties"]["details"]["properties"])
-    check("and of the contract's details only these are never there", known - set(everything) == {"name", "shipwrightVersion"}, known - set(everything))
+    check("and of the contract's details only the name of one without a name is not there", known - set(everything) == {"name"}, known - set(everything))
     check("what a session says itself", a.get("reason") == "Has a question" and b["kind"] == "background" and b["place"] == {"screen": 1, "desktop": 2, "order": "P1 x"}
           and b["details"] == {"folder": "/home/ana/MARK-b", "name": "S1D2P1 x"}, (a, b))
     check("one with nothing but a folder", d == {"id": "d", "kind": "interactive", "state": "working", "since": "2027-01-01T10:39:00Z", "startedAt": "2027-01-01T09:40:00Z", "summary": "",
@@ -945,7 +1030,7 @@ def selftest():
     check("a server alone", made(observed(session()), own, servers=[own])["projects"][0]["servers"] == [OWN])
     check("two own servers are both told", made(observed(session(project=lantern)), own, servers=[own, dict(own, address="https://two.example.com"), team])["projects"][0]["servers"]
           == [OWN, "https://two.example.com"])
-    got = made(observed(session(command=older), session("b", project=gone)), own)
+    got = made(observed(session(project_at=before), session("b", project=gone)), own)
     check("a project that is kept from a team is not said to be reported there", got["projects"][0]["servers"] == [OWN], got["projects"])
     for server in (own, team):
         got = made(observed(session()), server, reporter=dict(reporter, bye=True, seq=0))
@@ -962,7 +1047,7 @@ def selftest():
     check("one written in the second of the start counts", first(made(observed(bare), own, statuses={"a": snapshot(at=T - 3600.5)}))["details"] == everything)
     check("no snapshots at all", first(made(observed(bare), own, statuses=None))["details"] == least)
     got = first(made(observed(bare), own, statuses={"a": snapshot(input="x")}))["details"]
-    check("a damaged part leaves the others", got == dict(least, branch="MARK-branch", uncommittedAdded=42421, uncommittedRemoved=42422, account="MARK-account", plan="MARK-plan", limits=[
+    check("a damaged part leaves the others", got == dict(least, branch="MARK-branch", uncommittedAdded=42421, uncommittedRemoved=42422, account="MARK-account", plan="MARK-plan", shipwrightVersion="MARK-1.212.1", limits=[
         {"name": "5h", "percent": 1}, {"name": "7d-opus", "percent": 42.42, "resetsAt": "2027-01-01T13:10:00Z", "note": "MARK-note"}]), got)
     got = first(made(observed(bare), own, statuses={"a": snapshot(account="", plan="", route="Bedrock")}))["details"]
     check("a route stands for the account, as in the status line", got.get("account") == "Bedrock" and "plan" not in got, got)
@@ -987,7 +1072,7 @@ def selftest():
         inside[path[-1]] = by
         return value
 
-    good = session("z", project=dict(orchard, id="p-z"))
+    good = session("z", project=dict(orchard, id="p-z", address="x/z", was="addr:z"))
     unhurt = {name: first(made(observed(good), server)) for name, server in (("own", own), ("team", team))}
     lost = []
 

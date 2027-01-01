@@ -15,8 +15,12 @@ look(now, known) gives what watchbill_sessions.observe takes, known being the se
             sessions/<pid>.json in its folder, has a nameSource in TYPED. All else is Claude's title
   ends      {id: at} of the end marks of the listed and known sessions
   failures  {id: {"kind", "at"}} of their StopFailure marks
-  runs      {id: [{"command", "started", "unit", "project"}]} of the run records specs-git.py keeps
-            (specs_git_state.py), without those that no longer protect their run
+  runs      {id: [{"command", "started", "unit", "project", "specs"}]} of the run records specs-git.py keeps
+            (specs_git_state.py), without those that no longer protect their run; specs is the folder as the record has
+            it, or ""
+  projects  {specs folder: project}, as last read, of the folders of these runs and of the known sessions: a session
+            whose run is over keeps its folder in `specs`, so that a project.yml that has changed counts for it too. A
+            folder that was not read yet is absent
   booted    when the system started; in a container, its first process
 
 The list is read first, then the processes, and the end marks last: the other way round, a session that ends between two
@@ -594,7 +598,19 @@ def _runs(sid, now):
             keys = record.get("keys") if isinstance(record.get("keys"), list) else []
             if works:
                 unit = _unit_soon(specs, [record.get("commit_key")] + keys, works, now)
-        found.append({"command": command, "started": float(started), "unit": unit, "project": project})
+        found.append({"command": command, "started": float(started), "unit": unit, "project": project,
+                      "specs": specs if isinstance(specs, str) else ""})
+    return found
+
+
+def _projects_of(folders, now):
+    """{folder: its project as last read}, asking again in the background where that is due."""
+    found = {}
+    for specs in folders:
+        if isinstance(specs, str) and os.path.isabs(specs) and "\0" not in specs:
+            project = _project_soon(specs, now)
+            if project:
+                found[specs] = project
     return found
 
 
@@ -635,6 +651,8 @@ def look(now, known=()):
         if mark:
             failures[sid] = {"kind": mark.get("kind"), "at": mark.get("at")}
     runs = {sid: found for sid, found in ((sid, _runs(sid, now)) for sid in ids) if found}
+    folders = [run["specs"] for found in runs.values() for run in found] + [s.get("specs") for s in known]
+    projects = _projects_of(folders, now)
     # of an id that is listed twice, every entry has to be typed: else a title Claude made up would pass for a name
     typed = {e["sessionId"] for e in listed} - {e["sessionId"] for e in listed if not _typed(e)}
     booted = _boot_time()
@@ -644,7 +662,7 @@ def look(now, known=()):
         if isinstance(at, (int, float)):
             ends[sid] = at
     return {"agents": agents, "why": why, "alive": alive, "helper": helper, "typed": typed, "ends": ends,
-            "failures": failures, "runs": runs, "booted": booted}
+            "failures": failures, "runs": runs, "projects": projects, "booted": booted}
 
 
 # ==== selftest ====
@@ -982,6 +1000,36 @@ def selftest():
             check("a command that works on nothing has no unit, and a known session has its runs",
                   [(r["command"], r["unit"]) for r in got.get("s-old", [])] == [("ready", None)], got)
             check("a run that no longer protects is left out", len(got["s-2"]) == 1, got)
+            check("its specs folder, as its record has it", run.get("specs") == specs, run)
+
+            # the projects, also of sessions whose run is over
+            fresh()
+            idle = repository(os.path.join(tmp, "idle"), "git@h.example:team/idle-specs.git", [(".dev-workflows/project.yml", yml + "server: https://watch.example.com\n")])
+            over = known + [{"id": "s-idle", "pid": ended.pid, "specs": idle}, {"id": "s-none", "specs": ""}, {"id": "s-odd", "specs": 3}, {"id": "s-rel", "specs": "idle"},
+                            {"id": "s-nul", "specs": "/x\0y"}, {"id": "s-gone", "specs": os.path.join(tmp, "nowhere")}]
+            check("a folder that was not read yet is absent", look(1000.0, over).get("projects") == {}, look(1000.0, over).get("projects"))
+            settle()
+            got = look(1001.0, over).get("projects") or {}
+            check("the projects of the runs and of the sessions known before", {k: p.get("server") for k, p in got.items()} == {specs: None, idle: "https://watch.example.com"}, got)
+            put(os.path.join(idle, ".dev-workflows", "project.yml"), yml)
+            git(idle, "commit", "-q", "-a", "-m", "no server")
+            look(1061.0, over)
+            settle()
+            check("what is not fetched does not count", look(1062.0, over).get("projects", {}).get(idle, {}).get("server") == "https://watch.example.com")
+            git(idle, "update-ref", "refs/remotes/origin/main", "HEAD")
+            settle()
+            check("read again after a minute, not before", look(1120.0, over).get("projects", {}).get(idle, {}).get("server") == "https://watch.example.com")
+            look(1122.0, over)
+            settle()
+            got = look(1123.0, over).get("projects", {}).get(idle, {})
+            check("a server that was taken out is gone, with no run there", got.get("id") == "p-77" and "server" not in got, got)
+            put(os.path.join(idle, ".git", "config"), "[oops\n")
+            look(1200.0, over)
+            settle()
+            check("where a later reading fails, the last one stands", look(1201.0, over).get("projects", {}).get(idle) == got and got, got)
+            claude("exit 1")
+            check("also where the list cannot be read", idle in look(1202.0, over).get("projects", {}))
+            claude(stand_in)
 
             # a damaged record is passed over by itself
             fresh()
