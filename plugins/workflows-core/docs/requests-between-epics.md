@@ -79,7 +79,7 @@ On Epic A, you write a word on an answer in the same way: the key of Epic B, the
 
 You work on Epic A. Epic B has refused what you asked for, does something else in its place, or no longer exists. So nobody does this work as you need it, while your documents may still count on it.
 
-**Until a refused request is settled, no run finishes an `epic.md`, a specification or a design of Epic A.** It makes no difference whether Epic B has refused it in an answer, or whether somebody has accepted in a check that the work falls short. You settle it in one of these runs, or by hand before the next one.
+**Until a refused request is settled, no run on Epic A finishes its `epic.md`, its specification or its design.** A run of `/product-workflows:epics` on the whole PRD does not ask about requests. It makes no difference whether Epic B has refused it in an answer, or whether somebody has accepted in a check that the work falls short. You settle it in one of these runs, or by hand before the next one.
 
 ### In a run
 
@@ -97,13 +97,13 @@ Before that last question, an agent holds the work against every other Epic of t
 4. Find a way without the work.
 5. Plan a new Epic for it.
 
-An Epic that has refused this work is passed over. Where the only one that fits is still a draft on a branch, the run names the branch and recommends nothing, since that Epic can be asked only once it is merged. Where the agent could not judge the work, the run says why and asks for a solution in your own words. You can answer in your own words in every other case too.
+An Epic that has refused this work is passed over. Where the only one that fits is still a draft on a branch, the run names the branch and recommends nothing, since that Epic can be asked only once it is merged. It recommends nothing either where a line of Epic A says already that the work is settled with that Epic, or where two folders have its key. Where the agent could not judge the work, the run says why and asks for a solution in your own words. You can answer in your own words in every other case too.
 
 The run then changes each passage of its document that counts on Epic B for the work, writes the work in as a requirement where Epic A takes it, and adds the lines that stand under [By hand](#by-hand). You see all of it before it is written. A passage in another document of Epic A stays as it is, and the report names it with the command that writes that document.
 
 **A refusal cannot be put off.** Where the run gets no solution when it asks a second time, or where nobody can answer, it ends before it writes the document, and names the request, the reason and the command to run again. Where `/product-workflows:epics` works on several Epics, it leaves out the one concerned and goes on with the others.
 
-Two more kinds of requests get a question, and the run goes on where you leave one open. For a request to an Epic that Epic A has taken over, it offers the same solutions, and writes an open `Need not decided` where you cannot decide yet. Of a request that was accepted and whose work a check could not tell from the code, it asks whether you need anything more.
+Two more kinds of requests get a question, and the run goes on where you leave one open. For a request to an Epic that Epic A has taken over, it offers the same solutions, and besides *It was done before the takeover*, and writes an open `Need not decided` where you cannot decide yet. Of a request that was accepted and whose work a check could not tell from the code, it asks whether you need anything more.
 
 ### By hand
 

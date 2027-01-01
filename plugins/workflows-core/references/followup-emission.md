@@ -208,7 +208,8 @@ The calling phase provides:
   Epic's or the PRD's; `/security-workflows:scan`'s run that holds a line for the PA (§6), which
   is the PRD's while each finding's line is the unit's; and `/product-workflows:epics`'s run that holds a
   decision that an Epic relies on (§6), which is that Epic's — names `unit_folder` and its `key` on each
-  item instead, on every item of the call and never beside a call-level `unit_folder`: §2 writes
+  item instead, on every item of the call, save that `/product-workflows:epics` names them on those
+  decisions alone, and never beside a call-level `unit_folder`: §2 writes
   each item into its own folder's file, and §5 dedupes it against that file under that key.
 
 The phase applies §6 (filter) → §2 (resolve target) → §1–§3 (render + place) →

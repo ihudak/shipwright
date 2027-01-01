@@ -20,12 +20,13 @@ call of its own, which takes from --start the requests of its own Epic. It gives
   null where there is no Epic to ask. words: what the document of Epic A says; what: the agent's sentence on a found need. reason: {say, quote}, why a refused one is refused, `say` a sentence of this
   script and `quote` the words of the document, null where none were given. refused_by: {epic, reason} of each Epic that has refused this need, by a request in the same words or, of a found need,
   by one that asks for the same work; one that never answered has refused nothing.
-- needs: each found need that stands: {id, work, names, named, stands, branches, folders, left_out, quote, what, looked_for, says, on_branch, asked, why}. names: the key in the text; named: the Epic
-  that has its work now, null where that is Epic A itself. stands: `merged`, `two-folders` with their paths under folders, `draft` with its branches, or `gone`, also where nobody ever had that key.
+- needs: each found need that stands: {id, work, names, named, stands, ever, branches, folders, left_out, quote, what, looked_for, says, on_branch, asked, why}. names: the key in the text; named: the Epic
+  that has its work now, null where that is Epic A itself and for a key that no Epic of this PRD can have. stands: `merged`, `two-folders` with their paths under folders, `draft` with its branches, those
+  that the index has, or `gone`, also where nobody ever had that key. ever: whether the default branch ever had a folder of it, null where the history that is there cannot tell.
   left_out: {name, branch, reason} of each document of that Epic that nobody could look into. quote: the words of Epic A, null where they do not stand in its document. says: what a merged document of
   that Epic says instead; on_branch: the line of a branch alone that holds the work, null where the default branch has held it and lost it.
 - named_only: those of them that a run names and asks nobody about, `why` saying the reason: all of them with --name-only, and else where there was no --start, where several Epics took the named one
-  over, where the words are not there, and where an earlier session has left the text as it is.
+  over, where its key is none of this PRD, where the words are not there or the agent quotes none, and where an earlier session has left the text as it is.
 - dropped: {quote, names, what, request} of each that Epic A asks for already: a request for the same work is not settled, or all are and one of them went to the Epic that the text names.
   request: {id, asked, words, settled}. An id that is no request of Epic A changes nothing.
 - solved, waiting, again: the entries of --solved that hold, those whose request could not be read, which stay in the session and are not written, and those that do not hold, each with `why`. An entry is
@@ -33,10 +34,12 @@ call of its own, which takes from --start the requests of its own Epic. It gives
   opening words at least; solution: an entry of `solutions`, or one of that form that the run made of the user's own words. An entry holds while `basis` is that of --start or --start has none any more,
   one that settles nothing only while `do` is the same too, and one of a found need while the text stands. It holds no more once the request is settled, accepted, or no longer made, or where it
   would ask an Epic that has refused since or that the default branch no longer has. One that holds and has a solution makes no work; one whose answer needs a solution and has none is a work, as if
-  its id stood under --also; one whose change stands no more comes back without its answer, since no word on that change is to be written.
+  its id stood under --also; one whose change stands no more comes back without its answer, since no word on that change is to be written. Where the document that the run writes holds the line by which
+  a solution settles its request already, since an earlier session broke off behind it, the entry holds too, and comes back with `written` true.
 - briefs: the paths of what the agent is given, at most MOST works in each, an empty list where there is nothing to judge: {v, note, asker, works, epics, rules, own}. No brief says who has refused,
   and none has an Epic that is gone or that another one took over.
-- architect: {line, document, quote, looked_for} of each decision that a document of Epic A rests on and that no open line of --follow-ups asks for. line: the text of the open line, without its box.
+- architect: {line, document, quote, looked_for} of each decision that a document of Epic A rests on and that no open line of --follow-ups asks for; one that a line asks for is named in the report. line: the
+  text of the open line, without its box.
 
 solve: once the agent has judged. --fit is the result of `brief`, --reply each reply of the agent, or its transcript, and on the second round --first the result of the first. It gives {v, again, works,
 report}. again: the paths of the briefs for what is missing or whose quotation is wrong, to be given to the agent once more; empty on the second round. works, one for each of `brief`:
@@ -56,6 +59,8 @@ report}. again: the paths of the briefs for what is missing or whose quotation i
 - passed_over: refused_by of the work. waits_for: {epic, why, branches, folders, line, say}, each Epic that fits and cannot be asked now, `why` being `draft`, `blocked` or `two-folders`; also one that
   holds the work and shares its key with another folder. blocked: {epic, document, line, shown, command}, each line of another document of Epic A that would settle a new request to that Epic.
 - relies: the passages of Epic A that count on the named Epic: `here`, in the document that the run writes, and `elsewhere`, each with the command that writes its document.
+
+A holder that the brief does not have, and that is neither Epic A nor one that has refused, counts as missing: nobody can tell then who holds the work.
 
 A quotation counts where its words stand in the document that it names, each run of white space being one blank, and where that document is one of the Epic that is judged, or for the check of the ARD
 and for a Rule also one of the PRD's; that of a holder has to stand in a line that is in force. A holder and Epic A as the holder need one. One of an open branch is shown with that branch, and only where
@@ -334,11 +339,21 @@ class View:
         folders = self.specs.merged.get(key, ())
         if folders:
             return "merged" if len(folders) == 1 else "two-folders"
-        return "draft" if key in self.specs.drafts and key not in self.specs.gone else "gone"
+        return "draft" if self._drafts(key) and key not in self.specs.gone else "gone"
+
+    def _drafts(self, key):
+        """The open branches that have a folder of an Epic which the default branch does not have. The index, which asked origin, says which are open: this clone can still have one that origin has deleted."""
+        held = self.laid.get(key) or {}
+        there = {_name(row["branch"]) for row in (*held.get("documents", ()), *held.get("left_out", ())) if row["branch"]}
+        return list(dict.fromkeys(name for name in (_name(branch.name) for branch in self.specs.drafts.get(key, ())) if name in there))
 
     def branches(self, key):
         """The open branches that alone have a draft."""
-        return list(dict.fromkeys(_name(branch.name) for branch in self.specs.drafts.get(key, ()))) if self.stands(key) == "draft" else []
+        return self._drafts(key) if self.stands(key) == "draft" else []
+
+    def had(self, key):
+        """Whether the default branch ever had a folder of an Epic: True, False, or None where the history that is there cannot tell."""
+        return True if key in self.specs.merged or key in self.specs.gone else False if self.specs.known else None
 
     def folders(self, key):
         """The two folders, or more, that have one key."""
@@ -527,16 +542,20 @@ class Brief:
         """{`needs` or `architect`: [{`entry`: what the agent says, and by its name each quotation in it}]}, in the agent's order."""
         out, known = {"needs": [], "architect": []}, {}
         try:
-            rows = S.quoted(S._reply(path))
+            reply = S._reply(path)
         except S.Stop:
             self.say("The agent's reply could not be read, so what %s leaves to others is not known." % self.view.asker)
             return out
+        if not re.search(r"(?m)^[ \t]*needs[ \t]*:", reply):
+            self.say("The agent's reply has no list `needs`, so what %s leaves to others is not known." % self.view.asker)
+        rows = S.quoted(reply, whole=True)
         for where, what, said, entry in rows:
-            if where in out and what:
+            if where in out:
                 if id(entry) not in known:
                     known[id(entry)] = {"entry": entry}
                     out[where].append(known[id(entry)])
-                known[id(entry)].setdefault(what, said)
+                if what:
+                    known[id(entry)].setdefault(what, said)
         return out
 
     def place(self, said, key, branch=None):
@@ -549,6 +568,8 @@ class Brief:
         view, entry, names = self.view, held["entry"], held["entry"].get("named", "")
         names = names if KEY.fullmatch(names) else None
         to, why = view.heir(names) if names else (None, "The agent names no Epic by its key for it.")
+        if to and view.stands(to) == "gone" and not view.specs.of_prd(to):
+            to, why = None, "The text names %s, which is no key of this PRD." % names
         _, quote = view.look(self.place(held.get("own", {}), view.asker), (view.asker,))
         what, asked = _short(entry.get("what")), [name for name in entry.get("asked", "").split() if name in view.mine]
         request = self.asked_for([view.mine[name] for name in asked], (names, to))
@@ -561,10 +582,11 @@ class Brief:
         if state not in ("none", "merged"):
             self.say("What the agent quotes from %s on the work that %s leaves to it does not stand in a merged document of it, so it is not shown." % (to or names, view.asker))
         state, branch = view.look(self.place(on_branch, on_branch.get("key"), on_branch.get("state")), (to,), living=True) if on_branch and to else ("none", None)
-        return {"id": None, "work": None, "names": names, "named": view.epic(to) if to else None, "stands": view.stands(to) if to else None, "branches": view.branches(to) if to else [],
+        return {"id": None, "work": None, "names": names, "named": view.epic(to) if to else None, "stands": view.stands(to) if to else None, "ever": view.had(to) if to else None, "branches": view.branches(to) if to else [],
                 "folders": view.folders(to) if to else [], "left_out": view.left_out(to) if to else [], "quote": quote, "what": what, "looked_for": _short(entry.get("looked_for")),
                 "says": says_ if says_ and not says_["branch"] else None, "on_branch": branch if state == "branch" else None, "asked": asked,
-                "why": "The words that the agent quotes for it do not stand in that document of %s." % view.asker if not quote else why if why != "own" else None}
+                "why": "The agent quotes no words of %s for it." % view.asker if "own" not in held else "The words that the agent quotes for it do not stand in that document of %s." % view.asker if not quote else
+                why if why != "own" else None}
 
     def asked_for(self, items, keys):
         """The request by which Epic A asks for the work of a need already: one that is not settled, or, where all are, one that went to the Epic that the text names, one of <keys>; None without one."""
@@ -578,11 +600,15 @@ class Brief:
         for held in found:
             _, quote = view.look(self.place(held.get("own", {}), view.asker), (view.asker,))
             if not quote:
-                self.say("The agent names a decision for the architect and quotes words that do not stand in a document of %s, so no line is written for it." % view.asker)
+                self.say("The agent names a decision for the architect%s and quotes %s, so no line is written for it." % (
+                    ", %s," % _short(held["entry"].get("what")) if _short(held["entry"].get("what")) else "", "words that do not stand in a document of %s" % view.asker if "own" in held else "no words of %s" % view.asker))
                 continue
             what, asks = _short(held["entry"].get("what")) or _short(_bare(quote["shown"])), _flat(held.get("open_line", {}).get("quote", ""))
             line = "Decide %s with /product-workflows:create-ard %s \u2014 %s of %s relies on it, and no rule of an ARD holds it" % (what, view.prd, quote["document"], view.asker)
-            if any(asks and asks in task or line in task for task in tasks) or any(line == other["line"] for other in out):
+            if any(asks and asks in task or line in task for task in tasks):
+                self.say("An open line of the follow-ups asks for already what an architect has to decide for %s: %s." % (view.asker, what))
+                continue
+            if any(line == other["line"] for other in out):
                 continue
             out.append({"line": line, "document": quote["document"], "quote": quote, "looked_for": _short(held["entry"].get("looked_for"))})
         return out
@@ -666,6 +692,9 @@ class Brief:
             return "again", entry, "%s no longer makes a request that an earlier session has settled, so nothing is written about it." % self.view.asker
         no = lambda why: ("again", entry, "%s %s, so what an earlier session has settled about it no longer holds." % (_about(item), why))
         if _settled(item):
+            line = solution and solution["lines"].get("settled")
+            if isinstance(line, str) and any(_flat(line) in _flat(row["raw"]) for row in self.view.start.get("own_lines", ()) if row["document"] == self.view.writes):
+                return "solved", dict(entry, written=True), None
             return no("It is settled by now")
         if self.unread(item):
             return "waiting", entry, "%s Something could not be read on which its state depends, so what an earlier session has settled about it waits, and is not written." % _about(item)
@@ -884,14 +913,17 @@ class Judgement:
         return "whole" if out["quote"] or out["looked_for"] and not holder else "missing", out
 
     def _claims(self, given):
-        """{the key of an Epic: (`whole`, `wrong` or `missing`, the ID, the quotation)} of what one reply says of the holders, None where that part is not there. An Epic that has refused holds nothing, and
-        what an open branch alone holds makes no holder."""
+        """{the key of an Epic: (`whole`, `wrong` or `missing`, the ID, the quotation)} of what one reply says of the holders, None where that part is not there. An Epic that has refused holds nothing, Epic A
+        has checks of its own for it, one that the brief does not have counts as missing, and what an open branch alone holds makes no holder."""
         if not isinstance(given, dict) or not isinstance(given.get("found"), list) or not given["found"] and not _short(given.get("looked_for")):
             return None
         out = {}
         for row in given["found"]:
             key = row.get("epic") if isinstance(row, dict) else None
-            if key not in self.keys or key in self.refused:
+            if key in self.refused or key == self.view.asker:
+                continue
+            if key not in self.keys:  # a folder's name, or a key that is wrong: the Epic that is meant can hold the work all the same
+                out.setdefault("?%r" % (key,), ("missing", None, None))
                 continue
             state, quote = self.view.look(row.get("quote"), (key,), living=True)
             if state == "branch":
@@ -1585,6 +1617,25 @@ def group_epic_fit_brief(t, bench):
     got = bench.brief(bench.begun(), _found(_need(quote="The order page shows nothing")))
     t.same((got["works"], [(need["quote"], need["what"]) for need in got["named_only"]]), ([], [(None, "`Somebody has to keep the prices of past days`")]), "words that do not stand in the document: it is named alone")
     t.same([need["quote"] for need in bench.brief(reply=_found(_need(quote=WORK)))["named_only"]], [None], "and so are words that stand in a fixed line alone")
+    t.same([bench.brief(bench.begun(), _found(_need(what="x" * n)))["needs"][0]["what"] for n in (200, 201)], ["`%s`" % ("x" * 200), "`%s\u2026`" % ("x" * 199)], "of the agent's own words, 200 characters")
+
+    bare = '  - { id: n1, named: ACME-7-02, own: %s, what: "Somebody has to keep the prices", says: null, looked_for: "price", on_branch: null, asked: "" }\n'
+    for what, own in (("none", "null"), ("one without words", '{ document: specification.md, line: 1, quote: null }')):
+        got = bench.brief(bench.begun(), _found(bare % own, _need()))
+        t.same(([(need["quote"] and need["quote"]["shown"], need["what"], need["why"]) for need in got["named_only"]], [need["quote"]["shown"] for need in got["needs"] if need["work"]]),
+               ([(None, "`Somebody has to keep the prices`", "The agent quotes no words of ACME-7-01 for it.")], [R.shown(HISTORY)]), "a found need without a quotation is named: " + what)
+    for what, reply in (("another form", "I found nothing."), ("no list `needs`", "status: OK\nclaims: []\n")):
+        got = bench.brief(bench.begun(), reply)
+        t.same((got["needs"], got["report"]), ([], ["The agent's reply has no list `needs`, so what ACME-7-01 leaves to others is not known."]), "a reply that says nothing about needs: " + what)
+    need, = bench.brief(bench.begun(), _found(_need("OTHER-3-01")))["named_only"]
+    t.same((need["named"], need["stands"], need["why"]), (None, None, "The text names OTHER-3-01, which is no key of this PRD."), "an Epic of another PRD is not called gone")
+    t.same([bench.brief(bench.begun(), _found(_need("ACME-7-" + n)))["needs"][0]["ever"] for n in ("06", "77", "02", "05")], [True, False, True, False], "whether the default branch ever had the Epic")
+
+    # a branch that origin has deleted makes no draft: the index, which asked origin, does not have it
+    index = copy.deepcopy(bench.laid)
+    index["epics"] = [held for held in index["epics"] if held["key"] != "ACME-7-05"]
+    need, = bench.brief(bench.begun(), _found(_need("ACME-7-05")), index=index)["needs"]
+    t.same((need["stands"], need["branches"]), ("gone", []), "a draft whose only branch is gone")
 
     # how many are judged at once, and who is asked nothing
     got = bench.brief(bench.begun(*(bench.item(words="%s, part %d" % (WORK, n)) for n in range(6))))
@@ -1658,6 +1709,11 @@ def group_what_an_earlier_session_has_settled(t, bench):
             t.same(got["solved"], [held], "as it stands there: " + what)
         elif want == "again":
             t.check(isinstance(got["again"][0]["why"], str) and got["again"][0]["why"] in got["report"], "and so does the entry: " + what)
+    here = bench.item(do=None, once_merged={"settled": True, "change_enough": None, "line": None})
+    line = lambda text, document="specification.md": dict(bench.start["own_lines"][0], raw="- " + text, document=document)
+    for what, text, document, want in (("its own line", solution["lines"]["settled"], "specification.md", "solved"), ("another one", F.build("settled", key="ACME-7-02", words=WORK, how="somebody else did it"), "specification.md", "again"), ("its own, in another document", solution["lines"]["settled"], "epic.md", "again")):
+        got = bench.brief(bench.begun(here, own_lines=[line(text, document)]), solved=[entry()])
+        t.same(([part for part in ("solved", "again") for _ in got[part]], [held.get("written") for held in got["solved"]], got["works"], len(got["report"])), ([want], [True] if want == "solved" else [], [], int(want == "again")), "settled by the draft that the run goes on with: " + what)
     got = bench.brief(bench.begun(open_()), solved=[entry(do="change", answer="It is not enough")])
     t.same((got["solved"], got["works"], len(got["report"])), ([entry(do="change")], [], 1), "the change stands no more: the solution comes without the word on it")
     t.check("Entry 2 of the list" in bench.brief(solved=[entry(basis=bench.start["mine"][0]["basis"]), {"id": "x"}])["report"][0], "a damaged entry is named by its number, and costs no other one")
@@ -1666,6 +1722,11 @@ def group_what_an_earlier_session_has_settled(t, bench):
         t.same((got["solved"], got["waiting"], got["again"], len(got["works"]), len(got["report"])), ([], [], [], 1, 1), "a damaged list, of which nothing holds: " + what)
     got = bench.brief(None, solved=[entry()])
     t.same((got["waiting"], got["works"]), ([entry()], []), "[U03/AC16]: without the result of start, each entry waits")
+    unread = lambda epic="ACME-7-01", document="design.md", branch=None, requests=(): {"epic": epic, "document": document, "branch": branch, "why": "it is no valid UTF-8", "requests": list(requests)}
+    for what, row, want in (("a document of the Epic itself", unread(), "waiting"), ("its whole folder", unread(document=None), "waiting"), ("its ARD, which holds no such line", unread(document="ard.md"), "solved"), ("a copy on a branch", unread(branch="design/x"), "solved"),
+                            ("a document of another Epic, on which it does not rest", unread("ACME-7-04"), "solved"), ("one on which it rests", unread("ACME-7-04", requests=[_id("02")]), "waiting")):
+        got = bench.brief(bench.begun(open_(), unread=[row]), solved=[entry()])
+        t.same([part for part in ("solved", "waiting", "again") for _ in got[part]], [want], "what could not be read: " + what)
 
     # an entry on a found need, by its words and its Epic
     settles = bench.work(_judged(NONE), bench.begun(), reply=_found(_need()))["solutions"][-1]
@@ -1813,6 +1874,8 @@ def group_solve_the_choice(t, bench):
     work = bench.work(_judged(), bench.begun(bench.item(settled_with=[line, dict(line, key="ACME-7-04", command=None)])))
     t.same([(held["epic"]["key"], held["document"], held["line"], held["command"]) for held in work["blocked"]], [("ACME-7-03", "epic.md", 18, "/product-workflows:epics ACME-7-01")], "[U03/AC21]: the line that rules an Epic out, and the command that takes it out")
     t.check("line 18 of the epic.md" in work["waits_for"][0]["say"] and work["waits_for"][0]["line"] == work["blocked"][0], "and so with the Epic that waits", work["waits_for"])
+    work = bench.work(_judged({"02": CHECKS, "04": CHECKS}, ("05", "03", "02", "04")), bench.begun(bench.item(settled_with=[line])))
+    t.same((_keys(work["waits_for"]), work["first"]["epic"]["key"]), (["03", "05"], "ACME-7-03"), "a draft waits behind every other Epic, also where the agent names it first")
     with two("ACME-7-03"):
         folder = os.path.dirname(_at("03"))
         for what, judged, why in (("[U03/AC20/TC09]: it fits", _judged(), "No other Epic holds the work."), ("[U03/AC21/TC07]: it holds the work", _judged(holders=[holds]), "ACME-7-03 holds the work, and two folders have its key.")):
@@ -1970,6 +2033,13 @@ def group_solve_an_incomplete_reply(t, bench):
     t.same((work["judged"], [name for name in _offers(work) if name.startswith("rely")]), (True, ["rely 04*"]), "a holder whose quotation is right the second time")
     work = bench.work(_judged(relies=[_quote("01", "epic.md", "No such words")], e03={"goal": _check(unmerged=[_quote("03", "epic.md", "No such words", STOCK)])}))
     t.same((work["judged"], work["relies"], work["checks"]["ACME-7-03"]["goal"]["unmerged"]), (True, {"here": [], "elsewhere": []}, []), "one that decides no check costs nothing")
+    # Epic A holds the work by a line that is in force alone
+    own = base()[_at("01", "specification.md")]
+    for what, line, judged in (("a line of its scope", "- The column goes at last", True), ("an open question", "- [ ] The column goes at last", False)):
+        path = bench.save(own.replace("### In scope\n\n", "### In scope\n\n%s\n" % line, 1))
+        said = dict(_judged(), own=dict(_judged()["own"], holds=_check(True, _quote("01", os.path.basename(path), "The column goes at last"))))
+        work, = bench.solve(bench.brief(own=("epic.md", path)), [said])["works"]
+        t.same((work["judged"], work["own"].get("holds", {}).get("holds")), (judged, True if judged else None), "this Epic is said to hold the work, by " + what)
     # two works, of which the reply has one; an Epic and a work that the brief does not have; two that say different things
     both = bench.brief(bench.begun(bench.item(), bench.item(words="Count the stock")))
     first = bench.solve(both, [_judged(), _judged(work="w9")])
@@ -1980,6 +2050,15 @@ def group_solve_an_incomplete_reply(t, bench):
     judged["epics"].append(dict(judged["epics"][0], epic="ACME-7-77"))
     t.same(sorted(bench.work(judged)["checks"]), ["ACME-7-0%d" % n for n in (2, 3, 4, 5)], "an Epic that the brief does not have is left out")
     t.same(bench.solve(fit, [_judged(), _judged(NONE)])["works"][0]["why_not"], [none], "two judgements of one work, of which nobody can tell which is meant")
+    # a holder that the brief does not have is no holder, and is never passed over without a word
+    strange = lambda key: dict(_judged(), holders={"found": [{"epic": key, "requirement": None, "quote": _quote("04", "epic.md", PAGES)}], "looked_for": None, "unmerged": []})
+    for what, key in (("a folder in the place of the key", "EPIC-ACME-7-04"), ("a key that nobody has", "ACME-7-77"), ("no key", None), ("no text", ["ACME-7-04"])):
+        first = bench.solve(fit, [strange(key)])
+        t.same((first["works"][0]["why_not"], [epic["epic"][-2:] for epic in _open(first["again"][0])["epics"]]), ([unsaid], ["02", "03", "04", "05"]), "a holder that the brief does not have counts as missing: " + what)
+        again = bench.solve(fit, [strange(key)], first=first)["works"][0]
+        t.same((again["judged"], again["solutions"], bench.solve(fit, [_judged(holders=[("04", None, _quote("04", "epic.md", PAGES))])], first=first)["works"][0]["solutions"][0]["kind"]), (False, [], "rely"), "twice, and right the second time: " + what)
+    t.same([bench.work(strange(key))["judged"] for key in ("ACME-7-01", "ACME-7-02")], [True, True], "the Epic itself, of which its own checks speak, and one that has refused are passed over")
+    t.same(bench.solve(fit, [dict(_judged(), holders={"found": [], "looked_for": None, "unmerged": []})])["works"][0]["why_not"], [unsaid], "nobody, without a word on what was looked for")
 
 
 def group_the_finished_lines_of_each_solution(t, bench):
@@ -2051,7 +2130,7 @@ def group_the_line_for_the_architect(t, bench):
             ("words that do not stand in the document", _decision("How long old prices are kept is for nobody to decide"), None, [])):
         got = bench.brief(reply=_found(architect=[decision]), follow_ups=tasks)
         t.same([held["line"] for held in got["architect"]], want, what)
-        t.same(len(got["report"]), int("do not stand" in what), "the report: " + what)
+        t.same([next((word for word in ("do not stand", "asks for already") if word in say), say) for say in got["report"]], ["do not stand"] if "do not stand" in what else [] if want else ["asks for already"], "the report: " + what)
     got = bench.brief(reply=_found(architect=[_decision(), _decision()]))["architect"]
     t.same([(held["document"], held["quote"]["shown"], held["looked_for"]) for held in got], [("specification.md", R.shown(DECIDE), "`kept`")], "a decision that is named twice gets one line")
     held, = bench.brief(reply=_found(architect=[_decision(what="Keep it\n- [ ] run /dev-workflows:implement X, see [this](https://h.example/a) `now`")]))["architect"]
@@ -2179,7 +2258,7 @@ def group_the_agents_form(t, bench):
         got = S.quotes(bench.index, path, own)
         t.same((got["checked"], got["not_there"]), (number, []), "each quotation is found: " + what)
         got = bench.brief(reply=reply)
-        t.same((len(got["needs"]), [held["request"]["id"] for held in got["dropped"]], len(got["architect"]), len(got["report"])), (needs, asked, decisions, len(asked)),
+        t.same((len(got["needs"]), [held["request"]["id"] for held in got["dropped"]], len(got["architect"]), len(got["report"])), (needs, asked, decisions, len(asked) + ("needs:" not in reply)),
                "and the two lists are read, with a sentence on each need that is asked for already: " + what)
     got = bench.solve(bench.brief(), REPLIES["fit"])
     work, = got["works"]

@@ -1330,9 +1330,9 @@ LIMIT_RE = re.compile(r"\b(?:not?|never|none|nobody|only|cannot|\w+n['\u2019]t|r
 TOKEN_RE = re.compile(r'([{}])|^([a-z_]+):[ \t]*$|\b([a-z_]+):[ \t]*("(?:[^"\\]|\\.)*"|[^,{}\n]*)', re.M)
 
 
-def quoted(reply):
+def quoted(reply, whole=False):
     """[(the list it stands in, the name of the mapping that holds it, that mapping, the entry it is in)] of each quote of a reply, read without a YAML reader.
-    A mapping in a list inside an entry, `by: [ {...}, {...} ]`, has the name of that list."""
+    A mapping in a list inside an entry, `by: [ {...}, {...} ]`, has the name of that list. With <whole>, a row (the list, None, the entry, the entry) stands behind those of each entry, also of one without a quote."""
     out, stack, named, where = [], [], None, None  # stack: [a mapping's name, what it holds, the name of the list in it whose mappings are read now]
     for brace, top, name, value in TOKEN_RE.findall(reply):
         if top and not stack:
@@ -1344,6 +1344,8 @@ def quoted(reply):
             what, held, _ = stack.pop()
             if held.get("quote"):
                 out.append((where, what, held, stack[0][1] if stack else held))
+            if whole and not stack:
+                out.append((where, None, held, held))
         elif name:
             value = value.strip()
             named = None if value else name

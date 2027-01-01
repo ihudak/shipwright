@@ -2388,7 +2388,9 @@ class Own:
         due because nobody can tell, or because nobody can answer the request as it stands, the report says so."""
         say, kind, lost = lambda sentence: self.tell("%s %s" % (self.out.about(q), sentence)), late.lead.kind, self.unread(q)
         if self.specs.git and (late is q or not (late.lines or late.need)):
-            say("The working copy does not hold it, so this run asks nothing about it.")
+            torn = [held for held in self.here.bears(q) if held.epic == q.a and held.document in (None, *WRITES)]
+            say("Whether the working copy still holds it cannot be told, since %s could not be read. This run asks nothing about it." % _and(list(map(_lost, torn))) if torn else
+                "The working copy does not hold it, so this run asks nothing about it.")
         elif lost:
             say("What became of it cannot be told, since %s could not be read. This run asks nothing about it." % _and(list(map(_lost, lost))))
         elif kind == "need" and late.to != late.a:
@@ -5018,6 +5020,10 @@ def group_what_start_and_states_return(t):
     lab.write({**_spec("01"), at("01", design): None})
     item, got = _mine(lab)
     t.same((item["do"], item["state"], len(_tells(got, "`%s`" % R, "The working copy does not hold it"))), (None, "refused", 1), "one that the working copy does not hold")
+    lab.write({at("01", "specification.md"): b"\xff"})
+    got = _begun(lab, "01")
+    item = next(held for held in got["mine"] if held["id"] == ID)
+    t.same((item["do"], len(_tells(got, "`%s`" % R, "could not be read")), _tells(got, "The working copy does not hold it")), (None, 1, []), "one whose document there cannot be read is not called missing")
     lab = Lab(t, _spec("02", change))
     for word, do, what in ((no, "refused", "[U03/AC02/TC05]: not enough"), (yes, None, "[U04/AC05/TC02]: enough")):
         lab.write(_design("01", word))
