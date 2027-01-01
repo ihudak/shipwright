@@ -249,6 +249,15 @@ def _mac_bytes():
     return _bytes[0]
 
 
+def _usage():
+    """Of the disk that holds the person's home; None where it cannot be read or has no size."""
+    try:
+        usage = shutil.disk_usage(os.path.expanduser("~"))
+    except OSError:
+        return None
+    return usage if usage.total else None
+
+
 def machine():
     name = machine_name()
     if name is None:
@@ -256,6 +265,9 @@ def machine():
     memory = _mac_bytes() if MACOS else _meminfo().get("MemTotal")
     found = {"name": name, "os": os_name(), "arch": arch_name(platform.machine()), "cores": os.cpu_count() or 1,
              "memoryBytes": memory or 0}
+    disk = _usage()
+    if disk:
+        found["diskBytes"] = disk.total
     if store.in_container():
         found["container"] = _container()
     return found
@@ -297,11 +309,8 @@ def mac_memory(vm_stat, total):
 
 
 def _disk():
-    try:
-        usage = shutil.disk_usage(os.path.expanduser("~"))
-    except OSError:
-        return None
-    return _percent(usage.used, usage.total) if usage.total else None
+    usage = _usage()
+    return _percent(usage.used, usage.total) if usage else None
 
 
 class Load:
@@ -588,7 +597,14 @@ def selftest():
             put("proc/meminfo", "MemTotal:  1000 kB\nMemAvailable:  250 kB\n")
             got = machine()
             check("the machine", got == {"name": "workstation", "os": "openSUSE Tumbleweed 20261229",
-                  "arch": arch_name(platform.machine()), "cores": os.cpu_count(), "memoryBytes": 1024000} or MACOS, got)
+                  "arch": arch_name(platform.machine()), "cores": os.cpu_count(), "memoryBytes": 1024000,
+                  "diskBytes": shutil.disk_usage(os.path.expanduser("~")).total} or MACOS, got)
+            check("the size is that of the disk whose load is told", abs(shutil.disk_usage(os.path.expanduser("~")).used / got["diskBytes"] * 100 - _disk()) < 1, got)
+            real, shutil.disk_usage = shutil.disk_usage, lambda path: (_ for _ in ()).throw(OSError(5, "x"))
+            check("a disk that cannot be read", "diskBytes" not in machine() and _disk() is None)
+            shutil.disk_usage = lambda path: type(real("/"))(0, 0, 0)
+            check("and one with no size", "diskBytes" not in machine() and _disk() is None)
+            shutil.disk_usage = real
             put("etc/os-release", "NAME='Ubuntu Linux'\n")
             check("a name without its Linux", os_name(macos=False) == "Ubuntu", os_name(macos=False))
             real, platform.mac_ver = platform.mac_ver, lambda: ("15.4.1", ("", "", ""), "arm64")

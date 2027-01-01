@@ -7,7 +7,7 @@ The reporter's other scripts load it by path. Here it is decided which of a mach
 server gets. It is the judgment alone: it reads no file and no clock, starts nothing, and changes nothing it was handed.
 
   build(...)                  the report for one server, or None where that server must get nothing
-  goodbye(reporter)           the smallest last report, where build gives none
+  goodbye(reporter, ended)    the smallest last report, where build gives none
   tried(told, report)         what the server may have, before each try to send that report
   remember(told, report, now) what the server has, once it accepted that report: build needs both the next time
   encode(report)              the report as it is sent, in bytes; nothing else writes one
@@ -398,6 +398,7 @@ def _machine(machine, load):
              "cores": _count(machine.get("cores")), "memoryBytes": _number(machine.get("memoryBytes"))}
     if len(_kept(found)) < len(found):
         return None
+    found.update(_kept({"diskBytes": _number(machine.get("diskBytes"))}))
     name = _text(box.get("name"))
     if name:
         found["container"] = _kept({"name": name, "version": _text(box.get("version")), "mode": _text(box.get("mode")),
@@ -609,10 +610,11 @@ def build(observed, machine, load, statuses, server, reporter, git_name, now, *,
     return report
 
 
-def goodbye(reporter):
+def goodbye(reporter, ended=()):
     """The smallest last report, for where build has none to give. reporter is as build takes it, with the "scope" of its
-    other reports to this server beside it: one that got `everything` and is told `work` forgets the machine."""
-    return {"v": VERSION, "projects": [], "sessions": [], "ended": [],
+    other reports to this server beside it: one that got `everything` and is told `work` forgets the machine. ended: ends
+    of sessions, as observe gives them, that the server has heard of."""
+    return {"v": VERSION, "projects": [], "sessions": [], "ended": _ends(ended),
             "reporter": {"id": reporter["id"], "seq": reporter["seq"], "version": _text(reporter["version"]),
                          "scope": "everything" if reporter.get("scope") == "everything" else "work", "bye": True}}
 
@@ -810,7 +812,7 @@ def selftest():
     own, team, other = ({"address": a, "key": "MARK-wbk", "receives": r} for a, r in ((OWN, "everything"), (TEAM, "work"), (store.address_form(OTHER), "work")))
     servers = [own, team, other]
     reporter = {"id": "4c1a8f3e-92d7-4b05-bc6e-27a0f5d1983b", "seq": 7, "version": "1.213.0", "started": T - 9000}
-    machine = {"name": "MARK-workstation", "os": "MARK-openSUSE", "arch": "MARK-x86_64", "cores": 4242, "memoryBytes": 42420001,
+    machine = {"name": "MARK-workstation", "os": "MARK-openSUSE", "arch": "MARK-x86_64", "cores": 4242, "memoryBytes": 42420001, "diskBytes": 42420004,
                "container": {"name": "MARK-lantern-48213", "version": "MARK-0.11.0", "mode": "MARK-restricted", "cpus": 42.42, "memoryBytes": 42420002}}
     load = {"cpu": 42.421, "memory": 42.422, "disk": 42.423, "seenFrom": "host", "sessionsMemoryBytes": 42420003}
     orchard = {"id": "p-orchard", "name": "Orchard", "key": "wbp_orchard", "approval": "admin", "address": "MARK-git.example.com/team/orchard-specs",
@@ -1371,6 +1373,9 @@ def selftest():
           and b["details"] == {"folder": "/home/ana/MARK-b", "repo": "MARK-here", "name": "S1D2P1 x"}, (a, b))
     check("one with nothing but a folder", d == {"id": "d", "kind": "interactive", "state": "working", "since": "2027-01-01T10:39:00Z", "startedAt": "2027-01-01T09:40:00Z", "summary": "", "repo": "MARK-here",
                                                 "details": {"folder": "/home/ana/MARK-d", "repo": "MARK-here"}}, d)
+    for size in (None, -1, "x", True, float("nan"), 2 ** 53):
+        got = made(observed(), own, machine=dict(machine, diskBytes=size))["machine"]
+        check("a disk whose size cannot be sent is left out alone: %r" % (size,), got == {k: v for k, v in dict(machine, load=load).items() if k != "diskBytes"}, got)
     check("no machine, no load, no name", not {"machine", "gitName"} & set(made(observed(), own, machine=None, git_name=None)) and "load" not in made(observed(), own, load=None)["machine"])
     got = made(observed(), own, load=dict(load, sessionsMemoryBytes=None), git_name=" \n")
     check("the memory of the sessions is not known", got["machine"]["load"] == {k: v for k, v in load.items() if k != "sessionsMemoryBytes"} and "gitName" not in got, got)
@@ -1385,6 +1390,8 @@ def selftest():
         check("and none", "bye" not in made(observed(session()), server, reporter=dict(reporter, bye=False))["reporter"])
     for scope, given in (("everything", dict(reporter, scope="everything")), ("work", dict(reporter, scope="work")), ("work", reporter)):
         got = goodbye(given)
+        last = goodbye(given, [{"id": "a", "how": "closed", "at": T}, {"id": "b c", "how": "closed", "at": T}, {"id": "d", "how": "closed", "at": "x"}])
+        check("with the ends that can be sent: " + scope, fault(last) is None and last == dict(got, ended=[{"id": "a", "how": "closed", "at": "2027-01-01T10:40:00Z"}]), (fault(last), last))
         check("the smallest goodbye: " + scope, fault(got) is None and got == {"v": 1, "reporter": {"id": reporter["id"], "seq": 7, "version": "1.213.0", "scope": scope, "bye": True},
                                                                               "projects": [], "sessions": [], "ended": []}, (fault(got), got))
     check("told and remembered as any report", remember(tried({"sessions": ["a"]}, goodbye(reporter)), goodbye(reporter), T)["sessions"] == [])
