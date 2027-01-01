@@ -982,6 +982,8 @@ Cap: one fix cycle + one re-review. **A verdict that is not `BLOCK` spends neith
 Write the feature folder: `prd.md` — where this is the run's first write to it, which it is not
 when Phase 3 already wrote the draft, the pre-write archive (Phase 3) runs first. The in-contract `idea.md` is already there, committed by `/idea`; an out-of-contract idea stays where it is.
 
+**Then the gate for what came after the last one**: what `workflows-core:grilling-technique`'s *What comes after the last gate has a gate of its own, before the handoff* names is put to the user here, or, with the recommended answers off, named in the text of the handoff's question.
+
 **Stamp `prd.md`** once it is written, before anything stages it — on the idea route now, with Phase 2's capture; on the BRD route after the consumption loop below, with the capture taken there and Phase 2's: execute `document-lineage` `record` §5 step 2 against it. On the idea route this command runs no `upstream-check`, so it accepts nothing into it.
 
 **On the BRD route, also close the consumption loop before the offer.** The design's *Consumption

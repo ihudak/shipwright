@@ -106,6 +106,8 @@ A command that interviews you, such as `/specify`, `/design` or `/create-prd`, p
 
 `/specify` then asks at most three times in place of five or more: at the scope, for the problem statement too; at the acceptance criteria, for the stories too; and before the review, for what came up since.
 
+**What the review leads to is asked about once more, before the pull request.** An assumption made after the last of these questions, a test case that says what its criterion leaves open, and a change to words you confirmed or gave yourself are listed in one question, with no recommended answer, so it waits for you. Where there is none, there is no question. `/specify`, `/update-spec`, `/design`, `/create-prd`, `/update-prd` and `/create-ard` ask it.
+
 What was only shown was not confirmed by you. So the final report and the pull request carry one line, `Shown, not confirmed in person: <the parts>`. Read those parts in the pull request before you merge it.
 
 **An answer you gave in person wins.** The hook cannot know what you said before. So it tells Claude not to use an automatic answer that would replace or narrow one of yours, and to ask you again where the two cannot both stand.
