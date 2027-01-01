@@ -4,27 +4,31 @@ server is away, and gives the server's key to nobody else. docs/api.md in shipwr
 
   watchbill_send.py --selftest
 
-The reporter's other scripts load it by path. It reads no file and writes none. Of the
-other scripts it loads watchbill_report.py, for encode.
+The reporter's other scripts load it by path. It reads no file and writes none. Of the other scripts it loads
+watchbill_report.py, for encode.
 
   may_reach(address)              None where the address may be sent to, or why not, in words for a person
-  ask_versions(address, seconds)  the report versions the server knows; OSError, with words for a person, where it cannot say
+  ask_versions(address, seconds, version)
+                                  the report versions the server knows; OSError, with words for a person, where it cannot
+                                  say. version is the reporter's own, as for Line
   Line(server, version, ...)      a daemon thread, one for each server, so that one that hangs holds up no other
 
-Line(server, version, *, number, trying, accepted, outdated, clock=time.time, wait=None, random=random.random)
+Line(server, version, *, number, trying, accepted, outdated, clock=time.time, wait=None, random=random.random, seconds=10)
   server                          as watchbill_store.servers() gives it: {"address", "key", "receives"}
   number() -> int                 the next seq; asked anew for each try, so that no try repeats one
   trying(address, report)         before each try, with the report as it goes out, its seq in it
   accepted(address, report, at)   after an answer 200 that is not stale
-  outdated(address)               the newest report came back stale: the owner has to take a new reporter id
-  put(report)                     the newest report that waits; takes the place of one that waits already
+  outdated(address)               a report came back stale: the owner has to take a new reporter id
+  put(report)                     the newest report that waits; takes the place of one that waits already. put(None): no
+                                  report waits any more, and one whose try is under way does not go out either, unless it
+                                  has begun to
   finish(report, seconds)         the last report: tried at once, again while it may still help, for seconds at most;
                                   whether it was accepted. The line ends with it
   health()                        {"ok_at": float | None, "error": str | None, "status": {project id: status}}
 
 The four calls come from the line's own thread, with no lock of the line held. An exception in one counts as a failed try.
-A report that was put is not changed: what goes out is a copy with its seq. clock, wait(event, seconds) and random are
-for the self-test.
+A report that was put is not changed: what goes out is a copy with its seq. clock, wait(event, seconds), random and
+seconds, the time of one call, are for the self-test.
 
 Where a report is not accepted:
 
@@ -45,8 +49,9 @@ A call, from the lookup of the name to the end of the answer, has 10 seconds, an
 checked against the name of the address with Python's default context. http goes only to this machine and a home network
 (HOME_NETWORKS), and where every address of the name is one of them. The name is looked up before each send, and the
 connection goes to an address of that lookup: it is not looked up a second time. A lookup that does not return is given
-up after 5 minutes and another one begins, with at most 3 given-up ones left behind for one name. A redirect is not followed. No proxy is
-used, whatever HTTP_PROXY, HTTPS_PROXY or ALL_PROXY say: the key goes to the server's own address alone.
+up after 5 minutes and another one begins, with at most 3 given-up ones left behind for one name. A redirect is not
+followed. No proxy is used, whatever HTTP_PROXY, HTTPS_PROXY or ALL_PROXY say: the key goes to the server's own address
+alone.
 
 No word of health() and no exception holds the key or the address, and nothing that the server wrote, but for the field
 of a 400 where it looks like one, and the status of a project that the report named.
@@ -125,6 +130,7 @@ REFUSED = {400: "The server refused a report", 403: "The server refused a report
 _getaddrinfo = socket.getaddrinfo  # the self-test puts stand-ins here and below
 _context = ssl.create_default_context
 _lookup_thread = threading.Thread  # of a lookup
+_lookup_clock = time.monotonic     # for the age of one
 _lookups, _lookups_lock = {}, threading.Lock()
 _numbers = itertools.count(1)
 
@@ -133,10 +139,16 @@ class _Failed(Exception):
     """A call that did not come to an answer; its one argument is what to tell a person."""
 
 
-class _Call:
-    """The time one call has, and the way to break it off from another thread."""
+class _Withdrawn(Exception):
+    """The report was taken back before it went out: no try that failed."""
 
-    def __init__(self, seconds):
+
+class _Call:
+    """The time one call has, and the way to break it off from another thread. stands(), where it is given, is asked once
+    the connection is there, right before anything of the request goes out."""
+
+    def __init__(self, seconds, stands=None):
+        self.stands = stands
         self.deadline = time.monotonic() + seconds
         self.over = threading.Event()
         self._lock, self._held = threading.Lock(), None
@@ -191,7 +203,7 @@ def _parts(address):
 
 def _begin_lookup(host, port, held):
     """Starts a lookup and puts it into held, its name's list, under _lookups_lock. RuntimeError where no thread starts."""
-    entry = (threading.Event(), [], time.monotonic())
+    entry = (threading.Event(), [], _lookup_clock())
 
     def look(ask=_getaddrinfo):
         try:
@@ -217,7 +229,7 @@ def _lookup(host, port, call):
     as no more than MOST_ABANDONED threads of the name are left behind: a lookup that never returns cuts no server off."""
     with _lookups_lock:
         held = _lookups.setdefault((host, port), [])  # the threads of this name, the one that is waited for last
-        if not held or (time.monotonic() - held[-1][2] >= LOOKUP_AGAIN and len(held) <= MOST_ABANDONED):
+        if not held or (_lookup_clock() - held[-1][2] >= LOOKUP_AGAIN and len(held) <= MOST_ABANDONED):
             try:
                 _begin_lookup(host, port, held)
             except RuntimeError:
@@ -316,6 +328,8 @@ def _exchange(address, method, path, headers, body, call):
             connection.default_port = 443  # so that the Host header names no port that goes without saying
             sock = _context().wrap_socket(sock, server_hostname=host)
         connection.sock, connection.auto_open = sock, 0  # never a connection by the name: it was looked up once
+        if call.stands and not call.stands():
+            raise _Withdrawn()
         try:
             connection.request(method, base + path, body=body, headers=dict(headers, Connection="close"))
         except OSError as error:
@@ -342,6 +356,8 @@ def _request(address, method, path, headers, body, call):
         return _exchange(address, method, path, headers, body, call)
     except _Failed as failed:
         words = failed.args[0]
+    except _Withdrawn:
+        raise
     except ssl.SSLCertVerificationError:
         words = BAD_CERTIFICATE
     except ssl.SSLError:
@@ -375,11 +391,15 @@ def _versions(value):
     return found
 
 
-def ask_versions(address, seconds):
-    """The versions of the report that the server knows. It needs no key."""
+def _agent(version):
+    return "watchbill-reporter/%s" % version
+
+
+def ask_versions(address, seconds, version):
+    """The versions of the report that the server knows. It needs no key. version: the reporter's own, for the server's log."""
     call = _Call(seconds)
     try:
-        status, _, answer = _request(address, "GET", "/api/v1/start", {}, None, call)
+        status, _, answer = _request(address, "GET", "/api/v1/start", {"User-Agent": _agent(version)}, None, call)
         found = _versions(_object(answer)) if status == 200 else None
         words = None if found is not None else _status_words(status)
     except _Failed as failed:
@@ -408,14 +428,15 @@ class Line(threading.Thread):
     """The line to one server: see the module's docstring."""
 
     def __init__(self, server, version, *, number, trying, accepted, outdated,
-                 clock=time.time, wait=None, random=randomness.random):
+                 clock=time.time, wait=None, random=randomness.random, seconds=CALL_SECONDS):
         super().__init__(name="watchbill-line-%d" % next(_numbers), daemon=True)
         self._address, self._key = server["address"], server["key"]
-        self._agent = "watchbill-reporter/%s" % version
+        self._version = version
         self._number, self._trying, self._accepted, self._outdated = number, trying, accepted, outdated
-        self._clock, self._sleeper, self._random = clock, wait or threading.Event.wait, random
+        self._clock, self._sleeper, self._random, self._seconds = clock, wait or threading.Event.wait, random, seconds
         self._lock, self._wake, self._done = threading.Lock(), threading.Event(), threading.Event()
         self._pending, self._serial = None, 0   # the report that waits, and how many were put
+        self._withdrawn = 0                     # up to which of them they were taken back
         self._final = self._current = None      # (the last report, its deadline); the _Call under way
         self._fails, self._hold, self._held_at = 0, 0.0, clock()
         self._closed, self._last_ok = False, False   # closed: the server takes no report of this version, for now
@@ -427,7 +448,14 @@ class Line(threading.Thread):
         with self._lock:
             if self._final is None:
                 self._pending, self._serial = report, self._serial + 1
+                if report is None:
+                    self._withdrawn = self._serial
         self._wake.set()
+
+    def _stands(self, serial):
+        """Whether the report of this number may still go out."""
+        with self._lock:
+            return self._final is None and serial > self._withdrawn
 
     def health(self):
         with self._lock:
@@ -484,14 +512,15 @@ class Line(threading.Thread):
     def _ask_again(self):
         """Whether a server that did not know our version does by now: it may have been rolled back for a while."""
         try:
-            known = VERSION in ask_versions(self._address, CALL_SECONDS)
+            known = VERSION in ask_versions(self._address, self._seconds, self._version)
         except Exception:  # away, or no thread for the time limit
             known = False
         if not known:
             return self._wait_for(VERSIONS_WAIT)
         self._fails, self._hold = 0, 0.0
         with self._lock:
-            self._closed, self._error = False, None
+            if self._final is None:  # else finish has said that the last report does not go out
+                self._closed, self._error = False, None
 
     def _send_last(self, report, deadline):
         while not self._closed:
@@ -532,11 +561,11 @@ class Line(threading.Thread):
         sent = dict(report, reporter=dict(report["reporter"], seq=number))
         self._trying(self._address, sent)
         body = _encode(sent)
-        headers = {"Authorization": "Bearer " + self._key, "Content-Type": "application/json", "User-Agent": self._agent}
-        seconds = CALL_SECONDS if until is None else min(CALL_SECONDS, until - time.monotonic())
+        headers = {"Authorization": "Bearer " + self._key, "Content-Type": "application/json", "User-Agent": _agent(self._version)}
+        seconds = self._seconds if until is None else min(self._seconds, until - time.monotonic())
         if seconds <= 0:  # the calls of the owner's took all of it
             return "no", 0
-        call = _Call(seconds)
+        call = _Call(seconds, None if serial is None else lambda: self._stands(serial))
         with self._lock:
             if serial is not None and self._final:  # finish came meanwhile
                 call.end()
@@ -544,6 +573,8 @@ class Line(threading.Thread):
             self._current = call
         try:
             status, answered, answer = _request(self._address, "POST", "/api/v1/report", headers, body, call)
+        except _Withdrawn:
+            return "no", 0
         except _Failed as failed:
             return self._failed(failed.args[0])
         finally:
@@ -620,17 +651,18 @@ def selftest():
     import shutil
     import subprocess
     import tempfile
+    import traceback
 
-    global _getaddrinfo, _context, _lookup_thread, CALL_SECONDS, LAST_AGAIN, LOOKUP_AGAIN
-    failed, ran, said = [], [0], []
-    saved = _getaddrinfo, _context, CALL_SECONDS, LAST_AGAIN, threading.excepthook
-    saved_too = _lookup_thread, LOOKUP_AGAIN
+    global _getaddrinfo, _context, _lookup_thread, _lookup_clock, LAST_AGAIN
+    failed, ran, said, counting = [], [0], [], threading.Lock()
+    saved = _getaddrinfo, _context, _lookup_thread, _lookup_clock, LAST_AGAIN, threading.excepthook
     KEY = "wbk_example_not_a_real_key_0123456789"
     ORCHARD = "3f2b8c1a-6d4e-4f0a-9b7c-2e5a1d8c4b10"
     stops = []
 
     def check(name, ok, seen=""):
-        ran[0] += 1
+        with counting:
+            ran[0] += 1
         if not ok:
             failed.append("%s: %r" % (name, seen))
 
@@ -659,6 +691,16 @@ def selftest():
 
     names["localhost"] = ["127.0.0.1"]
     _getaddrinfo = lookup
+    later = 0.0  # by how much the age of a lookup is ahead
+    _lookup_clock = lambda: time.monotonic() + later
+    without_threads = set()
+
+    def thread_or_none(**words):
+        if threading.get_ident() in without_threads:
+            raise RuntimeError("can't start new thread")
+        return threading.Thread(**words)
+
+    _lookup_thread = thread_or_none
 
     # ---- servers ----
     class Server:
@@ -785,14 +827,23 @@ def selftest():
                 self.at += seconds
                 time.sleep(0)
 
+    class Still(Clock):
+        """A clock that stands, until the case moves it."""
+
+        def wait(self, event, seconds):
+            if seconds is not None:
+                self.waits.append(seconds)
+            event.wait(0.005)
+
     class Owner:
-        def __init__(self, address, clock=None, key=KEY, random=lambda: 0.0, **calls):
+        def __init__(self, address, clock=None, key=KEY, random=lambda: 0.0, seconds=3, **calls):
             self.seq, self.tried, self.times, self.taken, self.stale = 0, [], [], [], []
             self.clock = clock
             extra = {"clock": clock, "wait": clock.wait} if clock else {}
             mine = {"number": self.number, "trying": self.trying, "accepted": self.accepted, "outdated": self.stale.append}
             mine.update(calls)
-            self.line = Line({"address": address, "key": key, "receives": "work"}, "1.2.3", random=random, **mine, **extra)
+            self.line = Line({"address": address, "key": key, "receives": "work"}, "1.2.3", random=random, seconds=seconds,
+                             **mine, **extra)
             self.line.start()
             said.extend((repr(self.line), str(self.line), self.line.name))
 
@@ -826,6 +877,706 @@ def selftest():
     def close_to(gaps, wanted, slack=0.01):
         return len(gaps) == len(wanted) and all(abs(g - w) <= slack for g, w in zip(gaps, wanted))
 
+    def marks_of(server):
+        return [json.loads(g["body"])["reporter"]["mark"] for g in server.got if g["method"] == "POST"]
+
+    def gate(answer=("127.0.0.1",)):
+        """A lookup that hangs until its event is set."""
+        opened = threading.Event()
+        return opened, lambda: opened.wait(5) and list(answer)
+
+    def errors(call):
+        """The exception's words, and it with all its causes kept for the search for the key."""
+        try:
+            return "returned %r" % (call(),)
+        except Exception as error:
+            step = error
+            while step is not None:
+                said.extend((str(step), repr(step), repr(step.args)))
+                step = step.__cause__ or step.__context__
+            return "%s: %s" % (type(error).__name__, error)
+
+    def addresses():
+        """where may it be sent"""
+        names.update({"home.test": ["192.168.1.20", "fd00::20"], "mixed.test": ["10.0.0.1", "203.0.113.9"],
+                      "public.test": ["203.0.113.9"]})
+        for address in ("https://public.test", "https://gone.test/watchbill", "http://localhost:8080", "http://127.0.0.1",
+                        "http://127.8.9.10", "http://[::1]:3000/x", "http://10.1.2.3", "http://172.16.0.1",
+                        "http://172.31.255.255", "http://192.168.0.1", "http://[fc00::1]", "http://[fd12::1]",
+                        "http://[fe80::1]", "http://[::ffff:192.168.0.1]", "http://home.test"):
+            check("may reach " + address, may_reach(address) is None, may_reach(address))
+        for address in ("http://public.test", "http://mixed.test", "http://172.32.0.1", "http://169.254.1.1",
+                        "http://100.64.0.1", "http://0.0.0.0", "http://[::]", "http://[::ffff:203.0.113.9]",
+                        "http://[2001:db8::1]"):
+            check("may not reach " + address, may_reach(address) == NOT_OVER_HTTP, may_reach(address))
+        check("a name that is not there", may_reach("http://gone.test") == NO_NAME, may_reach("http://gone.test"))
+        bad = ("https://[", "https://x:abc", "http://x:99999", "ftp://127.0.0.1", "https://", "https://a b",
+               "https://user@host.test", "http://127.0.0.1\r\n", "https://h.test/?q", "", None)
+        for address in bad:
+            check("no address %r" % (address,), may_reach(address) == NO_ADDRESS, may_reach(address))
+            check("no versions of %r" % (address,), errors(lambda: ask_versions(address, 1, "1.2.3")) == "OSError: " + NO_ADDRESS,
+                  errors(lambda: ask_versions(address, 1, "1.2.3")))
+
+    def taken():
+        """a send that is taken"""
+        server = Server()
+        owner = Owner(server.address + "/base")
+        first = report()
+        before = json.dumps(first)
+        owner.line.put(first)
+        check("accepted", until(lambda: owner.taken), owner.health())
+        got = server.got[0]
+        headers = got["headers"]
+        check("path", got["method"] == "POST" and got["path"] == "/base/api/v1/report", got["path"])
+        check("headers", headers.get("Authorization") == "Bearer " + KEY and headers.get("Content-Type") == "application/json"
+              and headers.get("User-Agent") == "watchbill-reporter/1.2.3" and headers.get("Host") == "127.0.0.1:%d" % server.port
+              and "Origin" not in headers and "Cookie" not in headers, sorted(headers))
+        sent = owner.tried[0][1]
+        check("the body is encode of what is tried", got["body"] == _encode(sent) and sent["reporter"]["seq"] == 1
+              and owner.tried[0][0] == server.address + "/base", got["body"])
+        check("what was put is not changed", json.dumps(first) == before, first)
+        check("accepted gets what went out", owner.taken[0][:2] == (server.address + "/base", sent), owner.taken)
+        health = owner.health()
+        check("health after it", health == {"ok_at": owner.taken[0][2], "error": None, "status": {ORCHARD: "member"}}, health)
+        owner.line.put(report("b"))
+        check("each try a new seq", until(lambda: len(server.got) == 2) and server.seqs() == [1, 2], server.seqs())
+        time.sleep(0.05)
+        check("an accepted report is not sent again", len(server.got) == 2, len(server.got))
+        check("the line is a daemon", owner.line.daemon)
+        check("finish", owner.line.finish(report("end"), 2) is True and len(server.got) == 3, server.seqs())
+        owner.line.join(2)
+        check("the line ends with finish", not owner.line.is_alive())
+        owner.line.put(report("late"))
+        check("finish and put after the end", owner.line.finish(report(), 1) is False and len(server.got) == 3)
+
+    def newest():
+        """only the newest waits"""
+        release = threading.Event()
+
+        def held(got):
+            release.wait(5)
+            return OK
+
+        server = Server(held)
+        owner = Owner(server.address)
+        owner.line.put(report("a"))
+        until(lambda: server.got)
+        owner.line.put(report("b"))
+        owner.line.put(report("c"))
+        release.set()
+        until(lambda: len(server.got) == 2)
+        time.sleep(0.05)
+        marks = marks_of(server)
+        check("only the newest waiting report is sent", marks == ["a", "c"], marks)
+        owner.end()
+
+        server = Server([(500, {}, {}), OK])
+        clock = Still()
+        owner = Owner(server.address, clock)
+        owner.line.put(report("a"))
+        owner.error()
+        owner.line.put(report("b"))
+        owner.line.put(None)
+        clock.at += 1000
+        time.sleep(0.05)
+        check("put(None) takes away what waits", len(server.got) == 1 and len(owner.tried) == 1, marks_of(server))
+        owner.line.put(report("c"))
+        check("and the next one goes", until(lambda: owner.taken) and marks_of(server) == ["a", "c"], marks_of(server))
+        owner.end()
+
+        # a try that is under way while it is taken away: the report has not gone out yet
+        for name in ("number", "trying"):
+            server, inside, release = Server(), threading.Event(), threading.Event()
+
+            def held_up(*args):
+                inside.set()
+                release.wait(5)
+                return 1
+
+            owner = Owner(server.address, **{name: held_up})
+            owner.line.put(report("a"))
+            inside.wait(2)
+            owner.line.put(None)
+            release.set()
+            time.sleep(0.05)
+            check("put(None) during %s: nothing is sent" % name, not server.got and owner.health()["error"] is None, owner.health())
+            owner.line.put(report("b"))
+            check("put(None) during %s: the next one goes, with no wait" % name, until(lambda: marks_of(server) == ["b"], 1), marks_of(server))
+            owner.end()
+        server = Server()
+        opened, late = gate()
+        names["late.test"] = late
+        owner = Owner("http://late.test:%d" % server.port)
+        owner.line.put(report("a"))
+        until(lambda: "late.test" in asked)
+        owner.line.put(None)
+        owner.line.put(report("b"))
+        opened.set()
+        check("put(None) during the lookup: nothing of it is sent", until(lambda: server.got) and marks_of(server) == ["b"], marks_of(server))
+        owner.end()
+
+    def waits():
+        """waiting times"""
+        for name, address, words in (("refused", refusing(), NO_SERVER), ("500", Server([(500, {}, {})]).address, SERVER_ERROR),
+                                     ("404", Server([(404, {}, b"no")]).address, SOMETHING_ELSE),
+                                     ("no name", "http://gone.test", NO_NAME), ("no address", "https://[", NO_ADDRESS),
+                                     ("bad port", "https://x:abc", NO_ADDRESS)):
+            owner = Owner(address, Clock())
+            owner.line.put(report())
+            gaps = owner.gaps(8)
+            check("%s: 5, 10, 20, ... 300" % name, close_to(gaps, [5, 10, 20, 40, 80, 160, 300, 300]), gaps)
+            check("%s: said" % name, owner.error() == words, owner.error())
+            check("%s: each try is told" % name, len(owner.tried) >= 8
+                  and [s["reporter"]["seq"] for _, s in owner.tried[:8]] == list(range(1, 9)), len(owner.tried))
+            owner.end()
+        owner = Owner(refusing(), Clock(), random=lambda: 1.0)
+        owner.line.put(report())
+        gaps = owner.gaps(3)
+        check("up to a tenth is added", close_to(gaps, [5.5, 11, 22], 1.01) and all(g >= w for g, w in zip(gaps, (5.5, 11, 22))), gaps)
+        owner.end()
+        server = Server([(500, {}, {}), (500, {}, {}), OK, (500, {}, {}), OK])
+        owner = Owner(server.address, Clock())
+        owner.line.put(report())
+        until(lambda: owner.taken)
+        owner.line.put(report())
+        until(lambda: len(owner.taken) == 2)
+        check("none after an accepted one", len(owner.times) == 5 and abs(owner.times[4] - owner.times[3] - 5) < 0.01, owner.times)
+        owner.end()
+
+        for header, wait in (("17", 17), ("1", 1), ("300", 300), ("0", 60), ("301", 60), ("-5", 60), ("soon", 60), (None, 60),
+                             ("Wed, 21 Oct 2026 07:28:00 GMT", 60)):
+            headers = {} if header is None else {"Retry-After": header}
+            owner = Owner(Server([(429, headers, {}), OK]).address, Clock())
+            owner.line.put(report())
+            gaps = owner.gaps(1)
+            check("429, Retry-After %r" % header, close_to(gaps, [wait]), gaps)
+            owner.end()
+
+        owner = Owner(Server([(401, {}, {"error": KEY})]).address, Clock())
+        owner.line.put(report())
+        gaps = owner.gaps(3)
+        check("401 is tried every 5 minutes", close_to(gaps, [300, 300, 300]), gaps)
+        check("401 is said", owner.error() == NO_KEY, owner.error())
+        owner.end()
+
+    def refusals():
+        """a report that the server will never take"""
+        for status, field, words in ((400, "sessions[3].details.context_Percent", REFUSED[400] + ": field sessions[3].details.context_Percent"),
+                                     (400, None, REFUSED[400]), (400, "a b", REFUSED[400]), (400, "x" * 101, REFUSED[400]),
+                                     (400, KEY, REFUSED[400]), (400, KEY[4:], REFUSED[400]), (400, ["v"], REFUSED[400]),
+                                     (403, "v", REFUSED[403]), (413, None, REFUSED[413]), (415, None, REFUSED[415])):
+            server = Server([(status, {}, {"error": "wrote " + KEY, "field": field}), OK])
+            owner = Owner(server.address, Clock())
+            owner.line.put(report())
+            check("%d, %r: said" % (status, field), owner.error() == words, owner.error())
+            time.sleep(0.05)
+            check("%d: dropped" % status, len(server.got) == 1, len(server.got))
+            owner.line.put(report("next"))
+            until(lambda: owner.taken)
+            check("%d: the next one is tried as usual" % status, owner.taken and len(server.got) == 2
+                  and owner.health()["error"] is None, owner.health())
+            check("%d: not sooner than 30 seconds" % status, owner.times[1] - owner.times[0] >= 30 - 0.01, owner.times)
+            owner.end()
+
+    def rolled_back():
+        """versions"""
+        server = Server([(400, {}, {"error": "no", "field": "v", "versions": [2, 3]}), OK])
+        owner = Owner(server.address)
+        owner.line.put(report())
+        check("no version 1: said", owner.error() == UPDATE and "update" in UPDATE, owner.error())
+        owner.line.put(report())
+        time.sleep(0.05)
+        check("no version 1: the line stops", len(server.got) == 1 and owner.line.finish(report(), 2) is False
+              and len(server.got) == 1, len(server.got))
+        rolled = {"back": True, "away": False}
+
+        def mended(got):
+            if rolled["away"]:
+                return 500, {}, {}
+            if got["method"] == "GET":
+                return 200, {}, {"versions": [2] if rolled["back"] else [1, 2]}
+            return (400, {}, {"field": "v", "versions": [2]}) if rolled["back"] else OK
+
+        def methods():
+            return [g["method"] for g in server.got]
+
+        server, clock = Server(mended), Still()
+        owner = Owner(server.address, clock)
+        owner.line.put(report("a"))
+        owner.error()
+        owner.line.put(report("b"))
+        time.sleep(0.05)
+        check("rolled back: nothing more for now", methods() == ["POST"], methods())
+        clock.at += 599
+        time.sleep(0.05)
+        check("not asked before 10 minutes", methods() == ["POST"], methods())
+        clock.at += 2
+        check("asked after 10 minutes", until(lambda: methods() == ["POST", "GET"], 1), methods())
+        time.sleep(0.1)  # the line reads the answer before the clock moves on
+        owner.line.put(report("c"))
+        rolled["away"] = True
+        clock.at += 601
+        check("asked again where it is away", until(lambda: methods()[2:] == ["GET"], 1) and owner.health()["error"] == UPDATE,
+              (methods(), owner.health()))
+        time.sleep(0.1)
+        rolled.update(away=False, back=False)
+        clock.at += 601
+        check("the version is known again: the newest goes", until(lambda: owner.taken, 1) and methods()[3:] == ["GET", "POST"]
+              and marks_of(server) == ["a", "c"] and owner.health()["error"] is None, (methods(), marks_of(server), owner.health()))
+        owner.end()
+        release = threading.Event()
+
+        def asked_and_hangs(got):
+            if got["method"] == "GET":
+                release.wait(5)
+            return 400, {}, {"field": "v", "versions": [2]}
+
+        server, clock = Server(asked_and_hangs), Still()
+        owner = Owner(server.address, clock)
+        owner.line.put(report())
+        owner.error()
+        clock.at += 601
+        until(lambda: len(server.got) == 2, 1)
+        start = time.monotonic()
+        check("finish while it asks: at once", owner.line.finish(report(), 3) is False and time.monotonic() - start < 0.5
+              and len(server.got) == 2, (time.monotonic() - start, len(server.got)))
+        release.set()
+        release = threading.Event()
+
+        def asked_and_knows_late(got):
+            if got["method"] == "GET":
+                release.wait(5)
+                return 200, {}, {"versions": [1]}
+            return (400, {}, {"field": "v", "versions": [2]}) if len(server.got) == 1 else OK
+
+        server, clock = Server(asked_and_knows_late), Still()
+        owner = Owner(server.address, clock)
+        owner.line.put(report())
+        owner.error()
+        clock.at += 601
+        until(lambda: len(server.got) == 2, 1)
+        check("finish while it asks", owner.line.finish(report("end"), 3) is False)
+        release.set()
+        owner.line.join(2)
+        check("no last report goes out after finish said False", methods() == ["POST", "GET"] and not owner.line.is_alive(), methods())
+
+        server = Server([(400, {}, {"field": "x", "versions": [1]})])
+        owner = Owner(server.address)
+        owner.line.put(report())
+        check("versions with 1 is a 400 like any", owner.error() == REFUSED[400] + ": field x", owner.error())
+        owner.end()
+
+    def redirects():
+        """a redirect"""
+        target = Server()
+        for status in (301, 302, 307, 308):
+            owner = Owner(Server([(status, {"Location": target.address + "/api/v1/report"}, b"")]).address)
+            owner.line.put(report())
+            check("%d is not followed" % status, owner.error() == REDIRECT and not target.got, (owner.error(), target.got))
+            owner.end()
+        server = Server([(302, {"Location": target.address}, b"")])
+        check("nor for the versions", errors(lambda: ask_versions(server.address, 1, "1.2.3")) == "OSError: " + REDIRECT and not target.got)
+
+    def odd_answers():
+        """an answer that is none of Watchbill"""
+        for name, answer in (("not JSON", b"<html>" + KEY.encode()), ("a list", []), ("not ok", {"ok": False, "projects": []}),
+                             ("no projects", {"ok": True}), ("too large", b" " * MOST_ANSWER + b'{"ok":true,"projects":[]}'),
+                             ("deep", b"[" * 60000)):
+            owner = Owner(Server([(200, {}, answer)]).address)
+            owner.line.put(report())
+            check("200, %s" % name, owner.error() == SOMETHING_ELSE and not owner.taken, owner.error())
+            owner.end()
+        owner = Owner(Server([(200, {}, {"ok": True, "projects": [
+            {"id": ORCHARD, "status": KEY}, {"id": KEY, "status": "member"}, 7, {"id": [], "status": "member"}]})]).address)
+        owner.line.put(report())
+        until(lambda: owner.taken)
+        check("only known projects and words are kept", owner.health()["status"] == {}, owner.health())
+        owner.end()
+        server = Server([(200, {}, {"ok": True, "projects": [{"id": ORCHARD, "status": "pending"}], "new": 1})])
+        owner = Owner(server.address)
+        owner.line.put(report())
+        until(lambda: owner.taken)
+        check("pending", owner.health()["status"] == {ORCHARD: "pending"}, owner.health())
+        owner.end()
+
+    def stale_answers():
+        """stale"""
+        server = Server([STALE_ANSWER, OK])
+        owner = Owner(server.address)
+        owner.line.put(report())
+        check("stale", until(lambda: owner.stale) and owner.stale == [server.address] and owner.error() == STALE,
+              (owner.stale, owner.health()))
+        time.sleep(0.05)
+        check("it is not sent again, and not taken", len(server.got) == 1 and not owner.taken
+              and owner.health()["ok_at"] is None, owner.health())
+        owner.end()
+        release = threading.Event()
+
+        def late(got):
+            if len(server.got) == 1:
+                release.wait(5)
+                return STALE_ANSWER
+            return OK
+
+        server, clock = Server(late), Clock()
+        owner = Owner(server.address, clock)
+        owner.line.put(report("a"))
+        until(lambda: server.got)
+        owner.line.put(report("waits, with the old id"))
+        release.set()
+        until(lambda: owner.stale)
+        time.sleep(0.05)
+        check("stale drops what waited before outdated", owner.stale == [server.address] and len(server.got) == 1
+              and owner.error() == STALE, (len(server.got), owner.health()))
+        owner.end()
+        server, clock = Server([STALE_ANSWER, OK]), Clock()
+        owner = Owner(server.address, clock, outdated=lambda address: owner.line.put(report("new id")))
+        owner.line.put(report())
+        check("what outdated puts is sent, after a wait", until(lambda: owner.taken)
+              and owner.taken[0][1]["reporter"]["mark"] == "new id" and owner.times[1] - owner.times[0] >= 5 - 0.01,
+              (owner.times, owner.health()))
+        owner.end()
+        server = Server([STALE_ANSWER] * 4 + [OK, STALE_ANSWER, OK])
+        owner = Owner(server.address, Clock(), outdated=lambda address: owner.line.put(report("new id")))
+        owner.line.put(report())
+        until(lambda: owner.taken)
+        gaps = [round(b - a) for a, b in zip(owner.times, owner.times[1:])]
+        check("stale after stale: the wait grows", gaps == [5, 10, 20, 40], gaps)
+        owner.line.put(report())
+        until(lambda: len(owner.taken) == 2)
+        gaps = [round(b - a) for a, b in zip(owner.times, owner.times[1:])]
+        check("an accepted report clears it", gaps[-1:] == [5], gaps)
+        owner.end()
+        server, clock = Server([STALE_ANSWER, OK]), Clock()
+        owner = Owner(server.address, clock, outdated=lambda address: 1 / 0)
+        owner.line.put(report("kept"))
+        check("outdated raises: the report is kept", until(lambda: owner.taken)
+              and owner.taken[0][1]["reporter"]["mark"] == "kept", owner.health())
+        owner.end()
+
+    def failing_calls():
+        """a call of the owner's that fails"""
+        def broken(*args):
+            raise RuntimeError("holds " + KEY)
+
+        for name, answers, sends in (("number", [OK], 0), ("trying", [OK], 0), ("accepted", [OK], 2), ("outdated", [STALE_ANSWER], 2)):
+            server, clock = Server(answers), Clock()
+            calls = []
+
+            def failing(*args, calls=calls):
+                calls.append(clock())
+                broken()
+
+            owner = Owner(server.address, clock, **{name: failing})
+            owner.line.put(report())
+            until(lambda: len(calls) > 2)
+            check("%s fails: a failed try" % name, [round(b - a) for a, b in zip(calls, calls[1:])][:2] == [5, 10]
+                  and owner.line.is_alive() and owner.error() == "The reporter has an error (RuntimeError)"
+                  and owner.health()["ok_at"] is None, (calls[:3], owner.health()))
+            check("%s fails: sent or not" % name, (len(server.got) >= sends) if sends else not server.got, len(server.got))
+            owner.end()
+
+    def hanging():
+        """a server that hangs, and time"""
+        hangs = Raw()
+        stuck, well = Owner(hangs.address, seconds=30), Owner(Server().address)
+        stuck.line.put(report())
+        until(lambda: hangs.taken)
+        well.line.put(report())
+        check("the other line goes on", until(lambda: well.taken) and not stuck.taken)
+        well.end()
+        stuck.line.put(report("b"))
+        start = time.monotonic()
+        check("finish while a try hangs: no longer than told", stuck.line.finish(report("end"), 0.4) is False
+              and time.monotonic() - start < 1.5, time.monotonic() - start)
+        check("the last report was tried at once", len(hangs.taken) == 2, len(hangs.taken))
+        stuck.line.join(2)
+        check("and the line ends", not stuck.line.is_alive())
+        release = threading.Event()
+
+        def first_hangs(got):
+            if len(server.got) == 1:
+                release.wait(5)
+            return OK
+
+        server = Server(first_hangs)
+        owner = Owner(server.address, seconds=30)
+        owner.line.put(report("a"))
+        until(lambda: server.got)
+        start = time.monotonic()
+        check("finish breaks off the try under way", owner.line.finish(report("end"), 3) is True
+              and time.monotonic() - start < 1.5 and marks_of(server)[1] == "end", (time.monotonic() - start, owner.health()))
+        release.set()
+
+    HEAD = b"HTTP/1.1 200 OK\r\nContent-Length: 400\r\n\r\n"
+
+    def dripping(name, drip):
+        """an answer that does not end"""
+        owner = Owner(Raw(drip).address, seconds=0.4)
+        start = time.monotonic()
+        owner.line.put(report())
+        words = owner.error()
+        check("%s: over after the time of a call" % name, words == NO_ANSWER and 0.3 < time.monotonic() - start < 1.5
+              and not owner.taken, (words, time.monotonic() - start))
+        owner.end()
+
+    def versions_dripping():
+        """the versions have their own time"""
+        start = time.monotonic()
+        server = Raw((HEAD, b" " * 400))
+        check("the versions have their own time", errors(lambda: ask_versions(server.address, 0.3, "1.2.3")) == "OSError: " + NO_ANSWER
+              and time.monotonic() - start < 1.5, time.monotonic() - start)
+
+    def lookups():
+        """a lookup that hangs"""
+        nonlocal later
+        waited, slow = gate()
+        names["slow.test"] = slow
+        for _ in range(2):
+            words = errors(lambda: ask_versions("http://slow.test", 0.15, "1.2.3"))
+            check("a lookup that hangs", words == "OSError: " + NO_LOOKUP, words)
+        check("it is not started again", asked.count("slow.test") == 1, asked)
+        start = time.monotonic()
+        owner = Owner("http://slow.test", seconds=0.4)
+        owner.line.put(report())
+        check("nor does it hold a send", owner.error() == NO_LOOKUP and time.monotonic() - start < 1.5, owner.health())
+        check("finish then", owner.line.finish(report(), 0.2) is False)
+        waited.set()
+        port = Server([(200, {}, {"versions": [1]})]).port
+
+        def versions_of(name, seconds=0.05):
+            return errors(lambda: ask_versions("http://%s:%d" % (name, port), seconds, "1.2.3"))
+
+        # one that never comes back does not keep the server off
+        gates = [gate() for _ in range(6)]
+        turn = iter(gates)
+        names["never.test"] = lambda: next(turn)[1]()
+        versions_of("never.test")
+        later += LOOKUP_AGAIN - 10
+        check("not given up yet", versions_of("never.test") and asked.count("never.test") == 1, asked)
+        later += 20
+        versions_of("never.test")
+        check("given up after 5 minutes, and another one begins", asked.count("never.test") == 2, asked)
+        for _ in range(4):
+            later += LOOKUP_AGAIN + 1
+            versions_of("never.test")
+        check("three abandoned at most", asked.count("never.test") == 4, asked)
+        gates[0][0].set()
+        time.sleep(0.05)
+        versions_of("never.test")
+        check("one that ended makes room", asked.count("never.test") == 5, asked)
+        gates[1][0].set()
+        time.sleep(0.05)
+        versions_of("never.test")
+        check("an old one removes only itself", asked.count("never.test") == 5, asked)
+        for opened, _ in gates:
+            opened.set()
+        time.sleep(0.05)
+        check("and it recovers", versions_of("never.test", 2) == "returned [1]", versions_of("never.test", 2))
+        names["thread.test"] = ["127.0.0.1"]
+        without_threads.add(threading.get_ident())
+        check("no thread for a lookup", versions_of("thread.test", 2) == "OSError: " + NO_LOOKUP, versions_of("thread.test", 2))
+        without_threads.clear()
+        check("and the next one works", versions_of("thread.test", 2) == "returned [1]", versions_of("thread.test", 2))
+
+    def last_reports():
+        """the last report"""
+        server = Server([(500, {}, {}), (500, {}, {}), OK])
+        owner = Owner(server.address)
+        check("the last report is tried again", owner.line.finish(report("end"), 2) is True and len(server.got) == 3
+              and server.seqs() == [1, 2, 3], server.seqs())
+        for name, answers in (("400", [(400, {}, {}), OK]), ("401", [(401, {}, {}), OK]), ("stale", [STALE_ANSWER, OK]),
+                              ("429 for longer than there is", [(429, {"Retry-After": "60"}, {}), OK])):
+            server = Server(answers)
+            owner = Owner(server.address)
+            start = time.monotonic()
+            check("the last report, %s: given up at once" % name, owner.line.finish(report(), 5) is False
+                  and len(server.got) == 1 and time.monotonic() - start < 1.5, (len(server.got), time.monotonic() - start))
+        server = Server([(500, {}, {}), OK])
+        owner = Owner(server.address, Still())  # the wait of the first one never ends
+        owner.line.put(report())
+        owner.error()
+        time.sleep(0.05)
+        check("the last report does not wait out the others", len(server.got) == 1 and owner.line.finish(report("end"), 2) is True
+              and marks_of(server) == ["a", "end"], (marks_of(server), owner.health()))
+
+        for slow_one in ("number", "trying"):
+            server = Server()
+
+            def slow_call(*args):
+                time.sleep(0.3)
+                return 1
+
+            owner = Owner(server.address, **{slow_one: slow_call})
+            check("no time left after %s: False" % slow_one, owner.line.finish(report(), 0.1) is False)
+            owner.line.join(2)
+            check("no time left after %s: nothing sent" % slow_one, not server.got, len(server.got))
+
+    def slow_calls():
+        """a slow call of the owner's, and a put during a try that fails"""
+        server, inside = Server(), threading.Event()
+
+        def slowly(address, sent):
+            inside.set()
+            time.sleep(0.4)
+
+        owner = Owner(server.address, trying=slowly, seconds=0.2)
+        owner.line.put(report("a"))
+        inside.wait(2)
+        start = time.monotonic()
+        owner.line.put(report("b"))
+        owner.health()
+        check("a slow call holds neither put nor health", time.monotonic() - start < 0.1, time.monotonic() - start)
+        check("and takes nothing of the time of a call", until(lambda: len(server.got) == 2) and marks_of(server) == ["a", "b"]
+              and owner.health()["error"] is None, (marks_of(server), owner.health()))
+        owner.end()
+        release = threading.Event()
+
+        def fails_late(got):
+            if len(server.got) == 1:
+                release.wait(5)
+                return 500, {}, {}
+            return OK
+
+        server, clock = Server(fails_late), Clock()
+        owner = Owner(server.address, clock)
+        owner.line.put(report("a"))
+        until(lambda: server.got)
+        owner.line.put(report("b"))
+        release.set()
+        until(lambda: owner.taken)
+        check("put during a try that fails: the newer one goes", marks_of(server) == ["a", "b"]
+              and owner.times[1] - owner.times[0] >= 5 - 0.01, (marks_of(server), owner.times))
+        owner.end()
+
+    def jumps():
+        """a clock that jumps"""
+        clock = Still()
+        server = Server([(500, {}, {}), (500, {}, {}), OK])
+        owner = Owner(server.address, clock)
+        owner.line.put(report())
+        owner.error()
+        time.sleep(0.05)
+        check("it waits", len(server.got) == 1 and clock.waits and max(clock.waits) <= JUMP_LOOK, len(server.got))
+        clock.at += 100000
+        check("after a jump forward at once", until(lambda: len(server.got) == 2, 1), len(server.got))
+        time.sleep(0.05)
+        clock.at -= 100000
+        time.sleep(0.05)
+        for _ in range(12):
+            clock.at += 1
+            time.sleep(0.02)
+        check("set back, no wait grows", len(server.got) == 3, len(server.got))
+        owner.end()
+
+    def one_lookup():
+        """the name that was checked is the address that is used"""
+        server = Server()
+        answers = [["127.0.0.1"], ["203.0.113.9"]]
+        names["lantern.test"] = lambda: answers.pop(0) if len(answers) > 1 else answers[0]
+        owner = Owner("http://lantern.test:%d" % server.port)
+        owner.line.put(report())
+        until(lambda: owner.taken)
+        check("one lookup for a send, and that address", asked.count("lantern.test") == 1 and owner.taken
+              and server.got[0]["headers"]["Host"] == "lantern.test:%d" % server.port, (asked, owner.health()))
+        owner.line.put(report())
+        check("asked again before the next send", owner.error() == NOT_OVER_HTTP and len(server.got) == 1
+              and asked.count("lantern.test") == 2, (asked, owner.health()))
+        owner.end()
+        names["two.test"] = ["::1", "127.0.0.1"]
+        owner = Owner("http://two.test:%d" % server.port)
+        owner.line.put(report())
+        check("the next address of a name", until(lambda: owner.taken), owner.health())
+        owner.end()
+        proxies = {name: os.environ.get(name) for name in ("HTTP_PROXY", "http_proxy", "ALL_PROXY", "NO_PROXY", "no_proxy")}
+        os.environ.update({"HTTP_PROXY": refusing(), "http_proxy": refusing(), "ALL_PROXY": refusing()})
+        os.environ.pop("NO_PROXY", None)
+        os.environ.pop("no_proxy", None)
+        try:
+            check("no proxy is used", errors(lambda: ask_versions(Server([(200, {}, {"versions": [1]})]).address, 2, "1.2.3"))
+                  == "returned [1]")
+        finally:
+            for name, value in proxies.items():
+                os.environ.pop(name, None)
+                if value is not None:
+                    os.environ[name] = value
+
+    def versions():
+        """the versions"""
+        server = Server([(200, {}, {"versions": [1, 2], "name": "x"})])
+        check("versions", ask_versions(server.address + "/base", 2, "1.2.3") == [1, 2] and server.got[0]["method"] == "GET"
+              and server.got[0]["path"] == "/base/api/v1/start" and "Authorization" not in server.got[0]["headers"], server.got)
+        check("the versions are asked for as the reports are sent", server.got[0]["headers"].get("User-Agent") == "watchbill-reporter/1.2.3",
+              server.got[0]["headers"])
+        for name, answer, words in (("500", (500, {}, {}), SERVER_ERROR), ("429", (429, {}, {}), TOO_MANY), ("no list", (200, {}, {"versions": "1"}), SOMETHING_ELSE),
+                                    ("not JSON", (200, {}, b"hello"), SOMETHING_ELSE)):
+            address = Server([answer]).address
+            check("versions, %s" % name, errors(lambda: ask_versions(address, 2, "1.2.3")) == "OSError: " + words)
+        address = refusing()
+        check("versions, away", errors(lambda: ask_versions(address, 2, "1.2.3")) == "OSError: " + NO_SERVER)
+
+    def damaged_key():
+        """a key that no header takes"""
+        server = Server()
+        owner = Owner(server.address, key=KEY + "\r\nX-Other: 1")
+        owner.line.put(report())
+        check("a damaged key is not sent", owner.error() == BAD_KEY and not server.got and not owner.tried, owner.error())
+        owner.end()
+
+    def https():
+        """https"""
+        global _context
+        openssl = shutil.which("openssl")
+        if not openssl:
+            notes.append("left out: the https cases, since openssl is not installed")
+        else:
+            def run(*words):
+                subprocess.run((openssl,) + words, cwd=temp, check=True, capture_output=True)
+
+            with open(os.path.join(temp, "ca.cnf"), "w") as fh:
+                fh.write("[req]\ndistinguished_name=dn\nx509_extensions=ca\nprompt=no\n[dn]\nCN=Watchbill test issuer\n"
+                         "[ca]\nbasicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\n"
+                         "subjectKeyIdentifier=hash\n")
+            with open(os.path.join(temp, "leaf.cnf"), "w") as fh:
+                fh.write("basicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\n"
+                         "extendedKeyUsage=serverAuth\nsubjectAltName=DNS:secure.test,IP:127.0.0.1\n"
+                         "subjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid\n")
+            run("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "ca.key", "-out", "ca.crt", "-days", "2",
+                "-config", "ca.cnf")
+            run("req", "-newkey", "rsa:2048", "-nodes", "-keyout", "leaf.key", "-out", "leaf.csr", "-subj", "/CN=secure.test")
+            run("x509", "-req", "-in", "leaf.csr", "-CA", "ca.crt", "-CAkey", "ca.key", "-CAcreateserial", "-out", "leaf.crt",
+                "-days", "2", "-extfile", "leaf.cnf")
+            server = Server(tls=(os.path.join(temp, "leaf.crt"), os.path.join(temp, "leaf.key")))
+            names.update({"secure.test": ["127.0.0.1"], "elsewhere.test": ["127.0.0.1"]})
+            for name, address, trusted, words in (("unknown issuer", server.address, False, BAD_CERTIFICATE),
+                                                  ("wrong name", "https://elsewhere.test:%d" % server.port, True, BAD_CERTIFICATE)):
+                _context = (lambda: ssl.create_default_context(cafile=os.path.join(temp, "ca.crt"))) if trusted else saved[1]
+                owner = Owner(address)
+                owner.line.put(report())
+                check("https, %s: refused, no key sent" % name, owner.error() == words and not server.got, (owner.error(), server.got))
+                owner.end()
+            _context = lambda: ssl.create_default_context(cafile=os.path.join(temp, "ca.crt"))
+            for address in (server.address, "https://secure.test:%d" % server.port):
+                owner = Owner(address)
+                owner.line.put(report())
+                check("https to " + address.split(":")[1], until(lambda: owner.taken), owner.health())
+                owner.end()
+            owner = Owner("https://127.0.0.1:%d" % Server().port)
+            owner.line.put(report())
+            check("no TLS there", owner.error() == NO_TLS, owner.error())
+            owner.end()
+            owner = Owner("https" + Raw().address[4:], seconds=0.4)
+            owner.line.put(report())
+            check("a handshake that hangs", owner.error() == NO_ANSWER, owner.error())
+            owner.end()
+
+    def case(run, *args):
+        """One of the cases below, in a thread of its own: they run side by side, each with its own servers and names."""
+        try:
+            run(*args)
+        except BaseException:
+            check("%s came to its end" % (args[0] if args else run.__name__), False, traceback.format_exc())
+
     output = tempfile.TemporaryFile("w+")
     kept = os.dup(1), os.dup(2)
     sys.stdout.flush()
@@ -836,638 +1587,27 @@ def selftest():
     threading.excepthook = crashed.append
     notes = []
     temp = tempfile.mkdtemp(prefix="watchbill-send-")
+    LAST_AGAIN = 0.02
     try:
         with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
-            def errors(call):
-                """The exception's words, and it with all its causes kept for the search for the key."""
-                try:
-                    return "returned %r" % (call(),)
-                except Exception as error:
-                    step = error
-                    while step is not None:
-                        said.extend((str(step), repr(step), repr(step.args)))
-                        step = step.__cause__ or step.__context__
-                    return "%s: %s" % (type(error).__name__, error)
-
-            CALL_SECONDS, LAST_AGAIN = 3, 0.02
-
-            # ---- where may it be sent ----
-            names.update({"home.test": ["192.168.1.20", "fd00::20"], "mixed.test": ["10.0.0.1", "203.0.113.9"],
-                          "public.test": ["203.0.113.9"]})
-            for address in ("https://public.test", "https://gone.test/watchbill", "http://localhost:8080", "http://127.0.0.1",
-                            "http://127.8.9.10", "http://[::1]:3000/x", "http://10.1.2.3", "http://172.16.0.1",
-                            "http://172.31.255.255", "http://192.168.0.1", "http://[fc00::1]", "http://[fd12::1]",
-                            "http://[fe80::1]", "http://[::ffff:192.168.0.1]", "http://home.test"):
-                check("may reach " + address, may_reach(address) is None, may_reach(address))
-            for address in ("http://public.test", "http://mixed.test", "http://172.32.0.1", "http://169.254.1.1",
-                            "http://100.64.0.1", "http://0.0.0.0", "http://[::]", "http://[::ffff:203.0.113.9]",
-                            "http://[2001:db8::1]"):
-                check("may not reach " + address, may_reach(address) == NOT_OVER_HTTP, may_reach(address))
-            check("a name that is not there", may_reach("http://gone.test") == NO_NAME, may_reach("http://gone.test"))
-            bad = ("https://[", "https://x:abc", "http://x:99999", "ftp://127.0.0.1", "https://", "https://a b",
-                   "https://user@host.test", "http://127.0.0.1\r\n", "https://h.test/?q", "", None)
-            for address in bad:
-                check("no address %r" % (address,), may_reach(address) == NO_ADDRESS, may_reach(address))
-                check("no versions of %r" % (address,), errors(lambda: ask_versions(address, 1)) == "OSError: " + NO_ADDRESS,
-                      errors(lambda: ask_versions(address, 1)))
-
-            # ---- a send that is taken ----
-            server = Server()
-            owner = Owner(server.address + "/base")
-            first = report()
-            before = json.dumps(first)
-            owner.line.put(first)
-            check("accepted", until(lambda: owner.taken), owner.health())
-            got = server.got[0]
-            headers = got["headers"]
-            check("path", got["method"] == "POST" and got["path"] == "/base/api/v1/report", got["path"])
-            check("headers", headers.get("Authorization") == "Bearer " + KEY and headers.get("Content-Type") == "application/json"
-                  and headers.get("User-Agent") == "watchbill-reporter/1.2.3" and headers.get("Host") == "127.0.0.1:%d" % server.port
-                  and "Origin" not in headers and "Cookie" not in headers, sorted(headers))
-            sent = owner.tried[0][1]
-            check("the body is encode of what is tried", got["body"] == _encode(sent) and sent["reporter"]["seq"] == 1
-                  and owner.tried[0][0] == server.address + "/base", got["body"])
-            check("what was put is not changed", json.dumps(first) == before, first)
-            check("accepted gets what went out", owner.taken[0][:2] == (server.address + "/base", sent), owner.taken)
-            health = owner.health()
-            check("health after it", health == {"ok_at": owner.taken[0][2], "error": None, "status": {ORCHARD: "member"}}, health)
-            owner.line.put(report("b"))
-            check("each try a new seq", until(lambda: len(server.got) == 2) and server.seqs() == [1, 2], server.seqs())
-            time.sleep(0.05)
-            check("an accepted report is not sent again", len(server.got) == 2, len(server.got))
-            check("the line is a daemon", owner.line.daemon)
-            check("finish", owner.line.finish(report("end"), 2) is True and len(server.got) == 3, server.seqs())
-            owner.line.join(2)
-            check("the line ends with finish", not owner.line.is_alive())
-            owner.line.put(report("late"))
-            check("finish and put after the end", owner.line.finish(report(), 1) is False and len(server.got) == 3)
-
-            # ---- only the newest waits ----
-            release = threading.Event()
-
-            def held(got):
-                release.wait(5)
-                return OK
-
-            server = Server(held)
-            owner = Owner(server.address)
-            owner.line.put(report("a"))
-            until(lambda: server.got)
-            owner.line.put(report("b"))
-            owner.line.put(report("c"))
-            release.set()
-            until(lambda: len(server.got) == 2)
-            time.sleep(0.05)
-            marks = [json.loads(g["body"])["reporter"]["mark"] for g in server.got]
-            check("only the newest waiting report is sent", marks == ["a", "c"], marks)
-            owner.end()
-
-            # ---- waiting times ----
-            for name, address, words in (("refused", refusing(), NO_SERVER), ("500", Server([(500, {}, {})]).address, SERVER_ERROR),
-                                         ("404", Server([(404, {}, b"no")]).address, SOMETHING_ELSE),
-                                         ("no name", "http://gone.test", NO_NAME), ("no address", "https://[", NO_ADDRESS),
-                                         ("bad port", "https://x:abc", NO_ADDRESS)):
-                owner = Owner(address, Clock())
-                owner.line.put(report())
-                gaps = owner.gaps(8)
-                check("%s: 5, 10, 20, ... 300" % name, close_to(gaps, [5, 10, 20, 40, 80, 160, 300, 300]), gaps)
-                check("%s: said" % name, owner.error() == words, owner.error())
-                check("%s: each try is told" % name, len(owner.tried) >= 8
-                      and [s["reporter"]["seq"] for _, s in owner.tried[:8]] == list(range(1, 9)), len(owner.tried))
-                owner.end()
-            owner = Owner(refusing(), Clock(), random=lambda: 1.0)
-            owner.line.put(report())
-            gaps = owner.gaps(3)
-            check("up to a tenth is added", close_to(gaps, [5.5, 11, 22], 1.01) and all(g >= w for g, w in zip(gaps, (5.5, 11, 22))), gaps)
-            owner.end()
-            server = Server([(500, {}, {}), (500, {}, {}), OK, (500, {}, {}), OK])
-            owner = Owner(server.address, Clock())
-            owner.line.put(report())
-            until(lambda: owner.taken)
-            owner.line.put(report())
-            until(lambda: len(owner.taken) == 2)
-            check("none after an accepted one", len(owner.times) == 5 and abs(owner.times[4] - owner.times[3] - 5) < 0.01, owner.times)
-            owner.end()
-
-            for header, wait in (("17", 17), ("1", 1), ("300", 300), ("0", 60), ("301", 60), ("-5", 60), ("soon", 60), (None, 60),
-                                 ("Wed, 21 Oct 2026 07:28:00 GMT", 60)):
-                headers = {} if header is None else {"Retry-After": header}
-                owner = Owner(Server([(429, headers, {}), OK]).address, Clock())
-                owner.line.put(report())
-                gaps = owner.gaps(1)
-                check("429, Retry-After %r" % header, close_to(gaps, [wait]), gaps)
-                owner.end()
-
-            owner = Owner(Server([(401, {}, {"error": KEY})]).address, Clock())
-            owner.line.put(report())
-            gaps = owner.gaps(3)
-            check("401 is tried every 5 minutes", close_to(gaps, [300, 300, 300]), gaps)
-            check("401 is said", owner.error() == NO_KEY, owner.error())
-            owner.end()
-
-            # ---- a report that the server will never take ----
-            for status, field, words in ((400, "sessions[3].details.context_Percent", REFUSED[400] + ": field sessions[3].details.context_Percent"),
-                                         (400, None, REFUSED[400]), (400, "a b", REFUSED[400]), (400, "x" * 101, REFUSED[400]),
-                                         (400, KEY, REFUSED[400]), (400, KEY[4:], REFUSED[400]), (400, ["v"], REFUSED[400]),
-                                         (403, "v", REFUSED[403]), (413, None, REFUSED[413]), (415, None, REFUSED[415])):
-                server = Server([(status, {}, {"error": "wrote " + KEY, "field": field}), OK])
-                owner = Owner(server.address, Clock())
-                owner.line.put(report())
-                check("%d, %r: said" % (status, field), owner.error() == words, owner.error())
-                time.sleep(0.05)
-                check("%d: dropped" % status, len(server.got) == 1, len(server.got))
-                owner.line.put(report("next"))
-                until(lambda: owner.taken)
-                check("%d: the next one is tried as usual" % status, owner.taken and len(server.got) == 2
-                      and owner.health()["error"] is None, owner.health())
-                check("%d: not sooner than 30 seconds" % status, owner.times[1] - owner.times[0] >= 30 - 0.01, owner.times)
-                owner.end()
-
-            # ---- versions ----
-            server = Server([(400, {}, {"error": "no", "field": "v", "versions": [2, 3]}), OK])
-            owner = Owner(server.address)
-            owner.line.put(report())
-            check("no version 1: said", owner.error() == UPDATE and "update" in UPDATE, owner.error())
-            owner.line.put(report())
-            time.sleep(0.05)
-            check("no version 1: the line stops", len(server.got) == 1 and owner.line.finish(report(), 2) is False
-                  and len(server.got) == 1, len(server.got))
-            class Still(Clock):
-                """A clock that stands, until the case moves it."""
-
-                def wait(self, event, seconds):
-                    if seconds is not None:
-                        self.waits.append(seconds)
-                    event.wait(0.005)
-
-            rolled = {"back": True, "away": False}
-
-            def mended(got):
-                if rolled["away"]:
-                    return 500, {}, {}
-                if got["method"] == "GET":
-                    return 200, {}, {"versions": [2] if rolled["back"] else [1, 2]}
-                return (400, {}, {"field": "v", "versions": [2]}) if rolled["back"] else OK
-
-            def methods():
-                return [g["method"] for g in server.got]
-
-            def marks():
-                return [json.loads(g["body"])["reporter"]["mark"] for g in server.got if g["method"] == "POST"]
-
-            server, clock = Server(mended), Still()
-            owner = Owner(server.address, clock)
-            owner.line.put(report("a"))
-            owner.error()
-            owner.line.put(report("b"))
-            time.sleep(0.05)
-            check("rolled back: nothing more for now", methods() == ["POST"], methods())
-            clock.at += 599
-            time.sleep(0.05)
-            check("not asked before 10 minutes", methods() == ["POST"], methods())
-            clock.at += 2
-            check("asked after 10 minutes", until(lambda: methods() == ["POST", "GET"], 1), methods())
-            time.sleep(0.1)  # the line reads the answer before the clock moves on
-            owner.line.put(report("c"))
-            rolled["away"] = True
-            clock.at += 601
-            check("asked again where it is away", until(lambda: methods()[2:] == ["GET"], 1) and owner.health()["error"] == UPDATE,
-                  (methods(), owner.health()))
-            time.sleep(0.1)
-            rolled.update(away=False, back=False)
-            clock.at += 601
-            check("the version is known again: the newest goes", until(lambda: owner.taken, 1) and methods()[3:] == ["GET", "POST"]
-                  and marks() == ["a", "c"] and owner.health()["error"] is None, (methods(), marks(), owner.health()))
-            owner.end()
-            release = threading.Event()
-
-            def asked_and_hangs(got):
-                if got["method"] == "GET":
-                    release.wait(5)
-                return 400, {}, {"field": "v", "versions": [2]}
-
-            server, clock = Server(asked_and_hangs), Still()
-            owner = Owner(server.address, clock)
-            owner.line.put(report())
-            owner.error()
-            clock.at += 601
-            until(lambda: len(server.got) == 2, 1)
-            start = time.monotonic()
-            check("finish while it asks: at once", owner.line.finish(report(), 3) is False and time.monotonic() - start < 0.5
-                  and len(server.got) == 2, (time.monotonic() - start, len(server.got)))
-            release.set()
-
-            server = Server([(400, {}, {"field": "x", "versions": [1]})])
-            owner = Owner(server.address)
-            owner.line.put(report())
-            check("versions with 1 is a 400 like any", owner.error() == REFUSED[400] + ": field x", owner.error())
-            owner.end()
-
-            # ---- a redirect ----
-            target = Server()
-            for status in (301, 302, 307, 308):
-                owner = Owner(Server([(status, {"Location": target.address + "/api/v1/report"}, b"")]).address)
-                owner.line.put(report())
-                check("%d is not followed" % status, owner.error() == REDIRECT and not target.got, (owner.error(), target.got))
-                owner.end()
-            server = Server([(302, {"Location": target.address}, b"")])
-            check("nor for the versions", errors(lambda: ask_versions(server.address, 1)) == "OSError: " + REDIRECT and not target.got)
-
-            # ---- an answer that is none of Watchbill ----
-            for name, answer in (("not JSON", b"<html>" + KEY.encode()), ("a list", []), ("not ok", {"ok": False, "projects": []}),
-                                 ("no projects", {"ok": True}), ("too large", b" " * MOST_ANSWER + b'{"ok":true,"projects":[]}'),
-                                 ("deep", b"[" * 60000)):
-                owner = Owner(Server([(200, {}, answer)]).address)
-                owner.line.put(report())
-                check("200, %s" % name, owner.error() == SOMETHING_ELSE and not owner.taken, owner.error())
-                owner.end()
-            owner = Owner(Server([(200, {}, {"ok": True, "projects": [
-                {"id": ORCHARD, "status": KEY}, {"id": KEY, "status": "member"}, 7, {"id": [], "status": "member"}]})]).address)
-            owner.line.put(report())
-            until(lambda: owner.taken)
-            check("only known projects and words are kept", owner.health()["status"] == {}, owner.health())
-            owner.end()
-            server = Server([(200, {}, {"ok": True, "projects": [{"id": ORCHARD, "status": "pending"}], "new": 1})])
-            owner = Owner(server.address)
-            owner.line.put(report())
-            until(lambda: owner.taken)
-            check("pending", owner.health()["status"] == {ORCHARD: "pending"}, owner.health())
-            owner.end()
-
-            # ---- stale ----
-            server = Server([STALE_ANSWER, OK])
-            owner = Owner(server.address)
-            owner.line.put(report())
-            check("stale", until(lambda: owner.stale) and owner.stale == [server.address] and owner.error() == STALE,
-                  (owner.stale, owner.health()))
-            time.sleep(0.05)
-            check("it is not sent again, and not taken", len(server.got) == 1 and not owner.taken
-                  and owner.health()["ok_at"] is None, owner.health())
-            owner.end()
-            release = threading.Event()
-
-            def late(got):
-                if len(server.got) == 1:
-                    release.wait(5)
-                    return STALE_ANSWER
-                return OK
-
-            server, clock = Server(late), Clock()
-            owner = Owner(server.address, clock)
-            owner.line.put(report("a"))
-            until(lambda: server.got)
-            owner.line.put(report("waits, with the old id"))
-            release.set()
-            until(lambda: owner.stale)
-            time.sleep(0.05)
-            check("stale drops what waited before outdated", owner.stale == [server.address] and len(server.got) == 1
-                  and owner.error() == STALE, (len(server.got), owner.health()))
-            owner.end()
-            server, clock = Server([STALE_ANSWER, OK]), Clock()
-            owner = Owner(server.address, clock, outdated=lambda address: owner.line.put(report("new id")))
-            owner.line.put(report())
-            check("what outdated puts is sent, after a wait", until(lambda: owner.taken)
-                  and owner.taken[0][1]["reporter"]["mark"] == "new id" and owner.times[1] - owner.times[0] >= 5 - 0.01,
-                  (owner.times, owner.health()))
-            owner.end()
-            server = Server([STALE_ANSWER] * 4 + [OK, STALE_ANSWER, OK])
-            owner = Owner(server.address, Clock(), outdated=lambda address: owner.line.put(report("new id")))
-            owner.line.put(report())
-            until(lambda: owner.taken)
-            gaps = [round(b - a) for a, b in zip(owner.times, owner.times[1:])]
-            check("stale after stale: the wait grows", gaps == [5, 10, 20, 40], gaps)
-            owner.line.put(report())
-            until(lambda: len(owner.taken) == 2)
-            gaps = [round(b - a) for a, b in zip(owner.times, owner.times[1:])]
-            check("an accepted report clears it", gaps[-1:] == [5], gaps)
-            owner.end()
-            server, clock = Server([STALE_ANSWER, OK]), Clock()
-            owner = Owner(server.address, clock, outdated=lambda address: 1 / 0)
-            owner.line.put(report("kept"))
-            check("outdated raises: the report is kept", until(lambda: owner.taken)
-                  and owner.taken[0][1]["reporter"]["mark"] == "kept", owner.health())
-            owner.end()
-
-            # ---- a call of the owner's that fails ----
-            def broken(*args):
-                raise RuntimeError("holds " + KEY)
-
-            for name, answers, sends in (("number", [OK], 0), ("trying", [OK], 0), ("accepted", [OK], 2), ("outdated", [STALE_ANSWER], 2)):
-                server, clock = Server(answers), Clock()
-                calls = []
-
-                def failing(*args, calls=calls):
-                    calls.append(clock())
-                    broken()
-
-                owner = Owner(server.address, clock, **{name: failing})
-                owner.line.put(report())
-                until(lambda: len(calls) > 2)
-                check("%s fails: a failed try" % name, [round(b - a) for a, b in zip(calls, calls[1:])][:2] == [5, 10]
-                      and owner.line.is_alive() and owner.error() == "The reporter has an error (RuntimeError)"
-                      and owner.health()["ok_at"] is None, (calls[:3], owner.health()))
-                check("%s fails: sent or not" % name, (len(server.got) >= sends) if sends else not server.got, len(server.got))
-                owner.end()
-
-            # ---- a server that hangs, and time ----
-            hanging = Raw()
-            CALL_SECONDS = 30
-            stuck, well = Owner(hanging.address), Owner(Server().address)
-            stuck.line.put(report())
-            until(lambda: hanging.taken)
-            well.line.put(report())
-            check("the other line goes on", until(lambda: well.taken) and not stuck.taken)
-            well.end()
-            stuck.line.put(report("b"))
-            start = time.monotonic()
-            check("finish while a try hangs: no longer than told", stuck.line.finish(report("end"), 0.4) is False
-                  and time.monotonic() - start < 1.5, time.monotonic() - start)
-            check("the last report was tried at once", len(hanging.taken) == 2, len(hanging.taken))
-            stuck.line.join(2)
-            check("and the line ends", not stuck.line.is_alive())
-            release = threading.Event()
-
-            def first_hangs(got):
-                if len(server.got) == 1:
-                    release.wait(5)
-                return OK
-
-            server = Server(first_hangs)
-            owner = Owner(server.address)
-            owner.line.put(report("a"))
-            until(lambda: server.got)
-            start = time.monotonic()
-            check("finish breaks off the try under way", owner.line.finish(report("end"), 3) is True
-                  and time.monotonic() - start < 1.5 and json.loads(server.got[1]["body"])["reporter"]["mark"] == "end",
-                  (time.monotonic() - start, owner.health()))
-            release.set()
-            CALL_SECONDS = 0.4
-            head = b"HTTP/1.1 200 OK\r\nContent-Length: 400\r\n\r\n"
-            for name, drip in (("silent", None), ("a dripping status line", (b"", b"HTTP/1.1 200 OK\r\n" * 20)),
-                               ("a dripping body", (head, b" " * 400)),
-                               ("a body that ends with the connection", (b"HTTP/1.0 200 OK\r\n\r\n" + b'{"ok":true,"projects":[]}', b" " * 400))):
-                owner = Owner(Raw(drip).address)
-                start = time.monotonic()
-                owner.line.put(report())
-                words = owner.error()
-                check("%s: over after the time of a call" % name, words == NO_ANSWER and 0.3 < time.monotonic() - start < 1.5
-                      and not owner.taken, (words, time.monotonic() - start))
-                owner.end()
-            start = time.monotonic()
-            server = Raw((head, b" " * 400))
-            check("the versions have their own time", errors(lambda: ask_versions(server.address, 0.3)) == "OSError: " + NO_ANSWER
-                  and time.monotonic() - start < 1.5, time.monotonic() - start)
-            def gate(answer=("127.0.0.1",)):
-                opened = threading.Event()
-                return opened, lambda: opened.wait(5) and list(answer)
-
-            waited, slow = gate()
-            names["slow.test"] = slow
-            before = len(asked)
-            for _ in range(2):
-                words = errors(lambda: ask_versions("http://slow.test", 0.15))
-                check("a lookup that hangs", words == "OSError: " + NO_LOOKUP, words)
-            check("it is not started again", asked[before:] == ["slow.test"], asked[before:])
-            start = time.monotonic()
-            owner = Owner("http://slow.test")
-            owner.line.put(report())
-            check("nor does it hold a send", owner.error() == NO_LOOKUP and time.monotonic() - start < 1.5, owner.health())
-            check("finish then", owner.line.finish(report(), 0.2) is False)
-            waited.set()
-            port = Server([(200, {}, {"versions": [1]})]).port
-
-            def versions_of(name):
-                return errors(lambda: ask_versions("http://%s:%d" % (name, port), 0.15))
-
-            # one that never comes back does not keep the server off
-            gates = [gate() for _ in range(6)]
-            turn = iter(gates)
-            names["never.test"] = lambda: next(turn)[1]()
-            LOOKUP_AGAIN, before = 0.3, len(asked)
-            versions_of("never.test")
-            check("not stale yet", versions_of("never.test") and len(asked) - before == 1, asked[before:])
-            time.sleep(0.2)
-            for _ in range(5):
-                versions_of("never.test")
-                time.sleep(0.31)
-            check("a new one begins, three abandoned at most", len(asked) - before == 4, asked[before:])
-            gates[0][0].set()
-            time.sleep(0.05)
-            versions_of("never.test")
-            check("one that ended makes room", len(asked) - before == 5, asked[before:])
-            LOOKUP_AGAIN = 300
-            gates[1][0].set()
-            time.sleep(0.05)
-            versions_of("never.test")
-            check("an old one removes only itself", len(asked) - before == 5, asked[before:])
-            gates[4][0].set()
-            time.sleep(0.05)
-            for opened, _ in gates:
-                opened.set()
-            check("and it recovers", versions_of("never.test") == "returned [1]", versions_of("never.test"))
-
-            class NoThread:
-                def __init__(self, **words):
-                    pass
-
-                def start(self):
-                    raise RuntimeError("can't start new thread")
-
-            names["thread.test"] = ["127.0.0.1"]
-            _lookup_thread = NoThread
-            check("no thread for a lookup", versions_of("thread.test") == "OSError: " + NO_LOOKUP, versions_of("thread.test"))
-            _lookup_thread = saved_too[0]
-            check("and the next one works", versions_of("thread.test") == "returned [1]", versions_of("thread.test"))
-            CALL_SECONDS = 3
-
-            # ---- the last report ----
-            server = Server([(500, {}, {}), (500, {}, {}), OK])
-            owner = Owner(server.address)
-            check("the last report is tried again", owner.line.finish(report("end"), 2) is True and len(server.got) == 3
-                  and server.seqs() == [1, 2, 3], server.seqs())
-            for name, answers in (("400", [(400, {}, {}), OK]), ("401", [(401, {}, {}), OK]), ("stale", [STALE_ANSWER, OK]),
-                                  ("429 for longer than there is", [(429, {"Retry-After": "60"}, {}), OK])):
-                server = Server(answers)
-                owner = Owner(server.address)
-                start = time.monotonic()
-                check("the last report, %s: given up at once" % name, owner.line.finish(report(), 5) is False
-                      and len(server.got) == 1 and time.monotonic() - start < 1.5, (len(server.got), time.monotonic() - start))
-            server = Server([(500, {}, {}), OK])
-            owner = Owner(server.address, Clock())
-            owner.line.put(report())
-            owner.error()
-            check("the last report does not wait out the others", owner.line.finish(report("end"), 2) is True, owner.health())
-
-            for slow_one in ("number", "trying"):
-                server = Server()
-
-                def slow_call(*args):
-                    time.sleep(0.3)
-                    return 1
-
-                owner = Owner(server.address, **{slow_one: slow_call})
-                check("no time left after %s: False" % slow_one, owner.line.finish(report(), 0.1) is False)
-                owner.line.join(2)
-                check("no time left after %s: nothing sent" % slow_one, not server.got, len(server.got))
-
-            # ---- a slow call of the owner's, and a put during a try that fails ----
-            CALL_SECONDS = 0.2
-            server, inside = Server(), threading.Event()
-
-            def slowly(address, sent):
-                inside.set()
-                time.sleep(0.4)
-
-            owner = Owner(server.address, trying=slowly)
-            owner.line.put(report("a"))
-            inside.wait(2)
-            start = time.monotonic()
-            owner.line.put(report("b"))
-            owner.health()
-            check("a slow call holds neither put nor health", time.monotonic() - start < 0.1, time.monotonic() - start)
-            check("and takes nothing of the time of a call", until(lambda: len(server.got) == 2) and marks() == ["a", "b"]
-                  and owner.health()["error"] is None, (marks(), owner.health()))
-            owner.end()
-            CALL_SECONDS = 3
-            release = threading.Event()
-
-            def fails_late(got):
-                if len(server.got) == 1:
-                    release.wait(5)
-                    return 500, {}, {}
-                return OK
-
-            server, clock = Server(fails_late), Clock()
-            owner = Owner(server.address, clock)
-            owner.line.put(report("a"))
-            until(lambda: server.got)
-            owner.line.put(report("b"))
-            release.set()
-            until(lambda: owner.taken)
-            check("put during a try that fails: the newer one goes", marks() == ["a", "b"]
-                  and owner.times[1] - owner.times[0] >= 5 - 0.01, (marks(), owner.times))
-            owner.end()
-
-            # ---- a clock that jumps ----
-            clock = Still()
-            server = Server([(500, {}, {}), (500, {}, {}), OK])
-            owner = Owner(server.address, clock)
-            owner.line.put(report())
-            owner.error()
-            time.sleep(0.05)
-            check("it waits", len(server.got) == 1 and clock.waits and max(clock.waits) <= JUMP_LOOK, len(server.got))
-            clock.at += 100000
-            check("after a jump forward at once", until(lambda: len(server.got) == 2, 1), len(server.got))
-            time.sleep(0.05)
-            clock.at -= 100000
-            time.sleep(0.05)
-            for _ in range(12):
-                clock.at += 1
-                time.sleep(0.02)
-            check("set back, no wait grows", len(server.got) == 3, len(server.got))
-            owner.end()
-
-            # ---- the name that was checked is the address that is used ----
-            server = Server()
-            answers = [["127.0.0.1"], ["203.0.113.9"]]
-            names["lantern.test"] = lambda: answers.pop(0) if len(answers) > 1 else answers[0]
-            before = len(asked)
-            owner = Owner("http://lantern.test:%d" % server.port)
-            owner.line.put(report())
-            until(lambda: owner.taken)
-            check("one lookup for a send, and that address", asked[before:] == ["lantern.test"] and owner.taken
-                  and server.got[0]["headers"]["Host"] == "lantern.test:%d" % server.port, (asked[before:], owner.health()))
-            owner.line.put(report())
-            check("asked again before the next send", owner.error() == NOT_OVER_HTTP and len(server.got) == 1
-                  and asked[before:] == ["lantern.test"] * 2, (asked[before:], owner.health()))
-            owner.end()
-            names["two.test"] = ["::1", "127.0.0.1"]
-            owner = Owner("http://two.test:%d" % server.port)
-            owner.line.put(report())
-            check("the next address of a name", until(lambda: owner.taken), owner.health())
-            owner.end()
-            proxies = {name: os.environ.get(name) for name in ("HTTP_PROXY", "http_proxy", "ALL_PROXY", "NO_PROXY", "no_proxy")}
-            os.environ.update({"HTTP_PROXY": refusing(), "http_proxy": refusing(), "ALL_PROXY": refusing()})
-            os.environ.pop("NO_PROXY", None)
-            os.environ.pop("no_proxy", None)
-            try:
-                check("no proxy is used", errors(lambda: ask_versions(Server([(200, {}, {"versions": [1]})]).address, 2))
-                      == "returned [1]")
-            finally:
-                for name, value in proxies.items():
-                    os.environ.pop(name, None)
-                    if value is not None:
-                        os.environ[name] = value
-
-            # ---- the versions ----
-            server = Server([(200, {}, {"versions": [1, 2], "name": "x"})])
-            check("versions", ask_versions(server.address + "/base", 2) == [1, 2] and server.got[0]["method"] == "GET"
-                  and server.got[0]["path"] == "/base/api/v1/start" and "Authorization" not in server.got[0]["headers"], server.got)
-            for name, answer, words in (("500", (500, {}, {}), SERVER_ERROR), ("429", (429, {}, {}), TOO_MANY), ("no list", (200, {}, {"versions": "1"}), SOMETHING_ELSE),
-                                        ("not JSON", (200, {}, b"hello"), SOMETHING_ELSE)):
-                address = Server([answer]).address
-                check("versions, %s" % name, errors(lambda: ask_versions(address, 2)) == "OSError: " + words)
-            address = refusing()
-            check("versions, away", errors(lambda: ask_versions(address, 2)) == "OSError: " + NO_SERVER)
-
-            # ---- a key that no header takes ----
-            server = Server()
-            owner = Owner(server.address, key=KEY + "\r\nX-Other: 1")
-            owner.line.put(report())
-            check("a damaged key is not sent", owner.error() == BAD_KEY and not server.got and not owner.tried, owner.error())
-            owner.end()
-
-            # ---- https ----
-            openssl = shutil.which("openssl")
-            if not openssl:
-                notes.append("left out: the https cases, since openssl is not installed")
-            else:
-                def run(*words):
-                    subprocess.run((openssl,) + words, cwd=temp, check=True, capture_output=True)
-
-                with open(os.path.join(temp, "ca.cnf"), "w") as fh:
-                    fh.write("[req]\ndistinguished_name=dn\nx509_extensions=ca\nprompt=no\n[dn]\nCN=Watchbill test issuer\n"
-                             "[ca]\nbasicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\n"
-                             "subjectKeyIdentifier=hash\n")
-                with open(os.path.join(temp, "leaf.cnf"), "w") as fh:
-                    fh.write("basicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\n"
-                             "extendedKeyUsage=serverAuth\nsubjectAltName=DNS:lantern.test,IP:127.0.0.1\n"
-                             "subjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid\n")
-                run("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "ca.key", "-out", "ca.crt", "-days", "2",
-                    "-config", "ca.cnf")
-                run("req", "-newkey", "rsa:2048", "-nodes", "-keyout", "leaf.key", "-out", "leaf.csr", "-subj", "/CN=lantern.test")
-                run("x509", "-req", "-in", "leaf.csr", "-CA", "ca.crt", "-CAkey", "ca.key", "-CAcreateserial", "-out", "leaf.crt",
-                    "-days", "2", "-extfile", "leaf.cnf")
-                server = Server(tls=(os.path.join(temp, "leaf.crt"), os.path.join(temp, "leaf.key")))
-                names.update({"lantern.test": ["127.0.0.1"], "orchard.test": ["127.0.0.1"]})
-                for name, address, trusted, words in (("unknown issuer", server.address, False, BAD_CERTIFICATE),
-                                                      ("wrong name", "https://orchard.test:%d" % server.port, True, BAD_CERTIFICATE)):
-                    _context = (lambda: ssl.create_default_context(cafile=os.path.join(temp, "ca.crt"))) if trusted else saved[1]
-                    owner = Owner(address)
-                    owner.line.put(report())
-                    check("https, %s: refused, no key sent" % name, owner.error() == words and not server.got, (owner.error(), server.got))
-                    owner.end()
-                _context = lambda: ssl.create_default_context(cafile=os.path.join(temp, "ca.crt"))
-                for address in (server.address, "https://lantern.test:%d" % server.port):
-                    owner = Owner(address)
-                    owner.line.put(report())
-                    check("https to " + address.split(":")[1], until(lambda: owner.taken), owner.health())
-                    owner.end()
-                owner = Owner("https://127.0.0.1:%d" % Server().port)
-                owner.line.put(report())
-                check("no TLS there", owner.error() == NO_TLS, owner.error())
-                owner.end()
-                CALL_SECONDS = 0.4
-                owner = Owner("https" + Raw().address[4:])
-                owner.line.put(report())
-                check("a handshake that hangs", owner.error() == NO_ANSWER, owner.error())
-                owner.end()
+            cases = [(run,) for run in (
+                addresses, taken, newest, waits, refusals, rolled_back, redirects, odd_answers, stale_answers, failing_calls,
+                hanging, versions_dripping, lookups, last_reports, slow_calls, jumps, one_lookup, versions, damaged_key, https)]
+            cases += [(dripping, name, drip) for name, drip in (
+                ("silent", None), ("a dripping status line", (b"", b"HTTP/1.1 200 OK\r\n" * 20)),
+                ("a dripping body", (HEAD, b" " * 400)),
+                ("a body that ends with the connection", (b"HTTP/1.0 200 OK\r\n\r\n" + b'{"ok":true,"projects":[]}', b" " * 400)))]
+            threads = [threading.Thread(target=case, args=one, daemon=True) for one in cases]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(60)
+            check("every case is over", not any(thread.is_alive() for thread in threads))
     finally:
         for stop in stops:
             stop()
         shutil.rmtree(temp, ignore_errors=True)
-        _getaddrinfo, _context, CALL_SECONDS, LAST_AGAIN, threading.excepthook = saved
-        _lookup_thread, LOOKUP_AGAIN = saved_too
+        _getaddrinfo, _context, _lookup_thread, _lookup_clock, LAST_AGAIN, threading.excepthook = saved
         os.dup2(kept[0], 1)
         os.dup2(kept[1], 2)
         os.close(kept[0])
