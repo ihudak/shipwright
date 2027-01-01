@@ -23,6 +23,16 @@ A section headed `— Unreleased` has not been published yet; where more than on
 - **The file of a test baseline could lack its `## Test Baseline` block.** The agent now writes the block and counts it at the step that returns it, and where neither file nor reply holds it, `/implement` asks the same agent for it and runs no test again.
 - **The play-back of a design's threat section calls it the threat section**, and the path it gives for the whole design is the draft's or `design.md`'s.
 
+## [4.109.1] — 2027-01-01
+
+Update `workflows-core` to 1.215.0 with it. Beside an older one, the run does not name the folder of a clone, and the answers on merged code stay as they were.
+
+### Changed
+
+- **The question of `/implement` about missing code goes by stricter rules on what is merged.** It can now name an Epic whose code counted as merged before, as by a branch that somebody had just begun under the same name, and leave out one whose work was squashed under a title without its key. More often it says that this is not decided, and what settles it. The changelog of `workflows-core` 1.215.0 says which Epics change their answer.
+- **`/implement` tells you of a repository that it could not fetch also where it has nothing to ask**, in one line with the reason and the time of the last fetch. Before, it told you in the question alone.
+- **Where several clones of that repository are read, the line and the question name the folder of the one concerned.**
+
 ## [4.109.0] — 2027-01-01
 
 ### Changed

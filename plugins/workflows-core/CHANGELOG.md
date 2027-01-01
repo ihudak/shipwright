@@ -13,6 +13,36 @@ A section headed `— Unreleased` has not been published yet; where more than on
 - **A question that opens a decision a second time lists every case the decision has to cover**, and offers one rule for all of them (`escalation-rules`).
 - **The read of a review's questions against the Rules of the ARD is saved** where the command keeps a run folder, also for findings on the threat review.
 
+## [1.215.0] — 2027-01-01
+
+**The report says *merged* or *not merged* of an Epic's code only where your clone and the server show it.** Where they do not, it says that this is not decided, and what settles it.
+
+Update `dev-workflows` to 4.109.1 and `product-workflows` to 3.151.2 with it. Nothing stops beside older ones.
+
+**After the update, some Epics change their answer** in `/workflows-core:epic-report`, in the question of `/dev-workflows:implement` about missing code, and in the review of `/product-workflows:epics`. Your documents are read as they stand, and nothing has to be converted.
+
+- **No longer merged** is an Epic that counted as merged only by one of these:
+  - a branch of the recorded name without the recorded commit: somebody had just begun it, an earlier build had left it, or it was amended or rebased since, and git does not tell one from another;
+  - a commit on the Epic's branch that takes the work back, also beside other changes, or the squashed commit of an earlier build on the same branch;
+  - a title that merged an earlier build, where your clone lacks the commit of the later one;
+  - a title alone, where the fetch failed, so that no server said that the branch is gone, and your clone still holds some of the work;
+  - a title alone, where a merge brought the commit with that title and was reverted later.
+- **Merged now** is an Epic whose work was squashed under a title without its key and whose branch has gone on since, and one whose code was taken back by a revert that came with a merge, where that merge was reverted in turn.
+- **Not decided, and no longer *not merged***, is an Epic whose branch was amended or rebased after its entry in `implementation.md`, while the server still has that branch and your clone an older state of it, one whose work was taken back on its branch beside something that the default branch already holds, one where the review replaced the files of the recorded commit by others or restored them, while only its content could show the merge, one whose latest build only removes what an earlier one brought, while the default branch still holds that, and one with more work, or more commits that name its key, than the program compares: the last commit of the branch and the newest twenty others, and the newest five titles.
+
+[When code counts as merged](docs/reference/what-an-epic-needs.md#when-code-counts-as-merged) holds the rules, and the cases in which `/dev-workflows:conformance` gives another answer.
+
+### Changed
+
+- **Where the server still has the branch of code that is not decided, the step says to delete it there too**, if the code was merged and nobody works on the branch. A title that names the key is enough from then on.
+- **Where several clones of one repository are read and one cannot be fetched, the report names the folder of that clone**, with the time of its own last fetch.
+
+### Fixed
+
+- **A tag or a branch that is named like the short id of a commit no longer takes that commit's place**, neither in the choice of the clone nor in the test.
+- **Who gave an answer that keeps a document up to date is the author whom the commit names.** Neither a `.mailmap` nor a list of commits that your `git blame` passes over changes or hides that name any more. Git does not check the name.
+- **An answer about a document that does not say from what it was built no longer names that document as the one above itself.** The report says that the document does not name its sources.
+
 ## [1.214.1] — 2027-01-01
 
 ### Fixed

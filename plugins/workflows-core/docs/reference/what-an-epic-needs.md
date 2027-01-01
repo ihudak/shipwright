@@ -105,7 +105,7 @@ An Epic without code is passed through: nobody waits for it, and what it waits f
 
 ## When a document or code is behind
 
-**A document is behind** where something has changed, in a document from which it was built, that concerns it. Its head records from which versions it was built. A change in another document of the same Epic always concerns it. One further up that bears on other Epics alone does not, and one that you have accepted in an earlier run counts no more, once that answer is merged. An answer about a version that the default branch never came to counts for nothing, and the report names it. Which changes are left out of the comparison, the lines about waiting among them, is in the entry on `document-lineage.md` of [References](references.md#git-handoff-and-the-next-step).
+**A document is behind** where something has changed, in a document from which it was built, that concerns it. Its head records from which versions it was built. A change in another document of the same Epic always concerns it. One further up that bears on other Epics alone does not, and one that you have accepted in an earlier run counts no more, once that answer is merged. An answer about a version that the default branch never came to counts for nothing, and the report names it. Where an answer alone keeps a document up to date, the report also names who committed it, as the commit itself states it. Git does not check that name, and anybody can write any name into a commit. Where the history of your clone is cut short at that commit, nobody is named. Which changes are left out of the comparison, the lines about waiting among them, is in the entry on `document-lineage.md` of [References](references.md#git-handoff-and-the-next-step).
 
 **Code is behind** where the design has changed on the default branch since `/dev-workflows:implement` last recorded its work. What was merged together with that record is a part of the work and no change. Where a later `/dev-workflows:fix` has recorded its work, or where nothing shows which of the two came first, a check by `/dev-workflows:conformance` that followed decides: the code is not behind where it found nothing missing and nothing contradicted.
 
@@ -115,17 +115,52 @@ A document or code that is behind changes nothing about whether an Epic is [done
 
 The implementation record names, for each repository, the branch and the commit of the work. The latest entry for a repository counts, and one of these has to hold:
 
-- The recorded commit is on the default branch of the code repository.
-- The work is there, under any title, as after a squash. Git 2.38 or newer compares it.
-- A later commit there has the key of the Epic in square brackets in its title, and the server has deleted the branch of the work since it was pushed. What is left of the work here does not matter then: it can stand behind what was merged. The same holds where no clone here has the recorded commit or its branch.
+- **The commit is there:** the default branch of the code repository holds the recorded commit.
+- **The content is there**, under any title, as after a squash: one state of the work adds nothing to the default branch, or to a later commit there that has the key of the Epic in square brackets in its title. Git 2.38 or newer compares it.
+- **A title is enough:** a later commit there has the key in its title, is no merge and takes nothing back, and the server has deleted the branch of the work since it was pushed. What is left of the work here does not matter then: it can stand behind what was merged. The same holds where the clone has neither the recorded commit nor a branch of the recorded name.
 
-**The price of the third one:** where a pull request was closed without a merge, its branch deleted, and another commit names the key in its title, the code counts as merged. While the branch still stands, a commit that only mentions the key does not.
+**The price of the third one:** where a pull request was closed without a merge, its branch deleted, and another commit names the key in its title, the code counts as merged. As long as the server says that it has the branch, a commit that only mentions the key does not count.
 
-Code is not merged where git finds the work missing on the default branch, and the branch still stands, on the server or, where it was never pushed, here. What is neither is [not decided](#what-is-not-decided).
+**Code is not merged** where git finds the work missing on the default branch, has compared all of it, each time with a result, and the branch still stands: on the server or, where the work was never pushed, here. What is neither is [not decided](#what-is-not-decided).
 
-`/dev-workflows:conformance` goes by a test of its own, which differs in little: it takes a title in fewer cases, and in some in which git could compare nothing here.
+What the words in these rules mean:
 
-Where a later commit takes the code back, it is [not decided](#what-is-not-decided) whether the code is merged. That is looked for by the recorded commit, its merge, and the commit by which the work counts: a revert of another commit of the same branch is not noticed. What was taken back on the Epic's own branch before its merge does not count for that, save where the branch was merged by a fast-forward: nothing shows then where the branch ended, so it stays not decided. In a repository that only the design names, there is no code yet.
+- **What shows the work** is the recorded commit, and each branch of the recorded name that holds this commit, the clone's own and the one fetched from the server. The commit is found by its ID alone: a tag or a branch that is named like it never takes its place.
+- **A branch without the recorded commit shows nothing.** Somebody can have just begun it, an earlier build can have left it, or it was amended or rebased since, and git does not tell one from another. So it is not compared, and it is no branch that still stands. Its name alone counts: as long as the server has it, it was not deleted.
+- **A later commit** is one that is no older than the recorded commit. Where the clone does not hold that one, a commit has to be no older than the day before the entry or, where the record has an earlier entry for the repository, younger than the time that the latest entry states. Where that entry states none, no commit counts as later. So what merged an earlier build does not count for the next one.
+- **Pushed** is work of which the entry says so, or whose commit is on the branch that was fetched. Where no earlier entry names the same branch, it is enough that a branch of that name was fetched once, or that the clone's own branch names it as the one it is pushed to.
+- **Deleted** is a branch that the server does not name when it is asked. Where no server has answered, nobody knows whether it still has the branch. Pushed work that is missing on the default branch is then not decided.
+- **The states of the work that are compared** are the recorded commit and, of each branch that shows the work, its last commit and the newest twenty others that came after the recorded one. Each is compared with the default branch, and with the newest five commits there that have the key in their title. A commit that takes the whole work back on its branch is left out, and so is that of an earlier entry. Left out too is a later commit that takes back what the recorded one changed, whatever else it changes: in each file that the recorded commit changed since an earlier state of the branch, it holds what that state held. Work whose files only got other names is not taken back. The recorded commit itself is left out where it only removes what an earlier build brought and the default branch still holds that. Where nothing is found, the code is not decided if one of the two limits leaves something out. The same holds for such a later commit, but only where the default branch, or one of those commits with the key in their title, already holds all that it holds, or where git could not compare it.
+
+**Where a later commit takes the code back**, it is [not decided](#what-is-not-decided) whether the code is merged, until a later commit takes that back in turn, or a later build is merged. What is looked for is a revert of a recorded commit, that of an earlier entry too, of the merge that brought it, or of the commit by which the work counts:
+
+- **A revert of a merge takes back all that this merge brought**, be it the work, the commit whose title shows it, or an earlier revert, which then counts no more.
+- **Where a title alone shows the merge**, each later commit with the key in its title can be the one that brought the work, so a revert of any of them counts.
+- **A revert of any other single commit of the branch changes nothing here**, since it takes back a part of the work at most.
+- **What was taken back on the Epic's own branch before its merge** does not count, save where the branch was merged by a fast-forward: nothing shows then where the branch ended, so it stays not decided.
+
+**What the report does not see:** code counts as merged, though some of it is missing on the default branch, where
+
+- a merge was reverted, and the branch went on and was merged again: git does not bring back what the revert took;
+- one merge brought the work together with the commit that takes it back;
+- a commit of the branch that no entry records was reverted alone;
+- a commit on the branch took the work back, but left a line of it behind, or added another file that looks like the one it removed;
+- a revert names neither a commit nor the title of one, as where it only says *Reverts #7*.
+
+In a repository that only the design names, there is no code yet.
+
+`/dev-workflows:conformance` goes by a test of its own, which knows only *merged* and *not merged*. It gives another answer in these cases:
+
+| Case | By the rules of this page | By `/dev-workflows:conformance` |
+|---|---|---|
+| A later commit has the key in its title, the server has deleted the pushed branch, and some of the work is still here | Merged, whatever is left | Merged by the title alone only where your own branch is left, and what is compared of it conflicts with the default branch or with that commit |
+| A branch of the recorded name does not hold the recorded commit | It shows nothing of the work | Its last commit is compared all the same, so a branch that somebody has just begun can make the code count as merged |
+| The work was squashed under a title without the key, and its branch has gone on since | Merged | Not merged, since only the last commit of the branch is compared |
+| The last commit of the branch takes the whole work back | It shows nothing, and the rest of the work decides | Merged, since that commit adds nothing to the default branch |
+| The latest entry names a later build, of which nothing is here, and the squash of the build before it is of the same day | Counts only from the time that the entry states | Merged by the title of the earlier build |
+| Git could compare nothing | Not decided, save where a title is enough | Merged where a later commit has the key in its title, and otherwise not merged |
+| Not all of the work was compared, and nothing was found | Not decided | Not merged |
+| A later commit takes the code back | Not decided | No revert is looked for |
 
 Where several clones of one repository stand side by side, each Epic is looked for in the one that has the recorded commit on its own branch, else in one with that commit, else in one with a branch of that name. Where several do, or none has any of it, a clone comes before a worktree, and then their names decide.
 
@@ -166,11 +201,12 @@ Where the program cannot tell something for certain, it says so, with the cause 
 | A line opens with the key of its own Epic | What the Epic waits for by this key | `/product-workflows:epics` with the key of the Epic |
 | Epics name each other in a ring, and something else that is not decided leaves open whether each waits for the code of the others | Whether they form a circle | What settles that other point |
 | The repository of the code has no clone here, or one that cannot be read | Whether the code is merged | To clone the repository |
-| The history of its clone is cut short behind the work | Whether the code is merged | To fetch the whole history |
+| The history of its clone is cut short behind the work, or is cut short and git can compare nothing in it | Whether the code is merged | To fetch the whole history |
 | Its clone does not say which branch is the default one | Whether the code is merged | To have the clone ask its server for the default branch |
-| Its clone holds neither the recorded commit nor its branch, and no title on the default branch names the key | Whether the code is merged | To look on the server whether this code was merged |
-| Its clone holds the recorded commit without its branch, or a branch that the server has deleted since its push, and nothing on the default branch counts as its merge | Whether the code is merged | To look on the server whether this code was merged |
+| Nothing that its clone holds shows the code, and no title on the default branch is enough for it | Whether the code is merged | To look on the server whether this code was merged |
+| Its clone still holds some of the code, nothing on the default branch counts as its merge, and it is not certain that the code is missing | Whether the code is merged | To look on the server whether this code was merged |
 | Git cannot compare the code with the default branch, as where the clone lacks a part of it | Whether the code is merged | To look on the server whether this code was merged |
+| One of the three cases right above, and the server still has a branch of the recorded name | Whether the code is merged | To look on the server whether this code was merged, and to delete its branch there, which `implementation.md` names, if it was and nobody works on it. A title is enough then |
 | Git is older than 2.38 and cannot compare code | Whether the code is merged | To update Git |
 | The repository of the code could not be fetched, and what was fetched last does not hold the code | Whether the code is merged | To fetch it |
 | No merged `epic.md` covers a requirement of the PRD | To which Epic it belongs | `/product-workflows:epics` with the key of the Epic for which an earlier plan meant it, or the merge of a finished `epic.md` that covers it; without either, your decision |
@@ -178,7 +214,9 @@ Where the program cannot tell something for certain, it says so, with the cause 
 | More than 1,000 open branches change the folder of the PRD, or Git cannot list what some of them hold there | What those hold that are not read. No Epic counts as ready | No command. Those named after an Epic of the PRD are read first, then the newest |
 | A later commit on the default branch says that it takes the code of the Epic back, and nothing since has brought it in again | Whether the code is merged | To build the Epic again, or to take the revert back |
 
-The first and the third case leave out a key that another line answers: one for which the Epic waits anyhow, directly or through others, and one that a line names as not waited for. A success metric that no Epic covers is no such case: it is measured over the whole product and belongs to no Epic.
+Where the clone still holds some of the code, it is not certain that the code is missing in three cases: no branch that shows the work still stands, no server has said whether one does, or not all of the work was compared.
+
+The first and the third case of the table leave out a key that another line answers: one for which the Epic waits anyhow, directly or through others, and one that a line names as not waited for. A success metric that no Epic covers is no such case: it is measured over the whole product and belongs to no Epic.
 
 One cause is told once, with all the Epics that it is about.
 

@@ -147,6 +147,50 @@ def group_u45_accepted(tmp):
     same(epic_of(answer, "03")["documents"]["specification"]["accepted"], [{**u45_OF_ARD, "in": "design", "by": None}], "U04/AC15/TC07: a clone with a shortened history does not show who gave the answer")
 
 
+def group_u45_accepted_without_sources(tmp):
+    """An answer about a document that does not say what it was built from, and who gave one: the author that the commit states."""
+    made, spec = a_prd(tmp, {"03": "designed"}), at("03", SPEC)
+    of_three = lambda: epic_of(answer_of(made), "03")["documents"]["specification"]
+    named = lambda who: [{"of": None, "document": None, "in": "design", "by": {"quoted": who} if who else None}]
+    made.specs.there({spec: spec_text("03", "Two")})
+    head, now = ups_of(made.specs, spec, at("03")), u45_blob(made.specs, spec)
+    made.specs.there({at("03", DESIGN): design_text("03", head=head + u45_accepts(spec, "e" * 40))}, who=ANA)
+    same(of_three()["behind"], "open", "a specification that does not say what it was built from, and an answer that names no version of it")
+    answered = made.specs.there({at("03", DESIGN): design_text("03", head=head + u45_accepts(spec, now))})
+    answer = answer_of(made)
+    got = epic_of(answer, "03")["documents"]["specification"]
+    same((got["behind"], u45_points(answer, "specification")), ("no", []), "U05/AC09/TC48: its version was accepted in the design that was built on it, so there is no point about it")
+    same(got["accepted"], named("Bea Holm"), "U05/AC09/TC48: the answer names no document above it, and the design that holds it and who gave it")
+
+    passed_over = os.path.join(made.box, "passed-over")
+    with open(passed_over, "w", encoding="utf-8") as fh:
+        fh.write(answered + "\n")
+    made.specs.git("config", "blame.ignoreRevsFile", passed_over)
+    same(of_three()["accepted"], named("Bea Holm"), "[DT#33]: a list of commits to pass over that holds this one changes nothing")
+    made.specs.git("config", "blame.ignoreRevsFile", passed_over + "-gone")
+    same(of_three()["accepted"], named("Bea Holm"), "[DT#33]: nor does a setting that names such a list where there is none")
+    made.specs.git("config", "--unset", "blame.ignoreRevsFile")
+    made.specs.there({".mailmap": "Cem Aydin <%s>\n" % BEA[1]}, who=ANA)
+    made.specs.catch_up()
+    same(of_three()["accepted"], named("Bea Holm"), "[DT#33]: nor does a .mailmap with another name for this person")
+
+    moved = PRD_DIR + "/EPIC-ACME-7-03-stop it: now"
+    made.specs.on_main(("mv", os.path.dirname(at("03")), moved), ("commit", "-q", "-m", "docs: another name"), who=("Cem Aydin", "cem@example.invalid"))
+    facts, specs, _ = seen(made.specs)
+    same(_Lineage(facts, specs, "", set()).answered_by(moved + "/" + DESIGN, spec, now), "Bea Holm", "who gave the answer, and not who renamed the folder since, whose name holds spaces and a colon")
+    made.specs.git("config", "diff.renames", "false")
+    same(_Lineage(facts, specs, "", set()).answered_by(moved + "/" + DESIGN, spec, now), "Bea Holm", "also where the user's git is set to follow no renames")
+
+    whole = Repo(tempfile.mkdtemp(dir=tmp))
+    files = dict(epics_of("03"), **{spec: spec_text("03")})
+    whole.write(files)
+    blob = lambda path: (path, whole.git("hash-object", path))
+    files[at("03", DESIGN)] = design_text("03", head=ups_text(blob(spec), blob(at("03"))) + u45_accepts(*blob(spec)))
+    whole.here(files, push=True)
+    whole.there({"notes.txt": "x\n"}, message="chore: go on")
+    same(epic_of(answer_of(whole), "03")["documents"]["specification"]["accepted"], named("Ana Ruiz"), "a whole history whose first commit holds the answer names who gave it")
+
+
 def group_u45_accepted_for_the_prd(tmp):
     made = a_prd(tmp, {"01": "epic"}, ard=True)
     spec = lambda head: "---\nkind: specification\nkey: ACME-7\n%s---\n\n# Specification\n\n## Scope\n\n- One list\n" % head

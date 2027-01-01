@@ -11,6 +11,14 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 - **`/specify`, `/update-spec`, `/create-prd`, `/update-prd` and `/create-ard` ask about what came after the last confirmation** before the handoff, where the recommended answers are on: an assumption, a test case that says what its criterion leaves open, and a change to words you had confirmed. With those answers off, the text of the handoff's question names them, as until now only `/specify`'s did. Needs `workflows-core` 1.216.0.
 
+## [3.151.2] — 2027-01-01
+
+Update `workflows-core` to 1.215.0 with it. No command of this plugin has changed.
+
+### Changed
+
+- **The plan and the review of `/epics` go by stricter rules on which Epics are merged**, which `workflows-core` 1.215.0 brings. An Epic whose code is merged is part of no circle, so a circle can come up that an Epic wrongly counted as merged had hidden, and another can go because one of its Epics is merged after all. Where it is not decided whether the code is merged, `/epics` asks you about the circle as one that is not decided, with the new reasons. The changelog of `workflows-core` 1.215.0 says which Epics change their answer.
+
 ## [3.151.1] — 2027-01-01
 
 ### Fixed
