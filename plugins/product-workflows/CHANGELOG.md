@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.152.0] — 2027-01-01
+
+### Fixed
+
+- **`/specify`, `/update-spec`, `/create-prd`, `/update-prd` and `/create-ard` ask about what came after the last confirmation** before the handoff, where the recommended answers are on: an assumption, a test case that says what its criterion leaves open, and a change to words you had confirmed. Needs `workflows-core` 1.216.0.
+
 ## [3.151.1] — 2027-01-01
 
 ### Fixed

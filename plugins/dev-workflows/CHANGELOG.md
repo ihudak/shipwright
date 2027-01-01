@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.110.0] — 2027-01-01
+
+### Changed
+
+- **`/implement` settles the limits that `code-writer` names in its own work before the first review.** The report has a section for them, `### Known limits`. One that breaks a requirement, a rule of the ARD or a step of the plan is removed, and any other is listed in the report as accepted. `/fix` lists them.
+- **A test suite that prints nothing for ten minutes is looked at.** The run notes what its deepest process waits for and stops nothing, and that note is read before a suite that hung twice runs again.
+
+### Fixed
+
+- **`/design` asks about what came after the last confirmation** before the handoff, where the recommended answers are on. Needs `workflows-core` 1.216.0.
+- **`/design` reads `## Pieces` by its script once more as the last step before the handoff**, since an edit after the review could leave a section that `/implement` cannot read.
+- **The file of a test baseline could lack its `## Test Baseline` block.** The agent now writes the block and counts it at the step that returns it, and where neither file nor reply holds it, `/implement` asks the same agent for it and runs no test again.
+- **The play-back of a design's threat section calls it the threat section**, and the path it gives for the whole design is the draft's or `design.md`'s.
+
 ## [4.109.0] — 2027-01-01
 
 ### Changed

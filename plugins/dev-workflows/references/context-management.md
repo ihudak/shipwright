@@ -132,6 +132,8 @@ It goes into the request as two lines, each only where it is known: `command_hin
 
 **Say how long the tests take, before they take it.** Where `slow:` gives minutes, or the baseline's `### Notes` do, print one line before each capture or verify that runs those suites, and before a further check run of them: `The tests take about <n> minutes. Nothing is needed from you meanwhile.` Where `slow: yes` is all that is known, `The tests take more than ten minutes; how long is not known yet.` The user otherwise sees a run that does nothing.
 
+**A suite that hung twice is not run a third time unread.** Where two runs of one suite ended at the bound and their `### Notes` name a process that waited, read those notes first, and remove the cause, or name it to the user with the question on the failed run.
+
 **No run starts a database or another service for the tests**, nor sends a command that would: where they need one that is not up, the question on the failed capture names it.
 
 ## The read-failure contract
