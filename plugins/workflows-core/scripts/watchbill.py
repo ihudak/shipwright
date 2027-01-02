@@ -28,9 +28,10 @@ that cannot be read, and is not started a second time.
 
 Files below HOME/watchbill, both named after the instance and written as they change:
 
-  state    {"observed", "servers": {address: {"id", "seq", "told"}}}: what the next reporter goes on with. Each server knows
-           the reporter under an id and a seq of its own. It is written before a report goes out, and for the times of
-           reading and the counts of changes alone only once a minute, while there are sessions
+  state    {"observed", "servers": {address: {"id", "seq", "told"}}, "accounts": the history of watchbill_account.py}: what
+           the next reporter goes on with. Each server knows the reporter under an id and a seq of its own. It is written
+           before a report goes out, and for the times of reading and the counts of changes alone only once a minute, while
+           there are sessions
   health   for a person who asks why nothing is on the wall, at least once a minute while the reporter lives:
            {"version", "pid", "started", "at": when it was written, "ended": why the reporter ended | None,
             "coming": how many are seen and not shown yet,
@@ -59,6 +60,10 @@ It ends, with its state written and the lock let go:
 
 The time that the machine sleeps counts for neither. A server that is taken out of the configuration gets a goodbye, and one
 with another key or scope a new line. A server that heard nothing under its present id gets no goodbye.
+
+Once a minute it reads which Claude account is signed in, from the file that Claude Code keeps it in, for the person's own
+server alone. That file holds keys too: what is taken of it, and which session works with which account, watchbill_account.py
+says.
 
 Once a minute it looks after the other reporters of its home that are gone without a goodbye, as those of containers that were
 stopped: watchbill_gone.py.
@@ -120,6 +125,7 @@ REST_SECONDS = 1       # at least, between two rounds
 READ_SECONDS = 17      # of a round's 20, for all that is read
 SLEPT_SECONDS = 20     # a reading that took longer by the clock: the machine slept meanwhile
 REPEAT_SECONDS = 60    # a server hears from the reporter at least this often, and so does the health file
+ACCOUNT_SECONDS = 60   # how often it is read who is signed in
 MACHINE_SECONDS = 600  # how often the machine and the person's name in git are asked for
 FIRST_SECONDS = 6      # how long the first round waits for the machine
 PRUNE_SECONDS = 3600
@@ -351,7 +357,7 @@ def _without_times(observed):
 ID_RE = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 # all that one round's reports are made of; now is when it was read
-Basis = collections.namedtuple("Basis", "observed machine load statuses git_name servers now")
+Basis = collections.namedtuple("Basis", "observed machine load statuses git_name servers history now")
 
 
 class _Asked:
@@ -403,7 +409,7 @@ class Reporter:
     def __init__(self, version, instance, lock, bell, clock=time.time, steady=time.monotonic):
         self.send, self.read, gone = _load("watchbill_send"), _load("watchbill_read"), _load("watchbill_gone")
         self.report, self.machines = self.send.reports, self.read.machine
-        self.sessions = self.report.sessions
+        self.sessions, self.accounts = self.report.sessions, self.report.accounts
         _short_times(send=self.send, sessions=self.sessions, read=self.read, machine=self.machines, gone=gone)
         self.version, self.instance, self.held, self.bell, self.clock, self.steady = version, instance, lock, bell, clock, steady
         bell.at_second = self.machines.end_running
@@ -411,6 +417,8 @@ class Reporter:
         state = store.load("state", instance) or {}
         self.known = state.get("servers") if isinstance(state.get("servers"), dict) else {}  # of servers not connected yet
         self.observed = state.get("observed") if isinstance(state.get("observed"), dict) else {}
+        self.reader, self.account_at = self.accounts.Reader(), None
+        self.history = self.accounts.held(state.get("accounts"))  # who was signed in, and when that was read
         self.lock = threading.Lock()
         self.servers, self.basis, self.over = {}, None, False
         self.parting = set()  # the servers that a goodbye is on its way to
@@ -534,7 +542,7 @@ class Reporter:
         observed, statuses, load, self.why, self.unlisted = found
         if observed["copies"]:  # git has run for them already: on a Mac without git, asking it opens a window
             self.git_name.renew()
-        basis = Basis(observed, machine, load, statuses, self.git_name.value, servers, now)
+        basis = Basis(observed, machine, load, statuses, self.git_name.value, servers, self.history, now)
         with self.lock:
             self.observed, self.basis = observed, basis
             self._save_state(always=False)
@@ -604,6 +612,10 @@ class Reporter:
                 statuses[session["id"]] = store.load("status", session["id"])
             except ValueError:  # an id that can name no file
                 pass
+        if self.account_at is None or self.passed(self.account_at, ACCOUNT_SECONDS):
+            found = self.reader.read(store.account_file())
+            if found is not None:  # else it is looked at again in the next round
+                self.account_at, self.history = self.moment(), self.accounts.noted(self.history, found, self.clock())
         self.load.sample(now)
         load, memory = self.load.value(), self.memory.value(now, {s["pid"] for s in shown})
         if load is not None and memory is not None:
@@ -659,7 +671,7 @@ class Reporter:
         """The report for the server, or None where it must get none."""
         made = self.report.build(basis.observed, basis.machine, basis.load, basis.statuses, one.server,
                                  {"id": ident, "seq": seq, "version": self.version, "started": self.started, "bye": bye},
-                                 basis.git_name, basis.now, servers=basis.servers, told=told)
+                                 basis.git_name, basis.now, servers=basis.servers, told=told, history=basis.history)
         one.refused = self.report.refused(made) if made else None
         return None if one.refused else made
 
@@ -742,7 +754,7 @@ class Reporter:
         lasting = servers, _without_times(observed)
         if not always and lasting == self.lasting and not (observed.get("sessions") and self.passed(self.saved_at, REPEAT_SECONDS - ROUND_SECONDS)):
             return
-        written = self._save("state", {"observed": observed, "servers": servers})
+        written = self._save("state", {"observed": observed, "servers": servers, "accounts": self.history})
         self.lasting, self.saved_at = lasting if written else None, self.moment()
 
     def _save(self, kind, value):
@@ -1129,9 +1141,20 @@ def selftest(group=None):
         check("no file: nothing starts", empty.run()[1:] == (0, b"") and not empty.pids() and not os.listdir(empty.home), os.listdir(empty.home))
         check("nor is the reporter itself there without one", empty.run("--here")[1:] == (0, b"") and not os.listdir(empty.home), os.listdir(empty.home))
 
+    ADDRESS = "ana-at-home@example.com"
+
+    def signed_in(name, **more):
+        """What Claude Code's own file holds, with things beside it that are nobody's business."""
+        return {"primaryApiKey": SECRET, "oauthAccount": dict({"accountUuid": name + "-person", "organizationUuid": name + "-company", "organizationName": name.title() + " Ltd",
+                                                               "displayName": "Ana", "planDisplayName": "Max", "emailAddress": ADDRESS, "accessToken": SECRET}, **more)}
+
+    def account_id(name):
+        return hashlib.sha256(("%s-person\n%s-company" % (name, name)).encode()).hexdigest()[:16]
+
     def outlives_its_caller():
         server = Server()
         home = Home([server], [agent("a")])
+        home._put(os.path.join(home.user, ".claude.json"), signed_in("ana"))
         code = "import subprocess, sys, time; subprocess.run(sys.argv[1:]); print('started', flush=True); time.sleep(60)"
         caller = subprocess.Popen([sys.executable, "-I", "-c", code, sys.executable, "-I", home.script, "run"], env=home.env, stdout=subprocess.PIPE,
                                   start_new_session=True)
@@ -1140,6 +1163,8 @@ def selftest(group=None):
         caller.wait()
         caller.stdout.close()
         check("it lives on after its caller's whole process group was killed", until(lambda: len(server.got) > 2) and len(home.pids()) == 1, len(server.got))
+        check("its server hears with which account the session works, and nothing else of that file", server.last()["sessions"][0]["details"].get("accountId") == account_id("ana")
+              and not [word for word in (SECRET, ADDRESS, "ana-person", "ana-company") if word in json.dumps(server.reports())], server.last())
         if LINUX:
             with open("/proc/%d/environ" % home.pids()[0], "rb") as fh:
                 env = fh.read().decode().rstrip("\0").split("\0")
@@ -1967,6 +1992,91 @@ def selftest(group=None):
             TAKE_SECONDS = kept
             os.close(bell.out)
             os.close(bell.into)
+
+    def whose_account():
+        """Who is signed in is read once a minute, and kept with its time: of a session that saw two accounts none is told."""
+        path = os.path.join(os.environ["HOME"], ".claude.json")
+
+        def put(value):
+            with open(path + ".new", "wb") as fh:
+                fh.write(value if isinstance(value, bytes) else json.dumps(value).encode())
+            os.replace(path + ".new", path)
+
+        def told(found, server=OWN):
+            return {one["id"]: (one.get("details", {}).get("accountId"), one.get("details", {}).get("organization")) for one in found.servers[server[0]].line.sent[-1][1]["sessions"]}
+
+        def snapshot(sid, at, **more):
+            store.save("status", sid, dict({"at": int(at), "input": {"rate_limits": {"five_hour": {"used_percentage": 42, "resets_at": START + 9000}}}, "account": "Ana", "plan": "Max", "route": ""}, **more))
+
+        now, ana, shop = {"read": seen("a", "b", "c", project=ORCHARD)}, (account_id("ana"), "Ana Ltd"), (account_id("shop"), "Shop Ltd")
+        try:
+            put(signed_in("ana"))
+            r, clock = reporter(lambda *_: now["read"], OWN, TEAM)
+            snapshot("a", START)
+            snapshot("c", START, route="Bedrock", account="", plan="")
+            real, reads = r.reader.read, []
+            r.reader.read = lambda path: reads.append(clock.at) or real(path)
+            goes(r, 600, clock)
+            check("the account of each session, and none with a route", told(r) == {"a": ana, "b": ana, "c": (None, None)}, told(r))
+            check("when the limits were read", r.servers[OWN[0]].line.sent[-1][1]["sessions"][0]["details"].get("limitsAt") == "2027-01-01T10:40:00Z", r.servers[OWN[0]].line.sent[-1])
+            check("a team hears nothing of it", r.servers[TEAM[0]].line.sent and not [word for word in ("accountId", "Ana Ltd", "organization", "limitsAt", ana[0]) if word in json.dumps([report for _, report in r.servers[TEAM[0]].line.sent])])
+            check("it is read once a minute", 10 <= len(reads) <= 11 and min(b - a for a, b in zip(reads, reads[1:])) >= 60, reads)
+            kept = store.load("state", "host")["accounts"]
+            check("what is known of it is in the state file", [(one["id"], one["first"]) for one in kept] == [(ana[0], START)] and kept[0]["last"] >= clock.at - 130, kept)
+
+            put(b'{"oauthAccount": {"accountUuid": "')
+            reads.clear()
+            goes(r, 120, clock)
+            check("a file that cannot be read says nothing new", told(r)["b"] == ana and r.fault is None, (told(r), r.fault))
+            check("and is looked at in each round until it can", len(reads) > 12, reads)
+
+            put(signed_in("shop"))
+            began = clock.at
+            snapshot("c", began - 200)  # from before the file could not be read
+            goes(r, 10, clock)
+            now["read"] = seen("a", "b", "c", agent("d", startedAt=clock.at * 1000), project=ORCHARD)
+            goes(r, 30, clock)
+            check("another one is signed in: a session has the account of its snapshot, and one without a snapshot none", told(r) == {"a": ana, "b": (None, None), "c": ana, "d": shop}, told(r))
+            snapshot("a", clock.at)
+            goes(r, 10, clock)
+            check("nor has one whose snapshot is from after the change", told(r)["a"] == (None, None), told(r))
+
+            # without a session: its state file is not written for the time of the reading
+            store_save, written = store.save, []
+            store.save = lambda kind, *rest: written.append(kind) or store_save(kind, *rest)
+            try:
+                now["read"] = seen()
+                goes(r, 100, clock)
+                for one in r.servers.values():
+                    one.line.away = True  # its tries write the state too
+                written.clear()
+                goes(r, 150, clock)
+            finally:
+                store.save = store_save
+            check("the time of a reading alone is no reason to write the state", "state" not in written, written)
+
+            # the next reporter
+            for one in r.servers.values():
+                one.line.away = False
+            now["read"] = seen("a", "b", "c", agent("d", startedAt=(began + 10) * 1000), project=ORCHARD)
+            goes(r, 90, clock)
+            r.held.release()
+            r, clock = again(lambda *_: now["read"], clock=clock)
+            goes(r, 20, clock)
+            check("the next reporter goes on with it", told(r) == {"a": (None, None), "b": (None, None), "c": ana, "d": shop}, told(r))
+            for bad in (None, 3, {"id": "x"}, [{"id": ana[0]}]):
+                r, clock = reporter(lambda *_: now["read"], OWN, clock=clock, state={"observed": {}, "servers": {}, "accounts": bad})
+                goes(r, 20, clock)
+                check("a damaged one begins anew: %r" % (bad,), r.fault is None and told(r)["b"] == shop, (r.fault, told(r)))
+            os.unlink(path)
+            r, clock = reporter(lambda *_: now["read"], OWN, clock=clock, state={"observed": {}, "servers": {}, "accounts": [float("nan")]})
+            goes(r, 20, clock)
+            check("also where there is no file", r.fault is None and not r.unwritten and told(r)["b"] == (None, None), (r.fault, told(r)))
+            put(dict(signed_in("shop"), oauthAccount=None))
+            goes(r, 90, clock)
+            check("nobody is signed in any more", told(r)["b"] == (None, None), told(r))
+        finally:
+            os.unlink(path)
 
     def few_writes():
         """The state is written where it has changed, and not for the time alone."""
@@ -2802,7 +2912,7 @@ def selftest(group=None):
     groups = {"a-day": (a_day,),
               "lines": (no_goodbye_loop, a_line_that_is_busy, leaves_while_away, a_lock_without_a_version, a_reading_hangs, another_scope_while_it_reads),
               "hooks": (hooks,),
-              "rest": (times_of_reports, not_tried_yet, stopped_and_paused, at_once, sleeps, errors, full_disk, damaged_state, few_writes, reads_once_more, a_new_id, ends_early, what_is_read, small_parts)}
+              "rest": (times_of_reports, not_tried_yet, stopped_and_paused, at_once, sleeps, errors, full_disk, damaged_state, whose_account, few_writes, reads_once_more, a_new_id, ends_early, what_is_read, small_parts)}
     def case(run, *args):
         try:
             run(*args)
@@ -2846,10 +2956,10 @@ def selftest(group=None):
             for name in files:
                 with open(os.path.join(folder, name), "rb") as fh:
                     data = fh.read()
-                if name != "watchbill.json" and KEY.encode() in data or SECRET.encode() in data:
+                if name != "watchbill.json" and KEY.encode() in data or name != ".claude.json" and (SECRET.encode() in data or ADDRESS.encode() in data):
                     found.append(os.path.join(folder, name))
         check("the key is in no file but the configuration", not found, found)
-        check("nor in an argument or an output", (outputs or group) and not [text for text in outputs if KEY in text or SECRET in text])
+        check("nor in an argument or an output", (outputs or group) and not [text for text in outputs if KEY in text or SECRET in text or ADDRESS in text])
     finally:
         threading.excepthook = hook
         for home in homes:

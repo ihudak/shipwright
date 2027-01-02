@@ -704,6 +704,10 @@ jobs:
         # Its failure modes are silent: a file of keys that others can read, a second reporter on one home, or a damaged file that stops every round.
         run: python3 plugins/workflows-core/scripts/watchbill_store.py --selftest
 
+      - name: Self-test which Claude account the Watchbill reporter tells for a session
+        # Its failure modes are silent: a token or an e-mail address kept from Claude Code's file, or a session told under another account.
+        run: python3 plugins/workflows-core/scripts/watchbill_account.py --selftest
+
       - name: Self-test what the Watchbill reporter tells of the machine
         # Its failure modes are silent: another machine's name, a container's load told as the host's, or a program left running.
         run: python3 plugins/workflows-core/scripts/watchbill_machine.py --selftest

@@ -259,6 +259,14 @@ def claude_folder(env):
     return os.path.realpath(folder) if os.path.isabs(folder) else None
 
 
+def account_file():
+    """Where Claude Code keeps who is signed in, for a session with this process's variables: in the folder that
+    CLAUDE_CONFIG_DIR names, else beside .claude in HOME."""
+    config = os.environ.get("CLAUDE_CONFIG_DIR")
+    folder = claude_folder({"CLAUDE_CONFIG_DIR": os.path.abspath(config)}) if config else os.path.expanduser("~")
+    return os.path.join(folder, ".claude.json")
+
+
 def instance():
     """The name one reporter runs under: "host" or the container's, plus a part for a CLAUDE_CONFIG_DIR of its own."""
     name = "host"
@@ -714,6 +722,11 @@ def selftest():
             for env, wanted in (({"HOME": os.path.join(tmp, "user")}, usual), ({"HOME": "/x", "CLAUDE_CONFIG_DIR": there + "/"}, os.path.realpath(there)), ({"HOME": os.path.join(tmp, "user"), "CLAUDE_CONFIG_DIR": ""}, usual),
                                 ({}, None), ({"HOME": "user"}, None), ({"HOME": "/x", "CLAUDE_CONFIG_DIR": "config"}, None)):
                 check("Claude Code's folder by an environment: %r" % sorted(env), claude_folder(env) == wanted, claude_folder(env))
+            for config, wanted in ((None, os.path.join(tmp, "user", ".claude.json")), ("", os.path.join(tmp, "user", ".claude.json")), (there, os.path.join(os.path.realpath(there), ".claude.json")),
+                                   (os.path.relpath(there), os.path.join(os.path.realpath(there), ".claude.json"))):
+                os.environ.update({} if config is None else {"CLAUDE_CONFIG_DIR": config})
+                check("where Claude Code keeps the account: %r" % (config,), account_file() == wanted, account_file())
+            del os.environ["CLAUDE_CONFIG_DIR"]
             where = os.environ["WATCHBILL_TEST_HOME"] = os.path.join(tmp, "dev-workflows")
             spec = importlib.util.spec_from_file_location("watchbill_store", here)
             loaded = importlib.util.module_from_spec(spec)

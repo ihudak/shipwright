@@ -107,6 +107,8 @@ Use the same address on every machine, and **a key of its own for each machine a
 
 **Several Claude accounts** on one machine need no further connect. The servers and keys stand in `~/.claude/dev-workflows/watchbill.json`, which does not move with `CLAUDE_CONFIG_DIR`. Install the plugin for each account. An account with a config folder of its own gets a reporter of its own from its next session on, and all of them land on the machine's one card. `watchbill status` tells of the reporter of the account whose `CLAUDE_CONFIG_DIR` your terminal has.
 
+Your own server is told which account each session works with, so that it can tell two subscriptions of one name apart. Where you sign in with another account while a session is open, nobody can say whose limits it shows from then on: it has no account on the page until you close and resume it.
+
 ## Containers
 
 A container has its own processes, so it has its own reporter. With AI-Containers, one group of containers has a home of its own: connect **once for the group**, in a terminal inside one of its containers, with a key for the group. Run `/workflows-core:watchbill` in that group first.
@@ -122,8 +124,8 @@ A container has its own processes, so it has its own reporter. With AI-Container
 
 You choose for each server:
 
-- **Everything**, for your own server: every session, what its status line shows, and the machine's load.
-- **Only the work of projects that name this server**, for a team's: for each such session the person, project, Epic, command, repository (its name alone, no path), state, summary and since when. No folder, branch, cost, limits, machine, reason for waiting or title that Claude made up.
+- **Everything**, for your own server: every session, what its status line shows, its Claude account and organization, and the machine's load.
+- **Only the work of projects that name this server**, for a team's: for each such session the person, project, Epic, command, repository (its name alone, no path), state, summary and since when. No folder, branch, cost, limits, account, machine, reason for waiting or title that Claude made up.
 
 [What is sent to whom](https://github.com/ihudak/shipwright-watchbill/blob/main/docs/what-is-sent.md) has every field. On your own server, others who are in the same project still see your session only as a team gets it.
 
