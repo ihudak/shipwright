@@ -56,9 +56,9 @@ project_of(specs) is the project a specs folder belongs to. Its address is one f
 URL (address_of), or local:<folder name> where there is no remote, and its id is then `addr:` and the SHA-256 of that
 address, with the machine's name added for a folder without a remote. Where .dev-workflows/project.yml stands on origin's
 default branch, as the last fetch left it, that file gives the id, name, key, server and approval, and the other id is
-`was`. Without it the name is the last part of the address without `-specs`, or the part before it where that is just
-`specs`. git runs through git-read.py, fetches nothing, and is asked once a minute for each folder, and once after a run
-began there; after a reading that failed, 20 seconds later.
+`was`. Without it the name is the last part of the address without `-specs`, `.specs` or `_specs`, or the part before it
+where that is just `specs`. git runs through git-read.py, fetches nothing, and is asked once a minute for each folder, and
+once after a run began there; after a reading that failed, 20 seconds later.
 
 place_of is where a folder lies: the repository's address, or its folder where it has no remote, and its name, the last part
 of the one or the other; a worktree has those of its repository. For a folder in no repository the last part of its path
@@ -125,6 +125,8 @@ MOST_HEAD = 64 * 1024
 DEPTH, MOST_FOLDERS = 3, 5000
 DEFAULTS = ("refs/remotes/origin/HEAD", "refs/remotes/origin/main", "refs/remotes/origin/master")
 PROJECT_KEYS = ("id", "name", "key", "server", "approval")
+SPECS_ENDINGS = ("-specs", ".specs", "_specs")
+GIT_HERE = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_NAMESPACE")  # what points git elsewhere
 ID_RE = re.compile(r"[!-~]{1,300}")  # the contract's Id
 KEY_RE = re.compile(r"[A-Z][A-Z0-9_]*(-[0-9]+)+")  # a folder's key (workflows-core:addressing, section 1)
 URL_RE = re.compile(r"(?:ssh|git|https?|git\+ssh|ssh\+git)://(.*)", re.DOTALL | re.IGNORECASE)
@@ -258,26 +260,39 @@ def _moved(read, ref):
     return max(times, default=None)
 
 
+def default_of(read):
+    """(the ref of origin's default branch, as the last fetch left it, and its commit), or (None, None)."""
+    for ref in DEFAULTS:
+        commit = _object(read, ref + "^{commit}")
+        if commit:
+            return ref, commit
+    return None, None
+
+
+def project_at(read, commit):
+    """(whether the commit holds a project.yml, what parse_project makes of it). NotRun where it cannot be read."""
+    blob = commit + ":./.dev-workflows/project.yml"
+    if not _object(read, blob):
+        return False, None
+    code, size = _git(read, "cat-file", "-s", blob)
+    if code or not size.strip().isdigit():
+        raise git_read.NotRun("git cannot read project.yml")
+    if int(size) > MOST_PROJECT_BYTES:
+        return True, None
+    code, text = _git(read, "cat-file", "blob", blob)
+    if code:
+        raise git_read.NotRun("git cannot read project.yml")
+    return True, parse_project(text)
+
+
 def _of_default(read):
     """(project.yml as origin's default branch holds it, or None where it is not there; the tip of that branch and when it
     moved, or None and None where there is none). NotRun where they cannot be read."""
-    for ref in DEFAULTS:
-        commit = _object(read, ref + "^{commit}")
-        if not commit:
-            continue
-        age, blob = (_tip(read, commit), _moved(read, ref)), commit + ":./.dev-workflows/project.yml"  # of one commit, also where a fetch comes between
-        if not _object(read, blob):
-            return None, age
-        code, size = _git(read, "cat-file", "-s", blob)
-        if code or not size.strip().isdigit():
-            raise git_read.NotRun("git cannot read project.yml")
-        if int(size) > MOST_PROJECT_BYTES:
-            return None, age
-        code, text = _git(read, "cat-file", "blob", blob)
-        if code:
-            raise git_read.NotRun("git cannot read project.yml")
-        return parse_project(text), age
-    return None, (None, None)
+    ref, commit = default_of(read)
+    if not commit:
+        return None, (None, None)
+    age = _tip(read, commit), _moved(read, ref)  # of one commit, also where a fetch comes between
+    return project_at(read, commit)[1], age
 
 
 def _top_of(folder):
@@ -296,8 +311,7 @@ def _in_repository(folder):
 def _repository(folder):
     """(git's read of the folder, or None where it is in no repository; its address; the `addr:` id of that address). An
     exception where git does not read a repository that is there: it would pass for one without a remote."""
-    env = {k: v for k, v in os.environ.items()
-           if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_NAMESPACE")}
+    env = {k: v for k, v in os.environ.items() if k not in GIT_HERE}
     read = url = None
     try:
         read = git_read.inert(folder, env=env, timeout=GIT_SECONDS)
@@ -338,14 +352,18 @@ def _read_copy(folder):
             raise
     if shared:
         return {"project": dict(shared, was=own, address=address), "tip": tip, "moved": moved}
+    return {"project": {"id": own, "name": name_of(address), "address": address}, "tip": tip, "moved": moved}
+
+
+def name_of(address):
+    """The name a project has where no project.yml gives one, of its repository's address (address_of, or local:<folder>)."""
     host, *parts = address.split("/")
     name = parts[-1] if parts else host.partition(":")[2] or host
     if name.lower() == "specs" and len(parts) > 1:  # many owners call it just that
         name = parts[-2]
     name = "".join(c for c in name if c.isprintable())
-    if name.endswith("-specs"):
-        name = name[:-len("-specs")]
-    return {"project": {"id": own, "name": name[:300] or "specs", "address": address}, "tip": tip, "moved": moved}
+    ending = next((e for e in SPECS_ENDINGS if name.endswith(e)), "")
+    return name[:len(name) - len(ending)][:300] or "specs"
 
 
 def _stale(held, now, seconds):

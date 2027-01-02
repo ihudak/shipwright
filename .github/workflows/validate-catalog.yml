@@ -744,6 +744,10 @@ jobs:
         # Its failure modes are silent: an API key left on the screen or in another file, or a saved server lost. It calls in a pseudo-terminal.
         run: python3 plugins/workflows-core/scripts/watchbill_connect.py --selftest
 
+      - name: Self-test what a specs repository has of its Watchbill identity
+        # Its failure modes are silent: a project's key or an own server's address printed, a checkout that is moved, or a second identity offered. Its origins are local.
+        run: python3 plugins/workflows-core/scripts/watchbill_project.py --selftest
+
       - name: Self-test the session branch
         # specs-repo-git §8 commits, merges and lifts session files with it on a specs
         # repository whose default branch takes no push, and §4 step 1's landing applies a
