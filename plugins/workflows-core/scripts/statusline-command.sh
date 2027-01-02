@@ -1132,12 +1132,15 @@ if [[ $_wb_root == /* ]] && [ -f "$_wb_root/scripts/watchbill.py" ]; then
       printf '%s' "$input" \
         | WB_AT="$_wb_now" WB_BRANCH="$branch" WB_ADDED="$git_added" WB_REMOVED="$git_removed" \
           WB_ACCOUNT="$_id_name" WB_PLAN="$_id_plan" WB_ROUTE="$_id_route" WB_VERSION="$_id_pv" \
-          WB_USAGE="$plan_usage_lines" WB_USAGE_AT="$plan_usage_at" jq -cn '
+          WB_USAGE="$plan_usage_lines" WB_USAGE_AT="$plan_usage_at" \
+          WB_COMPACT_AT="${compact_at#"~"}" WB_COMPACT_OFF="$compact_off" jq -cn '
             def number: (tonumber? // null);
             input | select(type == "object")
             | {at: (env.WB_AT | number), input: ., branch: env.WB_BRANCH,
                added: (env.WB_ADDED | number), removed: (env.WB_REMOVED | number),
                account: env.WB_ACCOUNT, plan: env.WB_PLAN, route: env.WB_ROUTE, shipwright: env.WB_VERSION,
+               compact_at: (env.WB_COMPACT_AT | number),
+               compact_off: (if env.WB_COMPACT_OFF != "" then true elif env.WB_COMPACT_AT != "" then false else null end),
                usage_at: (env.WB_USAGE_AT | number),
                usage: [env.WB_USAGE | split("\n")[] | split("\u001f") | select(length > 0 and .[0] != "")
                        | {name: .[0], percent: (.[1] // "" | number), resets_at: (.[2] // "" | number),

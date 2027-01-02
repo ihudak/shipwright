@@ -856,7 +856,7 @@ wb_new() {
 # wb_draw <stdin-json> [VAR=value ...]
 wb_draw() {
   local in=$1 u="" v; shift
-  for v in $ID_VARS CLAUDE_CONFIG_DIR WATCHBILL_TEST_HOME LC_ALL LC_NUMERIC; do u="$u -u $v"; done
+  for v in $ID_VARS CLAUDE_CONFIG_DIR WATCHBILL_TEST_HOME LC_ALL LC_NUMERIC CLAUDE_CODE_AUTO_COMPACT_WINDOW DISABLE_AUTO_COMPACT DISABLE_COMPACT; do u="$u -u $v"; done
   RAW=$(printf '%s' "$in" | env $u PATH="$work/wbbin:$work/bin:$PATH" HOME="$WBH" "$@" bash "$SCRIPT" 2>"$WBH/stderr")
   ERR=$(cat "$WBH/stderr"); OUT=$(printf '%s' "$RAW" | sed "s/${esc}\[[0-9;]*m//g")
 }
@@ -1021,6 +1021,25 @@ wb_money '.currency = "EUR"'
 check "wb: another currency" '[ -z "$ERR" ] && wb_has "[425.54, 1000, \"EUR\"]" && wb_snap ".usage[2].note == \"EUR 425.54 / EUR 1000.00 monthly\"" && has "EUR 425.54 / EUR 1000.00 monthly$"'
 wb_money '.currency = ""'
 check "wb: one that has no name is not taken for dollars" 'wb_has "[425.54, 1000, \"\"]"'
+
+# where Claude compacts the conversation by itself, as the line says it: a number without its `~`, and whether it is off
+# wb_compact <tokens> <percent> <user settings> <version> <wanted: [compact_at, compact_off]> <what the line says> [VAR=value ...]
+wb_compact() {
+  local in want=$5 said=$6 name="$1 tokens, $2 percent, $3, $4 ${*:7}"
+  wb_new; printf '%s' "$3" > "$WBH/.claude/settings.json"
+  in=$(printf '%s' "$WBIN" | jq -c --argjson t "$1" --argjson p "$2" --arg v "$4" '. + {version: $v, model: {id: "claude-opus-5-6[1m]", display_name: "Opus"},
+      context_window: {total_input_tokens: $t, used_percentage: $p, context_window_size: 1000000}}')
+  shift 6; wb_draw "$in" "$@"
+  check "wb: where Claude compacts: $name" '[ -z "$ERR" ] && wb_snap "has(\"compact_at\") and [.compact_at, .compact_off] == $want" && if [ -n "$said" ]; then has "$said$"; else ! has "compact:"; fi'
+}
+wb_compact 370000 37 '{"autoCompactWindow":1000000}' 2.1.358 '[1000000, false]' 'compact:1[.]0M'
+wb_compact 370000 93 '{"autoCompactWindow":1000000}' 2.1.358 '[400000, false]' 'compact:400[.]0k ⚠ set:1[.]0M'
+wb_compact 300000 50 '{}' 2.1.358 '[600000, false]' 'compact:~600[.]0k'
+wb_compact 20000 2 '{}' 2.1.358 '[1000000, false]' 'compact:~1[.]0M'
+wb_compact 250000 25 '{"autoCompactEnabled":false}' 2.1.358 '[null, true]' 'compact:off'
+wb_compact 250000 25 '{}' 2.1.358 '[null, true]' 'compact:off' DISABLE_COMPACT=1
+wb_compact 370000 37 '{}' 2.1.335 '[null, null]' ''
+wb_compact 0 null '{}' 2.1.358 '[null, null]' ''
 
 # a reply for each Claude folder: they can have different sign-ins
 short() { python3 -c 'import hashlib, os, sys; print(hashlib.sha256(os.fsencode(os.path.realpath(sys.argv[1]))).hexdigest()[:8])' "$1"; }
