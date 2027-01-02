@@ -10,10 +10,11 @@ the request that gives it one.
 look fetches origin first (20 s at most; where that fails it goes on with what is there and says offline) and prints one
 JSON object:
 
-  state      none; there; waiting (a request is open); invalid (a file is on the default branch, but does not count);
+  state      none; there; waiting (a branch of origin asks for a change and is not merged); invalid (a file is on the default branch, but does not count);
              no-origin; no-commit; no-repository
   project    {"name", "server", "approval"} of the file on the default branch, or null. Never its id or key
-  request    {"branch", "url"} of the one that waits, or null
+  request    {"branch", "url"} of the one that waits, or null. url is the page on which its request is found or made; at a GitLab
+             it is the list of merge requests, since the push has opened one as a rule, and a form would make a second
   suggested  the name to offer
   forge      github, gitlab, bitbucket or other
   page       the repository's address for a browser, without credentials, or null
@@ -54,9 +55,11 @@ else is pushed, and nothing is forced. It prints one JSON object:
   new_key  whether the project had a key, and now gets another one
   needs    what has to be said before the key may go out: approval (--approval), visibility (--not-public or --approval), or null
 
+why is shown to a person, who types no flag: it names none. What the flags stand for is said by needs, to the caller alone.
+
 A key that origin does not have yet, of a first file or a new one, goes where everybody can read it (public is true) only into
 a file with approval: admin; where public is null, the person has to say --not-public, or --approval. --not-public changes
-nothing where public is true. A change of something else goes out all the same, and why then names --approval.
+nothing where public is true. A change of something else goes out all the same, and why then says how to let an admin decide.
 
 It writes nothing either where a request waits already, origin cannot be reached or is pushed to another repository than it is
 fetched from, there is no repository, origin or commit, the name is empty or longer than 300 characters, the server is none of
@@ -220,6 +223,13 @@ def _asked(folder, host, page):
     return "https" + page[page.index("://"):] + ".git", host.lower() in KNOWN
 
 
+def _waiting_url(kind, page, default, branch):
+    """Where a person finds the request of a branch that waits, or makes it: a GitLab's list of requests, else _request_url."""
+    if kind == "gitlab" and page and default:
+        return page + "/-/merge_requests"
+    return _request_url(kind, page, default, branch)
+
+
 def _interrupted(e):
     """session-branch.py catches a signal that comes while it waits for git and says so in its NotRun: it is the person's, and
     ends the call as it would anywhere else."""
@@ -365,7 +375,7 @@ def _state(folder, read):
     branch = _waiting(read, commit)
     if branch:
         host, page = _web(folder)  # no network: of a host that has to be asked for its kind there is no link here
-        out["request"] = {"branch": branch, "url": _request_url(KNOWN.get((host or "").lower()), page, out["default"], branch)}
+        out["request"] = {"branch": branch, "url": _waiting_url(KNOWN.get((host or "").lower()), page, out["default"], branch)}
     out["state"] = "waiting" if branch else "there" if project else "invalid" if there else "none"
     return out
 
@@ -400,7 +410,7 @@ def look(specs):
         if host and host.lower() not in KNOWN and forge.which(folder)["forge"] == "gitlab":  # a GitLab of one's own says so itself
             kind = "gitlab"
         if state["request"]:
-            state["request"]["url"] = _request_url(kind, page, state["default"], state["request"]["branch"])
+            state["request"]["url"] = _waiting_url(kind, page, state["default"], state["request"]["branch"])
         servers = store.servers() if store.connected() else []
         public = None
         if page:
@@ -529,12 +539,11 @@ def _readers(public, not_public, fresh, project):
     fresh says that origin does not have the key yet."""
     guarded = project.get("approval") == "admin"
     if public:
-        said = [] if guarded else ["Everybody can read this repository, and so the key: with --approval an admin lets people in."]
-        said += ["--not-public changes nothing: git reads the repository without any sign-in."] if not_public else []
-        return "approval" if fresh and not guarded else None, " ".join(said) or None
+        said = None if guarded else ("Everybody can read this repository, and so can join the project. To change that, run /workflows-core:project "
+                                     "again and choose Who joins needs the admin.")
+        return "approval" if fresh and not guarded else None, said
     if public is None and fresh and not guarded and not not_public:
-        return "visibility", ("It cannot be told whether others can read this repository, and so the key: --not-public says that they cannot, "
-                              "and with --approval an admin lets people in.")
+        return "visibility", "It cannot be told whether others can read this repository, and so the key. That has to be said first."
     return None, None
 
 
@@ -793,7 +802,7 @@ def write(specs, name=None, server=None, no_server=False, approval=False, new_ke
             return fields(why=REFUSALS[found["state"]])
         if found["state"] == "waiting":
             waits = found["request"]
-            return fields(why="A request for this file waits already, on the branch %s: merge or close it first." % waits["branch"], **waits)
+            return fields(why="A change to this file is on your git host already, on the branch %s, and is not merged yet." % waits["branch"], **waits)
         if server is not None:
             server = store.address_form(server)
             if server not in found["teams"]:
@@ -1153,7 +1162,7 @@ def selftest():
             work, "commit-tree", "-m", "w", _tree(work, yml, git)))
         for url, wanted in (("git@github.com:ana/s.git", "https://github.com/ana/s/compare/main...watchbill/project-7?expand=1"),
                             ("git@bitbucket.org:ana/s.git", "https://bitbucket.org/ana/s/pull-requests/new?source=watchbill%2Fproject-7&dest=main"),
-                            ("git@gitlab.com:ana/s.git", "https://gitlab.com/ana/s/-/merge_requests/new?merge_request%5Bsource_branch%5D=watchbill%2Fproject-7"),
+                            ("git@gitlab.com:ana/s.git", "https://gitlab.com/ana/s/-/merge_requests"),  # the list: its request is open as a rule
                             ("git@h.example:ana/s.git", None)):
             git(work, "remote", "set-url", "origin", url)
             got = look(work)

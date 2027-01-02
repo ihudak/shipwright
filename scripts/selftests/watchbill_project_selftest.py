@@ -244,7 +244,7 @@ def checks(lab):
         # a second one while it waits
         pushes = len(started_with("git")), branches(bare)
         again = wrote(work, name="Orchard")
-        check("a second one while the first waits", not again["done"] and again["branch"] == got["branch"] and got["branch"] in again["why"] and
+        check("a second one while the first waits", not again["done"] and again["branch"] == got["branch"] and got["branch"] in again["why"] and "is not merged yet" in again["why"] and
               branches(bare) == pushes[1] and not [a for a in started_with("git")[pushes[0]:] if "push" in a or "commit-tree" in a], again)
 
         # changes of a file that is there
@@ -515,12 +515,12 @@ def checks(lab):
             return git(repo, "cat-file", "--batch-all-objects", "--batch-check")
         none, there, admin = both
         for seen, (work, bare), how, needs, done, word in (
-                (True, none, {}, "approval", False, "--approval"), (True, none, {"not_public": True}, "approval", False, "--not-public"), (True, none, {"approval": True}, None, True, None),
-                (True, there, {"new_key": True}, "approval", False, "--approval"), (True, there, {"new_key": True, "approval": True}, None, True, None),
-                (True, admin, {"new_key": True}, None, True, None), (True, there, {"name": "Orchard"}, None, True, "--approval"), (True, admin, {"name": "Orchard"}, None, True, None),
-                (True, admin, {"name": "Orchard", "not_public": True}, None, True, "--not-public"), (True, there, {"server": team, "not_public": True}, None, True, "--not-public"),
-                (None, none, {}, "visibility", False, "--not-public"), (None, none, {"not_public": True}, None, True, None), (None, none, {"approval": True}, None, True, None),
-                (None, there, {"new_key": True}, "visibility", False, "--not-public"), (None, there, {"new_key": True, "not_public": True}, None, True, None),
+                (True, none, {}, "approval", False, "Who joins needs the admin"), (True, none, {"not_public": True}, "approval", False, "Who joins needs the admin"), (True, none, {"approval": True}, None, True, None),
+                (True, there, {"new_key": True}, "approval", False, "Who joins needs the admin"), (True, there, {"new_key": True, "approval": True}, None, True, None),
+                (True, admin, {"new_key": True}, None, True, None), (True, there, {"name": "Orchard"}, None, True, "Who joins needs the admin"), (True, admin, {"name": "Orchard"}, None, True, None),
+                (True, admin, {"name": "Orchard", "not_public": True}, None, True, None), (True, there, {"server": team, "not_public": True}, None, True, "Who joins needs the admin"),
+                (None, none, {}, "visibility", False, "cannot be told"), (None, none, {"not_public": True}, None, True, None), (None, none, {"approval": True}, None, True, None),
+                (None, there, {"new_key": True}, "visibility", False, "cannot be told"), (None, there, {"new_key": True, "not_public": True}, None, True, None),
                 (None, admin, {"new_key": True}, None, True, None), (None, there, {"name": "Orchard"}, None, True, None),
                 (False, none, {}, None, True, None), (False, there, {"new_key": True}, None, True, None), (False, there, {"name": "Orchard"}, None, True, None)):
             public[0] = seen
@@ -529,6 +529,7 @@ def checks(lab):
             row = "public %s, %s, %s: " % (seen, os.path.basename(os.path.dirname(work)), how)
             check(row + "done and needs", (got["done"], got["needs"]) == (done, needs), got)
             check(row + "why", word in (got["why"] or "") if word else got["why"] is None, got)
+            check(row + "no flag for the person to read", "--" not in (got["why"] or ""), got)
             if not done:
                 check(row + "nothing left this machine, or was made on it", (objects(bare), objects(work)) == before and branches(bare) == ["main"], branches(bare))
             if got["done"]:

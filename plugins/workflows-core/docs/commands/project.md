@@ -20,6 +20,8 @@ Without a path it takes the folder that [`SPECS_PATH`](../reference/environment.
 
 The project's name, a random id, a random key that begins `wbp_`, and, where you choose them, your team's server and `approval: admin`. **The key is what lets a person join the project**, and everybody who can read the repository can see it. Where everybody in the world can read the repository, the command therefore makes an admin of the server let each person in, and where it cannot tell who can read it, it asks you.
 
+A private repository that is opened to everybody later shows its key: then run the command and choose *Who joins needs the admin*.
+
 The command never shows you the key, and you never type it. A server that receives everything, your own, is never written into the file.
 
 ## A new repository
@@ -49,7 +51,7 @@ After you merge, run /workflows-core:after-merge.
 
 It shows the name, the team's server and who joins, and asks what to change: the name, the team's server, a new key, or that an admin lets people in. Every change is a pull request of its own.
 
-Where a request to change the file is open already, the command gives you its link and changes nothing. Merge it first, or close it and delete its branch.
+Where a change to the file is on your git host already and is not merged yet, the command says so, gives you the link and changes nothing. If it has a pull request, merge it. If not, make one from the link, then merge it. To drop the change, close its pull request, if there is one, and delete the branch.
 
 ## A new key
 
@@ -75,8 +77,8 @@ Pick *A new key*. Merge the pull request, then accept the key on the server's pa
 | What it says | What to do |
 |---|---|
 | Your git host cannot be reached | Check the network and your sign-in. Nothing is written from an old state. |
-| No repository, no `origin`, or no commit | Clone the specs repository, or add `origin` and push a first commit. |
-| A request waits | Merge it, or close it and delete its branch. |
+| No repository, no `origin`, or no commit | Clone the specs repository. Or make one on your git host, add it as `origin`, make a first commit and push it. |
+| A change is on your git host and not merged yet | Make its pull request if there is none, and merge it. Or close it and delete the branch. |
 | A file is there but does not count | Mend it on your main branch, or replace it: a new file makes a new project, which everybody joins anew. |
 
 ## See also

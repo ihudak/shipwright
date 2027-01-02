@@ -1409,7 +1409,7 @@ def selftest():
         home = Home()
         home.connected((address, "everything", KEY))
         home.write("watchbill/state/%s.json" % INSTANCE, {"observed": {}, "servers": {address: {"id": IDENT, "seq": 3}}})
-        for kept in ("status/a.json", "marks/a.end.json", "edits/a", "edits/a.old", "asked/workstation__", "state/old-box.json", "health/old-box.json",
+        for kept in ("status/a.json", "marks/a.end.json", "edits/a", "edits/a.old", "asked/workstation__", "state/old-box.json", "health/old-box.json", "hints/repository-old.json",
                      "marks/watchbill-tmp-1", "root"):
             home.write("watchbill/" + kept, "{}")
         home.write("bin/watchbill", "x")

@@ -13,10 +13,6 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 - **`/workflows-core:project`** gives a specs repository its name, and changes it later: the name, the team's server, a new key, or that an admin lets people in. It writes `.dev-workflows/project.yml` as a pull request of its own, without touching your checkout, and never shows the key. [How it works](docs/commands/project.md).
 
-### Fixed
-
-- **A link to a repository with a blank in its address was broken**: its `%20` became `%2520`.
-
 ## [1.219.0] — 2027-01-02
 
 ### Fixed
