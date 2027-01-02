@@ -147,6 +147,8 @@ For each item whose cause is *to locate*, the orchestrator follows `${CLAUDE_PLU
 > slow: <the minutes, or yes, as that section gives it; omitted where it gives none>
 > report_file: <the `baseline` file's absolute path>
 
+**First, a suite that the bound ended while its output was still growing gets its second try**, as that section says, ahead of everything below; then go by the block that the file holds.
+
 `OK` and `NO_TESTS` go on; so does `PARTIAL`, each suite it left unmarked `OK`/`NO_TESTS` named under the report's `### Deferred items`, with its command and its `### Notes`. **On `OK` and `PARTIAL`, first do `${CLAUDE_PLUGIN_ROOT}/references/test-environment.md` §2 on the block**, before the branch is cut: after *I repair it*, this phase goes on again from *Look at the installed packages*, and *Cancel* stops as that step's does. That section's line `Before this change: …` goes into the notes file, whatever `Status` the run goes on with. A test that fails because of a bug this run is to fix stands among them, and its question says so where the item names it. `RUN_FAILED` or `COMMAND_NOT_FOUND`, once a capture that carried a kept hint has been made again without it, as that section says, asks, before any edit and while a baseline can still be taken, naming what the capture reported:
 
 `choices: ["Specify test command to use (you'll be prompted)", "Cancel"]`
