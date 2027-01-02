@@ -103,7 +103,7 @@ Say you have four machines, `workstation`, `macbook`, `mini` and `homeserver`, a
    watchbill connect https://watch.example.com
    ```
 
-Use the same address on every machine, and **a key of its own for each machine and server**, so that you can revoke one machine alone. A machine reports to three servers at most.
+Use the same address on every machine, and **a key of its own for each machine and server**, so that you can revoke one machine alone. A machine reports to three servers at most. One home folder that two machines share, as over NFS, is not supported.
 
 **Several Claude accounts** on one machine need no further connect. The servers and keys stand in `~/.claude/dev-workflows/watchbill.json`, which does not move with `CLAUDE_CONFIG_DIR`. Install the plugin for each account. An account with a config folder of its own gets a reporter of its own from its next session on, and all of them land on the machine's one card. `watchbill status` tells of the reporter of the account whose `CLAUDE_CONFIG_DIR` your terminal has.
 
@@ -162,6 +162,8 @@ Start with `watchbill status`.
 - **A key on the screen.** Where you typed a key as an argument, into Claude, or saw `That looks like a key`, revoke it under **Keys** and make a new one.
 
 ## Take it away again
+
+**Disconnect before you remove the plugin.** Without the plugin nobody tells the server, and your key stays in `~/.claude/dev-workflows/watchbill.json`. Where the plugin is gone already, delete that file and the folder `watchbill` beside it, and revoke the key on the server's page **Keys**.
 
 ```bash
 watchbill disconnect http://homeserver:8080

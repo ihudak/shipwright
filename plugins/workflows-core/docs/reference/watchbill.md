@@ -50,7 +50,7 @@ Everything is below `~/.claude/dev-workflows/`, which does not move with `CLAUDE
 | `watchbill/root`, `watchbill/asked/` | Where the plugin is, and when the status line last started the reporter. | Until the last server is disconnected; `root` stays. |
 | `bin/watchbill` | The command, which [`/watchbill`](../commands/watchbill.md) writes. | Until you remove it. |
 
-The snapshot in `watchbill/status/` is written at each draw once any server is connected, also where only a team's is, and none of it is sent to a team. A usage limit can hold amounts of money. Old files are removed by a running reporter. After you disconnect the last server, all of `watchbill/` but `root` is removed.
+The snapshot in `watchbill/status/` is written at each draw once any server is connected, also where only a team's is, as long as the plugin is there, and none of it is sent to a team. A usage limit can hold amounts of money. Old files are removed by a running reporter. After you disconnect the last server, all of `watchbill/` but `root` is removed.
 
 The reporter also keeps two lock files in `/tmp`.
 

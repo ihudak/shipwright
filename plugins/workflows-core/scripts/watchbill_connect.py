@@ -88,6 +88,8 @@ root=""
 [ -f "$home/watchbill/root" ] && IFS= read -r root < "$home/watchbill/root"
 if [[ $root != /* ]] || [ ! -f "$root/scripts/watchbill.py" ]; then
     echo 'Start a Claude Code session once, then try again.' >&2
+    # a session notes the new place after an update; one that was noted and is gone can also be a plugin that was removed
+    [[ $root == /* ]] && echo "Shipwright's plugin is not there any more. To take Watchbill away for good, delete ~/.claude/dev-workflows/watchbill.json and the folder watchbill beside it, and revoke the key on the server's page Keys." >&2
     exit 1
 fi
 exec python3 -I -X utf8 "$root/scripts/watchbill.py" "$@"
@@ -1584,15 +1586,18 @@ def selftest():
             done = subprocess.run([path, *words], env=home.env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20)
             return done.returncode, done.stdout.decode()
 
+        AGAIN = "Start a Claude Code session once, then try again.\n"
+        AWAY = AGAIN + ("Shipwright's plugin is not there any more. To take Watchbill away for good, delete ~/.claude/dev-workflows/watchbill.json and the folder"
+                        " watchbill beside it, and revoke the key on the server's page Keys.\n")
         check("the launcher runs the command, and the next step is as it can be typed", launched("status") == (0, "No server is connected. Connect one:\n    %s connect <address>\n" % path), launched("status"))
         newer = home.plug("2.0.0")
         os.rename(home.plugin, home.plugin + "-gone")
-        check("the plugin's folder is gone", launched("status") == (1, "Start a Claude Code session once, then try again.\n"), launched("status"))
+        check("the plugin's folder is gone: for an update, and for good", launched("status") == (1, AWAY), launched("status"))
         if not old_bash:
             check("after an update the hook writes the root, and starts nothing", hook(newer) == (0, b"") and launched("status")[0] == 0 and not home.pids()
                   and open(home.path("watchbill", "root")).read() == newer + "\n", launched("status"))
         os.unlink(home.path("watchbill", "root"))
-        check("without a root", launched("status") == (1, "Start a Claude Code session once, then try again.\n"), launched("status"))
+        check("without a root no session has started yet", launched("status") == (1, AGAIN), launched("status"))
         home.plugin, own = newer, os.path.join(newer, "scripts", "watchbill_connect.py")
         home.script = os.path.join(newer, "scripts", "watchbill.py")
 

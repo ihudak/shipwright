@@ -802,7 +802,7 @@ wb_new none; wb_draw "$WBIN"; bare=$RAW
 check "wb: with no server nothing is written or started" '[ -z "$ERR" ] && [ ! -e "$WB/watchbill" ] && wb_calls 0'
 : > "$WB/watchbill.json"; wb_draw "$WBIN"
 check "wb: a server changes nothing of what is drawn" '[ -z "$ERR" ] && [ "$RAW" = "$bare" ]'
-check "wb: with no root noted nothing is started" 'wb_calls 0'
+check "wb: with no root noted nothing is started and no snapshot is written" 'wb_calls 0 && [ ! -e "$WB/watchbill" ]'
 
 rm -f "$work/jqargs"; wb_new; wb_draw "$WBIN"
 check "wb: the line is the same with the stand-in noted" '[ -z "$ERR" ] && [ "$RAW" = "$bare" ]'
@@ -835,7 +835,7 @@ slow_home=$WBH
 here_was=$PWD; cd "$work" || exit 2
 for root in "$work/nowhere" wbroot ""; do
   wb_new; printf '%s\n' "$root" > "$WB/watchbill/root"; wb_draw "$WBIN"
-  check "wb: a root that is '$root' starts nothing" 'wb_calls 0 && [ -z "$ERR" ] && [ "$RAW" = "$bare" ]'
+  check "wb: a root that is '$root' starts nothing, and no snapshot is written: the plugin is not there any more" 'wb_calls 0 && [ -z "$ERR" ] && [ "$RAW" = "$bare" ] && [ "$(ls "$WB/watchbill")" = root ]'
 done
 cd "$here_was" || exit 2
 
@@ -982,13 +982,14 @@ wb_asks() { # wb_asks <file it goes to> [VAR=value ...]
   wb_draw "$WBIN" PATH="$work/asks:$work/wbbin:$work/bin:$PATH" WORKFLOWS_STATUSLINE_PLAN_USAGE=1 "$@"
   for i in $(seq 1 100); do [ -e "$WB/$file.json" ] && break; sleep 0.05; done
 }
+wb_replies() { (LC_ALL=C; cd "$WB" && echo plan-usage*); }  # in one order, whatever the locale and the folder's digits
 wb_new; mkdir "$WBH/other"; name=$(short "$WBH/other")
 printf '{"claudeAiOauth":{"accessToken":"of-the-other"}}' > "$WBH/other/.credentials.json"
 wb_asks "plan-usage-$name" CLAUDE_CONFIG_DIR="$WBH/other"
-check "wb: a folder of its own asks with its own token, not with that of the Keychain, which is the usual folder's" '[ "$(cat "$WBH/tokens")" = of-the-other ] && [ ! -e "$WBH/keychain" ] && [ "$(cd "$WB" && echo plan-usage*)" = "plan-usage-$name.attempt plan-usage-$name.json" ]'
+check "wb: a folder of its own asks with its own token, not with that of the Keychain, which is the usual folder's" '[ "$(cat "$WBH/tokens")" = of-the-other ] && [ ! -e "$WBH/keychain" ] && [ "$(wb_replies)" = "plan-usage-$name.attempt plan-usage-$name.json" ]'
 wb_asks plan-usage
 check "wb: and keeps the usual one from nothing" '[ "$(cat "$WBH/tokens")" = "of-the-other
-of-the-keychain" ] && [ "$(cd "$WB" && echo plan-usage*)" = "plan-usage-$name.attempt plan-usage-$name.json plan-usage.attempt plan-usage.json" ]'
+of-the-keychain" ] && [ "$(wb_replies)" = "plan-usage-$name.attempt plan-usage-$name.json plan-usage.attempt plan-usage.json" ]'
 
 # the slow stand-in is done before the folder it writes into goes
 for i in $(seq 1 100); do [ -e "$slow_home/slept" ] && break; sleep 0.1; done

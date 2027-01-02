@@ -1026,9 +1026,16 @@ printf '%s' "${output}"
 # After the line is drawn, and only where a Watchbill server is connected (HOME/watchbill.json,
 # HOME being ~/.claude/dev-workflows): with no server this is one file test. Nothing here prints,
 # and a failure changes nothing of the line.
+# This copy of the script stands outside the plugin, so where the plugin is comes from
+# HOME/watchbill/root, which the plugin's SessionStart hook writes. Where it is not there any more,
+# nobody would read or remove what is written here: nothing is done.
 _wb_home="${WATCHBILL_TEST_HOME:-$HOME/.claude/dev-workflows}"
+_wb_root=""
 if [ -f "$_wb_home/watchbill.json" ] && [ "${BASH_VERSINFO[0]:-0}" -ge 5 ]; then
   _wb_dir="$_wb_home/watchbill" _wb_now=$EPOCHSECONDS
+  [ -f "$_wb_dir/root" ] && IFS= read -r _wb_root 2>/dev/null < "$_wb_dir/root"
+fi
+if [[ $_wb_root == /* ]] && [ -f "$_wb_root/scripts/watchbill.py" ]; then
   umask 077
 
   # The snapshot, HOME/watchbill/status/<session>.json: what Claude Code handed over and what was
@@ -1059,13 +1066,10 @@ if [ -f "$_wb_home/watchbill.json" ] && [ "${BASH_VERSINFO[0]:-0}" -ge 5 ]; then
   fi
 
   # The reporter, started where it may be missing: at most once a minute, and `run` ends at once by
-  # itself where one runs. This copy of the script stands outside the plugin, so where the plugin is
-  # comes from HOME/watchbill/root, which the plugin's SessionStart hook writes. The minute is kept
-  # for each machine and config folder in HOME/watchbill/asked/. All three streams go to the null
-  # device, or Claude Code would wait for the reporter's start.
-  _wb_root=""
-  [ -f "$_wb_dir/root" ] && IFS= read -r _wb_root 2>/dev/null < "$_wb_dir/root"
-  if [[ $_wb_root == /* ]] && [ -f "$_wb_root/scripts/watchbill.py" ] && type -P python3 >/dev/null 2>&1; then
+  # itself where one runs. The minute is kept for each machine and config folder in
+  # HOME/watchbill/asked/. All three streams go to the null device, or Claude Code would wait for the
+  # reporter's start.
+  if type -P python3 >/dev/null 2>&1; then
     _wb_name="${HOSTNAME:-}_${CLAUDE_CONFIG_DIR:-}"
     _wb_name="${_wb_name//[^A-Za-z0-9]/_}"
     (( ${#_wb_name} <= 200 )) || _wb_name="${_wb_name: -200}"
