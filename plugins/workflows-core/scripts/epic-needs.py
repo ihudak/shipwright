@@ -1721,12 +1721,13 @@ class _Merge:
 
     def adds(self, block, onto, work):
         """The content test for a commit of an entry. A build that only takes something away adds nothing to a default branch that still holds it, so where the recorded commit goes on from an earlier entry's,
-        each file that was changed since that one, and that <onto> has just as that one left it, is work that is missing there."""
+        each file that the branch has changed since that one, and that <onto> has just as that one left it, is work that is missing there. What the branch took in of the default branch is none of it."""
         said, commit = self.clone.adds(onto, work), self.commit(block)
         for since in dict.fromkeys(map(self.commit, self.earlier(block))) if said == "nothing" and commit else ():
             if since and since != commit and self.clone.leads_to(since, commit) is True and self.clone.leads_to(since, onto) is not True:
                 changed, there = self.clone.paths_between(since, work), self.clone.paths_between(since, onto)
-                if changed and there is not None and not changed <= there:
+                own = [self.clone.paths_between(cut, one) if cut else None for one in (since, work) for cut in [self.clone.forked(onto, one)]]
+                if None not in (changed, there, *own) and not changed & frozenset().union(*own) <= there:
                     return "work"
         return said
 

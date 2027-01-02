@@ -451,6 +451,20 @@ def group_merged_content(tmp):
     same(lands(repo, one, two), rule5_YES, "and squashed, while the default branch went on in a file that the branch took in")
 
     repo = shop_of(tmp)
+    one = built(repo)
+    repo.squash("feat/a", KEYED + " (#7)")
+    repo.there({"notes/8.txt": "said\n"}, message="chore: a note for the next release")
+    repo.git("fetch", "-q", "origin")
+    repo.git("switch", "-q", "feat/a")
+    Repo.now[0] += 60
+    repo.git("merge", "-q", "--no-edit", "origin/main")
+    repo.git("switch", "-q", "main")
+    two = built(repo, files={"bell.txt": "b\n"})
+    repo.there({"notes/8.txt": None}, message="chore: release")
+    repo.squash("feat/a", KEYED + " (#9)")
+    same(lands(repo, one, two), rule5_YES, "a later build on a branch that took a file in which the default branch has removed since")
+
+    repo = shop_of(tmp)
     one = built(repo, files={"alert.txt": "a\n", "bell.txt": "b\n"})
     repo.squash("feat/a", KEYED + " (#7)")
     two = built(repo, files={"bell.txt": None})
