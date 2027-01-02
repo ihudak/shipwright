@@ -844,7 +844,7 @@ def selftest():
     check("a mark from before this stay: crashed", ends(got) == [("a", "crashed", T + 20)], got)
     began = one(base)["started"]
     for name, starts, wanted in (("its start was noted", {"a": began + 0.4}, "crashed"), ("no start was noted: the hooks came after it", {}, "closed"), ("that of another session", {"b": began + 5}, "closed"),
-                                 ("the hook was a little faster than the list", {"a": began - 9}, "crashed"), ("that of an earlier stay: resumed where there were no hooks", {"a": began - 11}, "closed"), ("a damaged one", {"a": "x"}, "closed"), ("none at all", None, "closed")):
+                                 ("the hook was a little faster than the list", {"a": began - 10}, "crashed"), ("that of an earlier stay: resumed where there were no hooks", {"a": began - 11}, "closed"), ("a damaged one", {"a": "x"}, "closed"), ("none at all", None, "closed")):
         got = step(base, seen(starts=starts), T + 10)
         check("dead, no end mark, %s: %s" % (name, wanted), ends(got) == [("a", wanted, T + 10)], got)
     resumed = agent(pid=11, startedAt=int((T + 8) * 1000))

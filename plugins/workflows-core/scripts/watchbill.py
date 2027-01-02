@@ -2925,7 +2925,7 @@ def selftest(group=None):
                                     ("versions of two editions are not compared", (forked, nine, None), "1.216.9"), ("nor is one that is none", (ten, odd, None), "0.0.1-dev")):
             got = after(*given)
             check("the root after an update: %s" % name, got == (wanted, wanted), got)
-        for name, given, wanted in (("another edition has been installed since", (forked, nine, forked), "1.300.0"), ("and this one is it", (forked, nine, nine), "1.216.9"), ("between versions of one edition the numbers tell", (one, nine, ten), "1.216.9")):
+        for name, given, wanted in (("another edition has been installed since", (forked, nine, forked), "1.300.0"), ("and this one is it", (forked, nine, nine), "1.216.9"), ("one that has no version that can be read has been passed by", (ten, odd, ten), "1.216.10"), ("between versions of one edition the numbers tell", (one, nine, ten), "1.216.9")):
             got = after(*given, newer=True)
             check("with a registry that is newer than the root: %s" % name, got == (wanted, wanted), got)
         check("handed options change nothing of it", after(ten, nine, ten, env=dict(full, SHELLOPTS="errexit:nounset:noglob:noclobber:xtrace", BASHOPTS="nullglob:failglob:nocasematch", GLOBIGNORE="*")) == ("1.216.10", "1.216.10"))
