@@ -156,7 +156,6 @@ LIMITS = (("five_hour", "5h"), ("seven_day", "7d"), ("spend_limit", "spend"))  #
 MONEY = "usage"  # so it names the monthly budget in the plan usage
 WINDOW_RE = re.compile(r"(5h|7d)(?:-(.+))?")
 CURRENCY_RE = re.compile(r"[A-Za-z]{3}")
-SEAT = "claude_enterprise"  # the kind of account that has a budget alone
 
 # what moves all the time while a session works: no reason to send a report before its minute is over
 RUNNING = ("tokensIn", "tokensOut", "contextPercent", "costUsd", "limits", "limitsAt", "runningMs")
@@ -338,7 +337,7 @@ def _limits(snapshot, now, kind):
     found = [one for one in found.values() if one[2] is None or now - one[2] < FREE_SECONDS]
     # the plan usage's money is all that a seat of an organization has, and comes on top of the hours and days of any other
     # plan. Where these are not known, a month alone would say that all work stops with it
-    alone = kind != SEAT and not {"5h", "7d"} & {name for name, *_ in found}
+    alone = kind != accounts.SEAT and not {"5h", "7d"} & {name for name, *_ in found}
     return [(name, percent, resets, _about(name, limit, alone)) for name, percent, resets, limit in found]
 
 

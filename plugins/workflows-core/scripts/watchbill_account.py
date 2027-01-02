@@ -30,13 +30,15 @@ Which account a session has:
      to have begun SETTLE_SECONDS after a change, and its snapshot has to be as old when the last of these readings is made;
      while they still go on, that second margin holds for a session with such an end alone. Where the readings begin because
      the reporter started, and not with a change, a session that began up to BROUGHT_SECONDS before them counts too: it is
-     the one that started the reporter, as each does in a container.
+     the one that started the reporter, as each does in a container. Of these, one that began more than TEACHES_SECONDS
+     before them has the account and teaches nothing.
   2. Known end: a session whose seven days end at a time that is taught for one account has that account, whatever the times
      say. Taught for two: none.
   3. One account alone: where no change of the sign-in was ever seen by this reporter, or those before it under its name,
      and all open sessions whose seven days have not passed show one and the same end, or none at all, they have the account
-     signed in. This teaches nothing, and it ends with the first change or the first second end. After a time in which
-     nobody looked it holds for sessions alone that began no more than BROUGHT_SECONDS before the first reading.
+     signed in, but for one that shows seven days where that account is a SEAT. This teaches nothing, and it ends with the
+     first change or the first second end. After a time in which nobody looked it holds for sessions alone that began no more
+     than BROUGHT_SECONDS before the first reading.
   4. All other sessions have none.
 
 An end that has passed counts for nothing. A session with a route, such as Bedrock, has no account. Only the session's own
@@ -92,12 +94,14 @@ MOST_ENDS = 20     # of an account
 GAP_SECONDS = 30
 SETTLE_SECONDS = 15  # between the two moments at which a sign-in writes its token and its file, at most
 BROUGHT_SECONDS = 60  # from the start of a session to the first reading of the reporter that it started: it may ask first
+TEACHES_SECONDS = 10  # one that began longer before that reading teaches nothing: somebody can have signed in elsewhere
 SIGNED_OUT_SECONDS = 600  # the same account again after less is no change
 FETCH_SECONDS = 25  # how long after a change a reply on the plan usage can still come in for the account before
 USAGE_SECONDS = 3600  # how old a reply the status line draws
 MOST_NAME = 300
 ID_RE = re.compile(r"[0-9a-f]{16}")
 FIELDS = ("accountUuid", "organizationUuid", "organizationName", "displayName", "planDisplayName", "organizationType")
+SEAT = "claude_enterprise"  # the kind of account that has a budget alone, and shows no seven days
 NAMES = ("organization", "account", "plan")
 KEPT = NAMES + ("kind",)
 PLANS = {"claude_pro": "Pro", "claude_max": "Max", "claude_team": "Team", "claude_enterprise": "Enterprise"}  # as statusline-command.sh
@@ -240,7 +244,7 @@ def learnt(history, several, now):
         if history["one"] is not False:
             history["one"] = end if history["one"] is None or history["one"] <= now or history["one"] == end else False
         line = _line(history, started, snapshot, now, counts=True)
-        if line and line["id"] and end not in history["accounts"][line["id"]]["ends"]:
+        if line and line["id"] and started >= line["first"] - TEACHES_SECONDS and end not in history["accounts"][line["id"]]["ends"]:
             history["accounts"][line["id"]]["ends"].append(end)
     return _tidy(history, now)
 
@@ -267,6 +271,8 @@ def _alone(history, started, snapshot, now):
     read, end = history["read"], snapshot["end"]
     if not read or history["changed"] is not None or history["one"] is False or now > read[-1]["last"] + GAP_SECONDS or end is not None and end <= now:
         return False
+    if end is not None and read[-1]["id"] and history["accounts"][read[-1]["id"]]["kind"] == SEAT:
+        return False  # it is of another account
     return _number(started) and (len(read) == 1 or started >= read[-1]["first"] - BROUGHT_SECONDS)
 
 
@@ -607,7 +613,7 @@ def selftest():
             check("a seat without limits, the %s first: for the rest of its days it has none" % first, world.round(B, times=20) == {}, (world.told(), world.history))
 
         # the session that brings the reporter: in a container each of them
-        for seconds, wanted in ((3, {"s": "b"}), (60, {"s": "b"}), (61, {})):
+        for seconds, wanted, teaches in ((3, {"s": "b"}, True), (10, {"s": "b"}, True), (11, {"s": "b"}, False), (60, {"s": "b"}, False), (61, {}, False)):
             world = World()
             world.round(A)
             world.round(B, times=5)
@@ -617,7 +623,13 @@ def selftest():
             world.start("s", world.now + 5 - seconds)
             check("after a change, one that began %d seconds before its reporter" % seconds, world.round(B) == wanted, (world.told(), world.history))
             world.draw("s", OF_B)
-            check("teaches its end as well", world.settles(B) == wanted and world.taught() == ({"b": [OF_B]} if wanted else {}), world.history)
+            check("teaches its end as well, unless it began much earlier", world.settles(B) == wanted and world.taught() == ({"b": [OF_B]} if teaches else {}), world.history)
+        world = World()  # a home that containers share: another one signs in while this session waits for its person
+        world.start("s", world.now + 5 - 40)
+        world.round(B)
+        world.draw("s", OF_A)
+        world.settles(B)
+        check("a sign-in elsewhere before the first reading: no end of another account is taught", world.taught() == {}, world.history)
         world = World()
         world.round(A)
         world.stops(5000)
@@ -649,7 +661,7 @@ def selftest():
             world.round(B)
             world.draw("s", OF_B)
             world.round(B, times=10)
-            check("a sign-in before the first reading%s" % (", which is a change" if before else ""), (world.told(), world.taught()) == (({}, {}) if before else ({"s": "b"}, {"b": [OF_B]})), world.history)
+            check("a sign-in before the first reading%s" % (", which is a change" if before else ""), (world.told(), world.taught()) == ({} if before else {"s": "b"}, {}), world.history)
         world = World()
         world.round(A, times=5)
         world.stops(5000)
@@ -740,6 +752,13 @@ def selftest():
         world.draw("t", OF_A)
         world.draw("s", 1000)
         check("whichever comes first", world.round(A) == {"t": "a"} and world.history["one"] == OF_A, (world.told(), world.history))
+        for kind, wanted in (("claude_max", {"s": "c", "t": "c", "u": "c"}), ("claude_enterprise", {"t": "c", "u": "c"})):
+            world = World()
+            for sid, more in (("s", {"end": OF_A}), ("t", {}), ("u", None)):
+                world.start(sid, 500)
+                if more is not None:
+                    world.draw(sid, **more)
+            check("an account of the kind %s, and a session that shows seven days" % kind, world.round(dict(C, kind=kind)) == wanted, world.told())
         world = World()
         world.start("s", 500)
         check("nobody is signed in", world.round({}) == {})
