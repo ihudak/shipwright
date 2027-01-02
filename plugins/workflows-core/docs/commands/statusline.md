@@ -78,14 +78,14 @@ Behind the tokens in the conversation and the size of the model's window, the li
 | Drawn | Means |
 |---|---|
 | `compact:1.0M` | The auto-compact window in force is 1,000,000 tokens. |
-| `compact:~600.1k` | About that many: no size that is set, nor a usual one, fits what Claude Code reports, or more than one does. |
+| `compact:~600.0k` | About that many: less than 20% of the window is used, so it cannot be told exactly yet, or no size that is set, nor a usual one, fits what Claude Code reports. |
 | `compact:400.0k ⚠ set:1.0M` | 1,000,000 is set, and about 400,000 is in force. |
-| `compact:off` | Automatic compaction is switched off, by `DISABLE_AUTO_COMPACT` or the `autoCompactEnabled` setting. |
+| `compact:off` | Automatic compaction is switched off, by `DISABLE_AUTO_COMPACT`, `DISABLE_COMPACT` or the `autoCompactEnabled` setting. |
 
-- **It is measured.** Claude Code hands the status line no such figure, only the tokens in the conversation and the rounded percentage of the auto-compact window that they are. The script works the window out from the two and holds it against the size you set: `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, else `autoCompactWindow` in the settings files, the one for the model before the one for all. Without a size of yours it looks for 400,000, the usual default of a model with a window of 1,000,000, and for the model's whole window.
-- **Compaction comes a little before that size.** With a window of 400,000, sessions were compacted at 350,000 to 385,000 tokens. A `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` below 100 is taken into account.
-- **The bar and its percentage** show how full that window is, and not the model's whole window.
-- **A `⚠` can be right as it is**: a session started with `claude --autocompact <size>` goes by that size, which the status line cannot see.
+- **It is measured.** Claude Code hands the status line no such figure, only the tokens in the conversation and the rounded percentage of the auto-compact window that they are. The script works the window out from the two and holds it against the size you set: `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, else `autoCompactWindow` in the settings files, the one for the model before the one for all. Without a size of yours it looks for 400,000, the usual default of a model with a window of 1,000,000, and for the model's whole window. Once 20% is used, a size a few percent off the one in force can still pass for it; a larger difference is shown.
+- **Compaction comes a little before that size.** With a window of 400,000, sessions were compacted at 350,000 to 385,000 tokens. `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` can make it come earlier still; the line shows the window, and not that point.
+- **The bar and its percentage** show how full that window is, and the model's whole window only where automatic compaction is off.
+- **A `⚠` can be right as it is**: a session started with `claude --autocompact <size>` or `--settings`, or one under settings your organization's server sends, goes by a size the status line cannot see.
 - Nothing is drawn before the first response, right after a compaction until the next one, or on a Claude Code older than 2.1.336, whose percentage is of the whole window.
 
 Set the size for every model with `"autoCompactWindow": 1000000` in your `settings.json`, or for one model with `/autocompact`. A model with a smaller window goes by its own.

@@ -390,11 +390,12 @@ fmt_tok() {
 # ── where auto-compaction comes ──────────────────────────────────────────────
 # Claude Code hands over no figure for it, but the tokens in the context and, since 2.1.336, what
 # percentage of the auto-compact window they are. So the window in force is measured from those two,
-# as the span the rounded percentage leaves open, and never taken from a setting alone. A size that
-# lies in the span is drawn: the one set, else the 400k a model with a 1M window has by default,
-# else the model's whole window; with a `~` while another of them lies in it too. Where none does,
-# the middle of the span is drawn, with a `~`. A size that is set and lies outside the span is
-# named behind a `⚠`: something else is in force.
+# as the span the percentage leaves open, one point either way since nothing says how it is rounded,
+# and never taken from a setting alone. A size that lies in the span is drawn: the one set, else the
+# 400k a model with a 1M window has by default, else the model's whole window; where none does, what
+# the two figures give. A `~` stands before it while the span is wide, under 20 percent, or where no
+# known size lies in it. A size that is set and lies outside the span is named behind a `⚠`:
+# something else is in force.
 # _cmp_size <name> <value>: sets <name> to a size in tokens, from 200000, 200k or 1M; else to ""
 _cmp_size() {
   local v="$2" n=1
@@ -410,7 +411,9 @@ fi
 case $total_in_tok in ''|*[!0-9]*|0|??????????*) ;; *)
   if [ "$_cmp_ver" -ge 2000001000336 ] && [[ $used_pct =~ ^[0-9]{1,4}(\.[0-9]+)?$ ]]; then
     _cmp_size _cmp_want "${CLAUDE_CODE_AUTO_COMPACT_WINDOW:-}"
-    case ${DISABLE_AUTO_COMPACT:-} in 1|true) compact_off=1 ;; esac
+    for _cmp_f in "${DISABLE_AUTO_COMPACT:-}" "${DISABLE_COMPACT:-}"; do
+      case $_cmp_f in 1|[Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Oo][Nn]) compact_off=1 ;; esac
+    done
     # the settings files, the one that wins first. The first that names a size, or `auto`, decides
     # the size, and the first that says whether auto-compaction is on decides that
     _cmp_done=$_cmp_want _cmp_on=""
@@ -419,9 +422,13 @@ case $total_in_tok in ''|*[!0-9]*|0|??????????*) ;; *)
                   "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"; do
       [ -f "$_cmp_f" ] || continue
       _cmp_got=$(jq -r --arg id "$model_id" '
-        def name: sub("\\[.*$"; "") | sub("-[0-9]{8}$"; "");
-        ([(try (.modelSettings | to_entries[] | select((.key | name) == ($id | name)) | .value.autoCompactWindow // empty) catch empty),
-          (.autoCompactWindow // empty)] | first // "" | tostring)
+        # a model by its plain name, without a provider in front or a version, date or [1m] behind; `opus` alone is a key too
+        def name: sub("^.*claude-"; "claude-") | sub("[@\\[].*$"; "") | sub("-v[0-9]+(:[0-9]+)?$"; "") | sub("-[0-9]{8}$"; "");
+        def size: if type == "number" and . >= 100000 then floor elif . == "auto" then . else empty end;
+        ([(try (.modelSettings | to_entries[] | .key as $k
+                | select(($k | name) == ($id | name) or (($k | contains("-") | not) and ($id | contains("-" + $k + "-"))))
+                | .value.autoCompactWindow | size) catch empty),
+          (.autoCompactWindow | size)] | first // "" | tostring)
         + "|" + (.autoCompactEnabled | tostring)' "$_cmp_f" 2>/dev/null)
       [ -n "$_cmp_on" ] || case ${_cmp_got##*|} in true|false) _cmp_on=${_cmp_got##*|} ;; esac
       if [ -z "$_cmp_done" ] && [ -n "${_cmp_got%%|*}" ]; then
@@ -431,21 +438,17 @@ case $total_in_tok in ''|*[!0-9]*|0|??????????*) ;; *)
     done
     [ "$_cmp_on" != false ] || compact_off=1
     _cmp_size _cmp_whole "$ctx_win_size"
-    _cmp_size _cmp_part "${CLAUDE_AUTOCOMPACT_PCT_OVERRIDE:-}"
     if [ -z "$compact_off" ]; then
-      _cmp_got=$(awk -v t="$total_in_tok" -v p="$used_pct" -v want="${_cmp_want:-0}" -v whole="${_cmp_whole:-0}" -v part="${_cmp_part:-0}" 'BEGIN {
+      _cmp_got=$(awk -v t="$total_in_tok" -v p="$used_pct" -v want="${_cmp_want:-0}" -v whole="${_cmp_whole:-0}" 'BEGIN {
   if (want && want < 100000) want = 100000
   if (want && whole && want > whole) want = whole
-  low = p >= 100 ? 0 : t * 100 / (p + 0.5); high = p > 0.5 ? t * 100 / (p - 0.5) : 0
-  n = split(want " 400000 " whole, size, " "); at = 0; about = ""
-  for (i = 1; i <= n; i++)
-    if (size[i] > 0 && (!whole || size[i] <= whole) && size[i] >= low && (!high || size[i] <= high)) {
-      if (!at) at = size[i]; else if (size[i] != at) about = "~"
-    }
-  if (!at && high) { at = low ? (low + high) / 2 : high; about = "~" }
+  low = p >= 99.5 ? 0 : t * 100 / (p + 1); high = p > 1 ? t * 100 / (p - 1) : 0
+  n = split(want " 400000 " whole, size, " "); at = 0; about = p < 20 ? "~" : ""
+  for (i = 1; i <= n && !at; i++)
+    if (size[i] > 0 && (!whole || size[i] <= whole) && size[i] >= low && (!high || size[i] <= high)) at = size[i]
+  if (!at && p > 0) { at = t * 100 / p; about = "~" }
   if (!at) exit
   other = want && (want < low || high && want > high) ? want : ""
-  if (part >= 1 && part < 100) at = at * part / 100
   printf "%s%d|%s", about, at, other
 }')
       compact_at="${_cmp_got%%|*}" compact_set="${_cmp_got##*|}"

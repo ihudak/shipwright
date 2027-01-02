@@ -752,11 +752,11 @@ unset LOCPATH
 # cmp_line <tokens> <percent> <window> <user settings> [NAME=value ...]: OUT = the lines, on 2.1.358 or CMPVER
 cmp_line() {
   local h in; h=$(mktemp -d "$work/home.XXXXXX"); mkdir -p "$h/.claude"; printf '%s' "$4" > "$h/.claude/settings.json"
-  in=$(jq -cn --argjson t "$1" --argjson p "$2" --argjson w "$3" --arg v "${CMPVER:-2.1.358}" --arg d "${CMPDIR:-/nonexistent}" \
-    '{version: $v, model: {id: "claude-opus-5-6[1m]", display_name: "Opus"}, workspace: {current_dir: $d, project_dir: $d},
+  in=$(jq -cn --argjson t "$1" --argjson p "$2" --argjson w "$3" --arg v "${CMPVER:-2.1.358}" --arg d "${CMPDIR:-/nonexistent}" --arg m "${CMPID:-claude-opus-5-6[1m]}" \
+    '{version: $v, model: {id: $m, display_name: "Opus"}, workspace: {current_dir: $d, project_dir: $d},
       context_window: {total_input_tokens: $t, used_percentage: $p, context_window_size: $w}}')
   shift 4
-  OUT=$(printf '%s' "$in" | env -u CLAUDE_CONFIG_DIR -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_AUTOCOMPACT_PCT_OVERRIDE -u DISABLE_AUTO_COMPACT \
+  OUT=$(printf '%s' "$in" | env -u CLAUDE_CONFIG_DIR -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_AUTOCOMPACT_PCT_OVERRIDE -u DISABLE_AUTO_COMPACT -u DISABLE_COMPACT \
         "$@" PATH="$work/bin:$PATH" HOME="$h" bash "$SCRIPT" 2>"$h/stderr" | sed "s/${esc}\[[0-9;]*m//g"); ERR=$(cat "$h/stderr"); rm -rf "$h"
 }
 ONEM='{"autoCompactWindow":1000000}'
@@ -772,22 +772,39 @@ check "compact: and where auto is set"                         'has "compact:400
 cmp_line 370000 37 1000000 "$OPUS"
 check "compact: a size set for the model goes before the one for all" 'has "compact:1[.]0M$"'
 cmp_line 300000 50 1000000 '{}'
-check "compact: a size nobody names is measured"               'has "compact:~600[.]1k$"'
+check "compact: a size nobody names is measured"               'has "compact:~600[.]0k$"'
 cmp_line 100000 50 200000 "$ONEM"
 check "compact: a smaller model goes by its own window"        'has "compact:200[.]0k$"'
-cmp_line 5000 1 1000000 '{}'
-check "compact: while two sizes fit, it is marked as about"    'has "compact:~400[.]0k$"'
+cmp_line 20000 2 1000000 "$ONEM"
+check "compact: early in a conversation it is marked as about" 'has "compact:~1[.]0M$"'
+cmp_line 20000 5 1000000 "$ONEM"
+check "compact: and a size not in force is named there too"    'has "compact:~400[.]0k ⚠ set:1[.]0M"'
+for t in 371000 379000; do
+  cmp_line "$t" $((t / 10000 + (t == 371000))) 1000000 "$ONEM"
+  check "compact: no false warning where $t is rounded up or down" 'has "compact:1[.]0M$"'
+done
+for m in us.anthropic.claude-opus-5-6-v1:0 anthropic.claude-opus-5-6 claude-opus-5-6@20270101 claude-opus-5-6-20270101; do
+  CMPID=$m cmp_line 370000 37 1000000 "$OPUS"
+  check "compact: the size for the model is found for $m"      'has "compact:1[.]0M$"'
+done
+cmp_line 370000 37 1000000 '{"autoCompactWindow":200000,"modelSettings":{"opus":{"autoCompactWindow":1000000}}}'
+check "compact: and where the key is the short name"           'has "compact:1[.]0M$"'
 cmp_line 250000 50 1000000 "$ONEM" CLAUDE_CODE_AUTO_COMPACT_WINDOW=500k
 check "compact: the variable goes before the file"             'has "compact:500[.]0k$"'
-cmp_line 250000 25 1000000 "$ONEM" CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=50
-check "compact: a share of the window moves the point"         'has "compact:500[.]0k$"'
 cmp_line 250000 25 1000000 '{"autoCompactEnabled":false}'
 check "compact: switched off in the settings"                  'has "compact:off$"'
-cmp_line 250000 25 1000000 "$ONEM" DISABLE_AUTO_COMPACT=1
-check "compact: switched off by the variable"                  'has "compact:off$"'
+for v in DISABLE_AUTO_COMPACT=1 DISABLE_AUTO_COMPACT=Yes DISABLE_COMPACT=true; do
+  cmp_line 250000 25 1000000 "$ONEM" "$v"
+  check "compact: switched off by $v"                          'has "compact:off$"'
+done
+cmp_line 250000 25 1000000 "$ONEM" DISABLE_AUTO_COMPACT=0
+check "compact: and not by a 0"                                'has "compact:1[.]0M$"'
 mkdir -p "$work/cmp/.claude"; printf '{"autoCompactWindow":500000}' > "$work/cmp/.claude/settings.json"
 CMPDIR="$work/cmp" cmp_line 250000 50 1000000 "$ONEM"
 check "compact: the project's file goes before the user's"     'has "compact:500[.]0k$"'
+printf '{"autoCompactWindow":"auto"}' > "$work/cmp/.claude/settings.json"
+CMPDIR="$work/cmp" cmp_line 370000 93 1000000 "$ONEM"
+check "compact: auto there ends the search"                    'has "compact:400[.]0k$"'
 CMPVER=2.1.335 cmp_line 370000 37 1000000 "$ONEM"
 check "compact: nothing where the share is of another window"  '[ -z "$ERR" ] && has "win:1[.]0M" && ! has "compact:"'
 cmp_line 0 null 1000000 "$ONEM"
