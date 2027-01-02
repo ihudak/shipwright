@@ -165,6 +165,7 @@ def _typed():
 # ==== signals and the terminal ====
 
 _woken = []  # the two ends of a pipe into which a signal writes a byte
+_missed = []  # the signals that came while nobody listened
 
 
 def _listen():
@@ -188,13 +189,23 @@ def _deaf():
     """From here on a signal changes nothing: what is being done is not left half done. A handler, not SIG_IGN, which a
     program that is started would inherit."""
     for number in STOPS:
-        signal.signal(number, lambda *_: None)
+        signal.signal(number, lambda *_: _missed.append(number))
+
+
+def _announce(words):
+    """Says that a wait comes. Who reads that can stop it from now on: a signal before the wait begins ends it too."""
+    del _missed[:]
+    say(words)
 
 
 def _until_stopped(work):
-    """(what work() gives, False), or (None, True) where Ctrl+C or another signal ends it. Deaf afterwards."""
+    """(what work() gives, False), or (None, True) where Ctrl+C or another signal ends it, or came since the last _announce.
+    Deaf afterwards."""
     try:
         _listen()
+        if _missed:
+            del _missed[:]
+            raise _Signal()
         return work(), False
     except _Signal:
         return None, True
@@ -511,7 +522,7 @@ def connect(args, bill, send):
 
     _save_seen(change, lambda servers: server in servers, NOT_SAVED % _typed())
     _saved = True
-    say("The key is good. Waiting for the first report, up to %d seconds\u2026" % ADOPT_SECONDS)
+    _announce("The key is good. Waiting for the first report, up to %d seconds\u2026" % ADOPT_SECONDS)
     bill.start()
     line, stopped = _until_stopped(lambda: _adopted(bill, server, since[0]))
     if server not in store.servers():  # taken off while this waited
@@ -861,7 +872,7 @@ def disconnect(args, bill, send):
         say("watchbill.json is a link: the key is removed from the file that it leads to, %s.%s"
             % (_plain(through, 1000), "" if left else " The link is removed too."))
     if heard:  # a reporter that ran sees this and says goodbye by itself
-        say("Telling the server\u2026")
+        _announce("Telling the server\u2026")
         if not running or left:
             told, stopped = _until_stopped((lambda: _await_word(instance, address)) if running else (lambda: _tell(server, bill, send)))
             if stopped:
@@ -1815,6 +1826,13 @@ def selftest():
               and not os.path.lexists(home.path("watchbill.json")) and target in out, (out, held()))
 
     def small_words():
+        # a signal between the words of a wait and the wait itself, in a process of its own
+        code = ("import importlib.util, os, signal, sys\nspec = importlib.util.spec_from_file_location('c', sys.argv[1]); c = importlib.util.module_from_spec(spec); spec.loader.exec_module(c)\n"
+                "c._deaf(); os.kill(os.getpid(), signal.SIGINT)\nc._announce('words')\nprint(c._until_stopped(lambda: 'waited'))\n"
+                "c._announce('words'); os.kill(os.getpid(), signal.SIGINT)\nprint(c._until_stopped(lambda: 'waited'))\nprint(c._until_stopped(lambda: 'waited'))\n")
+        said = subprocess.run([sys.executable, "-I", "-c", code, os.path.abspath(__file__)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20).stdout.decode().split("\n")
+        check("a signal from before the words changes nothing, one after them ends the wait that comes, and no later one",
+              said[:5] == ["words", "('waited', False)", "words", "(None, True)", "('waited', False)"], said)
         # a signal ends the wait for a line also where it came right before it: it is heard by a pipe, and not by the read alone
         typed, woken = os.pipe(), os.pipe()
         for end in woken:
