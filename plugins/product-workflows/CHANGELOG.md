@@ -10,6 +10,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 ### Fixed
 
 - **`/specify`, `/update-spec`, `/create-prd`, `/update-prd` and `/create-ard` ask about what came after the last confirmation** before the handoff, where the recommended answers are on: an assumption, a test case that says what its criterion leaves open, and a change to words you had confirmed. With those answers off, the text of the handoff's question names them, as until now only `/specify`'s did. Needs `workflows-core` 1.216.0.
+- **`/create-ard` leaves it to you to give a threat another answer after the last confirmation**, where a late edit to the ARD took away the decision that answered it. The recommended answers took *Defer to design* there.
 
 ## [3.151.2] — 2027-01-01
 

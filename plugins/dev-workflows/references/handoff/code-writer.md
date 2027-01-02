@@ -155,7 +155,7 @@ It is no field of the request and has no read to fail. It says an earlier dispat
 - <the open question> — <what was chosen> — <where in the code it arose, `path:line`>
 - _or_ none
 
-### Known limits             <!-- a limit that breaks no requirement, [AD#n] Rule or plan step; one that does is a needs_decision -->
+### Known limits             <!-- a limit that breaks no requirement, [AD#n] Rule or plan step; one that does is removed or, where that cannot be done, a needs_decision -->
 - <what the code does not handle or bear> — <where, `path:line`> — <what would meet it>
 - _or_ none
 
