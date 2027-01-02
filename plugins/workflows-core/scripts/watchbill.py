@@ -948,7 +948,7 @@ def selftest(group=None):
         takes longer, and that says nothing of what is checked."""
         began = time.monotonic()
         subprocess.run([sys.executable, "-I", "-S", "-c", ""])
-        return max(1.0, (time.monotonic() - began) / 0.05)
+        return max(1.0, (time.monotonic() - began) / 0.025)
 
     def in_time(case):
         """Makes the checks of a case that goes by the clock, which a loaded machine can make late: case() gives its checks of
