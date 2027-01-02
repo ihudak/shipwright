@@ -789,6 +789,12 @@ for m in us.anthropic.claude-opus-5-6-v1:0 anthropic.claude-opus-5-6 claude-opus
 done
 cmp_line 370000 37 1000000 '{"autoCompactWindow":200000,"modelSettings":{"opus":{"autoCompactWindow":1000000}}}'
 check "compact: and where the key is the short name"           'has "compact:1[.]0M$"'
+CMPID=claude-opus-4-7 cmp_line 370000 37 1000000 '{"autoCompactWindow":1000000,"modelSettings":{"opus":{"autoCompactWindow":300000}}}'
+check "compact: a short name, which means one model of several, gives no warning" 'has "compact:1[.]0M$"'
+cmp_line 370000 37 1000000 '{"modelSettings":{"opus":{"autoCompactWindow":200000},"claude-opus-5-6":{"autoCompactWindow":1000000}}}'
+check "compact: and the full name goes before it"              'has "compact:1[.]0M$"'
+cmp_line 400000 100 1000000 '{"autoCompactWindow":200000}'
+check "compact: at 100 percent it is marked as about"          'has "compact:~200[.]0k$"'
 cmp_line 250000 50 1000000 "$ONEM" CLAUDE_CODE_AUTO_COMPACT_WINDOW=500k
 check "compact: the variable goes before the file"             'has "compact:500[.]0k$"'
 cmp_line 250000 25 1000000 '{"autoCompactEnabled":false}'

@@ -78,7 +78,7 @@ Behind the tokens in the conversation and the size of the model's window, the li
 | Drawn | Means |
 |---|---|
 | `compact:1.0M` | The auto-compact window in force is 1,000,000 tokens. |
-| `compact:~600.0k` | About that many: less than 20% of the window is used, so it cannot be told exactly yet, or no size that is set, nor a usual one, fits what Claude Code reports. |
+| `compact:~600.0k` | About that many: less than 20% of the window is used, or all of it, so it cannot be told exactly, or no size that is set, nor a usual one, fits what Claude Code reports. |
 | `compact:400.0k ⚠ set:1.0M` | 1,000,000 is set, and about 400,000 is in force. |
 | `compact:off` | Automatic compaction is switched off, by `DISABLE_AUTO_COMPACT`, `DISABLE_COMPACT` or the `autoCompactEnabled` setting. |
 

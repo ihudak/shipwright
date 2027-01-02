@@ -393,8 +393,8 @@ fmt_tok() {
 # as the span the percentage leaves open, one point either way since nothing says how it is rounded,
 # and never taken from a setting alone. A size that lies in the span is drawn: the one set, else the
 # 400k a model with a 1M window has by default, else the model's whole window; where none does, what
-# the two figures give. A `~` stands before it while the span is wide, under 20 percent, or where no
-# known size lies in it. A size that is set and lies outside the span is named behind a `⚠`:
+# the two figures give. A `~` stands before it while the span is wide, under 20 percent and at 100, or
+# where no known size lies in it. A size that is set and lies outside the span is named behind a `⚠`:
 # something else is in force.
 # _cmp_size <name> <value>: sets <name> to a size in tokens, from 200000, 200k or 1M; else to ""
 _cmp_size() {
@@ -422,12 +422,13 @@ case $total_in_tok in ''|*[!0-9]*|0|??????????*) ;; *)
                   "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"; do
       [ -f "$_cmp_f" ] || continue
       _cmp_got=$(jq -r --arg id "$model_id" '
-        # a model by its plain name, without a provider in front or a version, date or [1m] behind; `opus` alone is a key too
+        # a model by its plain name, without a provider in front or a version, date or [1m] behind. A short key such as
+        # `opus` means one model of several and does not say which, so its size is compared with nothing, as `auto` is
         def name: sub("^.*claude-"; "claude-") | sub("[@\\[].*$"; "") | sub("-v[0-9]+(:[0-9]+)?$"; "") | sub("-[0-9]{8}$"; "");
         def size: if type == "number" and . >= 100000 then floor elif . == "auto" then . else empty end;
-        ([(try (.modelSettings | to_entries[] | .key as $k
-                | select(($k | name) == ($id | name) or (($k | contains("-") | not) and ($id | contains("-" + $k + "-"))))
-                | .value.autoCompactWindow | size) catch empty),
+        ([(try (.modelSettings | to_entries[] | select((.key | name) == ($id | name)) | .value.autoCompactWindow | size) catch empty),
+          (try (.modelSettings | to_entries[] | .key as $k | select(($k | contains("-") | not) and ($id | contains("-" + $k + "-")))
+                | .value.autoCompactWindow | size | "auto") catch empty),
           (.autoCompactWindow | size)] | first // "" | tostring)
         + "|" + (.autoCompactEnabled | tostring)' "$_cmp_f" 2>/dev/null)
       [ -n "$_cmp_on" ] || case ${_cmp_got##*|} in true|false) _cmp_on=${_cmp_got##*|} ;; esac
@@ -443,7 +444,7 @@ case $total_in_tok in ''|*[!0-9]*|0|??????????*) ;; *)
   if (want && want < 100000) want = 100000
   if (want && whole && want > whole) want = whole
   low = p >= 99.5 ? 0 : t * 100 / (p + 1); high = p > 1 ? t * 100 / (p - 1) : 0
-  n = split(want " 400000 " whole, size, " "); at = 0; about = p < 20 ? "~" : ""
+  n = split(want " 400000 " whole, size, " "); at = 0; about = p < 20 || p >= 99.5 ? "~" : ""
   for (i = 1; i <= n && !at; i++)
     if (size[i] > 0 && (!whole || size[i] <= whole) && size[i] >= low && (!high || size[i] <= high)) at = size[i]
   if (!at && p > 0) { at = t * 100 / p; about = "~" }
