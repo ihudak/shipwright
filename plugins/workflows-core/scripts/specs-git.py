@@ -2277,7 +2277,8 @@ def named_at_last(a, out):
     the last call of a run's first start asks for it: one that names no next, returns no question and no error, on a well-placed
     repository, and whose record took over none of the run's own (started_before), as a --rerun's has and that of a start made
     again once it had ended. Where no server is connected, this is one look for a file, and nothing is loaded. Whatever goes
-    wrong here, <out> is what it was."""
+    wrong here, <out> is what it was. A signal that ends the process meanwhile loses the output of a start that is complete, as one
+    did before while the lines behind it were made: a run that reads none makes its start again."""
     with contextlib.suppress(Exception):
         state = _flow()[0]
         if (os.path.isfile(os.path.join(os.path.dirname(state.root()), "watchbill.json")) and out["gate"] == "pass" and out["specs_git"] != "misrooted"

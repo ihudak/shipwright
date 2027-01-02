@@ -269,10 +269,21 @@ def default_of(read):
     return None, None
 
 
+def project_blob(read, commit):
+    """The id of the commit's project.yml, or None where it holds none. NotRun where that cannot be told: of a folder that the
+    clone lacks, as one without trees does after a fetch, rev-parse says the same as of a file that is not there."""
+    blob = _object(read, commit + ":./.dev-workflows/project.yml")
+    if not blob:
+        code, out = _git(read, "ls-tree", commit, "--", ".dev-workflows/project.yml")
+        if code or out:
+            raise git_read.NotRun("git cannot read the folder of project.yml")
+    return blob
+
+
 def project_at(read, commit):
     """(whether the commit holds a project.yml, what parse_project makes of it). NotRun where it cannot be read."""
-    blob = commit + ":./.dev-workflows/project.yml"
-    if not _object(read, blob):
+    blob = project_blob(read, commit)
+    if not blob:
         return False, None
     code, size = _git(read, "cat-file", "-s", blob)
     if code or not size.strip().isdigit():
@@ -1294,6 +1305,14 @@ def selftest():
             check("a file that cannot be read: the last project stands", (got or {}).get("id") == "p-77", got)
             fresh()
             check("and a project never read stays None", project_of(lost, 200.0) is None, project_of(lost, 200.0))
+            # the same where the folder that holds the file is missing, as in a clone without trees after a fetch
+            lost = repository(os.path.join(tmp, "treeless"), "git@h.example:t/lost.git", [(".dev-workflows/project.yml", yml)])
+            fresh()
+            check("the folder is there", project_of(lost, 100.0)["id"] == "p-77")
+            tree = subprocess.run(["git", "-C", lost, "rev-parse", "HEAD:.dev-workflows"], check=True, stdout=subprocess.PIPE).stdout.decode().strip()
+            os.unlink(os.path.join(lost, ".git", "objects", tree[:2], tree[2:]))
+            got = project_of(lost, 200.0)
+            check("a folder that cannot be read: the last project stands", (got or {}).get("id") == "p-77", got)
 
             # the Epic and the PRD
             tree = os.path.join(tmp, "units")

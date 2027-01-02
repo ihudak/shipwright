@@ -29,6 +29,8 @@ JSON object:
   own        how many connected servers receive everything. Their addresses are never printed, also where project.yml
              names one of them: server is then null
   own_named  true where the server: of the file is one of those, so that it is not mistaken for a file without that line
+  folder     the folder of the specs in the repository, such as docs/specs, or null where it is the top one: the file goes there,
+             and who has another folder for their specs does not read it
   offline    true where the fetch failed
 
 A request waits where a branch watchbill/project* of origin is no ancestor of the default branch and holds a project.yml
@@ -106,6 +108,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import types
 import urllib.parse
@@ -283,8 +286,9 @@ def _probe(url):
 # ==== what is there ====
 
 class NotHere(git_read.NotRun):
-    """A clone that leaves files out until they are asked for lacks the project.yml of the default branch; str() names the command
-    that brings it, by the commit, since a branch's name could hold what a shell runs."""
+    """A clone that leaves files or folders out until they are asked for lacks what it takes to read the project.yml of the default
+    branch, or of one that asks for a change; str() names the command that brings it, by the commit, since a branch's name could
+    hold what a shell runs."""
 
     def __init__(self, commit):
         git_read.NotRun.__init__(self, "This clone leaves out files until they are asked for. 'git cat-file -e %s:./%s' in the specs folder "
@@ -339,8 +343,19 @@ def _stood(read, commit):
     return {line.split()[3] for line in log.stdout.decode("utf-8", "surrogateescape").split("\n") if line.startswith(":")}
 
 
-def _waiting(read, commit):
-    """The branch of origin that asks for a project.yml the commit's branch has never held, the newest of several, or None."""
+def _asked_of(ask, folder, read, commit):
+    """What read_.project_at or read_.project_blob answers for the commit; NotHere where the clone left out what that takes."""
+    try:
+        return ask(read, commit)
+    except git_read.NotRun:
+        if sb.partial(folder):
+            raise NotHere(commit) from None
+        raise
+
+
+def _waiting(folder, read, commit):
+    """The branch of origin that asks for a project.yml the commit's branch has never held, the newest of several, or None. A clone
+    that left out the folders of old commits cannot tell what the branch held: there each one that is not merged waits."""
     stood = None
     code, refs = read_._git(read, "for-each-ref", "--sort=-committerdate", "--format=%(refname)", REMOTE + "watchbill/")
     if code:
@@ -351,9 +366,14 @@ def _waiting(read, commit):
         merged = read_._git(read, "merge-base", "--is-ancestor", ref, commit)[0]
         if merged not in (0, 1):
             raise git_read.NotRun("git cannot compare two commits")
-        asked = read_._object(read, ref + ":./.dev-workflows/project.yml")
-        if merged == 1 and asked:
-            stood = _stood(read, commit) if stood is None else stood
+        asked = _asked_of(read_.project_blob, folder, read, read_._object(read, ref + "^{commit}")) if merged else None
+        if asked:
+            try:
+                stood = _stood(read, commit) if stood is None else stood
+            except git_read.NotRun:
+                if not sb.partial(folder):
+                    raise
+                stood = ()
             if asked not in stood:
                 return _clean(ref[len(REMOTE):])
     return None
@@ -371,16 +391,11 @@ def _state(folder, read):
     if ref.endswith("/HEAD"):
         ref = read_._git(read, "rev-parse", "--symbolic-full-name", ref)[1].strip()
     out["default"] = _clean(ref[len(REMOTE):])
-    try:
-        there, project = read_.project_at(read, commit)
-    except git_read.NotRun:
-        if sb.partial(folder):
-            raise NotHere(commit) from None
-        raise
+    there, project = _asked_of(read_.project_at, folder, read, commit)
     if project:
         out["project"] = {"name": project["name"], "server": _server_of(project.get("server")), "approval": project.get("approval")}
         out["own_named"] = bool(project.get("server")) and not out["project"]["server"]
-    branch = _waiting(read, commit)
+    branch = _waiting(folder, read, commit)
     if branch:
         host, page = _web(folder)  # no network: of a host that has to be asked for its kind there is no link here
         out["request"] = {"branch": branch, "url": _waiting_url(KNOWN.get((host or "").lower()), page, out["default"], branch)}
@@ -429,10 +444,16 @@ def look(specs):
         return {"state": state["state"], "project": state["project"], "request": state["request"],
                 "suggested": _suggested(folder, read), "forge": kind, "page": page, "default": state["default"], "public": public,
                 "teams": [s["address"] for s in servers if s["receives"] == "work"],
-                "own": sum(s["receives"] == "everything" for s in servers), "own_named": state["own_named"], "offline": offline}
+                "own": sum(s["receives"] == "everything" for s in servers), "own_named": state["own_named"],
+                "folder": _clean(_below(read).rstrip("/")) or None if read else None, "offline": offline}
 
 
 # ==== no line on a name ====
+
+def _below(read):
+    """The folder of the specs in its repository, with a slash at its end, "" where it is the top one."""
+    return read_._git(read, "rev-parse", "--show-prefix")[1].strip("\n")
+
 
 def hint_name(specs, read=None):
     """The name under which the store keeps what was said of the specs folder's repository (kind hints), or None where it is in
@@ -446,7 +467,7 @@ def hint_name(specs, read=None):
             place = read_.address_of(url) or os.path.realpath(os.path.join(folder, re.sub(r"^file://", "", url)))
         else:
             place = read_._top_of(folder) or folder
-        below = read_._git(read, "rev-parse", "--show-prefix")[1].strip()
+        below = _below(read)
     return "repository-" + hashlib.sha256(os.fsencode(place + "\n" + below)).hexdigest()[:32]
 
 
@@ -462,11 +483,17 @@ def quiet(specs):
     return {"done": True, "why": None}
 
 
+_limited = threading.Lock()
+
+
 @contextlib.contextmanager
 def _within(seconds):
     """Ends each git and ssh that hint_name and state_of start in here, however many there are, once the seconds are over, and
     starts none after that: TimeoutError. Both start one by these two functions alone, but for what sb.partial asks without a
-    limit, to word a refusal that nobody reads here."""
+    limit, to word a refusal that nobody reads here. One at a time: of two that overlap the second would take the first one's
+    functions for the real ones and leave them in place, so it gets its TimeoutError at once."""
+    if not _limited.acquire(blocking=False):
+        raise TimeoutError
     end, run, run_too, partial = time.monotonic() + seconds, git_read.run, forge._run, sb.partial
 
     def left():
@@ -481,6 +508,7 @@ def _within(seconds):
         yield
     finally:
         git_read.run, forge._run, sb.partial = run, run_too, partial
+        _limited.release()
 
 
 def hint(specs, now):
@@ -587,12 +615,14 @@ def _changed(before, name, server, no_server, approval, new_key, suggested):
 def _readers(public, not_public, fresh, project):
     """(what has to be said before the file may go out, None where nothing; a sentence on who can read the key, or None), where
     fresh says that origin does not have the key yet."""
-    guarded = project.get("approval") == "admin"
+    if project.get("approval") == "admin":
+        return None, None
+    if public and fresh:
+        return "approval", "Everybody can read this repository, and so the key that lets a person join the project: an admin has to let people in."
     if public:
-        said = None if guarded else ("Everybody can read this repository, and so can join the project. To change that, run /workflows-core:project "
-                                     "again and choose Who joins needs the admin.")
-        return "approval" if fresh and not guarded else None, said
-    if public is None and fresh and not guarded and not not_public:
+        return None, ("Everybody can read this repository, and so can join the project. To change that, merge this first, then run "
+                      "/workflows-core:project again and choose Who joins needs the admin.")
+    if public is None and fresh and not not_public:
         return "visibility", "It cannot be told whether others can read this repository, and so the key. That has to be said first."
     return None, None
 
@@ -631,7 +661,8 @@ REFUSALS = {"no-repository": "There is no git repository at this path.",
             "no-commit": "The repository has no commit on origin yet: push the first one."}
 TITLES = ("chore: give this project its name for Watchbill", "chore: change this project's Watchbill settings")
 BODY = ("This %s `.dev-workflows/project.yml`, which gives this project its name on Watchbill, a page that shows running Claude Code sessions. "
-        "It counts once this request is merged. Everybody who can read this repository can see the key in that file, and the key is what lets a person join the project.")
+        "It counts once this request is merged. Everybody who can read this repository can see the key in that file, and the key is what lets a person join the project. "
+        "A secret scanner, such as GitGuardian or the one of GitHub or GitLab, can report it: it is meant to stand there, since it tells the server who can read this repository.")
 
 
 def _sentence(text):
@@ -1027,8 +1058,7 @@ def _told(lab):
 
 
 def selftest():
-    import http.server  # here, since no call but this one needs them
-    import threading
+    import http.server  # here, since no call but this one needs it
     with _lab() as lab:
         check, git, put, repository, push, merge, tmp = lab.check, lab.git, lab.put, lab.repository, lab.push, lab.merge, lab.tmp
         yml, ident, key, probed, probe, before = lab.yml, lab.ident, lab.key, lab.probed, lab.probe, lab.before
@@ -1040,7 +1070,7 @@ def selftest():
             got = look(work)
             check("suggested " + origin, got["suggested"] == wanted and got["state"] == "none", got)
         check("a local origin", got == {"state": "none", "project": None, "request": None, "suggested": "orchard", "forge": "other",
-              "page": None, "default": "main", "public": None, "teams": [], "own": 0, "own_named": False, "offline": False}, got)
+              "page": None, "default": "main", "public": None, "teams": [], "own": 0, "own_named": False, "folder": None, "offline": False}, got)
 
         # the file, and the request for it
         work, _ = repository("there")
@@ -1142,6 +1172,42 @@ def selftest():
         check("a plain folder", look(plain)["state"] == "no-repository" and look(plain)["suggested"] == "plain", look(plain))
         check("no folder", look(os.path.join(tmp, "nothing"))["state"] == "no-repository")
 
+        # a clone without trees, whose origin moved on: nothing of the new commit is here but the commit
+        def treeless(name, *branches):
+            """(such a clone, its origin), the branches pushed with a project.yml once it was made. Of the commits before only the
+            last one's folders are in it."""
+            work, bare = repository(name)
+            for text in ("one", "two"):
+                put(os.path.join(work, "a.txt"), text)
+                git(work, "add", "-A")
+                git(work, "commit", "-q", "-m", text)
+            git(work, "push", "-q", "origin", "HEAD:main")
+            for setting in ("allowFilter", "allowAnySHA1InWant"):
+                git(bare, "config", "uploadpack." + setting, "true")
+            part = os.path.join(tmp, name, "part")
+            git(tmp, "clone", "-q", "--filter=tree:0", "file://" + bare, part)
+            for branch in branches:
+                push(work, branch, yml)
+            git(part, "fetch", "-q")
+            return part, bare
+
+        def looked(folder):
+            try:
+                return look(folder)
+            except git_read.NotRun as e:
+                return {"state": None, "why": str(e)}
+        for name, branch, then in (("treeless", "main", "there"), ("treeless and asked", "watchbill/project-1", "waiting")):
+            part, _ = treeless(name, branch)
+            got = looked(part)
+            named = re.search("'git (cat-file -e [0-9a-f]+:[./a-z-]+)'", got.get("why", ""))
+            check("a clone without trees does not say none: " + name, got["state"] is None and named, got)
+            if named:
+                git(part, *named.group(1).split())
+                got = looked(part)
+                check("and what it names brings it: " + name, got["state"] == then, got)
+        part, _ = treeless("treeless, no file")
+        check("one that lacks nothing says none", looked(part)["state"] == "none", looked(part))
+
         # a default branch with another name, which no origin/HEAD names yet
         bare, work = os.path.join(tmp, "trunk", "lantern-specs.git"), os.path.join(tmp, "trunk", "work")
         os.makedirs(bare)
@@ -1159,7 +1225,7 @@ def selftest():
         git(work, "pull", "-q")
         os.environ["GIT_DIR"] = os.path.join(local, ".git")
         got = look(os.path.join(work, "docs", "specs"))
-        check("in a folder", got["state"] == "there" and got["suggested"] == "shop", got)
+        check("in a folder", got["state"] == "there" and got["suggested"] == "shop" and got.get("folder") == "docs/specs", got)
         check("GIT_DIR stays as it was", os.environ.pop("GIT_DIR", None) == os.path.join(local, ".git"))
         check("beside the folder", look(work)["state"] == "none")
 
@@ -1320,6 +1386,8 @@ def selftest():
             check("a line before the fetch brings " + what, hint(work, 0) == line)
             git(work, "fetch", "-q")
             check("no line with " + what, hint(work, 9 * week) is None)
+        part, _ = treeless("hinted, treeless", "main")
+        check("none in a clone that lacks the trees of a project that has a name", hint(part, 0) is None, store.load("hints", hint_name(part)))
         check("none for a repository without an origin, and for none", hint(local, 0) is None and hint(plain, 0) is None and hint(os.path.join(tmp, "nothing"), 0) is None)
         check("whatever it is asked, it raises nothing", hint("a\0b", 0) is None and hint(None, 0) is None)
         work, _ = repository("answered meanwhile")
@@ -1349,9 +1417,10 @@ def selftest():
         # a git that hangs, in each of the two ways one is started, and one of which every call takes its time
         slow, path, real, mark = os.path.join(tmp, "slow"), os.environ["PATH"], shutil.which("git"), os.path.join(tmp, "hanging")
         for what, case in (("hangs in an inert read", '*" config "*) echo $$ > %s; exec sleep 30;;'), ("hangs as it names origin", '*" get-url "*) echo $$ > %s; exec sleep 30;;'),
-                           ("is slow each time", '*) echo $$ > %s; sleep 0.15;;')):
+                           ("is slow each time", '*) echo $$ > %s; echo >> "$STARTED"; sleep 0.15;;')):
             put(os.path.join(slow, "git"), '#!/bin/sh\ncase " $* " in\n  %s\nesac\nexec %s "$@"\n' % (case % shlex.quote(mark), shlex.quote(real)), 0o755)
-            os.environ["PATH"] = slow + os.pathsep + path
+            os.environ.update(PATH=slow + os.pathsep + path, STARTED=mark + "-started")
+            put(mark + "-started", "")
             begun = time.monotonic()
             got = hint(work, 0)
             took = time.monotonic() - begun
@@ -1363,8 +1432,25 @@ def selftest():
                 left = True
             except ProcessLookupError:
                 left = False
+            with open(mark + "-started", encoding="utf-8") as fh:
+                starts = fh.read().count("\n")
             check("a git that " + what, got is None and took < 1.5 and not left, (got, took, left))
+            check("one limit for all of a git that " + what, starts <= 4, starts)  # 0.15 s each, of the half second
         check("and the next call has its time again", hint(work, 0) == line)
+        # two at a time: the first one ends before the second
+        calls, entered = (git_read.run, forge._run, sb.partial), []
+        first, second = _within(5), _within(5)
+        first.__enter__()
+        try:
+            second.__enter__()
+            entered.append(second)
+        except TimeoutError:
+            pass
+        check("no line while another call has its limit", hint(work, 9 * week) is None)
+        for one in [first] + entered:
+            one.__exit__(None, None, None)
+        check("two that overlap leave nothing behind", not entered and (git_read.run, forge._run, sb.partial) == calls)
+        check("and the next one has its line", hint(work, 9 * week) == line)
 
         work, bare = repository("relative", "lantern-specs.git")
         git(work, "remote", "set-url", "origin", "../lantern-specs.git/")

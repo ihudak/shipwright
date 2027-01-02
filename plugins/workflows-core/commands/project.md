@@ -48,7 +48,7 @@ The call prints one JSON object. Say in one sentence what is there, then go by t
 | `offline` is true | Say that your git host could not be reached and nothing is written from an old state: check the network and the sign-in, then run the command again. Stop. |
 | `state` is `no-repository` | Say that there is no git repository at the path: clone the specs repository, then run the command again with its path. Stop. |
 | `state` is `no-origin` | Say that the repository is on this machine alone: make a repository on your git host, add it as `origin` and push, then run the command again. Stop. |
-| `state` is `no-commit` | Say that there is no commit yet: make a repository on your git host if there is none, add it as `origin`, make a first commit and push it, then run the command again. Stop. |
+| `state` is `no-commit` | Say that there is no commit on your git host yet: make a repository there if there is none, and add it as `origin`. Then push your first commit, or make one and push it, and run the command again. Stop. |
 | `state` is `waiting` | Say what *A change waits* below says. Stop. |
 | `state` is `none` | Step 2. |
 | `state` is `invalid` | Step 2, and first its question on the old file. |
@@ -60,7 +60,9 @@ The call prints one JSON object. Say in one sentence what is there, then go by t
 - Another `forge`, and `request.url` is not null: "If it has a pull request, merge it. If not, open this link and press the button that makes one, then merge it."
 - `request.url` is null: "If it has a pull request, merge it. If not, make one for the branch on your git host, then merge it."
 
-End with: "To drop the change instead, close its pull request, if there is one, and delete the branch on your git host. Then run this command again."
+End with: "If it is merged already, delete the branch on your git host. To drop the change instead, close its pull request, if there is one, and delete the branch on your git host. Then run this command again."
+
+**Where `folder` is not null** and you go on to Step 2 or Step 3, say before the first question of that step: "The file belongs in the folder `<folder>` of this repository, not at its top. Whoever has another folder as `SPECS_PATH` does not read it there."
 
 ## Step 2: A first name
 
@@ -98,15 +100,15 @@ What do you want to change? No answer is recommended. Type "nothing" to leave it
 - The name: Watchbill shows the new name after the merge.
 - The team's server: another server shows the project, or none.
 - A new key: it counts once an admin accepts it on the page Projects.
-- Who joins needs the admin: an admin lets each person in. This makes a new key too.
+- Who joins needs the admin: an admin lets each person in. Those who are in now wait too, unless an admin let them in by name. This makes a new key too.
 ```
 
 A typed answer can ask for two changes or more, such as the name and a new key: take each of them, ask what each needs, and write once, with the flags of all. A change of which the lines below say *stop* is then left out with its sentence, and the others go on. Then:
 
 - **The name.** Ask in plain text: "What is the new name?" The flag is `--name='<name>'`.
 - **The team's server.** Where `teams` is not empty, ask with one option for each address in `teams` and last *None*: `choices: ["<address>", "None"]`, and "Which team's server shows the project? With *None*, no team's server shows it. No answer is recommended." A typed address is matched as in Step 2. An address gives `--server '<address>'`, *None* gives `--no-server`. Where `teams` is empty and `project.server` is not null or `own_named` is true, ask `choices: ["Keep the server line", "Remove the server line"]` and "No team's server is connected on this machine. Keep the line that names a server, or remove it? No answer is recommended." Only *Remove the server line* goes on, with `--no-server`. Where `teams` is empty and there is no such line, say that no team's server is connected here: `watchbill connect <address>` in a terminal connects one, and where the terminal does not know `watchbill` yet, `/workflows-core:watchbill` sets it up first. Stop.
-- **A new key.** Say: "A new key counts once an admin accepts it on the page Projects. Until then everybody who is in stays in. After that, whoever still has the old key waits until their machine has the new one." The flag is `--new-key`.
-- **Who joins needs the admin.** Where `project.approval` is `admin`, say that an admin lets people in already, and stop. Else the flag is `--approval`.
+- **A new key.** Where `project.approval` is not `admin`, say: "A new key counts once an admin accepts it on the page Projects. Until then everybody who is in stays in. After that, whoever still has the old key waits until their machine has the new one." Where it is `admin`, say: "A new key counts once an admin accepts it on the page Projects. Who was let in by an admin stays in." The flag is `--new-key`. Where *Who joins needs the admin* is asked for as well, say what that line says and not this.
+- **Who joins needs the admin.** Where `project.approval` is `admin`, say that an admin lets people in already, and stop. Else say: "As soon as a machine reports the change, everybody waits whom no admin has let in by name, you too unless you are an admin." The flag is `--approval`.
 
 ## Step 4: Write
 
@@ -118,7 +120,7 @@ python3 -I -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/watchbill_project.py" write --
 
 **Where `needs` is not null**, nothing was written, and `why` says why:
 
-- `approval`: say that everybody can read this repository, so an admin has to let people in, and that with it the project gets a key of its own that counts once an admin accepts it. Make the call once more, with `--approval` added.
+- `approval`: for a first file, say: "Everybody can read this repository, so an admin of the server lets each person in." For a change, say: "Everybody can read this repository, so from now on an admin of the server lets each person in, and has to accept the new key." Make the call once more, with `--approval` added.
 - `visibility`: ask the question *Who reads the repository* of Step 2, and make the call once more with `--approval` or `--not-public` added.
 
 ## Step 5: Say what happened
@@ -131,7 +133,10 @@ python3 -I -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/watchbill_project.py" write --
 2. By `opened`: where true, "The pull request is open." Where false and `url` is not null, "The branch is pushed. Open the link and press the button that makes the pull request." (GitLab calls it a merge request.) Where false and `url` is null, "The branch `<branch>` is on your git host: make a pull request for it into the main branch there."
 3. `url`, where it is not null, on a line of its own.
 4. "Merge it. From then on the next Shipwright command on each machine reads it."
-5. Where `new_key` is true: "The new key counts once an admin accepts it on the page Projects. Until then everybody who is in stays in. After that, whoever still has the old key waits until their machine has the new one."
+5. Where `new_key` is true, the one that fits:
+   - `--approval` was set in the call: "As soon as a machine reports it, everybody waits whom no admin has let in by name, you too unless you are an admin. An admin accepts the new key and lets each person in, on the page Projects."
+   - It was not, and `project.approval` of Step 1 is not `admin`: "The new key counts once an admin accepts it on the page Projects. Until then everybody who is in stays in. After that, whoever still has the old key waits until their machine has the new one."
+   - `project.approval` of Step 1 is `admin`: "The new key counts once an admin accepts it on the page Projects. Who was let in by an admin stays in."
 6. Where the file is new and `--approval` was set: "An admin lets each person in, on the page Projects."
 7. The line, as it stands:
 

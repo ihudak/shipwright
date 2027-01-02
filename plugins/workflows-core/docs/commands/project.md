@@ -1,6 +1,6 @@
 # /project
 
-A [Watchbill](https://github.com/ihudak/shipwright-watchbill) server shows which project each of your Claude Code sessions works on. Until the project has a name of its own, your own server shows it under the repository's address, and a team's server does not show it at all.
+A [Watchbill](https://github.com/ihudak/shipwright-watchbill) server shows which project each of your Claude Code sessions works on. Until the project has a name of its own, your own server shows it under a name made from the repository's address, such as `lantern` for `ana/lantern-specs`, and a team's server does not show it at all.
 
 `/workflows-core:project` gives a specs repository that name, and changes it later. It writes the file `.dev-workflows/project.yml` and sends it to your git host as a pull request of its own. **Your checkout is not touched**: no switch of a branch, no change of your files, no local branch, also where you are in the middle of a merge. Nothing is pushed to your main branch.
 
@@ -20,13 +20,15 @@ Anyone who may push a branch to the specs repository. It belongs to no phase of 
 /workflows-core:project [<path of a specs repository>]
 ```
 
-Without a path it takes the folder that [`SPECS_PATH`](../reference/environment.md#specs_path) names.
+Without a path it takes the folder that [`SPECS_PATH`](../reference/environment.md#specs_path) names. Where that is a folder inside a larger repository, such as `docs/specs`, the file goes into that folder, and the command says so: whoever has another folder as `SPECS_PATH` does not read it there.
 
 ## What the file holds
 
 The project's name, a random id, a random key that begins `wbp_`, and, where you choose them, your team's server and `approval: admin`. **The key is what lets a person join the project**, and everybody who can read the repository can see it. Where everybody in the world can read the repository, the command therefore makes an admin of the server let each person in, and where it cannot tell who can read it, it asks you.
 
 A private repository that is opened to everybody later shows its key: then run the command and choose *Who joins needs the admin*.
+
+**A secret scanner can report the key** in this file, such as GitGuardian or the one of GitHub or GitLab. It is meant to stand there: it tells the server who can read the repository.
 
 The command never shows you the key, and you never type it. A server that receives everything, your own, is never written into the file.
 
@@ -57,17 +59,21 @@ After you merge, run /workflows-core:after-merge.
 
 It shows the name, the team's server and who joins, and asks what to change: the name, the team's server, a new key, or that an admin lets people in. Every change is a pull request of its own.
 
-Where a change to the file is on your git host already and is not merged yet, the command says so, gives you the link and changes nothing. If it has a pull request, merge it. If not, make one from the link, then merge it. To drop the change, close its pull request, if there is one, and delete the branch.
+Where a change to the file is on your git host already and is not merged yet, the command says so, gives you the link and changes nothing. If it has a pull request, merge it. If not, make one from the link, then merge it. If it is merged already, delete the branch on your git host. To drop the change, close its pull request, if there is one, and delete the branch.
 
 ## A new key
 
-Make one when somebody who can read the repository should no longer be in the project:
+Make one when somebody who could read the repository no longer can, and should leave the project too. Somebody who can still read it gets the new key as well: an admin removes them on the page **Projects**.
 
 ```
 /workflows-core:project
 ```
 
-Pick *A new key*. Merge the pull request, then accept the key on the server's page **Projects**. Until then everybody who is in stays in. After that, whoever still has the old key waits until their machine has pulled the new one.
+Pick *A new key* and merge the pull request. The key counts once an admin accepts it on the server's page **Projects**. Until then everybody who is in stays in. After that, whoever still has the old key waits until their machine has pulled the new one. Where an admin lets people in already, whoever an admin let in stays in.
+
+## An admin lets people in
+
+Pick *Who joins needs the admin*. This makes a new key too. As soon as a machine reports the change after the merge, **everybody waits whom no admin has let in by name**, you too unless you are an admin. An admin accepts the new key and lets each person in, on the page **Projects**.
 
 ## Your git host
 
@@ -83,7 +89,7 @@ Pick *A new key*. Merge the pull request, then accept the key on the server's pa
 | What it says | What to do |
 |---|---|
 | Your git host cannot be reached | Check the network and your sign-in. Nothing is written from an old state. |
-| No repository, no `origin`, or no commit | Clone the specs repository. Or make one on your git host, add it as `origin`, make a first commit and push it. |
+| No repository, no `origin`, or no commit on your git host | Clone the specs repository. Or make one on your git host, add it as `origin` and push your first commit. |
 | A change is on your git host and not merged yet | Make its pull request if there is none, and merge it. Or close it and delete the branch. |
 | A file is there but does not count | Mend it on your main branch, or replace it: a new file makes a new project, which everybody joins anew. |
 

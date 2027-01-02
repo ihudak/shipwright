@@ -446,7 +446,7 @@ def checks(lab):
                     "chore: give this project its name for Watchbill", "--body-file"], asked)
                 with open(body, encoding="utf-8") as fh:
                     text = fh.read()
-                check("the request's text", text.count(". ") + text.count(".\n") == 3 and "merged" in text and "key" in text and "\n" not in text.strip(), text)
+                check("the request's text", text.count(". ") + text.count(".\n") == 4 and "secret scanner" in text and "merged" in text and "key" in text and "\n" not in text.strip(), text)
                 said.append(text)
                 with open(max((os.path.join(records, x) for x in os.listdir(records)), key=os.path.getmtime), encoding="utf-8") as fh:
                     record = json.load(fh)
@@ -515,10 +515,10 @@ def checks(lab):
             return git(repo, "cat-file", "--batch-all-objects", "--batch-check")
         none, there, admin = both
         for seen, (work, bare), how, needs, done, word in (
-                (True, none, {}, "approval", False, "Who joins needs the admin"), (True, none, {"not_public": True}, "approval", False, "Who joins needs the admin"), (True, none, {"approval": True}, None, True, None),
-                (True, there, {"new_key": True}, "approval", False, "Who joins needs the admin"), (True, there, {"new_key": True, "approval": True}, None, True, None),
-                (True, admin, {"new_key": True}, None, True, None), (True, there, {"name": "Orchard"}, None, True, "Who joins needs the admin"), (True, admin, {"name": "Orchard"}, None, True, None),
-                (True, admin, {"name": "Orchard", "not_public": True}, None, True, None), (True, there, {"server": team, "not_public": True}, None, True, "Who joins needs the admin"),
+                (True, none, {}, "approval", False, "has to let people in"), (True, none, {"not_public": True}, "approval", False, "has to let people in"), (True, none, {"approval": True}, None, True, None),
+                (True, there, {"new_key": True}, "approval", False, "has to let people in"), (True, there, {"new_key": True, "approval": True}, None, True, None),
+                (True, admin, {"new_key": True}, None, True, None), (True, there, {"name": "Orchard"}, None, True, "merge this first, then run /workflows-core:project again and choose Who joins needs the admin"), (True, admin, {"name": "Orchard"}, None, True, None),
+                (True, admin, {"name": "Orchard", "not_public": True}, None, True, None), (True, there, {"server": team, "not_public": True}, None, True, "merge this first"),
                 (None, none, {}, "visibility", False, "cannot be told"), (None, none, {"not_public": True}, None, True, None), (None, none, {"approval": True}, None, True, None),
                 (None, there, {"new_key": True}, "visibility", False, "cannot be told"), (None, there, {"new_key": True, "not_public": True}, None, True, None),
                 (None, admin, {"new_key": True}, None, True, None), (None, there, {"name": "Orchard"}, None, True, None),
@@ -530,6 +530,7 @@ def checks(lab):
             check(row + "done and needs", (got["done"], got["needs"]) == (done, needs), got)
             check(row + "why", word in (got["why"] or "") if word else got["why"] is None, got)
             check(row + "no flag for the person to read", "--" not in (got["why"] or ""), got)
+            check(row + "what comes first is said where something was pushed alone", done or "merge" not in got["why"] and "again" not in got["why"], got)
             if not done:
                 check(row + "nothing left this machine, or was made on it", (objects(bare), objects(work)) == before and branches(bare) == ["main"], branches(bare))
             if got["done"]:
