@@ -137,7 +137,7 @@ For each item whose cause is *to locate*, the orchestrator follows `${CLAUDE_PLU
 
 **Look at the installed packages.** Do `${CLAUDE_PLUGIN_ROOT}/references/test-environment.md` §1, `<repo>` the repository's top level, on the commit HEAD stands on now: the move above can have changed a lock file. What it has the run record goes into the notes file, with what Phase 1b's look had it record, and from there, what an install recorded, into the report's `### Assumptions & limitations`; its stop and its *Cancel* stop the run, with no branch cut and no file edited, naming the branch HEAD stands on (*Ending early*).
 
-**Capture the baseline.** Dispatch `test-baseliner` in capture mode, which writes its whole `## Test Baseline` block to the run's `baseline` file — where the file does not hold it once the dispatch returns, write the returned block into it — and which is told what is known of the tests already, as `${CLAUDE_PLUGIN_ROOT}/references/context-management.md`'s *The test command known from before* says, its line on how long the tests take printed ahead of this dispatch and of each later one:
+**Capture the baseline.** Dispatch `test-baseliner` in capture mode, which writes its whole `## Test Baseline` block to the run's `baseline` file — where the file does not hold it once the dispatch returns and the reply holds the block with the passing tests listed, write that block into it; where the reply holds none, or only counts them, ask the same agent, with `SendMessage`, to write it into the file from the results it has, running no suite again, and only where that fails too dispatch the capture again — and which is told what is known of the tests already, as `${CLAUDE_PLUGIN_ROOT}/references/context-management.md`'s *The test command known from before* says, its line on how long the tests take printed ahead of this dispatch and of each later one:
 
 → Agent (subagent_type: "dev-workflows:test-baseliner", model: `<detection_model — §2.1 Sonnet chain; under §10, run_flags.enforced_model>`):
 > ## Test Baseline Request
@@ -146,6 +146,8 @@ For each item whose cause is *to locate*, the orchestrator follows `${CLAUDE_PLU
 > command_hint: <the hint found, or omitted>
 > slow: <the minutes, or yes, as that section gives it; omitted where it gives none>
 > report_file: <the `baseline` file's absolute path>
+
+**First, a suite that the bound ended while its output was still growing gets its second try**, as that section says, ahead of everything below; then go by the block that the file holds.
 
 `OK` and `NO_TESTS` go on; so does `PARTIAL`, each suite it left unmarked `OK`/`NO_TESTS` named under the report's `### Deferred items`, with its command and its `### Notes`. **On `OK` and `PARTIAL`, first do `${CLAUDE_PLUGIN_ROOT}/references/test-environment.md` §2 on the block**, before the branch is cut: after *I repair it*, this phase goes on again from *Look at the installed packages*, and *Cancel* stops as that step's does. That section's line `Before this change: …` goes into the notes file, whatever `Status` the run goes on with. A test that fails because of a bug this run is to fix stands among them, and its question says so where the item names it. `RUN_FAILED` or `COMMAND_NOT_FOUND`, once a capture that carried a kept hint has been made again without it, as that section says, asks, before any edit and while a baseline can still be taken, naming what the capture reported:
 
