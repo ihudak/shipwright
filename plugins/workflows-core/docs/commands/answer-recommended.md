@@ -74,7 +74,7 @@ It works on every question Claude asks in that session, also outside the command
 
 | The recommended answer | `on` | `threats` |
 |---|---|---|
-| Answer it in this design, defer it to the design, record a decision for it, or it does not arise here | taken | taken |
+| Answer it in this design, defer it to the design (asked where that replaces an answer after the ARD's review), record a decision for it, or it does not arise here | taken | taken |
 | Not a threat: drop it, or withdraw it | asked | taken |
 | Another Epic has it, or it is not this design's | asked | taken |
 | Return it to the architect | asked | taken |
