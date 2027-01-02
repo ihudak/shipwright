@@ -1651,3 +1651,8 @@ On a PHP project with Composer and one with npm, each in a clone of its own.
 - **QUIET-SUITE — a suite that waits for something that never answers**, such as a test that reads from a terminal. Expect a note with the waiting process after ten quiet minutes, and the suite to go on to its bound.
 - **PIECES-LAST — `/dev-workflows:design` with a hand edit that breaks `## Pieces` after the review.** Expect the break found before the handoff, mended or the section removed, and the report to quote what was dropped.
 - **PIECES-FIRST — `/dev-workflows:implement <EPIC>` on a merged design whose `## Pieces` section is broken**, for example with one piece alone. Expect the question before the plan, with the defect, *Stop* recommended and not taken by itself. Answer *Go on*: expect one review of the whole change, no second question, and the defect in the report. On a sound section: expect no word about it.
+
+## The newest version number, and one more try for a slow suite — `dev-workflows` 4.111.0
+
+- **MOVED-BASE — `/dev-workflows:implement` with a plan that names a version number, while another pull request with that number is merged after the plan was approved.** Expect a line `Release numbers: …` in the plan's file before the group that writes the number, the next free number in the change, both numbers in the report, and the branch where it was.
+- **SLOW-SUITE — the first test run on a suite that prints for more than 40 minutes.** Expect that suite alone to run once more, with twice the time, before the first edit, and one `## Test Baseline` block with its result.

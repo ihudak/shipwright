@@ -9,6 +9,8 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ### Changed
 
+- **`/implement` takes version numbers from the newest default branch**, right before it writes them. Where another pull request had taken the planned number meanwhile, it takes the next one and says so. It moves your branch by nothing.
+- **A test suite that ran out of time while it was still printing gets one more try in the same run**, with twice the time, in `/implement` and `/fix`. Until now only the next run gave it more, and this one had no baseline for it.
 - **The question on missing packages says that npm's install empties `node_modules`**, and what packages had built there is gone afterwards. The run now names each such package with the command that builds it again, also as a likely reason where tests fail.
 - **You install by hand where pnpm plugins are in use**, since every install runs their code, and where a later yarn takes a package from a git repository.
 - **A command that failed outside its tests is asked about in every run.** Once accepted, it had covered whatever broke there later, such as a module that no longer compiles.
