@@ -252,6 +252,13 @@ def _clean(name):
     return re.sub(r"\.{2,}", ".", re.sub(r"[^A-Za-z0-9._-]+", "-", name)).lstrip("._-")[:64]
 
 
+def claude_folder(env):
+    """The real path of Claude Code's own folder for a process with these variables: the one that CLAUDE_CONFIG_DIR names,
+    else .claude in HOME. None where that depends on where the process stands, or neither is there."""
+    folder = env.get("CLAUDE_CONFIG_DIR") or os.path.join(env.get("HOME") or "", ".claude")
+    return os.path.realpath(folder) if os.path.isabs(folder) else None
+
+
 def instance():
     """The name one reporter runs under: "host" or the container's, plus a part for a CLAUDE_CONFIG_DIR of its own."""
     name = "host"
@@ -262,8 +269,8 @@ def instance():
             name += "-" + _digest(given)
     config = os.environ.get("CLAUDE_CONFIG_DIR")
     if config:
-        config = os.path.realpath(config)
-        if config != os.path.realpath(os.path.join(os.path.expanduser("~"), ".claude")):
+        config = claude_folder({"CLAUDE_CONFIG_DIR": os.path.abspath(config)})
+        if config != claude_folder({"HOME": os.path.expanduser("~")}):
             name += "-" + _digest(config)
     return name
 
@@ -703,6 +710,10 @@ def selftest():
             os.environ["CLAUDE_CONFIG_DIR"] = os.path.join(tmp, "config")
             check("HOME does not move with CLAUDE_CONFIG_DIR", home() == os.path.join(tmp, "user", ".claude", "dev-workflows"), home())
             del os.environ["CLAUDE_CONFIG_DIR"]
+            usual, there = os.path.realpath(os.path.join(tmp, "user", ".claude")), os.path.join(tmp, "config")
+            for env, wanted in (({"HOME": os.path.join(tmp, "user")}, usual), ({"HOME": "/x", "CLAUDE_CONFIG_DIR": there + "/"}, os.path.realpath(there)), ({"HOME": os.path.join(tmp, "user"), "CLAUDE_CONFIG_DIR": ""}, usual),
+                                ({}, None), ({"HOME": "user"}, None), ({"HOME": "/x", "CLAUDE_CONFIG_DIR": "config"}, None)):
+                check("Claude Code's folder by an environment: %r" % sorted(env), claude_folder(env) == wanted, claude_folder(env))
             where = os.environ["WATCHBILL_TEST_HOME"] = os.path.join(tmp, "dev-workflows")
             spec = importlib.util.spec_from_file_location("watchbill_store", here)
             loaded = importlib.util.module_from_spec(spec)

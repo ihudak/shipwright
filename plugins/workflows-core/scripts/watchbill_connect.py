@@ -609,8 +609,11 @@ def status(args, bill, send, now=None):
             say("It cannot see your sessions just now: " + _words(health["list"]))
         unlisted = health.get("unlisted")
         if type(unlisted) is int and unlisted > 0:
-            say("%s here that Claude Code itself does not list, so %s missing on the wall. Containers that share a home can cause this:"
-                " update AI-Containers and start the container again." % (_count(unlisted, "session runs", "sessions run"), "it is" if unlisted == 1 else "they are"))
+            one = unlisted == 1
+            say("%s here that Claude Code itself does not list, so %s missing on the wall. If %s at a first question, such as the trust in %s or the sign-in, answer that."
+                % (_count(unlisted, "session runs", "sessions run"), *(("it is", "it waits", "its folder") if one else ("they are", "they wait", "their folders")))
+                + (" If %s at work, another container that shares this home can have taken %s place in the list: update AI-Containers and start the container again."
+                   % (("it is", "its") if one else ("they are", "their")) if store.in_container() else ""))
     else:
         stopped = _dict(health.get("stopped"))
         if holder is not None:
@@ -1268,14 +1271,26 @@ def selftest():
         held = "watchbill/health/" + os.listdir(home.path("watchbill", "health"))[0]
         os.kill(home.pids()[0], signal.SIGSTOP)  # so that it does not write its health file meanwhile
         try:
-            for many, wanted in ((1, "1 session runs here that Claude Code itself does not list, so it is missing on the wall. Containers that share a home can cause this: update AI-Containers and start the container again.\n"),
-                                 (2, "2 sessions run here that Claude Code itself does not list, so they are missing on the wall. Containers that share a home can cause this: update AI-Containers and start the container again.\n"),
+            for many, wanted in ((1, "1 session runs here that Claude Code itself does not list, so it is missing on the wall. If it waits at a first question, such as the trust in its folder or the sign-in, answer that."),
+                                 (2, "2 sessions run here that Claude Code itself does not list, so they are missing on the wall. If they wait at a first question, such as the trust in their folders or the sign-in, answer that."),
                                  (0, None), (None, None), ("x", None), (True, None), (-1, None)):
                 home.write(held, dict(home.load(held), unlisted=many, at=time.time()))
                 got = home.run("status")
-                check("a session that Claude Code does not list: %r" % (many,), (wanted in got[1]) if wanted else "does not list" not in got[1], got)
+                check("a session that Claude Code does not list: %r" % (many,), (wanted + ("" if store.in_container() else "\n") in got[1]) if wanted else "does not list" not in got[1], got)
         finally:
             os.kill(home.pids()[0], signal.SIGCONT)
+        box = Home()
+        box.env.update(AI_CONTAINER_NAME="lantern-ai-container", AI_MACHINE_NAME="workstation")
+        box.connected((server.address, "everything", KEY))
+        box.run("run")
+        held = "watchbill/health/lantern.json"
+        check("a reporter in a container", until(lambda: "It sees 1 session" in box.run("status")[1]), box.run("status"))
+        os.kill(box.pids()[0], signal.SIGSTOP)
+        for many, wanted in ((1, "answer that. If it is at work, another container that shares this home can have taken its place in the list: update AI-Containers and start the container again.\n"),
+                             (2, "answer that. If they are at work, another container that shares this home can have taken their place in the list: update AI-Containers and start the container again.\n"), (0, None)):
+            box.write(held, dict(box.load(held), unlisted=many, at=time.time()))
+            got = box.run("status")
+            check("in a container the other cause too: %d" % many, wanted in got[1] if wanted else "AI-Containers" not in got[1], got)
 
         if os.path.isdir("/proc/self"):
             with open("/proc/%d/environ" % home.pids()[0], "rb") as fh:

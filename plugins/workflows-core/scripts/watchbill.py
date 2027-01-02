@@ -1268,17 +1268,24 @@ def selftest(group=None):
         home.env["WATCHBILL_TEST_TIMES"] = home.env["WATCHBILL_TEST_TIMES"].replace('"system"', json.dumps(os.path.join(home.top, "system")))
         # of the system that the reporter sees: what really runs here is none of the case's business
         process = os.path.join(home.top, "system", "proc", "4711")
-        os.makedirs(process)
-        for file, text in (("stat", "4711 (claude) S 1 4711 4711 34817 " + "0 " * 17), ("status", "NSpid:\t4711\n"), ("cmdline", "claude\0--resume\0")):
-            with open(os.path.join(process, file), "w") as fh:
-                fh.write(text)
+
+        def runs(**env):
+            os.makedirs(process)
+            for file, text in (("stat", "4711 (claude) S 1 4711 4711 34817 " + "0 " * 17), ("status", "NSpid:\t4711\n"), ("cmdline", "claude\0--resume\0"),
+                               ("environ", "".join("%s=%s\0" % one for one in dict(env, ANTHROPIC_API_KEY=SECRET).items()))):
+                with open(os.path.join(process, file), "w") as fh:
+                    fh.write(text)
+
+        runs(HOME=home.user)
         home.run()
         check("the health file tells of it", until(lambda: home.file("health").get("unlisted") == 1), home.file("health"))
         time.sleep(2)
         check("the reporter does not end for want of sessions", len(home.pids()) == 1 and not server.byes(), home.file("health"))
         check("and the server hears nothing of it", server.last()["sessions"] == [] and "unlisted" not in json.dumps(server.reports()), server.last())
         shutil.rmtree(process)
-        check("it ends once that one is over", home.gone() and len(server.byes()) == 1 and home.file("health")["ended"] == "There was no session any more", home.file("health"))
+        runs(HOME=home.user, CLAUDE_CONFIG_DIR=os.path.join(home.top, "other-account"))
+        check("it ends once that one is over, while a session of another account lives", home.gone() and len(server.byes()) == 1 and home.file("health")["ended"] == "There was no session any more", home.file("health"))
+        shutil.rmtree(os.path.join(home.top, "system"))  # the made-up secret was the process's own
 
     def a_session_comes_late():
         """During the goodbye for want of sessions, which a server holds up. The `run` of its hook finds the lock taken."""

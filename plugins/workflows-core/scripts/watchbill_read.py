@@ -964,27 +964,54 @@ def look(now, known=()):
 NO_SESSION = frozenset(("agents", "attach", "auth", "auto-mode", "config", "daemon", "doctor", "gateway", "import", "install", "logs", "mcp", "migrate-installer", "plugin", "plugins", "project",
                         "purge", "remote-control", "respawn", "rm", "self-hosted-agent-proxy", "self-hosted-runner", "setup-token", "stop", "ultrareview", "update", "upgrade"))
 NO_SESSION_FLAGS = frozenset(("-p", "--print", "-v", "--version", "-h", "--help", "--bg", "--background", "--cloud", "--remote", "--desktop", "--init-only"))
+# options that take no value: of any other the next word may be one
+NO_VALUE = frozenset(("-c", "--continue", "--dangerously-skip-permissions", "--allow-dangerously-skip-permissions", "--verbose", "--bare", "--safe-mode", "--ide", "--chrome", "--no-chrome", "--restricted",
+                      "--strict-mcp-config", "--enable-auto-mode", "--disable-slash-commands", "--fork-session", "--ax-screen-reader", "--allow-account-switch"))
 _missing = {}  # {(process id, its start): since when no list has had it}
 _scan = {}     # "at": when _unlisted was last asked; "read": (when the processes were read, what _claudes gave)
 
 
 def _is_session(words):
     """Whether these are the arguments of a claude that a person talks to."""
-    before = words[1:words.index("--", 1)] if "--" in words[1:] else words[1:]
-    return not (before and before[0] in NO_SESSION or NO_SESSION_FLAGS & set(before))
+    before = [word for word in (words[1:words.index("--", 1)] if "--" in words[1:] else words[1:]) if word]
+    for word in before:
+        # short ones can be joined, as far as they take no value: -cp is -c and -p, and -np is a name
+        joined = re.match(r"-(c*)([pvh])", word) if not word.startswith("--") else None
+        if word in NO_SESSION_FLAGS or joined:
+            return False
+    if not before:
+        return True
+    option = before[-2] if len(before) > 1 else "--verbose"  # what the last word can be a value of
+    is_value = option.startswith("-") and "=" not in option and option not in NO_VALUE
+    return not (before[0] in NO_SESSION or before[-1] in NO_SESSION and not is_value)
+
+
+def _folder_of(pid):
+    """The real path of Claude Code's folder for that process, or None where it cannot be told. The environment of a process
+    can hold keys: two names are taken out of it, the rest is kept nowhere, and no exception leaves here with a word of it."""
+    try:
+        found = {}
+        with open(os.path.join(machine.ROOT, "proc", str(pid), "environ"), "rb") as fh:
+            for entry in fh.read().split(b"\0"):
+                name, _, value = entry.partition(b"=")
+                if name in (b"HOME", b"CLAUDE_CONFIG_DIR"):
+                    found.setdefault(name.decode(), os.fsdecode(value))  # of two the first counts, as for the process itself
+        return store.claude_folder(found)
+    except Exception:
+        return None
 
 
 def _claudes():
     """{process id: (its start, the claude processes above it, whether it is a session of this user's in a terminal)} of
     the claude processes that /proc shows. Linux alone. A host sees those in its containers too, which have a reporter of
-    their own: they have more than one number there (NSpid)."""
+    their own: they have more than one number there (NSpid). Those of another account have one too, and another folder."""
     try:
         pids = [int(name) for name in os.listdir(os.path.join(machine.ROOT, "proc")) if name.isdigit()]
     except OSError:
         return {}
     table = {pid: found for pid, found in ((pid, machine.process(pid)) for pid in pids) if found}
     claudes = [pid for pid, (name, _) in table.items() if name == "claude"]
-    words, found = _arguments(claudes), {}
+    words, found, folder = _arguments(claudes), {}, store.claude_folder(dict(os.environ, HOME=os.path.expanduser("~")))
     for pid in claudes:
         fields, above, way = table[pid][1], [], {pid}
         parent = int(fields[1])
@@ -999,7 +1026,8 @@ def _claudes():
             continue
         spaces = re.search(r"^NSpid:(.*)$", machine.read_below("proc/%d/status" % pid, 8192), re.MULTILINE)
         alone = mine and not above and spaces is not None and len(spaces.group(1).split()) == 1
-        found[pid] = fields[19], above, alone and fields[0] != "Z" and int(fields[4]) != 0 and pid in words and _is_session(words[pid])
+        session = alone and fields[0] != "Z" and int(fields[4]) != 0 and pid in words and _is_session(words[pid])
+        found[pid] = fields[19], above, session and folder is not None and _folder_of(pid) == folder
     return found
 
 
@@ -1316,8 +1344,11 @@ def selftest():
             # a session that the list does not have
             made_up, real_root = os.path.join(tmp, "system"), machine.ROOT
 
-            def process(pid, *words, name="claude", parent=1, tty=34817, spaces="7", state_="S", start=500):
-                for file, text in (("stat", "%d (%s) %s %d %d %d %d 0 0 %s\n" % (pid, name, state_, parent, pid, pid, tty, " ".join(["0"] * 12 + [str(start)] + ["0"] * 5))),
+            SECRET = "made-up-secret-of-a-process"
+
+            def process(pid, *words, name="claude", parent=1, tty=34817, spaces="7", state_="S", start=500, env=(("HOME", user),)):
+                given = (("ANTHROPIC_API_KEY", SECRET),) + env + (("X_HOME", "/x"), ("LAST", "CLAUDE_CONFIG_DIR=/x"))
+                for file, text in (("environ", "".join("%s=%s\0" % one for one in given)),("stat", "%d (%s) %s %d %d %d %d 0 0 %s\n" % (pid, name, state_, parent, pid, pid, tty, " ".join(["0"] * 12 + [str(start)] + ["0"] * 5))),
                                    ("status", "Name:\t%s\n%s" % (name, "NSpid:\t%s\n" % spaces if spaces else "")), ("cmdline", "\0".join(("claude",) + words) + "\0")):
                     put(os.path.join(made_up, "proc", str(pid), file), text)
 
@@ -1335,7 +1366,8 @@ def selftest():
                 machine.ROOT = made_up
                 try:
                     process(1, name="tini", parent=0, tty=0)
-                    for pid, words in ((20, ()), (21, ("--dangerously-skip-permissions", "fix the login")), (22, ("-n", "mcp")), (23, ("--resume", "x", "--", "-p"))):
+                    for pid, words in ((20, ()), (21, ("--dangerously-skip-permissions", "fix the login")), (22, ("-n", "mcp")), (23, ("--resume", "x", "--", "-p")),
+                                       (24, ("-np",)), (25, ("-rp",)), (26, ("--model", "opus", "-n", "agents")), (27, ("-c", "--", "mcp")), (28, ("--unknown", "mcp")), (29, ("-c", "explain mcp"))):
                         process(pid, *words)
                         count = counts(1000, 130, [])
                         check("a session that the list does not have: %r" % (words,), count[:12] == [0] * 12 and set(count[13:]) == {1}, count)
@@ -1344,6 +1376,8 @@ def selftest():
                         without(pid)
                         check("nor once it is over", counts(1280, 60, [])[-1] == 0)
                     for name, words, more in (("-p", ("-p", "x"), {}), ("--print behind another word", ("--model", "opus", "--print"), {}), ("agents", ("agents",), {}), ("mcp", ("mcp", "serve"), {}), ("--version", ("--version",), {}),
+                                              ("-cp", ("-cp", "x"), {}), ("-pc", ("-pc", "x"), {}), ("agents behind an option and its value", ("--model", "opus", "agents"), {}), ("one behind an option without a value", ("--dangerously-skip-permissions", "doctor"), {}),
+                                              ("one behind a value that is joined", ("--model=opus", "mcp"), {}), ("-cv", ("-cv",), {}),
                                               ("remote-control", ("remote-control",), {}), ("no terminal", (), {"tty": 0}), ("one of another program", (), {"name": "sleep"}), ("one that has ended", (), {"state_": "Z"}),
                                               ("one in a container, seen from its host", (), {"spaces": "4711\t7"}), ("one of which that cannot be told", (), {"spaces": ""})):
                         process(20, *words, **more)
@@ -1377,13 +1411,60 @@ def selftest():
                         check("another user's are not looked at", set(counts(5000, 120, [])) == {0})
                     finally:
                         os.getuid = real
-                    shutil.rmtree(os.path.join(made_up, "proc"))
-                    check("no list of processes: nothing", set(counts(6000, 120, [])) == {0})
+                    for pid in (20, 30, 31, 40):
+                        without(pid)
+
+                    # two accounts on one machine, each with a folder, a list and a reporter of its own
+                    other, usual = os.path.join(tmp, "other-account"), os.path.join(user, ".claude")
+                    os.makedirs(other)
+                    os.symlink(other, os.path.join(tmp, "link-to-other"))
+                    at = [10000]
+
+                    def after_two_minutes(agents):
+                        """What the reporter with this environment counts in the end, having begun anew."""
+                        at[0] += 1000
+                        return counts(at[0], 120, agents)[-1]
+
                     process(20)
-                    check("one that the list has without the id of a session", set(counts(6500, 120, [{"pid": 20, "status": "busy"}, {"pid": "x"}])) == {0})
+                    process(21, env=(("HOME", user), ("CLAUDE_CONFIG_DIR", other)))
+                    check("each on the list of its own account: the one reporter misses none", after_two_minutes(on_list(20)) == 0)
+                    os.environ["CLAUDE_CONFIG_DIR"] = other + "/"
+                    check("nor does the other one", after_two_minutes(on_list(21)) == 0)
+                    check("which misses its own", after_two_minutes([]) == 1)
+                    for name, env, wanted in (("the folder by a link", (("HOME", user), ("CLAUDE_CONFIG_DIR", os.path.join(tmp, "link-to-other"))), 1), ("the first of two", (("CLAUDE_CONFIG_DIR", other), ("CLAUDE_CONFIG_DIR", usual), ("HOME", user)), 1),
+                                              ("another one", (("HOME", user), ("CLAUDE_CONFIG_DIR", usual)), 0), ("none", (("HOME", user),), 0), ("one that depends on where it stands", (("HOME", user), ("CLAUDE_CONFIG_DIR", "other-account")), 0)):
+                        process(21, env=env)
+                        check("a reporter with a folder of its own, and a process with %s" % name, after_two_minutes(on_list(20)) == wanted)
+                    del os.environ["CLAUDE_CONFIG_DIR"]
+                    check("as this one misses its own", after_two_minutes(on_list(21)) == 1)
+                    for name, env, wanted in (("the usual folder by its name", (("HOME", "/nowhere"), ("CLAUDE_CONFIG_DIR", usual)), 1), ("an empty name", (("HOME", user), ("CLAUDE_CONFIG_DIR", "")), 1),
+                                              ("another home", (("HOME", other),), 0), ("no home", (), 0), ("a home that depends on where it stands", (("HOME", "user"),), 0)):
+                        process(21, env=env)
+                        check("a reporter with the usual folder, and a process with %s" % name, after_two_minutes(on_list(20)) == wanted)
+                    process(21)
+                    os.remove(os.path.join(made_up, "proc", "21", "environ"))
+                    check("an environment that cannot be read: not counted", after_two_minutes(on_list(20)) == 0)
+                    os.mkdir(os.path.join(made_up, "proc", "21", "environ"))
+                    check("nor one that fails", after_two_minutes(on_list(20)) == 0)
+                    shutil.rmtree(os.path.join(made_up, "proc", "21"))
+                    process(21, "-p")
+                    opened, real_open = [], open
+                    globals()["open"] = lambda path, *rest, **more: opened.append(str(path)) or real_open(path, *rest, **more)
+                    try:
+                        after_two_minutes(on_list(20))
+                    finally:
+                        del globals()["open"]
+                    check("nothing of it is read where the process is no session anyway", any(path.endswith("20/environ") for path in opened) and not any(path.endswith("21/environ") for path in opened), opened[-6:])
+                    held = repr([value for name, value in globals().items() if name.startswith("_") and isinstance(value, (dict, list, tuple, set, str, bytes))])
+                    check("and nothing but the two is kept", SECRET not in held and "ANTHROPIC" not in held)
+
+                    shutil.rmtree(os.path.join(made_up, "proc"))
+                    check("no list of processes: nothing", set(counts(60000, 120, [])) == {0})
+                    process(20)
+                    check("one that the list has without the id of a session", set(counts(60500, 120, [{"pid": 20, "status": "busy"}, {"pid": "x"}])) == {0})
                 finally:
                     machine.ROOT = real_root
-                check("look gives their number", look(7000.0)["unlisted"] == 0)
+                check("look gives their number", look(61000.0)["unlisted"] == 0)
                 # a real one, in a terminal of its own
                 os.symlink(shutil.which("sleep"), os.path.join(tmp, "claude"))
                 code = "import fcntl, os, sys, termios; fcntl.ioctl(0, termios.TIOCSCTTY, 0); print(1, flush=True); os.execv(sys.argv[1], sys.argv[1:])"
