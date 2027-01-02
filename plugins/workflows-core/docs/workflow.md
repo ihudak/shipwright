@@ -1,6 +1,6 @@
 # Workflow
 
-`workflows-core` runs no pipeline of its own. It is the shared foundation the workflow plugin family draws on — the reference corpus, the `model-routing` and `specs-git` skills, and seventeen agents — plus ten commands that sit beside a pipeline rather than inside one.
+`workflows-core` runs no pipeline of its own. It is the shared foundation the workflow plugin family draws on — the reference corpus, the `model-routing` and `specs-git` skills, and seventeen agents — plus eleven commands that sit beside a pipeline rather than inside one.
 
 ```mermaid
 flowchart TD
@@ -20,6 +20,7 @@ flowchart TD
         aftermerge["/workflows-core:after-merge — after you merge"]:::core
         epicreport["/epic-report — where every Epic of a PRD stands"]:::core
         answer["/answer-recommended — a session takes the recommended answers"]:::core
+        wall["/watchbill — set up the command that connects this machine to a Watchbill server"]:::core
     end
     pipeline["a sibling plugin's pipeline command"]:::other
 
@@ -78,9 +79,10 @@ These run outside any role pipeline, at any time:
 - **Session diagnosis.** [`/diagnose-session`](commands/diagnose-session.md) reads a session's transcripts — this one, or a past one — and reports what happened in a run that went wrong, a `path:line` behind every finding. It says whether the family was involved and where, proposes no fix, and leaves you a ready-to-run `/workflows-core:feedback` line when it was.
 - **After a merge.** [`/after-merge`](commands/after-merge.md) is for the moment after you merged the pull requests a run opened. It checks that each one really merged, brings each repository back to its default branch, deletes the merged branches on your machine, and names the next command, which is why its edge in the diagram points both ways. Every run that pushes a branch for you to merge reminds you of it.
 - **Setup.** [`/statusline`](commands/statusline.md) installs the family's multi-line status line. It collides with a Claude Code built-in of the same name, so type the qualified `/workflows-core:statusline`.
+- **Sessions on a wall.** [`/watchbill`](commands/watchbill.md) sets up the terminal command that connects this machine to a Watchbill server, which shows which sessions run on which machine and which one needs you. Its edge to the pipeline is none: the reporter only reads.
 - **Specs-tree repair.** [`/frames`](commands/frames.md) (re)builds the frame-set index of any folder holding exported design frames — a BRD, PRD, or Epic folder alike — so a set somebody dropped in by hand becomes readable, and offers the indexes and their pictures in one pull request. `/prd-ground` alone reads them, on a slice's folder or an idea-route PRD's, never a BRD's own or an Epic's. It advances no phase and grounds nothing.
 
-None of the ten advances a pipeline phase. What six of them share with the pipeline is the cost ledger: five are charged to the phase of the command they are correcting or the folder they are acting on, `/diagnose-session` to `plugin-feedback`, while `/statusline`, `/after-merge`, `/epic-report` and `/answer-recommended` emit no cost entry at all — see [Roles and phases](roles-and-phases.md).
+None of the eleven advances a pipeline phase. What six of them share with the pipeline is the cost ledger: five are charged to the phase of the command they are correcting or the folder they are acting on, `/diagnose-session` to `plugin-feedback`, while `/statusline`, `/after-merge`, `/epic-report`, `/answer-recommended` and `/watchbill` emit no cost entry at all — see [Roles and phases](roles-and-phases.md).
 
 For every command of the five plugins on one diagram — by role, coloured by plugin, with the deliverable each hands the next — see the [Family map](family-map.md).
 

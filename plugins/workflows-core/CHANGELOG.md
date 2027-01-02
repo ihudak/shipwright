@@ -5,6 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.218.0] — 2027-01-02
+
+**Your Claude Code sessions, of every machine, can be seen on one page.** [Watchbill](https://github.com/ihudak/shipwright-watchbill) is a server that you host yourself. This release adds the reporter, which tells it what runs on your machine. [How to connect a machine](docs/commands/watchbill.md).
+
+**Until you connect a server, nothing changes**: no reporter runs and nothing is sent. Restart Claude Code after the update.
+
+### Added
+
+- **`/workflows-core:watchbill`** sets up the terminal command `watchbill`, with `connect`, `status` and `disconnect`. The API key is typed into that command alone, never into Claude.
+- **A reporter**, one for each home, container and config folder. It tells your own server all of each session, and a team's server only the sessions of projects that name it: no folder, branch, cost, limits or machine. A later release writes the file by which a project names a server.
+- **Two hooks**: `watchbill-start` starts the reporter at a session's start and notes that time, and `watchbill-mark` notes the folders of changed files, a session's end and its failure. With no server connected they start no reporter and note nothing.
+
+### Changed
+
+- **The status line**, where a server is connected, keeps for the reporter a snapshot of what Claude Code hands it, and starts the reporter where it is missing. Where you edited yours, `/workflows-core:statusline` installs the new one.
+- **The plan usage in the status line** (`WORKFLOWS_STATUSLINE_PLAN_USAGE=1`) has a file of its own for each `CLAUDE_CONFIG_DIR`, so that it no longer shows that of another account. For a folder of its own the login token comes from that folder's `.credentials.json` alone. On a Mac, where Claude Code keeps it in the Keychain, the plan usage can be missing there.
+
 ## [1.217.0] — 2027-01-02
 
 ### Added

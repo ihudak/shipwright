@@ -65,6 +65,7 @@
     "prompt",
     "prompt-brainstorm",
     "prompt-grill-me",
-    "statusline"
+    "statusline",
+    "watchbill"
   ]
 }

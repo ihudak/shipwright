@@ -17,6 +17,7 @@
 #
 # Usage: bash scripts/selftests/statusline_selftest.sh   — exit 0 when every case passes.
 set -u
+unset WATCHBILL_TEST_HOME
 
 here=$(cd "$(dirname "$0")" && pwd)
 SCRIPT="$here/../../plugins/workflows-core/scripts/statusline-command.sh"
@@ -817,6 +818,272 @@ cmp_line 0 null 1000000 "$ONEM"
 check "compact: nothing before the first response"             '[ -z "$ERR" ] && ! has "compact:"'
 cmp_line 370000 37 1000000 '{broken'
 check "compact: a settings file that is no JSON breaks nothing" '[ -z "$ERR" ] && has "compact:1[.]0M$"'
+
+# ── Watchbill ─────────────────────────────────────────────────────────────────
+# Where a Watchbill server is connected, a draw keeps a snapshot for the reporter and starts it in
+# the background, at most once a minute. The plugin here is a stand-in whose watchbill.py notes the
+# call in HOME/called, so no reporter is started, and jq is a wrapper that notes its arguments.
+mkdir -p "$work/wbroot/scripts" "$work/wbbin" "$work/wbrepo" "$work/wbpy"
+cat > "$work/wbroot/scripts/watchbill.py" <<'EOF'
+import os, sys, time
+home = os.environ["HOME"]
+with open(os.path.join(home, "called"), "a") as fh:
+    fh.write("%s LC_ALL=%s LC_NUMERIC=%s\n" % (" ".join(sys.argv[1:]), os.environ.get("LC_ALL", "-"), os.environ.get("LC_NUMERIC", "-")))
+if os.path.exists(os.path.join(home, "slow")):
+    time.sleep(3)
+    open(os.path.join(home, "slept"), "w").close()
+EOF
+# the interpreter itself: a version manager's shim would look for its versions in the made-up HOME
+ln -s "$(python3 -c 'import sys; print(sys.executable)')" "$work/wbbin/python3"
+ln -s "$work/wbbin/python3" "$work/wbpy/python3"
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" >> "%s/jqargs"\nexec "%s" "$@"\n' "$work" "$(command -v jq)" > "$work/wbbin/jq"
+chmod +x "$work/wbbin/jq"
+git -C "$work/wbrepo" init -q -b feat/lantern
+printf 'one\n' > "$work/wbrepo/page"
+git -C "$work/wbrepo" add page
+git -C "$work/wbrepo" -c user.name=t -c user.email=t@example.com -c maintenance.auto=false commit -q -m x
+printf 'two\nthree\n' > "$work/wbrepo/page"
+
+WBIN=$(jq -cn --arg d "$work/wbrepo" '{session_id: "wb-1", model: {display_name: "Opus"}, workspace: {current_dir: $d}, extra: {kept: [1]}}')
+# wb_new [none]: WBH, a HOME with a server connected (or none) and the stand-in plugin noted
+wb_new() {
+  WBH=$(mktemp -d "$work/wbhome.XXXXXX"); WB="$WBH/.claude/dev-workflows"; mkdir -p "$WB"
+  printf '{"oauthAccount":{"displayName":"ana@example.com","planDisplayName":"Max"}}' > "$WBH/.claude.json"
+  printf 'edition=Shipwright\nplugin_version=9.9.9\n' > "$WB/statusline-identity"
+  [ "${1:-}" = none ] && return
+  : > "$WB/watchbill.json"; mkdir "$WB/watchbill"; printf '%s\n' "$work/wbroot" > "$WB/watchbill/root"
+}
+# wb_draw <stdin-json> [VAR=value ...]
+wb_draw() {
+  local in=$1 u="" v; shift
+  for v in $ID_VARS CLAUDE_CONFIG_DIR WATCHBILL_TEST_HOME LC_ALL LC_NUMERIC CLAUDE_CODE_AUTO_COMPACT_WINDOW DISABLE_AUTO_COMPACT DISABLE_COMPACT; do u="$u -u $v"; done
+  RAW=$(printf '%s' "$in" | env $u PATH="$work/wbbin:$work/bin:$PATH" HOME="$WBH" "$@" bash "$SCRIPT" 2>"$WBH/stderr")
+  ERR=$(cat "$WBH/stderr"); OUT=$(printf '%s' "$RAW" | sed "s/${esc}\[[0-9;]*m//g")
+}
+# wb_calls <n>: whether the stand-in, started in the background, comes to n calls and no more
+wb_calls() {
+  local i
+  for i in $(seq 1 60); do [ "$(cat "$WBH/called" 2>/dev/null | wc -l)" -ge "$1" ] && break; sleep 0.05; done
+  [ "$1" = 0 ] && sleep 0.3
+  [ "$(cat "$WBH/called" 2>/dev/null | wc -l)" -eq "$1" ]
+}
+wb_mode() { python3 -c 'import os, sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777)[2:])' "$1"; }
+wb_snap() { jq -e "$1" "$WB/watchbill/status/wb-1.json" >/dev/null 2>&1; }
+wb_new none; wb_draw "$WBIN"; bare=$RAW
+check "wb: with no server nothing is written or started" '[ -z "$ERR" ] && [ ! -e "$WB/watchbill" ] && wb_calls 0'
+: > "$WB/watchbill.json"; wb_draw "$WBIN"
+check "wb: a server changes nothing of what is drawn" '[ -z "$ERR" ] && [ "$RAW" = "$bare" ]'
+check "wb: with no root noted nothing is started and no snapshot is written" 'wb_calls 0 && [ ! -e "$WB/watchbill" ]'
+
+rm -f "$work/jqargs"; wb_new; wb_draw "$WBIN"
+check "wb: the line is the same with the stand-in noted" '[ -z "$ERR" ] && [ "$RAW" = "$bare" ]'
+check "wb: the snapshot holds what Claude Code handed over" '[ "$(jq -cS .input "$WB/watchbill/status/wb-1.json")" = "$(printf %s "$WBIN" | jq -cS .)" ]'
+check "wb: and what was worked out" 'wb_snap ".branch == \"feat/lantern\" and .added == 2 and .removed == 1 and .account == \"ana@example.com\" and .plan == \"Max\" and .route == \"\" and .shipwright == \"9.9.9\" and .usage == [] and (.at | . == floor and now - . < 30)"'
+check "wb: files 0600, folders 0700" '[ "$(wb_mode "$WB/watchbill/status/wb-1.json")" = 600 ] && [ "$(wb_mode "$WB/watchbill/status")" = 700 ] && [ "$(wb_mode "$WB/watchbill/asked")" = 700 ] && [ "$(wb_mode "$WB"/watchbill/asked/*)" = 600 ]'
+check "wb: nothing is left beside it" '[ "$(ls "$WB/watchbill/status")" = wb-1.json ]'
+check "wb: no e-mail address or branch is an argument of jq" '[ -s "$work/jqargs" ] && ! grep -q "ana@example.com" "$work/jqargs" && ! grep -q "feat/lantern" "$work/jqargs"'
+check "wb: the reporter is started, with no locale set where the caller had none" 'wb_calls 1 && grep -qx "run LC_ALL=- LC_NUMERIC=-" "$WBH/called"'
+
+sleep 1; wb_draw "${WBIN/Opus/Sonnet}"
+check "wb: of two drawings a second apart the later one stands" 'wb_snap ".input.model.display_name == \"Sonnet\""'
+check "wb: and the reporter is not started again within a minute" 'wb_calls 1'
+for when in -61 3600; do
+  rm -f "$WBH/called"
+  for f in "$WB"/watchbill/asked/*; do echo "$(( $(date +%s) + when ))" > "$f"; done
+  wb_draw "$WBIN" LC_ALL=POSIX
+  check "wb: with the last start $when seconds from now, it is started, with the caller's locale" 'wb_calls 1 && grep -qx "run LC_ALL=POSIX LC_NUMERIC=-" "$WBH/called"'
+done
+for f in "$WB"/watchbill/asked/*; do echo 'a[$(touch '"$work"'/ran-wb)]' > "$f"; done
+rm -f "$WBH/called"; wb_draw "$WBIN"
+check "wb: a damaged time is none, and is not run" 'wb_calls 1 && [ ! -e "$work/ran-wb" ] && [ -z "$ERR" ]'
+rm -f "$WBH/called"; wb_draw "$WBIN" CLAUDE_CONFIG_DIR="$WBH/other.config"
+check "wb: another config folder has a minute of its own" 'wb_calls 1 && [ "$(ls "$WB/watchbill/asked" | wc -l)" -eq 2 ] && ! ls "$WB/watchbill/asked" | grep -q "[^A-Za-z0-9_]"'
+
+wb_new; : > "$WBH/slow"; before=$(date +%s); wb_draw "$WBIN"; after=$(date +%s)
+check "wb: a draw does not wait for the reporter's start" '[ $(( after - before )) -le 2 ] && [ ! -e "$WBH/slept" ]'
+slow_home=$WBH
+
+here_was=$PWD; cd "$work" || exit 2
+for root in "$work/nowhere" wbroot ""; do
+  wb_new; printf '%s\n' "$root" > "$WB/watchbill/root"; wb_draw "$WBIN"
+  check "wb: a root that is '$root' starts nothing, and no snapshot is written: the plugin is not there any more" 'wb_calls 0 && [ -z "$ERR" ] && [ "$RAW" = "$bare" ] && [ "$(ls "$WB/watchbill")" = root ]'
+done
+cd "$here_was" || exit 2
+
+for sid in ../x "a b" -x _x "$(printf 'a%.0s' $(seq 1 101))"; do
+  wb_new; wb_draw "$(printf %s "$WBIN" | jq -c --arg s "$sid" '.session_id = $s')"
+  check "wb: a session id of ${#sid} characters that can name no file gets none" '[ -z "$(find "$WBH" -name "*.json" -path "*watchbill/*")" ] && [ -z "$ERR" ]'
+done
+
+# drawn [limit]: wb_draw in a process that is ended after 5 seconds, so that a draw that hangs fails its case
+wb_bounded() {
+  RAW=$(printf '%s' "$WBIN" | env -u CLAUDE_CONFIG_DIR -u WATCHBILL_TEST_HOME PATH="$work/wbbin:$work/bin:$PATH" HOME="$WBH" python3 -c '
+import subprocess, sys
+try:
+    sys.exit(subprocess.run(["bash", sys.argv[1]], timeout=5).returncode)
+except subprocess.TimeoutExpired:
+    sys.exit(124)' "$SCRIPT" 2>"$WBH/stderr"); CODE=$?; ERR=$(cat "$WBH/stderr")
+}
+wb_new; wb_draw "$WBIN"; wb_calls 1; asked=$(ls "$WB"/watchbill/asked/*); name=${asked##*/}
+ln "$asked" "$WBH/other-name"; echo 1 > "$asked"; wb_draw "$WBIN"
+check "wb: the time of a start is written beside and moved over it" '[ "$(cat "$WBH/other-name")" = 1 ] && [ "$(cat "$asked")" -gt 1 ] && [ "$(ls "$WB/watchbill/asked")" = "$name" ]'
+for what in pipe link folder; do
+  wb_new; mkdir "$WB/watchbill/asked"; echo 1 > "$WBH/target"
+  case $what in
+    pipe) mkfifo "$WB/watchbill/asked/$name" ;;
+    link) ln -s "$WBH/target" "$WB/watchbill/asked/$name" ;;
+    folder) mkdir "$WB/watchbill/asked/$name" ;;
+  esac
+  wb_bounded
+  check "wb: a $what where the time of a start belongs is passed over, and nothing is started" \
+    '[ "$CODE" = 0 ] && [ -z "$ERR" ] && wb_calls 0 && [ "$(cat "$WBH/target")" = 1 ] && [ "$(ls -A "$WB/watchbill/asked")" = "$name" ] && [ ! -f "$WB/watchbill/asked/$name" -o -L "$WB/watchbill/asked/$name" ]'
+done
+
+# a slow disk: an mv that takes a second. The line comes first all the same
+mkdir -p "$work/wbslow"; printf '#!/bin/sh\nsleep 1\nexec "%s" "$@"\n' "$(command -v mv)" > "$work/wbslow/mv"; chmod +x "$work/wbslow/mv"
+# a loaded machine can make it late: up to three tries, and the first in time counts
+for i in 1 2 3; do
+wb_new
+times=$(printf '%s' "$WBIN" | env -u CLAUDE_CONFIG_DIR -u WATCHBILL_TEST_HOME PATH="$work/wbslow:$work/wbbin:$work/bin:$PATH" HOME="$WBH" python3 -c '
+import os, subprocess, sys, time
+began = time.monotonic()
+child = subprocess.Popen(["bash", sys.argv[1]], stdout=subprocess.PIPE)
+os.read(child.stdout.fileno(), 65536)
+first = time.monotonic() - began
+child.communicate()
+print("yes" if first < 0.8 and time.monotonic() - began >= 1 else "%.2f" % first)' "$SCRIPT")
+[ "$times" = yes ] && break
+done
+check "wb: on a slow disk the line is printed before the snapshot is in place" '[ "$times" = yes ] && wb_snap .at'
+
+# a snapshot that takes its time: what stands there stays whole until the new one is there
+mkdir -p "$work/wbhalf"
+cat > "$work/wbhalf/jq" <<EOF
+#!/bin/sh
+case "\$*" in *WB_AT*) "$work/wbbin/jq" "\$@" > "$work/half.\$\$"; head -c 20 "$work/half.\$\$"; sleep 1; tail -c +21 "$work/half.\$\$" ;; *) exec "$work/wbbin/jq" "\$@" ;; esac
+EOF
+chmod +x "$work/wbhalf/jq"
+wb_new; wb_draw "$WBIN"
+wb_draw "${WBIN/Opus/Sonnet}" PATH="$work/wbhalf:$work/wbbin:$work/bin:$PATH" & half=$!
+sleep 0.6
+check "wb: while a snapshot is being written the one before it stands, whole" 'wb_snap ".input.model.display_name == \"Opus\""'
+wait "$half"
+check "wb: and then the new one" 'wb_snap ".input.model.display_name == \"Sonnet\""'
+
+# several drawings at the same moment, of one session and of another
+wb_new; pids=""
+for i in 1 2 3 4 5 6 7 8; do
+  ( WB_I=$i; in=${WBIN/Opus/Opus $i}; [ $i -gt 6 ] && in=${in/wb-1/wb-2}
+    printf '%s' "$in" | env -u CLAUDE_CONFIG_DIR -u WATCHBILL_TEST_HOME PATH="$work/wbbin:$work/bin:$PATH" HOME="$WBH" bash "$SCRIPT" >"$WBH/line.$i" 2>"$WBH/err.$i" ) & pids="$pids $!"
+done
+wait $pids
+check "wb: drawings at the same moment print nothing on stderr and their whole line" '[ -z "$(cat "$WBH"/err.*)" ] && [ "$(grep -l "Opus" "$WBH"/line.* | wc -l)" -eq 8 ]'
+check "wb: and leave one whole snapshot for each session, and no other file" 'wb_snap ".input.model.display_name | startswith(\"Opus \")" && jq -e ".input.session_id == \"wb-2\"" "$WB/watchbill/status/wb-2.json" >/dev/null && [ "$(ls "$WB/watchbill/status" | tr "\n" " ")" = "wb-1.json wb-2.json " ] && [ "$(ls "$WB/watchbill/asked" | wc -l)" -eq 1 ]'
+for i in $(seq 1 60); do [ -s "$WBH/called" ] && break; sleep 0.05; done
+
+wb_new; : > "$WB/watchbill/status"; : > "$WB/watchbill/asked"; wb_draw "$WBIN"
+check "wb: where nothing can be written the line is the same, and nothing is started" '[ -z "$ERR" ] && [ "$RAW" = "$bare" ] && wb_calls 0'
+wb_new none; wb_draw "not json"; bare_err=$ERR
+wb_new; wb_draw "not json"
+check "wb: input that is no JSON leaves no snapshot, and nothing more on stderr than with no server" '[ "$ERR" = "$bare_err" ] && [ -z "$(ls "$WB/watchbill/status" 2>/dev/null)" ]'
+wb_new; wb_draw "$WBIN" PATH="$work/wbpy:$work/bin:$work/nojq"
+check "wb: without jq there is no snapshot, and the reporter is started all the same" '[ ! -e "$work/nojq/jq" ] && [ -z "$ERR" ] && [ ! -e "$WB/watchbill/status" ] && wb_calls 1'
+wb_new; wb_draw "$WBIN" PATH="$work/bin:$work/nojq"
+check "wb: without python3 nothing is started" '[ -z "$ERR" ] && wb_calls 0'
+
+# usage_at: whose numbers these are goes by the time of the file, which is that of whoever was signed in then
+wb_usage() { # wb_usage <age in seconds> [VAR=value ...]: a draw with a reply that is so old; FETCHED = its time
+  wb_new; cp "$work/budget.json" "$WB/plan-usage.json"; touch "$WB/plan-usage.attempt"
+  FETCHED=$(python3 -c 'import os, sys, time; t = int(time.time()) - int(sys.argv[2]); os.utime(sys.argv[1], (t, t)); print(t)' "$WB/plan-usage.json" "$1")
+  shift; wb_draw "$WBIN" "$@"
+}
+wb_usage 5000 WORKFLOWS_STATUSLINE_PLAN_USAGE=1
+check "wb: a reply that is too old to be drawn has no time in the snapshot either" 'wb_snap ".usage == [] and has(\"usage_at\") and .usage_at == null"'
+wb_usage 1000
+check "wb: nor has one where the plan usage is switched off" 'wb_snap ".usage == [] and has(\"usage_at\") and .usage_at == null"'
+wb_usage 1000 WORKFLOWS_STATUSLINE_PLAN_USAGE=1 ANTHROPIC_API_KEY=x
+check "wb: when the plan usage was fetched is in the snapshot" 'wb_snap ".usage_at == $FETCHED"'
+check "wb: the plan usage and the route are in the snapshot" 'wb_snap ".route == \"API key\" and .account == \"\" and .plan == \"\" and (.usage | map(.name) == [\"7d\", \"7d-fable\", \"usage\"]) and .usage[0].percent == 35 and (.usage[0].resets_at > now) and .usage[2].resets_at == null and .usage[2].note == \"\$425.54 / \$1000.00 monthly\""'
+# the amounts of the budget, as numbers beside the text, which is drawn as it was
+wb_money() { # wb_money <jq filter on extra_usage>
+  wb_new; jq ".extra_usage |= ($1)" "$work/budget.json" > "$WB/plan-usage.json"; touch "$WB/plan-usage.attempt"
+  wb_draw "$WBIN" WORKFLOWS_STATUSLINE_PLAN_USAGE=1
+}
+wb_has() { wb_snap ".usage[2] | [.spent, .budget, .currency] == $1"; }
+wb_money .
+check "wb: the budget's amounts are numbers in the snapshot" 'wb_has "[425.54, 1000, \"USD\"]" && has "usage [^ ]+ 43% \\\$425.54 / \\\$1000.00 monthly$"'
+check "wb: another limit has none" 'wb_snap "[.usage[:2][] | .spent, .budget, .currency] == [null, null, \"\", null, null, \"\"]"'
+wb_money '.used_credits = 1234567 | .monthly_limit = 50000000 | .decimal_places = 4'
+check "wb: with other decimal places" 'wb_has "[123.4567, 5000, \"USD\"]"'
+wb_money '.used_credits = null | del(.currency, .decimal_places)'
+check "wb: nothing spent, no currency named" 'wb_has "[0, 1000, \"USD\"]"'
+wb_money '.currency = "EUR"'
+check "wb: another currency" '[ -z "$ERR" ] && wb_has "[425.54, 1000, \"EUR\"]" && wb_snap ".usage[2].note == \"EUR 425.54 / EUR 1000.00 monthly\"" && has "EUR 425.54 / EUR 1000.00 monthly$"'
+wb_money '.currency = ""'
+check "wb: one that has no name is not taken for dollars" 'wb_has "[425.54, 1000, \"\"]"'
+
+# where Claude compacts the conversation by itself, as the line says it: a number without its `~`, whether it is off, and the size that is set where another is in force
+# wb_compact <tokens> <percent> <user settings> <version> <wanted: [compact_at, compact_off, compact_set]> <what the line says> [VAR=value ...]
+wb_compact() {
+  local in want=$5 said=$6 name="$1 tokens, $2 percent, $3, $4 ${*:7}"
+  wb_new; printf '%s' "$3" > "$WBH/.claude/settings.json"
+  in=$(printf '%s' "$WBIN" | jq -c --argjson t "$1" --argjson p "$2" --arg v "$4" '. + {version: $v, model: {id: "claude-opus-5-6[1m]", display_name: "Opus"},
+      context_window: {total_input_tokens: $t, used_percentage: $p, context_window_size: 1000000}}')
+  shift 6; wb_draw "$in" "$@"
+  check "wb: where Claude compacts: $name" '[ -z "$ERR" ] && wb_snap "has(\"compact_at\") and [.compact_at, .compact_off, .compact_set] == $want" && if [ -n "$said" ]; then has "$said$"; else ! has "compact:"; fi'
+}
+wb_compact 370000 37 '{"autoCompactWindow":1000000}' 2.1.358 '[1000000, false, null]' 'compact:1[.]0M'
+wb_compact 370000 93 '{"autoCompactWindow":1000000}' 2.1.358 '[400000, false, 1000000]' 'compact:400[.]0k ⚠ set:1[.]0M'
+wb_compact 20000 5 '{"autoCompactWindow":1000000}' 2.1.358 '[400000, false, 1000000]' 'compact:~400[.]0k ⚠ set:1[.]0M'
+wb_compact 300000 50 '{}' 2.1.358 '[600000, false, null]' 'compact:~600[.]0k'
+wb_compact 20000 2 '{}' 2.1.358 '[1000000, false, null]' 'compact:~1[.]0M'
+wb_compact 250000 25 '{"autoCompactEnabled":false}' 2.1.358 '[null, true, null]' 'compact:off'
+wb_compact 250000 25 '{}' 2.1.358 '[null, true, null]' 'compact:off' DISABLE_COMPACT=1
+wb_compact 370000 37 '{}' 2.1.335 '[null, null, null]' ''
+wb_compact 0 null '{}' 2.1.358 '[null, null, null]' ''
+
+# a reply for each Claude folder: they can have different sign-ins
+short() { python3 -c 'import hashlib, os, sys; print(hashlib.sha256(os.fsencode(os.path.realpath(sys.argv[1]))).hexdigest()[:8])' "$1"; }
+wb_usage 1000
+mkdir "$WBH/other" "$WBH/third"; ln -s "$WBH/other" "$WBH/link"; ln -s "$WBH/.claude" "$WBH/usual"
+own="$WB/plan-usage-$(short "$WBH/other")"
+jq '.seven_day.utilization = 61' "$work/budget.json" > "$own.json"; touch "$own.attempt" "$WB/plan-usage-$(short "$WBH/third").attempt"
+for dir in "$WBH/other" "$WBH/other/" "$WBH/link"; do
+  wb_draw "$WBIN" WORKFLOWS_STATUSLINE_PLAN_USAGE=1 CLAUDE_CONFIG_DIR="$dir"
+  check "wb: a Claude folder of its own has a reply of its own: ${dir#"$WBH"}" 'wb_snap ".usage[0].percent == 61 and .usage_at != $FETCHED" && has "7d [^ ]+ 61%"'
+done
+wb_draw "$WBIN" WORKFLOWS_STATUSLINE_PLAN_USAGE=1 CLAUDE_CONFIG_DIR="$WBH/third"
+check "wb: one without a reply shows none of another's" '[ -z "$ERR" ] && wb_snap ".usage == [] and .usage_at == null"'
+for dir in "$WBH/.claude" "$WBH/usual"; do
+  wb_draw "$WBIN" WORKFLOWS_STATUSLINE_PLAN_USAGE=1 CLAUDE_CONFIG_DIR="$dir"
+  check "wb: the usual folder keeps its file, also where it is named: ${dir#"$WBH"}" 'wb_snap ".usage[0].percent == 35 and .usage_at == $FETCHED"'
+done
+# what is asked for, with stand-ins that note it: the token of each folder, into its own file
+mkdir "$work/asks"
+cat > "$work/asks/curl" <<'EOF'
+#!/bin/sh
+sed -n 's/.*Bearer \([a-z-]*\).*/\1/p' >> "$HOME/tokens"
+while [ $# -gt 0 ]; do [ "$1" = -o ] && printf '{}' > "$2"; shift; done
+printf 200
+EOF
+printf '#!/bin/sh\ntouch "$HOME/keychain"\nprintf %%s '"'"'{"claudeAiOauth":{"accessToken":"of-the-keychain"}}'"'"'\n' > "$work/asks/security"
+chmod +x "$work/asks/curl" "$work/asks/security"
+wb_asks() { # wb_asks <file it goes to> [VAR=value ...]
+  local file=$1 i; shift
+  wb_draw "$WBIN" PATH="$work/asks:$work/wbbin:$work/bin:$PATH" WORKFLOWS_STATUSLINE_PLAN_USAGE=1 "$@"
+  for i in $(seq 1 100); do [ -e "$WB/$file.json" ] && break; sleep 0.05; done
+}
+wb_replies() { (LC_ALL=C; cd "$WB" && echo plan-usage*); }  # in one order, whatever the locale and the folder's digits
+wb_new; mkdir "$WBH/other"; name=$(short "$WBH/other")
+printf '{"claudeAiOauth":{"accessToken":"of-the-other"}}' > "$WBH/other/.credentials.json"
+wb_asks "plan-usage-$name" CLAUDE_CONFIG_DIR="$WBH/other"
+check "wb: a folder of its own asks with its own token, not with that of the Keychain, which is the usual folder's" '[ "$(cat "$WBH/tokens")" = of-the-other ] && [ ! -e "$WBH/keychain" ] && [ "$(wb_replies)" = "plan-usage-$name.attempt plan-usage-$name.json" ]'
+wb_asks plan-usage
+check "wb: and keeps the usual one from nothing" '[ "$(cat "$WBH/tokens")" = "of-the-other
+of-the-keychain" ] && [ "$(wb_replies)" = "plan-usage-$name.attempt plan-usage-$name.json plan-usage.attempt plan-usage.json" ]'
+
+# the slow stand-in is done before the folder it writes into goes
+for i in $(seq 1 100); do [ -e "$slow_home/slept" ] && break; sleep 0.1; done
 
 check "no case ran curl or security" '! ls "$work"/called-* >/dev/null 2>&1'
 

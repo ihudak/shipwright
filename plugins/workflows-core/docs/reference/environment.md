@@ -13,10 +13,10 @@ All four, and this plugin's own commands that commit session files, also read `$
 
 Not among the fourteen are two variables of Claude Code's own:
 
-- `CLAUDE_CONFIG_DIR` is the folder Claude Code keeps its settings, its transcripts, its plugin registry and its login in, `~/.claude` where it is unset. The [status line](../commands/statusline.md), the command that installs it, the [`skill-listing` and `after-compaction` hooks](hooks.md), the cost steps, `/diagnose-session` and the commands that save an agent's answer out of its transcript look for Claude Code's files there. What this family writes for itself stays under `~/.claude/`, wherever the variable points.
+- `CLAUDE_CONFIG_DIR` is the folder Claude Code keeps its settings, its transcripts, its plugin registry and its login in, `~/.claude` where it is unset. The [status line](../commands/statusline.md), the command that installs it, the [Watchbill reporter](watchbill.md), the [`skill-listing` and `after-compaction` hooks](hooks.md), the cost steps, `/diagnose-session` and the commands that save an agent's answer out of its transcript look for Claude Code's files there. What this family writes for itself stays under `~/.claude/`, wherever the variable points.
 - `SLASH_COMMAND_TOOL_CHAR_BUDGET` is read by the `skill-listing` hook, to name what sets the limit on your machine.
 
-Nor is `AI_MACHINE_NAME`, which only the [status line](../commands/statusline.md) reads: the machine name its first line shows ([*Identity line*](../commands/statusline.md#identity-line)).
+Nor is `AI_MACHINE_NAME`, which the [status line](../commands/statusline.md) reads for the machine name its first line shows ([*Identity line*](../commands/statusline.md#identity-line)), and the [Watchbill reporter](watchbill.md#variables) for the name of the machine on its server's page.
 
 ## `$SPECS_PATH`
 
