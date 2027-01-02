@@ -1546,25 +1546,18 @@ class Clone:
         r = self.run("merge-tree", "-h")
         return bool(r) and b"--write-tree" in r.stdout + r.stderr
 
-    def adds(self, onto, work, since=None):
-        """The content test: what the commit <work> adds to the commit <onto>, or what it changed after the commit <since>. `nothing`; `work`; `conflict`, which is work too;
-        or `none`, where git compared nothing."""
-        return self._kept(self._adds, onto, work, since)
+    def adds(self, onto, work):
+        """The content test: what the commit <work> adds to the commit <onto>. `nothing`; `work`; `conflict`, which is work too; or `none`, where git
+        compared nothing."""
+        return self._kept(self._adds, onto, work)
 
-    def _adds(self, onto, work, since):
+    def _adds(self, onto, work):
         where = os.path.abspath(os.path.join(self.root, (self.out("rev-parse", "--git-path", "objects") or "").removesuffix("\n")))
         if re.search('[:"\\\\]', where):  # git reads one in quotes as C writes it
             where = '"%s"' % re.sub(r'(["\\])', r"\\\1", where)
         with tempfile.TemporaryDirectory(prefix="epic-needs-") as store:  # so that the clone gains no object
             apart = G.Inert(self.read.repo, {**self.read.env, "GIT_OBJECT_DIRECTORY": store, "GIT_ALTERNATE_OBJECT_DIRECTORIES": where}, self.read.drivers)
-            ours, theirs = onto, work
-            if since:  # git compares from where the two part: a commit of each text right on <since>, made in <store>, since merge-tree takes a --merge-base from 2.40 on alone
-                apart.env.update({"GIT_%s_%s" % (who, what): "epic-needs" for who in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")})
-                made = [self.run("commit-tree", "-p", since, "-m", "-", commit + "^{tree}", read=apart) for commit in (onto, work)]
-                if not all(r and not r.returncode for r in made):
-                    return "none"
-                ours, theirs = (r.stdout.decode("ascii", "replace").strip() for r in made)
-            r = self.run("merge-tree", "--write-tree", ours, theirs, read=apart)
+            r = self.run("merge-tree", "--write-tree", onto, work, read=apart)
         tree = r.stdout.split(b"\n")[0].decode("ascii", "replace") if r else ""
         if not r or r.returncode not in (0, 1) or not re.fullmatch("[0-9a-f]{40,64}", tree):
             return "none"
@@ -1575,8 +1568,13 @@ class Clone:
 
 def _gives_back(subject):
     """Whether a subject says that something is taken back, with each `Revert "…"` and `Reapply "…"` in it read: a revert of a reapply is a revert again."""
-    said = _BY_SUBJECT.fullmatch(subject)
-    return bool(said) and _gives_back(said[2]) is (said[1] == "Reapply")
+    words, back = [], False
+    while said := _BY_SUBJECT.fullmatch(subject):
+        words.append(said[1])
+        subject = said[2]
+    for word in reversed(words):
+        back = back is (word == "Reapply")
+    return back
 
 
 class _Merge:
@@ -1722,14 +1720,14 @@ class _Merge:
         return self._titled[block, behind]
 
     def adds(self, block, onto, work):
-        """The content test for a commit of an entry. Where the recorded one goes on from an earlier entry's, what was changed since that one has to be in <onto> too: a build that only takes something away
-        adds nothing to a default branch that still holds it."""
+        """The content test for a commit of an entry. A build that only takes something away adds nothing to a default branch that still holds it, so where the recorded commit goes on from an earlier entry's,
+        each file that was changed since that one, and that <onto> has just as that one left it, is work that is missing there."""
         said, commit = self.clone.adds(onto, work), self.commit(block)
-        if said == "nothing" and commit:
-            for other in sorted(self.earlier(block), key=_order, reverse=True):
-                since = self.commit(other)
-                if since and since != commit and self.clone.leads_to(since, commit) is True:
-                    return said if self.clone.leads_to(since, onto) is True else self.clone.adds(onto, work, since)
+        for since in dict.fromkeys(map(self.commit, self.earlier(block))) if said == "nothing" and commit else ():
+            if since and since != commit and self.clone.leads_to(since, commit) is True and self.clone.leads_to(since, onto) is not True:
+                changed, there = self.clone.paths_between(since, work), self.clone.paths_between(since, onto)
+                if changed and there is not None and not changed <= there:
+                    return "work"
         return said
 
     def tried(self, block, *onto):
@@ -1786,7 +1784,7 @@ class _Merge:
         for n, made in enumerate(self.log):  # the newest first, so whether one counts is known when it is met
             for commit in self.takes(n, made) if made.id not in undone else ():
                 brought = self._brought_along(commit)
-                if not self._lists(made):
+                if not self._lists(made) or any(self._is_how_it_came(made, block) for block in self.blocks):
                     undone.update([commit], brought)
                 ours = [one for one in brought if one in self.recorded or self._title.search(self.made[one].subject)]  # a merge of a release can bring hundreds
                 if found is None and any(self._takes_ours(n, made, one) for one in [commit, *ours]):
@@ -1794,9 +1792,9 @@ class _Merge:
         return found
 
     def _lists(self, made):
-        """Whether a message names several commits as taken back, one of them unknown here: a squash, which lists what was taken back on its branch, and may have undone none of it here."""
-        named = _TAKES_BACK.findall(made.message)
-        return len(named) > 1 and not all(any(commit.startswith(said) for commit in self.ids) for said in named)
+        """Whether a message names several commits as taken back, one of which the default branch never had: a squash, which lists what was taken back on its branch, and may have undone none of it here."""
+        named = [self.clone.recorded(said)[0] for said in _TAKES_BACK.findall(made.message)]
+        return len(named) > 1 and not all(commit and self.clone.leads_to(commit, self.ref) for commit in named)
 
     def _brought_along(self, commit):
         """{the commits} that a merge in the log brought: what its other parents hold and its first one does not; of any other commit none."""

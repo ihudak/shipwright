@@ -435,6 +435,29 @@ def group_merged_content(tmp):
         same(lands(repo, one, two), rule5_YES, "a later build that %s of what was merged, squashed too" % what)
 
     repo = shop_of(tmp)
+    repo.there({"version.txt": "1\n"}, message="chore: 1")
+    one = built(repo)
+    repo.squash("feat/a", KEYED + " (#7)")
+    repo.there({"version.txt": "2\n"}, message="chore: 2")
+    repo.git("fetch", "-q", "origin")
+    repo.git("switch", "-q", "feat/a")
+    Repo.now[0] += 60
+    repo.git("merge", "-q", "--no-edit", "origin/main")
+    repo.git("switch", "-q", "main")
+    two = built(repo, files={"bell.txt": "b\n"})
+    same(lands(repo, one, two), rule5_NO, "a later build on a branch that has taken the default branch in, in an open pull request")
+    repo.there({"version.txt": "3\n"}, message="chore: 3")
+    repo.squash("feat/a", KEYED + " (#9)")
+    same(lands(repo, one, two), rule5_YES, "and squashed, while the default branch went on in a file that the branch took in")
+
+    repo = shop_of(tmp)
+    one = built(repo, files={"alert.txt": "a\n", "bell.txt": "b\n"})
+    repo.squash("feat/a", KEYED + " (#7)")
+    two = built(repo, files={"bell.txt": None})
+    three = entry(repo.here({}, "feat/a", True, KEYED)[:9], Repo.now[0])
+    same(lands(repo, one, two, three), rule5_NO, "a removal that no pull request has brought yet, behind it a build that changes nothing")
+
+    repo = shop_of(tmp)
     one = built(repo, files={"alert.txt": "a\n", "list.txt": "one\ntwo\nthree\nfour\n"})
     repo.there({"list.txt": "zero\none\ntwo\nthree\n"}, message="chore: go on")
     repo._far()
@@ -611,6 +634,12 @@ def group_merged_second_review(tmp):
     same(lands(repo, one), rule5_BACK, "a squash that lists a revert of the revert, and of a commit that came never here")
     repo.revert(back)
     same(lands(repo, one), rule5_YES, "and a revert of the revert alone")
+
+    repo = shop_of(tmp)
+    one = built(repo)
+    back = repo.revert(repo.squash("feat/a", KEYED + " (#7)"))
+    repo.there({"alert.txt": "a\n"}, message="Save alerts after all (#9)\n\nThis reverts commit %s.\n\n* Not this way\n\nThis reverts commit %s." % (back, "ab" * 20))
+    same(lands(repo, one), rule5_YES, "a squash that brings the work again, and lists what was taken back on its branch too")
 
     repo = shop_of(tmp)
     one = built(repo)
