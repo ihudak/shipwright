@@ -856,11 +856,23 @@ fi
 # a render only reads the cache, so it never waits on the network, and a cache
 # older than an hour is not drawn. The token is never printed, written to disk
 # or put on a command line: curl reads its header from stdin.
-plan_usage_lines="" plan_usage_at=""
+# Each Claude folder has a file of its own, since each can have a sign-in of its own. The usual one's has
+# the plain name; to any other's the first 8 hex digits of the SHA-256 of its real path are added, by
+# which the Watchbill reporter names its files too. Where nothing makes that hash, nothing is drawn.
+plan_usage_lines="" plan_usage_at="" _pu_name="" _pu_own=""
 if [ "${WORKFLOWS_STATUSLINE_PLAN_USAGE:-}" = "1" ]; then
+  _pu_name=plan-usage
+  if [ -n "${CLAUDE_CONFIG_DIR:-}" ] && ! [ "$CLAUDE_CONFIG_DIR" -ef "$HOME/.claude" ]; then
+    _pu_own=$(CDPATH=""; cd -P -- "$CLAUDE_CONFIG_DIR" >/dev/null 2>&1 && pwd -P)
+    _pu_own=$(printf '%s' "${_pu_own:-$CLAUDE_CONFIG_DIR}" | { sha256sum || shasum -a 256; } 2>/dev/null)
+    _pu_own="${_pu_own:0:8}"
+    if [[ $_pu_own =~ ^[0-9a-f]{8}$ ]]; then _pu_name="plan-usage-$_pu_own"; else _pu_name=""; fi
+  fi
+fi
+if [ -n "$_pu_name" ]; then
   _pu_dir="$HOME/.claude/dev-workflows"
-  _pu_cache="$_pu_dir/plan-usage.json"
-  _pu_attempt="$_pu_dir/plan-usage.attempt"
+  _pu_cache="$_pu_dir/$_pu_name.json"
+  _pu_attempt="$_pu_dir/$_pu_name.attempt"
   _pu_now=$(date +%s)
   # GNU stat first, each attempt captured on its own: GNU reads `stat -f %m` as
   # "file-system status of the files %m and $1", printing a report beside a
@@ -884,7 +896,8 @@ if [ "${WORKFLOWS_STATUSLINE_PLAN_USAGE:-}" = "1" ]; then
      && mkdir -p "$_pu_dir" 2>/dev/null && touch "$_pu_attempt" 2>/dev/null; then
     (
       _creds=""
-      if command -v security >/dev/null 2>&1; then
+      # the Keychain's entry of this name is the usual folder's
+      if [ -z "$_pu_own" ] && command -v security >/dev/null 2>&1; then
         _creds=$(security find-generic-password -s "Claude Code-credentials" -w 2>/dev/null)
       fi
       if [ -z "$_creds" ] && [ -f "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/.credentials.json" ]; then

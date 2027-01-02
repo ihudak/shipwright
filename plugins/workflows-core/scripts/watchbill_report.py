@@ -890,7 +890,7 @@ def selftest():
 
     def past(*read, changed=None, one=None, **accounts_):
         """A history: these lines, each (id, first, last), and these accounts beside the one of the marks."""
-        return {"read": [{"id": ident, "first": first, "last": last} for ident, first, last in read], "accounts": dict({"4242424242424242": SIGNED_IN}, **accounts_), "changed": changed, "one": one}
+        return {"read": [{"id": ident, "first": first, "last": last, "start": False} for ident, first, last in read], "accounts": dict({"4242424242424242": SIGNED_IN}, **accounts_), "changed": changed, "one": one}
 
     signed_in = past(("4242424242424242", T - 9000, T + 3600))
 

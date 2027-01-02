@@ -933,6 +933,45 @@ check "wb: nor has one where the plan usage is switched off" 'wb_snap ".usage ==
 wb_usage 1000 WORKFLOWS_STATUSLINE_PLAN_USAGE=1 ANTHROPIC_API_KEY=x
 check "wb: when the plan usage was fetched is in the snapshot" 'wb_snap ".usage_at == $FETCHED"'
 check "wb: the plan usage and the route are in the snapshot" 'wb_snap ".route == \"API key\" and .account == \"\" and .plan == \"\" and (.usage | map(.name) == [\"7d\", \"7d-fable\", \"usage\"]) and .usage[0].percent == 35 and (.usage[0].resets_at > now) and .usage[2].resets_at == null and .usage[2].note == \"\$425.54 / \$1000.00 monthly\""'
+# a reply for each Claude folder: they can have different sign-ins
+short() { python3 -c 'import hashlib, os, sys; print(hashlib.sha256(os.fsencode(os.path.realpath(sys.argv[1]))).hexdigest()[:8])' "$1"; }
+wb_usage 1000
+mkdir "$WBH/other" "$WBH/third"; ln -s "$WBH/other" "$WBH/link"; ln -s "$WBH/.claude" "$WBH/usual"
+own="$WB/plan-usage-$(short "$WBH/other")"
+jq '.seven_day.utilization = 61' "$work/budget.json" > "$own.json"; touch "$own.attempt" "$WB/plan-usage-$(short "$WBH/third").attempt"
+for dir in "$WBH/other" "$WBH/other/" "$WBH/link"; do
+  wb_draw "$WBIN" WORKFLOWS_STATUSLINE_PLAN_USAGE=1 CLAUDE_CONFIG_DIR="$dir"
+  check "wb: a Claude folder of its own has a reply of its own: ${dir#"$WBH"}" 'wb_snap ".usage[0].percent == 61 and .usage_at != $FETCHED" && has "7d [^ ]+ 61%"'
+done
+wb_draw "$WBIN" WORKFLOWS_STATUSLINE_PLAN_USAGE=1 CLAUDE_CONFIG_DIR="$WBH/third"
+check "wb: one without a reply shows none of another's" '[ -z "$ERR" ] && wb_snap ".usage == [] and .usage_at == null"'
+for dir in "$WBH/.claude" "$WBH/usual"; do
+  wb_draw "$WBIN" WORKFLOWS_STATUSLINE_PLAN_USAGE=1 CLAUDE_CONFIG_DIR="$dir"
+  check "wb: the usual folder keeps its file, also where it is named: ${dir#"$WBH"}" 'wb_snap ".usage[0].percent == 35 and .usage_at == $FETCHED"'
+done
+# what is asked for, with stand-ins that note it: the token of each folder, into its own file
+mkdir "$work/asks"
+cat > "$work/asks/curl" <<'EOF'
+#!/bin/sh
+sed -n 's/.*Bearer \([a-z-]*\).*/\1/p' >> "$HOME/tokens"
+while [ $# -gt 0 ]; do [ "$1" = -o ] && printf '{}' > "$2"; shift; done
+printf 200
+EOF
+printf '#!/bin/sh\ntouch "$HOME/keychain"\nprintf %%s '"'"'{"claudeAiOauth":{"accessToken":"of-the-keychain"}}'"'"'\n' > "$work/asks/security"
+chmod +x "$work/asks/curl" "$work/asks/security"
+wb_asks() { # wb_asks <file it goes to> [VAR=value ...]
+  local file=$1 i; shift
+  wb_draw "$WBIN" PATH="$work/asks:$work/wbbin:$work/bin:$PATH" WORKFLOWS_STATUSLINE_PLAN_USAGE=1 "$@"
+  for i in $(seq 1 100); do [ -e "$WB/$file.json" ] && break; sleep 0.05; done
+}
+wb_new; mkdir "$WBH/other"; name=$(short "$WBH/other")
+printf '{"claudeAiOauth":{"accessToken":"of-the-other"}}' > "$WBH/other/.credentials.json"
+wb_asks "plan-usage-$name" CLAUDE_CONFIG_DIR="$WBH/other"
+check "wb: a folder of its own asks with its own token, not with that of the Keychain, which is the usual folder's" '[ "$(cat "$WBH/tokens")" = of-the-other ] && [ ! -e "$WBH/keychain" ] && [ "$(cd "$WB" && echo plan-usage*)" = "plan-usage-$name.attempt plan-usage-$name.json" ]'
+wb_asks plan-usage
+check "wb: and keeps the usual one from nothing" '[ "$(cat "$WBH/tokens")" = "of-the-other
+of-the-keychain" ] && [ "$(cd "$WB" && echo plan-usage*)" = "plan-usage-$name.attempt plan-usage-$name.json plan-usage.attempt plan-usage.json" ]'
+
 # the slow stand-in is done before the folder it writes into goes
 for i in $(seq 1 100); do [ -e "$slow_home/slept" ] && break; sleep 0.1; done
 

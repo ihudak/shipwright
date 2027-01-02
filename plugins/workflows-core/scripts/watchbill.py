@@ -2042,7 +2042,8 @@ def selftest(group=None):
             goes(r, 10, clock)
             put(b'{"oauthAccount": {"accountUuid": "')
             goes(r, 10, clock)
-            check("a file that cannot be read: what is certain stays", told(r) == {"a": none, "b": none, "c": (None, None, "Bedrock"), "d": ana} and r.fault is None, (told(r), r.fault))
+            everybody = {"a": ana, "b": ana, "c": (None, None, "Bedrock"), "d": ana}
+            check("a file that cannot be read for two rounds takes nothing away", told(r) == everybody and r.fault is None, (told(r), r.fault))
             put(signed_in("ana"))
             goes(r, 10, clock)
             check("and the rest comes back with it", told(r)["a"] == told(r)["b"] == ana and len(r.history["read"]) == 1, (told(r), r.history))
@@ -2198,6 +2199,18 @@ def selftest(group=None):
             goes(r, 20, clock)
             check("a switch while no reporter ran: each that shows an end, and not the one that brought it back", told(r) == {"goes-on": ana, "answers": shop, "silent": shop, "new": None, "after": shop, "brings-it": None}, (told(r), r.history))
             check("no session ever stood under another account than that of its limits", not wrong(last_one) and not wrong(r), (wrong(last_one), wrong(r)))
+
+            # a container: each session brings a reporter of its own, three seconds after it began, and it goes with it
+            for container in "one", "two":
+                r._close("It was told to end")
+                r.held.release()
+                clock.go(5000)
+                sessions.clear()
+                starts(container)
+                clock.go(4)
+                r, clock = again(lambda *_: now["read"], clock=clock)
+                goes(r, 20, clock)
+                check("the session in container %s has the account" % container, told(r) == {container: shop}, (told(r), r.history))
             check("with no fault", r.fault is None, r.fault)
         finally:
             os.unlink(path)

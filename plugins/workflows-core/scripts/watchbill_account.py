@@ -25,12 +25,17 @@ leaves Reader.read, neither in a value nor in an exception.
 Which account a session has:
 
   1. Taught: a session that began after a reading of the sign-in, and during whose life no other sign-in was read until its
-     snapshot was drawn, has that account, and teaches it the end of its seven days. Nothing else teaches.
+     snapshot was drawn, has that account, and teaches it the end of its seven days. Nothing else teaches. Such an end
+     counts only where the snapshot is SETTLE_SECONDS older than the last of these readings, and the session began as long
+     after a change; before that the session has no account by this rule. Where the readings begin because the reporter
+     started, and not with a change, a session that began up to BROUGHT_SECONDS before them counts too: it is the one that
+     started the reporter, as each does in a container.
   2. Known end: a session whose seven days end at a time that is taught for one account has that account, whatever the times
      say. Taught for two: none.
-  3. One account alone: where no change of the sign-in was ever read in this home, and all open sessions whose seven days
-     have not passed show one and the same end, or none at all, they have the account signed in. This teaches nothing, and
-     it ends with the first change or the first second end.
+  3. One account alone: where no change of the sign-in was ever seen by this reporter, or those before it under its name,
+     and all open sessions whose seven days have not passed show one and the same end, or none at all, they have the account
+     signed in. This teaches nothing, and it ends with the first change or the first second end. After a time in which
+     nobody looked it holds for sessions alone that began no more than GAP_SECONDS before the first reading.
   4. All other sessions have none.
 
 An end that has passed counts for nothing. A session with a route, such as Bedrock, has no account. Only the session's own
@@ -40,12 +45,19 @@ Why it takes both readings, the one before the session began and the one after i
 running session takes a new sign-in over, or whether, and its status line then names the new account beside the limits of the
 old one. Two readings of one account hold together only where they are GAP_SECONDS apart at most: nobody signs in twice in
 that time. Where nobody looked for longer, somebody can have been signed in meanwhile and gone again. So then a new line
-begins in the history, for the same account too, and a session from before it goes by its end alone.
+begins in the history, for the same account too, and a session from before it goes by its end alone. Until then a file that
+cannot be read takes nothing away. Who signs out and in again with the same account within SIGNED_OUT_SECONDS has changed
+nothing.
+
+Why an end has to settle: a sign-in writes its token and its file at two moments. Between them a session can answer under an
+account that the file does not name, and its end would stand for two accounts until the week is over.
 
 A history is what its caller keeps in the state file:
 
-  {"read": [{"id": str | None, "first", "last"}],    the oldest first: all readings from first to last gave this account, and
-                                                     held together; None is for nobody
+  {"read": [{"id": str | None, "first", "last", "start"}],    the oldest first: all readings from first to last gave this
+                                                     account, and held together; None is for nobody. start: whether first is
+                                                     a reporter's first reading, with the account as it was before; else the
+                                                     line begins with a change, or after a time in which it could not look
    "accounts": {id: {"organization", "account", "plan", "ends": [the ends it was taught]}},
    "changed": when the last change of the sign-in was read | None,
    "one": the one end that all open sessions showed so far | None for none | False once there was a second one}
@@ -76,6 +88,9 @@ MOST_BYTES = 64 * 1024 * 1024  # of the file
 MOST_LINES = 100   # of the history
 MOST_ENDS = 20     # of an account
 GAP_SECONDS = 30
+SETTLE_SECONDS = 15  # between the two moments at which a sign-in writes its token and its file, at most
+BROUGHT_SECONDS = 10  # from the start of a session to the first reading of the reporter that it started, at most
+SIGNED_OUT_SECONDS = 600  # the same account again after less is no change
 FETCH_SECONDS = 15  # how long after a change a reply on the plan usage can still come in for the account before
 USAGE_SECONDS = 3600  # how old a reply the status line draws
 MOST_NAME = 300
@@ -153,7 +168,7 @@ def held(value):
     if not (isinstance(read, list) and isinstance(accounts, dict) and (changed is None or _number(changed)) and (one is None or one is False or _number(one))):
         return empty
     for line in read:
-        if not (isinstance(line, dict) and set(line) == {"id", "first", "last"} and _number(line["first"]) and _number(line["last"]) and (line["id"] is None or _is_id(line["id"]) and line["id"] in accounts)):
+        if not (isinstance(line, dict) and set(line) == {"id", "first", "last", "start"} and isinstance(line["start"], bool) and _number(line["first"]) and _number(line["last"]) and (line["id"] is None or _is_id(line["id"]) and line["id"] in accounts)):
             return empty
     for ident, account in accounts.items():
         if not (_is_id(ident) and isinstance(account, dict) and set(account) == {*NAMES, "ends"} and all(isinstance(account[name], str) for name in NAMES)
@@ -170,14 +185,18 @@ def noted(history, found, now, apart=None):
         return history
     read, accounts, ident = history["read"], history["accounts"], found.get("id")
     last = read[-1] if read else {"id": ident, "first": now, "last": now}
-    if last["id"] != ident:
-        history["changed"] = now
     # a clock that was set back shows the same times once more: they must not fall into a line from before
     read = [dict(line, last=min(line["last"], now)) for line in read if line["first"] < now]
-    if last["id"] == ident and last["first"] < now and 0 <= (now - last["last"] if apart is None else apart) <= GAP_SECONDS:
+    together = last["first"] < now and 0 <= (now - last["last"] if apart is None else apart) <= GAP_SECONDS
+    if together and last["id"] is None and len(read) > 1 and read[-2]["id"] == ident and last["first"] - read[-2]["last"] <= GAP_SECONDS and now - last["first"] < SIGNED_OUT_SECONDS:
+        last = read[-2]  # signed out, and in again as the same one
+        read.pop()
+    if together and last["id"] == ident:
         read[-1]["last"] = now
     else:
-        read = read[-MOST_LINES + 1:] + [{"id": ident, "first": now, "last": now}]
+        if ident and last["id"] != ident:
+            history["changed"] = now
+        read = read[-MOST_LINES + 1:] + [{"id": ident, "first": now, "last": now, "start": apart is None and last["id"] == ident}]
     if ident:
         accounts[ident] = {**{name: found.get(name) or "" for name in NAMES}, "ends": accounts.get(ident, {}).get("ends", [])}
     return _tidy(dict(history, read=read), now)
@@ -216,26 +235,33 @@ def learnt(history, several, now):
             continue
         if history["one"] is not False:
             history["one"] = end if history["one"] is None or history["one"] <= now or history["one"] == end else False
-        line = _line(history, started, snapshot, now)
+        line = _line(history, started, snapshot, now, counts=True)
         if line and line["id"] and end not in history["accounts"][line["id"]]["ends"]:
             history["accounts"][line["id"]]["ends"].append(end)
     return _tidy(history, now)
 
 
-def _line(history, started, snapshot, now):
+def _line(history, started, snapshot, now, counts=False):
     """The first rule: the line of the history in which the session began and its snapshot was drawn, or in which it is still,
-    where it has none. A snapshot's time is in whole seconds: one of the second of the start can be of the process before."""
-    at = now if snapshot["at"] is None else snapshot["at"]
+    where it has none. counts: with the margins that the end of its seven days needs to count. A snapshot's time is in whole
+    seconds: one of the second of the start can be of the process before."""
+    read, at = history["read"], now if snapshot["at"] is None else snapshot["at"]
     if not _number(started) or at < started:
         return None
-    return next((line for line in reversed(history["read"]) if line["first"] < started and at <= line["last"]), None)
+    for line in reversed(read):
+        begins = line["first"] + (-BROUGHT_SECONDS if line["start"] else SETTLE_SECONDS if counts else 0)
+        # the line that is still open goes on through a round in which the file cannot be read
+        ends = line["last"] + (-SETTLE_SECONDS if counts else GAP_SECONDS if line is read[-1] else 0)
+        if begins <= started and at <= ends:
+            return line
+    return None
 
 
 def _alone(history, started, snapshot, now):
     """The third rule: whether the session has the account signed in because there was never a sign of another one. A session
     that was open while nobody looked has seen what nobody knows; before the very first reading, that is what is risked."""
     read, end = history["read"], snapshot["end"]
-    if not read or history["changed"] is not None or history["one"] is False or now > read[-1]["last"] or end is not None and end <= now:
+    if not read or history["changed"] is not None or history["one"] is False or now > read[-1]["last"] + GAP_SECONDS or end is not None and end <= now:
         return False
     return _number(started) and (len(read) == 1 or started > read[-1]["first"] - GAP_SECONDS)
 
@@ -248,8 +274,9 @@ def of(history, several, now):
     for sid, (started, snapshot) in several.items():
         if snapshot["route"]:
             continue
-        end, line = snapshot["end"], _line(history, started, snapshot, now)
-        taught = [ident for ident, account in history["accounts"].items() if end is not None and end > now and end in account["ends"]]
+        end = snapshot["end"] if snapshot["end"] is not None and snapshot["end"] > now else None
+        taught = [ident for ident, account in history["accounts"].items() if end in account["ends"]]
+        line = _line(history, started, snapshot, now, counts=end is not None)
         if taught:
             ident = taught[0] if len(taught) == 1 else None
         elif line:
@@ -391,8 +418,8 @@ def selftest():
         A, B, C = ({"id": letter * 16, "organization": letter.upper() + " Ltd", "account": "Ana", "plan": "Max"} for letter in "abc")
         nothing = {"read": [], "accounts": {}, "changed": None, "one": None}
 
-        def line(one, first, last):
-            return {"id": one and one["id"], "first": first, "last": last}
+        def line(one, first, last, start=False):
+            return {"id": one and one["id"], "first": first, "last": last, "start": start}
 
         def entry(one, *ends):
             return {"organization": one["organization"], "account": one["account"], "plan": one["plan"], "ends": list(ends)}
@@ -400,14 +427,32 @@ def selftest():
         history = nothing
         for now in range(1000, 1060, 5):
             history = noted(history, A, now, 5.0 if now > 1000 else None)
-        check("one account, read again and again, is one line", history == dict(nothing, read=[line(A, 1000, 1055)], accounts={A["id"]: entry(A)}), history)
+        check("one account, read again and again, is one line", history == dict(nothing, read=[line(A, 1000, 1055, True)], accounts={A["id"]: entry(A)}), history)
         check("a reading that could not be made changes nothing", noted(history, None, 1060, 5) == history)
         check("its names are those read last", noted(history, dict(A, plan="Pro", account="Ana K"), 1060, 5)["accounts"] == {A["id"]: dict(entry(A), plan="Pro", account="Ana K")})
         before = json.dumps(history)
         two = noted(history, B, 1060, 5)
-        check("another account begins a line", two == dict(nothing, read=[line(A, 1000, 1055), line(B, 1060, 1060)], accounts={A["id"]: entry(A), B["id"]: entry(B)}, changed=1060), two)
+        check("another account begins a line", two == dict(nothing, read=[line(A, 1000, 1055, True), line(B, 1060, 1060)], accounts={A["id"]: entry(A), B["id"]: entry(B)}, changed=1060), two)
         check("what was handed in is not changed", json.dumps(history) == before)
-        check("nobody is a line too, and a change", noted(history, {}, 1060, 5)["read"][-1] == line(None, 1060, 1060) and noted(history, {}, 1060, 5)["changed"] == 1060)
+        # nobody is signed in for a while
+        for name, steps, lines, changed in (
+                ("the same one again", [({}, 1060, 5), (A, 1065, 5)], [line(A, 1000, 1065, True)], None),
+                ("after nearly ten minutes", [({}, 1060, 5)] + [({}, t, 20) for t in range(1080, 1660, 20)] + [(A, 1659, 19)], [line(A, 1000, 1659, True)], None),
+                ("after ten minutes", [({}, 1060, 5)] + [({}, t, 20) for t in range(1080, 1660, 20)] + [(A, 1660, 20)], [line(A, 1000, 1055, True), line(None, 1060, 1640), line(A, 1660, 1660)], 1660),
+                ("another one", [({}, 1060, 5), (B, 1065, 5)], [line(A, 1000, 1055, True), line(None, 1060, 1060), line(B, 1065, 1065)], 1065),
+                ("the same one, once a reporter has followed at once", [({}, 1060, 5), ({}, 1070, None), (A, 1075, 5)], [line(A, 1000, 1075, True)], None),
+                ("the same one, but nobody looked before it", [({}, 1100, 45), (A, 1105, 5)], [line(A, 1000, 1055, True), line(None, 1100, 1100), line(A, 1105, 1105)], 1105),
+                ("nor after it", [({}, 1060, 5), (A, 1105, 45)], [line(A, 1000, 1055, True), line(None, 1060, 1060), line(A, 1105, 1105)], 1105),
+                ("nobody", [({}, 1060, 5), ({}, 1065, 5)], [line(A, 1000, 1055, True), line(None, 1060, 1065)], None)):
+            got = history
+            for found, now, apart in steps:
+                got = noted(got, found, now, apart)
+            check("signed out, and then %s" % name, got["read"] == lines and got["changed"] == changed, got)
+        check("somebody after nobody is a change", noted(noted(nothing, {}, 1000), A, 1005, 5)["changed"] == 1005)
+        # what a line begins with
+        for name, got, wanted in (("the very first", history, True), ("the first reading of a reporter", noted(history, A, 5000), True), ("a change", two, False), ("a change that the reporter found when it started", noted(history, B, 5000), False),
+                                  ("a time in which it could not look", noted(history, A, 5000, 4000), False)):
+            check("a session can have brought the reporter: %s" % name, got["read"][-1]["start"] is wanted, got)
         for name, now, apart, wanted in (("as long as two readings may be apart", 1085, 30, 1), ("longer", 1086, 31, 2), ("the first reading of a reporter that follows at once", 1085, None, 1), ("one that follows later", 1086, None, 2),
                                          ("the machine has slept for a day", 1060 + 86400, 5, 1), ("a container was paused for an hour", 1055 + 3600, 3600, 2)):
             got = noted(history, A, now, apart)
@@ -415,11 +460,11 @@ def selftest():
         got = noted(noted(noted(history, B, 1060, 5), A, 1065, 5), A, 900, 5)
         check("the clock was set back: a new line, and nothing reaches beyond it", got["read"] == [line(A, 900, 900)] and got["changed"] == 1065, got)
         got = noted(two, B, 1030, 5)
-        check("and what began before it ends there", got["read"] == [line(A, 1000, 1030), line(B, 1030, 1030)], got)
-        check("the line that was read last goes on, where nothing came between", noted(history, A, 1030, 5)["read"] == [line(A, 1000, 1030)], noted(history, A, 1030, 5))
-        check("but not where nobody knows for how long nobody looked", noted(history, A, 1030)["read"] == [line(A, 1000, 1030), line(A, 1030, 1030)], noted(history, A, 1030))
+        check("and what began before it ends there", got["read"] == [line(A, 1000, 1030, True), line(B, 1030, 1030)], got)
+        check("the line that was read last goes on, where nothing came between", noted(history, A, 1030, 5)["read"] == [line(A, 1000, 1030, True)], noted(history, A, 1030, 5))
+        check("but not where nobody knows for how long nobody looked", noted(history, A, 1030)["read"] == [line(A, 1000, 1030, True), line(A, 1030, 1030, True)], noted(history, A, 1030))
         got = noted(two, A, 1030, 5)
-        check("nor over one that has gone with the times", got["read"] == [line(A, 1000, 1030), line(A, 1030, 1030)] and got["changed"] == 1030, got)
+        check("nor over one that has gone with the times", got["read"] == [line(A, 1000, 1030, True), line(A, 1030, 1030)] and got["changed"] == 1030, got)
         got = noted(dict(two, read=[line(A, 900, 1000), line(A, 1040, 1055)]), A, 1030, 5)
         check("nor over a gap", got["read"] == [line(A, 900, 1000), line(A, 1030, 1030)], got)
         taught = dict(two, accounts={A["id"]: entry(A, 5000, 90000), B["id"]: entry(B, 5000)}, one=5000)
@@ -431,7 +476,7 @@ def selftest():
         check("an end that has passed since tells nothing", of(dict(taught, accounts={A["id"]: entry(A, 5000, 90000), B["id"]: entry(B)}), {"s": (1, dict(drawn({"at": 1062}), end=5000)), "t": (1, dict(drawn({"at": 1062}), end=90000))}, 6000).keys() == {"t"})
         check("a change keeps what an account was taught", noted(taught, A, 1065, 5)["accounts"][A["id"]] == entry(A, 5000, 90000))
         for name, bad in [(name, value) for name in nothing for value in (3.5 if name not in ("changed", "one") else "3", True if name != "one" else True, [3], {"x": 1})] + [
-                ("read", [dict(line(A, 1, 2), first="1")]), ("read", [dict(line(A, 1, 2), last=float("nan"))]), ("read", [line(C, 1, 2)]), ("read", [dict(line(A, 1, 2), id=[3])]), ("read", [dict(line(A, 1, 2), more=1)]), ("read", [{"id": None}]),
+                ("read", [dict(line(A, 1, 2), first="1")]), ("read", [dict(line(A, 1, 2), last=float("nan"))]), ("read", [line(C, 1, 2)]), ("read", [dict(line(A, 1, 2), id=[3])]), ("read", [dict(line(A, 1, 2), more=1)]), ("read", [dict(line(A, 1, 2), start=1)]), ("read", [{"id": None}]),
                 ("accounts", {A["id"]: entry(A), B["id"]: dict(entry(B), ends=["5"])}), ("accounts", {A["id"]: entry(A), B["id"]: dict(entry(B), ends=3)}), ("accounts", {A["id"]: entry(A), B["id"]: dict(entry(B), plan=None)}),
                 ("accounts", {A["id"]: entry(A), B["id"]: entry(B), "x": entry(C)}), ("accounts", {A["id"]: entry(A), B["id"]: 3}), ("accounts", {A["id"]: entry(A), B["id"]: {}}), ("changed", float("inf"))]:
             got = held(dict(taught, **{name: bad}))
@@ -474,6 +519,10 @@ def selftest():
                     self.read_at = self.read_at if found is None else self.now
                 return self.told()
 
+            def settles(self, found):
+                """What was drawn last is old enough now to count."""
+                return self.round(found, times=4)
+
             def told(self):
                 return {sid: one["id"][0] for sid, one in of(self.history, self.open, self.now).items()}
 
@@ -492,19 +541,90 @@ def selftest():
         world.start("s")
         check("a session that began after a reading has the account, without a snapshot too", world.round(A) == {"s": "a"})
         world.draw("s", OF_A)
-        check("and teaches its end", world.round(A) == {"s": "a"} and world.taught() == {"a": [OF_A]} and of(world.history, world.open, world.now)["s"] == dict(A, usage=True), of(world.history, world.open, world.now))
+        check("but not at once", world.round(A) == {"s": "a"} and world.taught() == {}, world.history)
+        check("then it teaches it", world.settles(A) == {"s": "a"} and world.taught() == {"a": [OF_A]} and of(world.history, world.open, world.now)["s"] == dict(A, usage=True), of(world.history, world.open, world.now))
         world.draw("s", OF_B)  # the person has signed in with B, s has answered under B, and nobody has read that yet
         world.now += 2
         check("before the change is read, the new end teaches nothing, and the session has none", of(learnt(world.history, world.open, world.now), world.open, world.now) == {} and learnt(world.history, world.open, world.now)["accounts"] == world.history["accounts"])
         check("nor after it", world.round(B) == {} and world.taught() == {"a": [OF_A]}, world.taught())
+        world.settles(B)
         world.start("t")
         check("one that began after the change has the new account", world.round(B) == {"t": "b"})
         world.draw("t", OF_B)
-        check("once that has answered, the second rule has the other one too", world.round(B) == {"s": "b", "t": "b"} and world.taught() == {"a": [OF_A], "b": [OF_B]}, world.taught())
-        for began, at, wanted in ((1000, 1010, {}), (1000.5, 1010, {"s": "a"}), (1010, 1009, {}), (1010, 1010, {"s": "a"}), (None, 1010, {}), ("x", 1010, {}), (1010, 1020, {"s": "a"}), (1010, 1021, {}), (1010, 1030, {}), (1030, 1040, {}), (1030.5, 1040, {"s": "b"}), (1027, 1040, {})):
+        check("once that has answered, the second rule has the other one too", world.settles(B) == {"s": "b", "t": "b"} and world.taught() == {"a": [OF_A], "b": [OF_B]}, world.taught())
+        for began, at, wanted in ((999.5, 1010, {}), (1000.5, 1010, {"s": "a"}), (1010, 1009, {}), (1010, 1010, {"s": "a"}), (None, 1010, {}), ("x", 1010, {}), (1010, 1020, {"s": "a"}), (1010, 1021, {}), (1010, 1030, {}), (1029.5, 1040, {}), (1030.5, 1040, {"s": "b"}), (1027, 1040, {})):
             lines = dict(nothing, read=[line(A, 1000, 1020), line(B, 1030, 1050)], accounts={A["id"]: entry(A), B["id"]: entry(B)}, changed=1030)
             got = {sid: one["id"][0] for sid, one in of(lines, {"s": (began, dict(silent, at=at))}, 1050).items()}
             check("one that began at %r, drawn at %r" % (began, at), got == wanted, got)
+
+        # the margins: a sign-in writes its token and its file at two moments
+        lines = dict(nothing, read=[line(A, 1000, 1100), line(B, 1105, 1200)], accounts={A["id"]: entry(A), B["id"]: entry(B)}, changed=1105)
+        for began, at, wanted in ((1014, 1050, {}), (1015, 1050, {"a": [OF_A]}), (1050, 1085, {"a": [OF_A]}), (1050, 1086, {}), (1050, 1103, {}), (1119, 1150, {}), (1120, 1150, {"b": [OF_A]}), (1120, 1185, {"b": [OF_A]}), (1120, 1186, {})):
+            got = learnt(lines, {"s": (began, dict(silent, at=at, end=OF_A))}, 1200)
+            seen = {ident[0]: one["ends"] for ident, one in got["accounts"].items() if one["ends"]}
+            check("one that began at %r and showed its end at %r teaches" % (began, at), seen == wanted and of(got, {"s": (began, dict(silent, at=at, end=OF_A))}, 1200).keys() == ({"s"} if wanted else set()), seen)
+        world = World()
+        world.round(B)
+        world.settles(A)
+        world.start("s")
+        check("one that has not answered has the account", world.settles(A) == {"s": "a"}, world.told())
+        world.draw("s", OF_A)
+        check("one that has just answered has none, until its end counts", world.round(A) == {} and world.taught() == {} and world.settles(A) == {"s": "a"} and world.taught() == {"a": [OF_A]}, world.history)
+        world = World()
+        world.round(B)
+        world.settles(A)
+        world.start("s")
+        world.round(A)
+        world.draw("s", OF_B)  # the token of B is written, and s has answered with it; the file still has A
+        check("the token before the file: the session has no account", world.round(A) == {}, world.told())
+        world.round(B, times=10)
+        world.start("t")
+        world.draw("t", OF_B)
+        check("and the end is that of B alone", world.settles(B) == {"s": "b", "t": "b"} and world.taught() == {"b": [OF_B]}, world.history)
+        world = World()
+        world.round(A, times=10)
+        world.round(B)
+        world.start("s")       # the file has B already, and the token is still that of A
+        world.draw("s", OF_A)
+        world.round(B, times=10)
+        check("the file before the token: nothing is taught", world.told() == {} and world.taught() == {}, world.history)
+
+        # the session that brings the reporter: in a container each of them
+        for seconds, wanted in ((3, {"s": "b"}), (10, {"s": "b"}), (11, {})):
+            world = World()
+            world.round(A)
+            world.round(B, times=5)
+            world.stops(5000)
+            world.round(B)
+            world.stops(5000)
+            world.start("s", world.now + 5 - seconds)
+            check("after a change, one that began %d seconds before its reporter" % seconds, world.round(B) == wanted, (world.told(), world.history))
+            world.draw("s", OF_B)
+            check("teaches its end as well", world.settles(B) == wanted and world.taught() == ({"b": [OF_B]} if wanted else {}), world.history)
+        world = World()
+        world.round(A)
+        world.stops(5000)
+        world.start("s", world.now + 2)
+        check("where the sign-in has changed meanwhile, nobody knows", world.round(B) == {} and world.settles(B) == {}, (world.told(), world.history))
+
+        # one round in which the file cannot be read
+        world = World()
+        world.round(A)
+        world.round(B, times=5)
+        for sid in ("blank", "month", "week"):
+            world.start(sid)
+        world.draw("month")
+        world.draw("week", OF_B)
+        every = {"blank": "b", "month": "b", "week": "b"}
+        check("before it", world.settles(B) == every, world.told())
+        world.draw("month")
+        check("one round in which the file cannot be read takes nothing away", world.round(None) == every, world.told())
+        check("nor do five", world.round(None, times=4) == every, world.told())
+        check("but longer ones", world.round(None, times=3) == {"month": "b", "week": "b"}, world.told())  # drawn when it could still be read
+        world = World()
+        world.start("s", 500)
+        world.round(A)
+        check("nor from a session of which only the third rule tells", world.round(None, times=6) == {"s": "a"} and world.round(None) == {}, world.told())
 
         # a switch with open sessions: goes on under A, takes B over, is silent
         world = World()
@@ -513,14 +633,14 @@ def selftest():
             world.start(sid)
         for sid in ("goes-on", "takes-over", "silent"):
             world.draw(sid, OF_A)
-        world.round(A, times=3)
+        world.settles(A)
         world.draw("goes-on", OF_A)
         world.draw("takes-over", OF_B)
-        check("a switch: nothing is taken for the new account before it is taught", world.round(B, times=3) == {"goes-on": "a", "silent": "a"}, world.told())
+        check("a switch: nothing is taken for the new account before it is taught", world.settles(B) == {"goes-on": "a", "silent": "a"}, world.told())
         world.start("new")
         world.round(B)
         world.draw("new", OF_B)
-        check("then by its end", world.round(B) == {"goes-on": "a", "silent": "a", "takes-over": "b", "new": "b"}, world.told())
+        check("then by its end", world.settles(B) == {"goes-on": "a", "silent": "a", "takes-over": "b", "new": "b"}, world.told())
         check("a switch back: each has the account of its end", world.round(A, times=3) == {"goes-on": "a", "silent": "a", "takes-over": "b", "new": "b"}, world.told())
         world.draw("new", OF_A)
         check("and one that takes it over that of its new one", world.round(A).get("new") == "a", (world.told(), world.history, world.open))
@@ -536,8 +656,6 @@ def selftest():
         check("nobody was ever seen to change: what was open at the first reading has the account signed in", world.round(A) == {"s": "a", "t": "a"})
         world.draw("s", OF_A)
         check("that teaches nothing", world.round(A) == {"s": "a", "t": "a"} and world.taught() == {}, world.taught())
-        check("without a reading it is not said", world.round(None) == {})
-        world.round(A)
         world.stops(5000)
         world.start("brings-it", world.now - 2)
         check("one that brought the reporter back has it, one that was open meanwhile has not", world.round(A) == {"brings-it": "a"}, world.told())
@@ -546,8 +664,8 @@ def selftest():
         world.round(A)
         world.start("new")
         world.draw("new", OF_A)
-        check("but by its end", world.round(A) == {"s": "a", "t": "a", "brings-it": "a", "new": "a"}, world.told())
-        for name, does in (("a second end", lambda w: w.draw("t", OF_B)), ("a second end, in another round", lambda w: (w.open.pop("s"), w.draw("t", OF_B))), ("a change", lambda w: (w.round(B), w.round(A))), ("a sign-out", lambda w: (w.round({}), w.round(A)))):
+        check("but by its end", world.settles(A) == {"s": "a", "t": "a", "brings-it": "a", "new": "a"}, world.told())
+        for name, does in (("a second end", lambda w: w.draw("t", OF_B)), ("a second end, in another round", lambda w: (w.open.pop("s"), w.draw("t", OF_B))), ("a change", lambda w: (w.round(B), w.round(A))), ("a sign-out of ten minutes", lambda w: (w.round({}, times=121), w.round(A)))):
             world = World()
             world.start("s", 500)
             world.start("t", 600)
@@ -592,11 +710,11 @@ def selftest():
         world.start("new")
         world.round(B)
         world.draw("new", OF_B)
-        check("until a session of B has answered: they have none, and nothing wrong was taught", world.round(B) == {"new": "b"} and world.taught() == {"b": [OF_B]}, world.history)
-        world.round(A)
+        check("until a session of B has answered: they have none, and nothing wrong was taught", world.settles(B) == {"new": "b"} and world.taught() == {"b": [OF_B]}, world.history)
+        world.settles(A)
         world.start("old")
         world.draw("old", OF_A)
-        check("and A once one of A has", world.round(A) == {"new": "b", "s": "a", "t": "a", "old": "a"}, world.told())
+        check("and A once one of A has", world.settles(A) == {"new": "b", "s": "a", "t": "a", "old": "a"}, world.told())
 
         for name, seconds, apart in (("between two readings that are far apart", 60, True), ("while no reporter ran", 4000, False)):
             for knows in True, False:
@@ -606,7 +724,7 @@ def selftest():
                 world.start("blank")
                 if knows:
                     world.draw("s", OF_A)
-                world.round(A)
+                world.settles(A)
                 world.now += 20
                 world.draw("s", OF_B)  # B was signed in, and is gone again
                 if apart:
@@ -630,7 +748,7 @@ def selftest():
         world.round(A)
         world.start("s")
         world.draw("s", OF_A)
-        world.round(A)
+        world.settles(A)
         world.start("t")
         world.round(A)
         world.draw("t", OF_C)
@@ -638,10 +756,10 @@ def selftest():
             world.round((B, A)[i % 2])
         check("after more than a hundred changes the history is no longer, and a session from before it has none", len(world.history["read"]) == MOST_LINES and world.told() == {"s": "a"}, (len(world.history["read"]), world.told()))
         for i in range(30):
-            world.round(dict(C, id="%016x" % i))
+            world.round(dict(C, id="%016x" % i), times=4)
             world.start("n%d" % i)
             world.draw("n%d" % i, OF_C + i)
-            world.round(dict(C, id="%016x" % i))
+            world.settles(dict(C, id="%016x" % i))
         for i in range(110):
             world.round((B, A)[i % 2])
         check("an account whose line is gone is known by its end", world.told()["n7"] == "0" and len([sid for sid in world.told() if sid[0] == "n"]) == 30 and of(world.history, world.open, world.now)["n7"]["id"] == "%016x" % 7, world.told())
@@ -656,9 +774,9 @@ def selftest():
         world.start("works")
         world.draw("idle", OF_A)
         world.draw("works", OF_A)
-        world.round(A)
+        world.settles(A)
         world.draw("works", OF_A + 7000)
-        check("the week of A starts anew before its time: both ends are its own", world.round(A) == {"idle": "a", "works": "a"} and world.taught() == {"a": [OF_A, OF_A + 7000]}, world.history)
+        check("the week of A starts anew before its time: both ends are its own", world.settles(A) == {"idle": "a", "works": "a"} and world.taught() == {"a": [OF_A, OF_A + 7000]}, world.history)
         world.round(B)
         world.draw("idle", OF_A + 7000)
         check("after a change too", world.round(B) == {"idle": "a", "works": "a"}, world.told())
@@ -667,12 +785,12 @@ def selftest():
         twins.round(A)
         twins.start("s")
         twins.draw("s", OF_A)
-        twins.round(A)
-        twins.round(B)
+        twins.settles(A)
+        twins.settles(B)
         twins.start("t")
         twins.round(B)
         twins.draw("t", OF_A)
-        check("two accounts with one end cannot be told apart", twins.round(B) == {} and twins.taught() == {"a": [OF_A], "b": [OF_A]}, twins.told())
+        check("two accounts with one end cannot be told apart", twins.settles(B) == {} and twins.taught() == {"a": [OF_A], "b": [OF_A]}, twins.told())
         check("the same end of the month tells nothing", drawn({"at": 5, "input": rates(None, 70000)})["end"] is None)
 
         # ---- the plan usage ----
@@ -682,6 +800,7 @@ def selftest():
         world = World()
         world.round(A)
         world.start("s")
+        world.draw("s", OF_A)
         world.round(A, times=10)
         a = world.history["read"][-1]
         check("a reply from since the reading, and one from before it", own(a["last"]) is True and own(a["first"] + 15) is True and own(a["first"] + 14) is False)
