@@ -198,7 +198,10 @@ def slug(title):
             s += c
         elif kind not in ("Cf", "Me") and s[-1:] != "-":
             s += "-"
-    return s.strip("-").encode()[:80].decode("utf-8", "ignore").strip("-")
+    s = s.strip("-")
+    cut = s.encode()[:80].decode("utf-8", "ignore")
+    whole = cut if s[len(cut):len(cut) + 1] in ("", "-") else cut.rpartition("-")[0]
+    return (whole if len(whole.encode()) >= 40 else cut).strip("-")
 
 
 UNSEEN = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2d7f\u3164\ufe00-\ufe0f\uffa0\U0001107f\U00013441\U00013442\U00016fe4\U0001bc9d\U000e0100-\U000e01ef]")

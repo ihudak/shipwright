@@ -1846,8 +1846,8 @@ check_shared_vendor_tokens() {
 # base64 keeps the gate real while leaving the tree clean. It is obfuscation against a
 # grep, not against a reader, and it is not pretending otherwise.
 #
-# SCOPE is the whole repository minus .git, and it reads every text file rather than only
-# markdown, because a name leaks as easily through a script comment, a fixture, or a JSON
+# SCOPE is the whole repository minus .git and what git ignores (repo_grep), and it reads every
+# text file rather than only markdown, because a name leaks as easily through a script comment, a fixture, or a JSON
 # description as through prose. The measurement that motivated it: the tree is clean today
 # and its git history is clean, so this check has zero live sites -- it exists to keep a
 # constraint that currently holds by discipline from quietly stopping to hold. This was
@@ -1857,6 +1857,26 @@ FOREIGN_IDENTITY_SAMPLE_B64="QnVpbHQgZm9yIFNpemUgU3RyZWFtIGJ5IEFidG8u"
 
 b64d() { printf '%s' "$1" | base64 -d 2>/dev/null || printf '%s' "$1" | base64 -D 2>/dev/null; }
 
+# repo_grep <root> <pattern> [<filename to leave out>] -- the lines of the repository's text files
+# that match, `path:line:text`, for checks 14 and 19. Where the root is its work tree's top level
+# the files are `git ls-files -co --exclude-standard`: tracked AND untracked, so a page not yet
+# added is still read, but not git-ignored. A main checkout holds ignored second copies of the
+# tree and a person's own notes, and a gate that reads those goes red for a reason that is not the
+# tree being checked. Anywhere else (outside a work tree, as the selftest's fixture copies are, or
+# below its top level), and where git cannot list the files, it walks the directory.
+repo_grep() {
+  local root="$1" pat="$2" leave="${3:-}" top
+  top="$(git -C "$root" rev-parse --show-toplevel 2>/dev/null || true)"
+  if [ -n "$top" ] && [ "$(cd "$top" && pwd -P)" = "$(cd "$root" && pwd -P)" ] \
+    && git -C "$root" ls-files -co --exclude-standard >/dev/null 2>&1; then
+    (cd "$root" && git ls-files -z -co --exclude-standard | tr '\0' '\n' \
+      | awk -v leave="$leave" '{ n = $0; sub(/.*\//, "", n) } leave == "" || n != leave' \
+      | tr '\n' '\0' | xargs -0 grep -HEinIs -- "$pat" 2>/dev/null)
+  else
+    grep -rEinIs --exclude-dir=.git ${leave:+"--exclude=$leave"} -- "$pat" "$root" 2>/dev/null | sed "s|^$root/||"
+  fi
+}
+
 check_foreign_identity() {
   local root="$1" pat hits
   pat="$(b64d "$FOREIGN_IDENTITY_B64")"
@@ -1864,7 +1884,7 @@ check_foreign_identity() {
   # reporting success -- the exact "green by accident" failure the selftest exists to catch.
   [ -n "$pat" ] \
     || { fail 14 "the foreign-identity pattern did not decode -- this check would examine nothing"; return; }
-  hits=$(grep -rEinI --exclude-dir=.git -- "$pat" "$root" 2>/dev/null | sed "s|^$root/||" | head -50)
+  hits=$(repo_grep "$root" "$pat" | head -50)
   [ -n "$hits" ] || return 0
   local h; while IFS= read -r h; do
     [ -n "$h" ] && fail 14 "${h%%:*} names the organisation this plugin was extracted from -- that name must appear nowhere in this repository, and there is no sanctioning marker for it"
@@ -2448,19 +2468,11 @@ EOF
 # exactly what the public one forbids; so the pattern is edition config, and an EMPTY value --
 # theirs -- means "this edition forbids nothing" and the check passes without opening a file.
 #
-# SCOPE is every text file under the root minus .git, like check 14's, with two differences.
-# First, files named CHANGELOG.md are exempt: a changelog is history and keeps what it shipped
-# with, the exemption check-id-grammar.sh and checks 12, 13 and 16 already make by filename.
-# Second, where the root is its work tree's top level the file list is
-# `git ls-files -co --exclude-standard` --
-# tracked AND untracked, so a page not yet added is still examined (the vacuous-pass failure
-# this file's header records), but not git-ignored: a main checkout holds ignored second copies
-# of the tree (.worktrees/, which can sit on a branch older than the sweep) and ignored
-# container state, and a gate that reads them goes red for a reason that is not the tree being
-# checked -- the same reason check-id-grammar.sh excludes .worktrees/. Anywhere else (outside a
-# work tree, as the selftest's fixture copies are, or below its top level) it walks the directory.
+# SCOPE is check 14's (repo_grep), less files named CHANGELOG.md: a changelog is history and keeps
+# what it shipped with, the exemption check-id-grammar.sh and checks 12, 13 and 16 already make by
+# filename.
 check_edition_forbidden() {
-  local root="$1" pat hits top
+  local root="$1" pat hits
   [ -n "$EDITION_FORBIDDEN_B64" ] \
     || { note "check 19 not applicable: this edition forbids nothing (EDITION_FORBIDDEN_B64 is empty)"; return 0; }
   pat="$(b64d "$EDITION_FORBIDDEN_B64")"
@@ -2468,15 +2480,7 @@ check_edition_forbidden() {
   # nothing while reporting success.
   [ -n "$pat" ] \
     || { fail 19 "EDITION_FORBIDDEN_B64 is set but did not decode -- this check would examine nothing"; return; }
-  top="$(git -C "$root" rev-parse --show-toplevel 2>/dev/null || true)"
-  if [ -n "$top" ] && [ "$(cd "$top" && pwd -P)" = "$(cd "$root" && pwd -P)" ]; then
-    hits=$(cd "$root" && git ls-files -z -co --exclude-standard \
-      | tr '\0' '\n' | grep -v -E '(^|/)CHANGELOG\.md$' | tr '\n' '\0' \
-      | xargs -0 grep -HEinIs -- "$pat" 2>/dev/null | head -50)
-  else
-    hits=$(grep -rEinIs --exclude-dir=.git --exclude=CHANGELOG.md -- "$pat" "$root" 2>/dev/null \
-      | sed "s|^$root/||" | head -50)
-  fi
+  hits=$(repo_grep "$root" "$pat" CHANGELOG.md | head -50)
   [ -n "$hits" ] || return 0
   local h; while IFS= read -r h; do
     [ -n "$h" ] && fail 19 "$(printf '%s' "$h" | cut -d: -f1-2) names something this edition's EDITION_FORBIDDEN_B64 forbids -- it must not appear anywhere in this repository; files named CHANGELOG.md are the only exemption, because history keeps what it shipped with"
@@ -4907,6 +4911,18 @@ with open(sys.argv[1], "w", encoding="utf-8") as fh:
       "git init -q . && printf 'ignored-copy/\n' > .gitignore && mkdir ignored-copy && printf '%s\n' \"\$(b64d enotZWRpdGlvbi1mb3JiaWRkZW4tZml4dHVyZS10b2tlbg==)\" > ignored-copy/page.md"
   else
     printf 'skip  check 19 work-tree scope cases: git not found\n'
+  fi
+
+  # Check 14 reads the same files, in the same pair.
+  if command -v git >/dev/null 2>&1; then
+    expect_fail "an untracked page naming the other organisation inside a git work tree is rejected" 14 \
+      "git init -q . && printf '%s\n' \"\$(b64d \$FOREIGN_IDENTITY_SAMPLE_B64)\" >> $PLUGIN_REL/docs/README.md"
+    expect_pass_after "a git-ignored file naming the other organisation is accepted" \
+      "git init -q . && printf 'ignored-copy/\n' > .gitignore && mkdir ignored-copy && printf '%s\n' \"\$(b64d \$FOREIGN_IDENTITY_SAMPLE_B64)\" > ignored-copy/page.md"
+    expect_fail "a page naming the other organisation is rejected where git cannot list the files" 14 \
+      "git init -q . && printf 'broken' > .git/index && printf '%s\n' \"\$(b64d \$FOREIGN_IDENTITY_SAMPLE_B64)\" >> $PLUGIN_REL/docs/README.md"
+  else
+    printf 'skip  check 14 work-tree scope cases: git not found\n'
   fi
 
   # Check 20 -- untrusted-content guard. `beta` (Task) carries the block and the pass-on

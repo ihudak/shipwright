@@ -1,3 +1,9 @@
+# the rules files: a person's own ignore file can leave out every .claude/, and a new rules file would go unseen; the rest of it stays out
+!/.claude/
+/.claude/*
+!/.claude/rules/
+!/.claude/rules/**
+
 # Claude Code machine-specific files
 settings.local.json
 settings-local.json

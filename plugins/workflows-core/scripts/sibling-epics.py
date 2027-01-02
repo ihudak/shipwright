@@ -1380,6 +1380,29 @@ def _words_of(quote):
 QUOTED = {"held": ("by", "older"), "needs": ("own", "says", "on_branch"), "architect": ("own", "open_line")}  # of these lists, the mappings that hold a quotation
 
 
+def _misread(text):
+    """Whether a quotation of a reply was not read, or stands where nobody could tell what it is to show."""
+    found = quoted(text)
+    return len(found) != len(re.findall(r"\bquote:\s*(?!null\b)\S", re.sub(r'"(?:[^"\\]|\\.)*"', '""', text))) or any(what not in QUOTED.get(where, (what,)) for where, what, _, _ in found)
+
+
+def _unclosed(text):
+    """Whether a quotation mark of an entry has no partner: one inside a quotation that was not written `\\"`."""
+    return len(re.findall(r'(?<!\\)(?:\\\\)*"', text)) % 2 == 1
+
+
+def _entries(text):
+    """(the line it begins at, the name of its list and its text) of each entry of a reply."""
+    top, at = "", 1
+    for piece in re.split(r"^(?=[a-z_]+:| {0,2}- )", text, flags=re.M):
+        if re.match(r"[a-z_]+:", piece):
+            top = piece.split("\n")[0] + "\n"
+            yield at, piece
+        else:
+            yield at, top + piece
+        at += piece.count("\n")
+
+
 def quotes(index_path, reply, own):
     index, _, _ = _beside(index_path)
     mine = {os.path.basename(path): _read(path, "a file of --own") for path in own}
@@ -1392,9 +1415,8 @@ def quotes(index_path, reply, own):
             judged.setdefault((epic["key"], d["name"]), []).append((d["branch"], _read(d["copy"], "a document of --index")))
     text, bad, limits = _reply(reply), [], []
     found = quoted(text)
-    if len(found) != len(re.findall(r"\bquote:\s*(?!null\b)\S", re.sub(r'"(?:[^"\\]|\\.)*"', '""', text))) or any(
-            what not in QUOTED.get(where, (what,)) for where, what, _, _ in found):  # the second: nobody could tell what such a quotation is to show
-        raise Stop("the reply is not in sibling-reader's form")
+    if _misread(text):
+        raise Stop("the reply is not in sibling-reader's form%s" % next((": see its entry at line %d" % n for amiss in (_misread, _unclosed) for n, entry in _entries(text) if amiss(entry)), ""))
     found = [row for row in found if row[1] != "open_line"]  # a line of the Epic's follow-ups.md, which no index holds: epic-fit.py looks for it there
     for where, what, said, entry in found:
         name = said.get("document", "")
@@ -2019,12 +2041,12 @@ unread: []
             check(old in GOOD, "the fixture holds %r" % old)
             got = [(b["list"], b["what"]) for b in quote(GOOD.replace(old, new))["not_there"]]
             check(got == want, "%r in place of %r: %r" % (new, old, got))
-        for text in (GOOD.replace("quote: \"Paying\" }", "quote: \"Paying\"\n"), "assigned:\n  - key: ACME-1-01\n    document: design.md\n    quote: \"ACME-1-02 is named.\"\n",
-                     "held:\n  - { id: r-0123456789, work: whole, by:\n      - { document: epic.md, line: 15, quote: \"Paying\" }\n      - { document: epic.md, line: 19, quote: \"The refund of a paid order belongs to another.\" }\n    , older: [] }\n"):
+        for at, text in ((GOOD[:GOOD.index("quote: \"Paying\"")].count("\n") + 1, GOOD.replace("quote: \"Paying\" }", "quote: \"Paying\"\n")), (GOOD[:GOOD.index("quote: \"Paying\"")].count("\n") + 1, GOOD.replace("quote: \"Paying\" }", "quote: \"Pay\"ing\" }")), (2, "assigned:\n  - key: ACME-1-01\n    document: design.md\n    quote: \"ACME-1-02 is named.\"\n"),
+                     (2, "held:\n  - { id: r-0123456789, work: whole, by:\n      - { document: epic.md, line: 15, quote: \"Paying\" }\n      - { document: epic.md, line: 19, quote: \"The refund of a paid order belongs to another.\" }\n    , older: [] }\n")):
             try:
                 check(False, "a reply in another form is not read: %r" % quote(text))
             except Stop as e:
-                check(str(e) == "the reply is not in sibling-reader's form", "a reply in another form: %s" % e)
+                check(str(e) == "the reply is not in sibling-reader's form: see its entry at line %d" % at, "a reply in another form: %s, not line %d" % (e, at))
         check(quote("status: ERROR\nerror: no index\n") == {"checked": 0, "not_there": [], "limits": []}, "a reply with no quote")
         # the agent's transcript serves as well as a file that holds its reply: the last report alone is read, never the template in its brief
         record = lambda role, text, **more: {"type": role, "message": {"role": role, "id": "m-%s" % role, "content": [{"type": "text", "text": text}], **more}}
@@ -2409,7 +2431,7 @@ unread: []
         try:
             check(False, "The new lists in quotes: a mapping that the form does not have: %r" % quote(need().replace("own: {", "by: {")))
         except Stop as e:
-            check(str(e) == "the reply is not in sibling-reader's form", "The new lists in quotes: a mapping that the form does not have: %s" % e)
+            check(str(e) == "the reply is not in sibling-reader's form: see its entry at line %d" % (need()[:need().index("own: {")].count("\n") + 1), "The new lists in quotes: a mapping that the form does not have: %s" % e)
     if failures:
         print("sibling-epics selftest: FAIL")
         for f in failures:

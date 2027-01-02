@@ -71,7 +71,7 @@ http://homeserver:8080
   Receives everything
   Last answered at 22:01
 
-The reporter runs, version 1.215.0. It sees 2 sessions, 1 needs you.
+The reporter runs, version 1.216.0. It sees 2 sessions, 1 needs you.
 ```
 
 ## Name your sessions, with their places

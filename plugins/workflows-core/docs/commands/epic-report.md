@@ -21,7 +21,7 @@ Anybody, in any role, whenever the question comes up. It belongs to no phase of 
 
 ## What the report holds
 
-1. **How many Epics there are**, how many are done, and how many can start now. Ahead of it stands each repository that could not be fetched, with the time of its last fetch. Below it stands what concerns the whole PRD, each thing once: the ARD or the specification of the PRD where it is out of date, or where an answer alone makes it count as up to date, with the document that holds the answer and who committed it, and each answer about one of the two that counts for nothing, with the reason; one `/product-workflows:epics` command for all the Epics that need it now; and each circle of Epics that wait for each other, with the lines that close it and what opens it.
+1. **How many Epics there are**, how many are done, and how many can start now. Ahead of it stands each repository that could not be fetched, with the time of its last fetch and, where several clones of it are read, the folder of the one that it is about. Below it stands what concerns the whole PRD, each thing once: the ARD or the specification of the PRD where it is out of date, or where an answer alone makes it count as up to date, with the document that holds the answer and who committed it, [as the commit states it](../reference/what-an-epic-needs.md#when-a-document-or-code-is-behind), and each answer about one of the two that counts for nothing, with the reason; one `/product-workflows:epics` command for all the Epics that need it now; and each circle of Epics that wait for each other, with the lines that close it and what opens it.
 2. **What can start now**, with where the Epic stands, its repository, the commands it needs with the reason for each, and the next step.
 3. **What has to wait**, for which design or code of which Epic, whether that has to be merged, and what brings it on.
 4. **What is built and still needs something**: a missing check, open follow-ups, code that is not merged, a document or code that is out of date. Behind it come the Epics that need nothing because they are without code or another Epic took them over, and those with nothing to do of which something is to be said all the same, such as notes on a branch that nobody has merged.
@@ -29,7 +29,7 @@ Anybody, in any role, whenever the question comes up. It belongs to no phase of 
 6. **Epics without an owner**: for one person, those that fit their own work best.
 7. **What is not decided**: each thing that nobody can tell from what is there, with its cause, the line or the file that it is about, and what settles it. Each requirement that no Epic covers is one of them, with the Epic for which an earlier plan meant it, where there is one. The success metrics that no Epic covers stand together and need no command.
 
-An Epic can start now where its next step is a command for the Epic itself. The Epics of a list come in the order in which they build on each other, and otherwise by number. Beside an Epic stands what more there is to know of it: what is out of date and by which document above it, each version of a document that is not merged, with its branch and who committed last to it, an answer of yours by which alone a document counts as up to date, and each line on what the Epic waits for that has changed since its specification or design was built.
+An Epic can start now where its next step is a command for the Epic itself. The Epics of a list come in the order in which they build on each other, and otherwise by number. Beside an Epic stands what more there is to know of it: what is out of date and by which document above it, each version of a document that is not merged, with its branch and who committed last to it, an answer by which alone a document counts as up to date, with what it accepts or that the document does not name its sources, and each line on what the Epic waits for that has changed since its specification or design was built.
 
 ## Where an Epic stands
 
@@ -72,7 +72,7 @@ The report says with each owner where the name comes from. Whose an Epic is chan
 
 ## What it reads, and what it changes
 
-It reads your specs repository, `$SPECS_PATH`: the default branch, the open branches, and what your clone alone holds, uncommitted files of your checkout among it. Of your code it reads the clones that it finds in `$REPOS_PATH` and beside the specs repository. It fetches them first, for two minutes at most, and works with what was fetched last where that fails, and says so. No document, local branch or checkout changes, no hook runs, and it leaves no cost entry and no feedback.
+It reads your specs repository, `$SPECS_PATH`: the default branch, the open branches, and what your clone alone holds, uncommitted files of your checkout among it. Of your code it reads the clones that it finds in `$REPOS_PATH` and beside the specs repository. It fetches them first, for two minutes at most, and works with what was fetched last where that fails, and says so for each clone. No document, local branch or checkout changes, no hook runs, and it leaves no cost entry and no feedback.
 
 After four and a half minutes in all it gives up, says so in one line that opens with `EPIC_REPORT_NO_ANSWER`, and leaves nothing behind. It needs the history of the specs, so where `$SPECS_PATH` names a folder that is in no Git repository, it stops.
 

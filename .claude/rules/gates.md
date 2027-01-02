@@ -86,7 +86,7 @@ Every `choices:` option in the `/brd-*` and `/prd-*` families — the families c
 
 ### Check 14
 
-**Check 14 is a different constraint from check 13**: it enforces the organisation-identity half of the identity quarantine (`CLAUDE.md` § Hard constraints) over the **whole repository**, with no marker, its token list stored base64-encoded, never in clear text. Why it is not check 13, its scope and the encoding are in `scripts/check-docs.sh`'s check-14 header. ([why](../../docs/maintainers/rationale.md#check-14))
+**Check 14 is a different constraint from check 13**: it enforces the organisation-identity half of the identity quarantine (`CLAUDE.md` § Hard constraints) over the **whole repository**, with no marker, its token list stored base64-encoded, never in clear text. What git ignores is left out, and an untracked page is read, as in check 19: both take their files from `repo_grep`. Why it is not check 13, its scope and the encoding are in `scripts/check-docs.sh`'s check-14 header. ([why](../../docs/maintainers/rationale.md#check-14))
 
 ### Check 15
 
