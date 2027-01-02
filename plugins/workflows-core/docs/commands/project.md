@@ -4,6 +4,12 @@ A [Watchbill](https://github.com/ihudak/shipwright-watchbill) server shows which
 
 `/workflows-core:project` gives a specs repository that name, and changes it later. It writes the file `.dev-workflows/project.yml` and sends it to your git host as a pull request of its own. **Your checkout is not touched**: no switch of a branch, no change of your files, no local branch, also where you are in the middle of a merge. Nothing is pushed to your main branch.
 
+Where a server is connected, the start of a Shipwright command that works with your specs repository tells you of a project without a name, once a week at most:
+
+```
+This project has no name on your Watchbill server yet: /workflows-core:project gives it one.
+```
+
 ## Who runs it
 
 Anyone who may push a branch to the specs repository. It belongs to no phase of the pipeline. Type it: Claude never starts it.

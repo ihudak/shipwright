@@ -12,6 +12,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 ### Added
 
 - **`/workflows-core:project`** gives a specs repository its name, and changes it later: the name, the team's server, a new key, or that an admin lets people in. It writes `.dev-workflows/project.yml` as a pull request of its own, without touching your checkout, and never shows the key. [How it works](docs/commands/project.md).
+- **Where a server is connected, a command's start tells you of a project without a name**: its last line names `/workflows-core:project`, once a week at most for each repository. That command's answer *Leave it without a name* ends it. With no server connected, every start prints what it printed before.
 
 ## [1.219.0] — 2027-01-02
 

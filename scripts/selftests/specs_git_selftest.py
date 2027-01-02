@@ -14991,6 +14991,143 @@ exec '%s' "$@"
               and (got.get("print") or [""])[-1] == lines.fill("pre.stopped", {"<the error>": got.get("error")}),
               "t_snap_bug: the TypeError surfaces as the start's error (%r)" % got)
 
+    def scenarios_no_name(tmp):
+        """specs-repo-git §3's *The line on a project without a name*: where a Watchbill server is connected, the last line of the
+        last call of a run's first start, and of no other; with no server a start prints what it printed before the line was."""
+        state, lines = _flow()
+        LINE = "This project has no name on your Watchbill server yet: /workflows-core:project gives it one."
+        check(lines.T.get("pre.no-name") == LINE, "nn_line: the line is a template (%r)" % lines.T.get("pre.no-name"))
+        FEED = "specifications/PRD-ACME-1-x/dev-workflows/feedback/a.md"
+
+        def connect(env):
+            home = os.path.join(env["HOME"], ".claude", "dev-workflows")
+            os.makedirs(home, exist_ok=True)
+            with open(os.path.join(home, "watchbill.json"), "w", encoding="utf-8") as fh:
+                json.dump({"servers": [{"address": "https://watch.example.com", "key": "wbk_selftest", "receives": "work"}]}, fh)
+            return home
+
+        def begin(env, *args, command="/feedback", **more):
+            return cli("--specs", env["SPECS_PATH"], "start", "--command", command, *args, env=env, **more)
+
+        def forget_line(env):
+            """The note of when the line was given gone, as where the disk takes none."""
+            shutil.rmtree(os.path.join(env["HOME"], ".claude", "dev-workflows", "watchbill"), ignore_errors=True)
+
+        def bare(got):
+            """The bytes of a start's JSON but for its stamp, and for what tells one world from another."""
+            return re.sub(rb'"started": "[^"]*"', b'"started": ""', got["_raw"])
+
+        def copied(name, broken=None):
+            """The scripts in a folder of their own, without those of Watchbill, or with <broken> in their place."""
+            at = os.path.join(tmp, name, "scripts")
+            shutil.copytree(HERE, at, ignore=shutil.ignore_patterns("__pycache__", "watchbill*"))
+            if broken is not None:
+                with open(os.path.join(at, "watchbill_project.py"), "w", encoding="utf-8") as fh:
+                    fh.write(broken)
+            return os.path.join(at, "specs-git.py")
+
+        # nn_none: no server, byte for byte what a copy that knows nothing of Watchbill prints, a file left by an earlier run
+        # and a secret in it among it; and nothing is written beside the run's record
+        without = copied("nn-without")
+        said = []
+        for script in (without, None):
+            r, env = world(tmp, "nn-none")
+            r.write(FEED, "- a line, and %s\n" % ("gh" + "p_" + "aB3dE5fG7h" * 4))
+            got = [begin(env, "--key", "ACME-1", script=script), begin(env, "--key", "ACME-1", "--rerun", script=script)]
+            home = os.path.join(env["HOME"], ".claude", "dev-workflows")
+            said.append(([bare(x) for x in got], [x["_rc"] for x in got], [x["_err"] for x in got], sorted(os.listdir(home))))
+            for path in (r.path, r.bare, env["HOME"]):
+                shutil.rmtree(path)
+        commits = re.compile(rb"\b[0-9a-f]{7,40}\b")  # the time is part of a commit
+        check([commits.sub(b"", x) for x in said[0][0]] == [commits.sub(b"", x) for x in said[1][0]] and said[0][1:] == said[1][1:]
+              and said[1][1:] == ([0, 0], ["", ""], ["specs-git"]) and b"Left out of " in said[1][0][0] and b"Watchbill" not in said[1][0][0],
+              "nn_none: with no server connected a start prints what it printed before, byte for byte (%r)" % (said,))
+
+        # nn_last: behind every other line, the one on a secret among them, and the run's other fields as they are without it
+        r, env = world(tmp, "nn-last")
+        r.write(FEED, "- a line, and %s\n" % ("gh" + "p_" + "aB3dE5fG7h" * 4))
+        home = connect(env)
+        got = begin(env, "--key", "ACME-1")
+        check(got["_rc"] == 0 and got["_err"] == "" and got["print"][0] == env_line(r.path) and got["print"][-1] == LINE and got["print"][-2].startswith("Left out of ")
+              and got["print"].count(LINE) == 1 and r.git("status", "--porcelain") == "",
+              "nn_last: the line stands behind every other one (%r)" % got["print"])
+        # nn_week: no second one within the week, in another command of another session either
+        other = dict(env, CLAUDE_CODE_SESSION_ID="nn-other")
+        got = begin(other, command="/prompt")
+        check(got["_rc"] == 0 and got["print"] == [env_line(r.path)], "nn_week: not again within seven days (%r)" % got["print"])
+        # nn_once: never a second time in one run, where no note of the first could be kept
+        forget_line(env)
+        first = begin(other, command="/prompt-brainstorm")
+        later = []
+        for how in (("--rerun", "--key", "ACME-1"), ("--resume",)):
+            forget_line(env)
+            later.append(begin(other, *how, "--started", first["started"], command="/prompt-brainstorm")["print"])
+        check(first["print"] == [env_line(r.path), LINE] and later == [[env_line(r.path)]] * 2,
+              "nn_once: no second one in a run, by --rerun or --resume (%r, %r)" % (first["print"], later))
+
+        # nn_next: a start of several calls gives it in the last one alone
+        r, env = world(tmp, "nn-next")
+        r.write(FEED, "- a line\n")
+        connect(env)
+        calls = [begin(env, "--key", "ACME-1", "--budget", "0")]
+        while (calls[-1].get("next") or {}).get("run") and len(calls) < 12:
+            calls.append(shell(calls[-1]["next"]["run"], env))
+        check(len(calls) > 1 and [LINE in c["print"] for c in calls] == [False] * (len(calls) - 1) + [True] and calls[-1]["print"][-1] == LINE,
+              "nn_next: the last of %d calls gives the line, and no other (%r)" % (len(calls), [c["print"] for c in calls]))
+
+        # nn_ask: a start that asks a question gives none, and the one its answer leads to does
+        r, env = world(tmp, "nn-ask")
+        r.git("switch", "-q", "-c", "prd/ACME-1-x")
+        begin(env, "--key", "ACME-1", command="/create-prd")
+        age(r)
+        connect(env)
+        asked = begin(env, "--key", "ACME-1", command="/specify")
+        on = ((asked.get("ask") or {}).get("on") or {}).get("1") or {}
+        got = shell(on.get("run") or "false", env)
+        check(asked.get("print") == [] and LINE.encode() not in asked["_raw"] and (got.get("print") or [""])[-1] == LINE,
+              "nn_ask: none beside a question (%r, %r)" % (asked, got.get("print")))
+
+        # nn_misplaced, nn_unset, nn_stopped: none where SPECS_PATH is misplaced, unset, or the start stopped on an error
+        r, env = world(tmp, "nn-misplaced")
+        connect(env)
+        got = [begin(dict(env, SPECS_PATH=os.path.join(r.path, "specifications"))), begin(dict(env, SPECS_PATH=""), cwd=r.path)]
+        check([x["_rc"] for x in got] == [0, 0] and got[0]["specs_git"] == "misrooted" and got[1]["gate"] == "unset" and LINE not in got[0]["print"] + got[1]["print"],
+              "nn_misplaced: none where SPECS_PATH names no specs repository (%r)" % [x["print"] for x in got])
+        out = {"print": ["x"], "next": None, "ask": None, "error": "no space left", "gate": "pass", "specs_git": None, "started": None}
+        asks = types.SimpleNamespace(specs=r.path, command="/feedback")
+        with in_env(env):
+            first = begin(env)
+            forget_line(env)
+            out["started"] = first["started"]
+            got = [named_at_last(asks, dict(out))["print"], named_at_last(asks, dict(out, error=None))["print"], named_at_last(asks, dict(out, error=None, started=None))["print"]]
+        check(got == [["x"], ["x", LINE], ["x"]], "nn_stopped: none behind an error, or where the run has no record (%r)" % got)
+
+        # nn_named: none once the last fetch brought the file, which the start itself makes
+        o = clone(r, "nn-named")
+        o.write(".dev-workflows/project.yml", "id: 5b0c6f3e-aaaa-4bbb-8ccc-0123456789ab\nname: Lantern\nkey: wbp_SELFTESTKEYSELFTESTKEYSELFTESTKEYSELFTE\n")
+        o.commit_all("a name")
+        o.git("push", "-q", "origin", "main")
+        forget_line(env)
+        got = begin(env, command="/prompt")
+        check(got["_rc"] == 0 and LINE not in got["print"] and b"wbp_" not in got["_raw"], "nn_named: none for a project with a name (%r)" % got["print"])
+
+        # nn_unloaded: with no server Watchbill's scripts are not even loaded
+        for with_server in (False, True):
+            r, env = world(tmp, "nn-unloaded-%d" % with_server)
+            if with_server:
+                connect(env)
+            mark = os.path.join(tmp, "nn-mark-%d" % with_server)
+            begin(env, script=copied("nn-marks-%d" % with_server, "open(%r, 'w').close()\n" % mark))
+            check(os.path.exists(mark) is with_server, "nn_unloaded: loaded where a server is connected alone (%r)" % with_server)
+
+        # nn_broken: whatever is wrong with Watchbill's scripts, a start is what it was
+        for name, text in (("away", None), ("no-python", "def hint(:"), ("raises", "def hint(specs, now):\n    raise RuntimeError('x')\n"), ("no-hint", "")):
+            r, env = world(tmp, "nn-" + name)
+            connect(env)
+            got = begin(env, script=without if text is None else copied("nn-copy-" + name, text))
+            check(got["_rc"] == 0 and got["_err"] == "" and got["print"] == [env_line(r.path)] and got["error"] is None and got["started"],
+                  "nn_broken: %s (%r)" % (name, got))
+
     def age(r, seconds=3600):
         """Every entry of HEAD's reflog moved <seconds> back: none of the moves made so far falls after a start
         made from here on."""
@@ -45087,7 +45224,7 @@ exit 3
               ("owner_repo", scenarios_owner_repo), ("handoff", scenarios_handoff), ("mode", scenarios_mode),
               ("state", scenarios_state),
               ("lines", scenarios_lines), ("gate", scenarios_gate), ("end", scenarios_end), ("land", scenarios_land),
-              ("replay", scenarios_replay), ("start", scenarios_start), ("midrun", scenarios_midrun),
+              ("replay", scenarios_replay), ("start", scenarios_start), ("no_name", scenarios_no_name), ("midrun", scenarios_midrun),
               ("ask", scenarios_ask), ("rom", scenarios_rom), ("rom_stop", scenarios_rom_stop),
               ("rom_repair", scenarios_rom_repair), ("bcheck", scenarios_bcheck), ("locate", scenarios_locate),
               ("links", scenarios_links), ("names", scenarios_names), ("ahead", scenarios_ahead),

@@ -8,8 +8,8 @@ The reporter's other scripts load it by path. HOME, ~/.claude/dev-workflows, is 
 with CLAUDE_CONFIG_DIR; a self-test sets WATCHBILL_TEST_HOME, which stands for that folder itself.
 
   HOME/watchbill.json                 {"servers": [{"address", "key", "receives"}]}; there only while a server is connected
-  HOME/watchbill/<kind>/<name>.json   kind: state, health, marks, status or hints (what a person said of a repository,
-                                      which watchbill_project.py writes)
+  HOME/watchbill/<kind>/<name>.json   kind: state, health, marks, status or hints (of a repository without a name, when a
+                                      person was told last and whether they want to be, which watchbill_project.py writes)
   HOME/watchbill/edits/<session>      a line for each change of a file, which a hook writes (hooks/watchbill-mark.sh), and
                                       <session>.old the thousand lines before. lines() reads on where it stopped last
   HOME/watchbill/root                 one line, the plugin's folder, which the SessionStart hook writes

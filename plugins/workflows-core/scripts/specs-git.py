@@ -90,7 +90,8 @@ paths equal, whole, to a path the index lists as staged, and handoff-diff passes
 naming it. A path that is not UTF-8 is stored in the run's record as its own bytes. specs-root-check runs addressing §3's
 entry point on SPECS_PATH as set, "" meaning unset. start is specs-repo-git §3's specs-preflight for the run of this
 session and command: it prints the Environment: line and what §3.1 reports, opens the run's record, then runs §3.2 to
-§3.5 in stages saved in that record -- each resumable from its start -- and prints what each does; a push rejected as
+§3.5 in stages saved in that record -- each resumable from its start -- and prints what each does, and last, once, where a
+Watchbill server is connected, the line on a project without a name (named_at_last; watchbill_project.py); a push rejected as
 non-fast-forward, and a unit of capped calls its budget would not hold, return next, the replay or start --resume, in
 a call of its own. end is specs-repo-git §4's commit-artifacts for the run of this
 session and command: it reads that record, catches the default branch up, commits the session files and pushes them,
@@ -2267,6 +2268,24 @@ def submodules_named_after(specs, call):
     named = own_named(specs, out.get("print") or [])
     if named:
         out["print"] = out["print"] + named
+    return out
+
+
+def named_at_last(a, out):
+    """<out>, the JSON of the start that <a> asks for, its print ended, behind every other line, with the one that
+    watchbill_project.py's hint gives for a project without a name (specs-repo-git §3, *The line on a project without a name*). Only
+    the last call of a run's first start asks for it: one that names no next, returns no question and no error, on a well-placed
+    repository, and whose record took over none of the run's own (started_before), as a --rerun's has and that of a start made
+    again once it had ended. Where no server is connected, this is one look for a file, and nothing is loaded. Whatever goes
+    wrong here, <out> is what it was."""
+    with contextlib.suppress(Exception):
+        state = _flow()[0]
+        if (os.path.isfile(os.path.join(os.path.dirname(state.root()), "watchbill.json")) and out["gate"] == "pass" and out["specs_git"] != "misrooted"
+                and not (out["next"] or out["ask"] or out["error"])):
+            rec = state.find(state.session_id(), a.command, out["started"])[1]
+            line = None if rec is None or state.earlier(rec) else _load_module("watchbill_project").hint(a.specs, time.time())
+            if line:
+                out["print"] = out["print"] + [line]
     return out
 
 
@@ -8377,9 +8396,9 @@ def main():
         if a.cmd == "start":  # the --specs exception, as specs-root-check's
             if a.specs is None:
                 raise NotRun("usage: start needs --specs, empty where SPECS_PATH is unset")
-            print(json.dumps(asked_once(a, lambda: submodules_named_after(a.specs, lambda: start(
+            print(json.dumps(named_at_last(a, asked_once(a, lambda: submodules_named_after(a.specs, lambda: start(
                 a.specs, a.command, a.key, a.commit_key, a.register_rebuild, a.rerun, a.resume, a.budget, a.started,
-                a.ended))), indent=2, ensure_ascii=False))
+                a.ended)))), indent=2, ensure_ascii=False))
             return 0
         if a.cmd == "end":  # the --specs exception, as specs-root-check's
             if a.specs is None:

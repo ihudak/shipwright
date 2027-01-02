@@ -23,7 +23,8 @@ JSON object:
              found at an address that is known to be the repository's own: origin's, where that is an https one without a
              query, or one at github.com, gitlab.com or bitbucket.org. null, where that cannot be told: for an ssh or http
              origin anywhere else the address is only worked out, and can have another port or another path on that
-             server; and where another refused than the host that was asked, as a proxy or a sign-in page does
+             server; and where another refused than the host that was asked, as a proxy or a sign-in page does, but for one
+             that the asked host sends on to and that does not find the repository: that is false
   teams      the addresses of the connected servers that receive work
   own        how many connected servers receive everything. Their addresses are never printed, also where project.yml
              names one of them: server is then null
@@ -75,12 +76,17 @@ quiet keeps, in HOME/watchbill/hints (watchbill_store.py), that the person wants
 for this machine: nothing goes into the repository and nothing is asked of origin. The repository is the one origin's address
 names, else the clone's folder, and the folder of the specs in it. It prints {"done", "why"}.
 
+hint(specs, now) is no call: specs-git.py's start asks it for the line that names /workflows-core:project, and prints that last.
+There is one where a server is connected, state_of says none, quiet was not called, and none was given for this repository on
+this machine in the 7 days before, which the same file in hints holds as shown. It asks no server and no git host, and has half a
+second for all of it: where that is not enough, or anything fails, there is no line.
+
 A key is printed nowhere and is part of no command: it goes to git on its standard input, and is taken out of what a server or
 a hook says before that is shown, as each link to another host than origin's is. SIGTERM and SIGHUP end write as SIGINT does,
 with its temporary files removed; once the branch is on origin, it is recorded before anything else, and the message names it.
 
 Exit 0: it ran, also where write did nothing. Exit 2: it could not, one line on stderr. --selftest exits 0 when every case
-passes and 1 otherwise; it holds look and quiet, and scripts/selftests/watchbill_project_selftest.py, outside the plugin, what write does.
+passes and 1 otherwise; it holds look, quiet and hint, and scripts/selftests/watchbill_project_selftest.py, outside the plugin, what write does.
 Python standard library only, 3.9 on, Linux and macOS.
 """
 
@@ -137,6 +143,8 @@ FETCH_SECONDS = 20
 PUBLIC_SECONDS = 10
 GH_SECONDS = 60
 RECORD_SECONDS = 30
+HINT_SECONDS = 0.5
+HINT_EVERY = 7 * 24 * 3600
 REMOTE = "refs/remotes/origin/"
 WAITING = REMOTE + "watchbill/project"
 MOST_PAGE = 300  # characters of a repository's page
@@ -380,11 +388,11 @@ def _state(folder, read):
     return out
 
 
-def state_of(specs):
+def state_of(specs, read=None):
     """{"state", "project", "request", "default"} of a specs folder, from git's objects as the last fetch left them. Reaches no
-    network; git_read.NotRun or forge.Stop where the repository cannot be read."""
+    network; git_read.NotRun or forge.Stop where the repository cannot be read. read: what _opened gave with the folder."""
     with _here():
-        state = _state(*_opened(specs))
+        state = _state(*((specs, read) if read else _opened(specs)))
     del state["own_named"]  # look's alone
     return state
 
@@ -452,6 +460,48 @@ def quiet(specs):
     except OSError:
         return {"done": False, "why": "The answer could not be kept: ~/.claude/dev-workflows cannot be written."}
     return {"done": True, "why": None}
+
+
+@contextlib.contextmanager
+def _within(seconds):
+    """Ends each git and ssh that hint_name and state_of start in here, however many there are, once the seconds are over, and
+    starts none after that: TimeoutError. Both start one by these two functions alone, but for what sb.partial asks without a
+    limit, to word a refusal that nobody reads here."""
+    end, run, run_too, partial = time.monotonic() + seconds, git_read.run, forge._run, sb.partial
+
+    def left():
+        rest = end - time.monotonic()
+        if rest <= 0:
+            raise TimeoutError
+        return rest
+    git_read.run = lambda *args, **more: run(*args, **dict(more, timeout=left()))
+    forge._run = lambda argv, cap=forge.PROBE_CAP, **more: run_too(argv, min(cap, left()), **more)
+    sb.partial = lambda _: False
+    try:
+        yield
+    finally:
+        git_read.run, forge._run, sb.partial = run, run_too, partial
+
+
+def hint(specs, now):
+    """What the module's docstring says hint gives: the line, or None. Never raises."""
+    try:
+        if not store.connected():
+            return None
+        with _within(HINT_SECONDS), _here():
+            folder, read = _opened(specs)
+            name = hint_name(folder, read) if read else None
+            held = name and store.load("hints", name) or {}
+            shown = held.get("shown")
+            if not name or held.get("quiet") or isinstance(shown, (int, float)) and abs(now - shown) < HINT_EVERY or \
+                    state_of(folder, read)["state"] != "none":
+                return None
+        line = _load("specs_git_lines").T["pre.no-name"]
+        with contextlib.suppress(OSError, ValueError):  # read again: an answer can have come meanwhile
+            store.save("hints", name, dict(store.load("hints", name) or {}, shown=now))
+        return line
+    except Exception:
+        return None
 
 
 # ==== the file ====
@@ -1243,6 +1293,78 @@ def selftest():
         got = quiet(work)
         check("an answer that cannot be kept is said", got["done"] is False and "dev-workflows" in got["why"], got)
         os.environ["WATCHBILL_TEST_HOME"] = os.path.join(tmp, "dw")
+
+        # the line on a project without a name, which a command's start gives: each of its conditions alone
+        line, week = "This project has no name on your Watchbill server yet: /workflows-core:project gives it one.", 7 * 24 * 3600
+        servers, hints = store.servers(), os.path.join(tmp, "dw", "watchbill", "hints")
+        work, _ = repository("hinted", "bookstore-specs.git")
+        name = hint_name(work)
+        store.save_servers([])
+        check("no line where no server is connected", hint(work, 1000) is None and store.load("hints", name) is None)
+        store.save_servers(servers)
+        check("the line, and when it was given", hint(work, 1000) == line and store.load("hints", name) == {"shown": 1000}, store.load("hints", name))
+        check("not again within 7 days", hint(work, 1000 + week - 1) is None and store.load("hints", name) == {"shown": 1000})
+        other = os.path.join(tmp, "hinted", "second")
+        git(tmp, "clone", "-q", git(work, "remote", "get-url", "origin"), other)
+        check("nor for another clone of it", hint(other, 1001) is None)
+        check("after 7 days again", hint(work, 1000 + week) == line and store.load("hints", name) == {"shown": 1000 + week})
+        check("and where the clock was put back by more", hint(work, 1) == line)
+        store.save("hints", name, {"shown": "soon"})
+        check("a time that is none does not count", hint(work, 2) == line and store.load("hints", name) == {"shown": 2})
+        quiet(work)
+        check("never where the person wants none", hint(work, 2 + 9 * week) is None and store.load("hints", name) == {"shown": 2, "quiet": True})
+        for what, branch, text in (("a file on the default branch", "main", yml), ("a file that does not count", "main", "name: Lantern\n"),
+                                   ("a request that waits", "watchbill/project-1", yml)):
+            work, _ = repository("hinted, " + what)
+            push(work, branch, text)
+            check("a line before the fetch brings " + what, hint(work, 0) == line)
+            git(work, "fetch", "-q")
+            check("no line with " + what, hint(work, 9 * week) is None)
+        check("none for a repository without an origin, and for none", hint(local, 0) is None and hint(plain, 0) is None and hint(os.path.join(tmp, "nothing"), 0) is None)
+        check("whatever it is asked, it raises nothing", hint("a\0b", 0) is None and hint(None, 0) is None)
+        work, _ = repository("answered meanwhile")
+        states, at, partial, asked = state_of, read_.project_at, sb.partial, []
+
+        def answering(*args):
+            quiet(work)
+            return states(*args)
+
+        def unread(*_):
+            raise git_read.NotRun("a file of this clone is not here")
+        try:
+            read_.project_at, sb.partial = unread, asked.append
+            check("none where the file cannot be read, and no question without a limit", hint(work, 5) is None and not asked, asked)
+            read_.project_at, sb.partial, globals()["state_of"] = at, partial, answering
+            check("an answer that comes meanwhile is kept", hint(work, 5) == line and store.load("hints", hint_name(work)) == {"quiet": True, "shown": 5},
+                  store.load("hints", hint_name(work)))
+        finally:
+            read_.project_at, sb.partial, globals()["state_of"] = at, partial, states
+        work, _ = repository("unwritten")
+        os.rename(hints, hints + ".away")
+        put(hints, "")  # a file in the folder's place
+        check("the line also where its time cannot be kept", hint(work, 0) == line and hint(work, 0) == line)
+        os.unlink(hints)
+        os.rename(hints + ".away", hints)
+
+        # a git that hangs, in each of the two ways one is started, and one of which every call takes its time
+        slow, path, real, mark = os.path.join(tmp, "slow"), os.environ["PATH"], shutil.which("git"), os.path.join(tmp, "hanging")
+        for what, case in (("hangs in an inert read", '*" config "*) echo $$ > %s; exec sleep 30;;'), ("hangs as it names origin", '*" get-url "*) echo $$ > %s; exec sleep 30;;'),
+                           ("is slow each time", '*) echo $$ > %s; sleep 0.15;;')):
+            put(os.path.join(slow, "git"), '#!/bin/sh\ncase " $* " in\n  %s\nesac\nexec %s "$@"\n' % (case % shlex.quote(mark), shlex.quote(real)), 0o755)
+            os.environ["PATH"] = slow + os.pathsep + path
+            begun = time.monotonic()
+            got = hint(work, 0)
+            took = time.monotonic() - begun
+            os.environ["PATH"] = path
+            with open(mark, encoding="utf-8") as fh:
+                pid = int(fh.read())
+            try:
+                os.kill(pid, 0)
+                left = True
+            except ProcessLookupError:
+                left = False
+            check("a git that " + what, got is None and took < 1.5 and not left, (got, took, left))
+        check("and the next call has its time again", hint(work, 0) == line)
 
         work, bare = repository("relative", "lantern-specs.git")
         git(work, "remote", "set-url", "origin", "../lantern-specs.git/")
