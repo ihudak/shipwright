@@ -13,6 +13,7 @@ Loaded when a plugin's `plugin.json`, the marketplace catalog or a plugin's `CHA
 
 ## Releases to update together
 
+- **Update `workflows-core` 1.216.0, `product-workflows` 3.152.0 and `dev-workflows` 4.110.0 together.** Nothing stops where one side lags, but the gate before the handoff is missing in six commands, so what came after the last confirmation stands in the final report alone.
 - **Update `workflows-core` 1.215.0, `dev-workflows` 4.109.1 and `product-workflows` 3.151.2 together.** Nothing stops where one side lags. Beside an older `dev-workflows`, `/implement` shows a failed fetch in its question alone, and without the clone's name. Beside an older core no note names the clone, and all three commands go by the older test of merged code. `product-workflows` changed no text.
 - **Update `product-workflows` 3.151.0 and `workflows-core` 1.214.0 together.** Nothing stops where one side lags. Beside an older core, `/update-spec` marks no further question and says so once, since the older hook would take a mark *yours to decide*.
 - **Update `dev-workflows` 4.108.0 and `workflows-core` 1.213.1 together.** Nothing stops where one side lags. Beside an older core, the `answer-recommended` hook, where it is on, takes *Go on — these tests failed before this change* in the user's place, and the run keeps nothing for it. An older `dev-workflows` asks neither question.

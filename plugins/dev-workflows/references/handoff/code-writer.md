@@ -155,6 +155,10 @@ It is no field of the request and has no read to fail. It says an earlier dispat
 - <the open question> — <what was chosen> — <where in the code it arose, `path:line`>
 - _or_ none
 
+### Known limits             <!-- a limit that breaks no requirement, [AD#n] Rule or plan step; one that does is removed or, where that cannot be done, a needs_decision -->
+- <what the code does not handle or bear> — <where, `path:line`> — <what would meet it>
+- _or_ none
+
 ### Out of scope
 - repository `<its top-level path, or the name the code knows it by>` — <the change it needs> — <the step, or the failure, that showed it>
 - _or_ none
@@ -198,7 +202,7 @@ Paths: `<path>`, `<path>`
 
 **The four statuses:**
 
-- `done` — every step handed is coded, or left to the caller where the caller keeps it; on `mode: fix`, the attempt is made, and `### Not fixed` names every failure it left. `### Settled by the run` becomes the Phase 5 report's `### Assumptions & limitations`; a `### Not fixed` line's reason goes into its `### Deferred items` beside the failure it names, where the run keeps that failure (Phase 3.5 step 6's **Accept**), and spares that failure a further attempt where a `CAVEAT:` line accounts for it or only a formatter not run beside `pre_existing_dirty` would fix it; and `### Out of scope` goes on the follow-up line Phase 3A/3B step 2 writes for that repository.
+- `done` — every step handed is coded, or left to the caller where the caller keeps it; on `mode: fix`, the attempt is made, and `### Not fixed` names every failure it left. `### Settled by the run` becomes the Phase 5 report's `### Assumptions & limitations`; so does each `### Known limits` line, as an accepted limit; a `### Not fixed` line's reason goes into its `### Deferred items` beside the failure it names, where the run keeps that failure (Phase 3.5 step 6's **Accept**), and spares that failure a further attempt where a `CAVEAT:` line accounts for it or only a formatter not run beside `pre_existing_dirty` would fix it; and `### Out of scope` goes on the follow-up line Phase 3A/3B step 2 writes for that repository.
 - `needs_decision` — Phase 1's test met mid-coding: nothing the run can read settles a question, and its answer changes what the user would notice. `### Decision` carries two to four options, never an *Other* (the harness adds the free-text answer itself). The caller asks, then dispatches afresh for the rest of the group, handed this report with the answer beside it in `earlier_reports`.
 - `trigger` — `mode: step` at `SIMPLE` or `MODERATE` only: a classification item the approved plan did not state, with the paths that show it. The caller runs its re-classification raise.
 - `blocked` — a step cannot be coded as the plan writes it, because something the plan names is not so — on bug work, a repro a step names that does not go red in the scratch checkout of `HEAD` among them, its `### Blocked` naming the command, its directory, its output, the rate the plan records and the runs made, and, where `pre_existing_dirty` names any path, that the checkout lacks those files — save where the plan's `### Hypotheses (ranked)` reads `Ranking withheld`, the user having chosen to proceed without a repro, where that run is listed under `### Runs` and is never a `blocked`. A `### Blocked` that reads `Unreadable: <field> at <path>` instead names an evidence input the agent could not read: an orchestrator bug, never a plan defect. On `mode: fix` that form is the only `blocked`, and a failure the attempt found no fix for is a `done` that lists it under `### Not fixed`.
