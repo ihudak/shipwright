@@ -177,9 +177,9 @@ _PNPM = re.compile(r"^  (?:'((?:[^']|'')+)'|\"([^\"]+)\"|([^\s'\"#][^\n]*?)):(?:
 _LINE = re.compile(r"( *)('(?:[^']|'')*'|\"[^\"]*\"|[^\s'\"#:][^:]*(?::(?! |$)[^:]*)*):(?: +(.*))?$")
 
 
-def pnpm_projects(text):
-    """{the folder of a project: {a dependency: its version}} of a pnpm lock file, the optional ones left out, by `importers`, or, for one project until pnpm 8, by the groups at the top level."""
-    found, groups = {}, ("dependencies", "devDependencies")
+def pnpm_projects(text, every=False):
+    """{the folder of a project: {a dependency: its version}} of a pnpm lock file, the optional ones left out but with <every>, by `importers`, or, for one project until pnpm 8, by the groups at the top level."""
+    found, groups = {}, ("dependencies", "devDependencies", *(["optionalDependencies"] if every else []))
     plain = lambda word: word[1:-1].replace("''", "'") if word[:1] in ("'", '"') else word
     part = project = group = name = None
     for line in re.split(r"(?m)^---[ \t]*\r?$", text)[-1].split("\n"):
@@ -242,7 +242,7 @@ def pnpm(folder):
         versions.setdefault(split(package)[0], []).append(split(package)[1] or "")
     absent = locked.keys() - have.keys() - optional
     rows = [(split(package)[0], split(package)[1] or "no version number", ", ".join(sorted(versions[split(package)[0]])) if split(package)[0] in versions else None) for package in sorted(absent)]
-    wants, linked, loose = pnpm_projects(lock), pnpm_projects(there), os.path.exists(os.path.join(folder, ".pnp.cjs"))
+    wants, linked, loose = pnpm_projects(lock), pnpm_projects(there, True), os.path.exists(os.path.join(folder, ".pnp.cjs"))
     for project, asked in wants.items() if linked else ():
         place = [part for part in project.split("/") if part != "."]
         if not os.path.isfile(os.path.join(folder, *place, "package.json")):
@@ -667,6 +667,7 @@ def selftest():
                 ("pnpm, a project whose folder is gone", without(dict(two, **{"node_modules/.pnpm/lock.yaml": asks(a=[pad])}), "b/"), {}, ("fine", [], False)),
                 ("pnpm, a link at the top alone, which serves each project", dict(without(two, "b/node_modules"), **{"node_modules/left-pad/package.json": "{}"}), {}, ("fine", [], False)),
                 ("pnpm, without node_modules in the projects, as its loader has it", dict(without(without(two, "b/node_modules"), "a/node_modules"), **{".pnp.cjs": ""}), {}, ("fine", [], False)),
+                ("pnpm, an optional one that is asked for like any other now", dict(by_pnpm(asks(a=[pad]), asks(a=[("optionalDependencies", *pad[1:])])), **{"a/node_modules/left-pad/package.json": "{}"}), {}, ("fine", [], False)),
                 ("pnpm, its packages in a folder of another name", dict(two, **{".npmrc": "modules-dir=mods\n"}), {}, ("unknown", [], False)),
                 ("pnpm, an optional one in another version, neither on disk", by_pnpm(asks(a=[mac]), asks(a=[(*mac[:2], "2.3.2", "2.3.2")])), {}, ("fine", [], False)),
                 ("pnpm, a lock file with a conflict, nothing installed", {"package.json": manifest, "pnpm-lock.yaml": "<<<<<<< HEAD\n" + pnpm_lock}, {}, ("unknown", [], False)),

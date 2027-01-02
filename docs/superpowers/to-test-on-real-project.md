@@ -1654,5 +1654,5 @@ On a PHP project with Composer and one with npm, each in a clone of its own.
 
 ## The newest version number, and one more try for a slow suite — `dev-workflows` 4.111.0
 
-- **MOVED-BASE — `/dev-workflows:implement` with a plan that names a version number, while another pull request with that number is merged after the plan was approved.** Expect a line `Release numbers: …` in the plan's file before the group that writes the number, the next free number in the change, both numbers in the report, and the branch where it was.
+- **MOVED-BASE — `/dev-workflows:implement` with a plan that names a version number, while another pull request with that number is merged after the plan was approved.** Expect a line `Release numbers: …` in the plan's file before the group that writes the number, the next free number in every file of the change that carries it, both numbers in the report, and the branch where it was.
 - **SLOW-SUITE — the first test run on a suite that prints for more than 40 minutes.** Expect that suite alone to run once more, with twice the time, before the first edit, and one `## Test Baseline` block with its result.
