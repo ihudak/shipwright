@@ -575,6 +575,7 @@ def status(args, bill, send, now=None):
     names = _names(observed)
     holder = store.holder(instance)
     running = holder is not None and _fresh(health.get("at"), now)
+    old = holder is not None and not running  # it lives, and cannot write that down
     for server in servers:
         say(server["address"])
         say("  " + RECEIVES[server["receives"]])
@@ -588,7 +589,7 @@ def status(args, bill, send, now=None):
         elif running and server["receives"] == "work" and held.get("nothing") is True:
             say("  Nothing to send yet: no session is on a project that names this server.")
         else:
-            say("  Has not answered yet")
+            say("  Not known whether it answers" if old else "  Has not answered yet")
         if held.get("refused"):
             say("  One report was not sent, because something in it was wrong. Please report this.")
         if server["receives"] == "work":
@@ -616,8 +617,10 @@ def status(args, bill, send, now=None):
                    % (("it is", "its") if one else ("they are", "their")) if store.in_container() else ""))
     else:
         stopped = _dict(health.get("stopped"))
-        if holder is not None:
-            say("The reporter does not answer.")
+        if old:
+            written = _time(health.get("at"))
+            say("The reporter runs, but %s, so what stands here may not be true any more. Look whether the disk with ~/.claude is full or cannot be written."
+                % ("it last wrote something down " + _clock(written, now) if written else "it has written nothing down yet"))
         else:
             if stopped and (_time(stopped.get("at")) or 0) >= (_time(health.get("at")) or 0):
                 why = _words(stopped.get("why"))
@@ -1078,6 +1081,18 @@ def selftest():
              "connect.SECONDS": 1.5, "connect.BYE_SECONDS": 1, "connect.GONE_SECONDS": 8, "connect.ADOPT_SECONDS": 6,
              "connect.TOLD_SECONDS": 4, "PART_SECONDS": 2, "BYE_SECONDS": 3}
 
+    # holds the lock of its home's reporter until its input ends
+    HOLDS = """if True:
+        import importlib.util, sys
+        spec = importlib.util.spec_from_file_location("watchbill_store", sys.argv[1])
+        store = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(store)
+        lock = store.Lock(store.instance())
+        print(lock.take("1.0.0"), flush=True)
+        sys.stdin.read()
+        lock.release()
+        """
+
     class Home:
         def __init__(self, **times):
             self.top = tempfile.mkdtemp(dir=temp)
@@ -1523,6 +1538,23 @@ def selftest():
         check("no name of an exception or a file", "The reporter has an error of its own" in out and "KeyError" not in out and ".py" not in out, out)
         home.write("watchbill/health/host.json", {"at": 1, "stopped": {"at": 2, "why": "An older reporter does not leave"}})
         check("why it could not begin", "The reporter does not run. An older reporter does not leave. It starts" in home.run("status")[1])
+
+        # the reporter lives, and what it wrote down of itself is old: a disk that is full or cannot be written
+        holds = subprocess.Popen([sys.executable, "-I", "-c", HOLDS, os.path.join(HERE, "watchbill_store.py")], env=home.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        try:
+            check("its lock is held", holds.stdout.readline() == b"True\n")
+            long_ago = time.time() - 86400 * 3
+            for name, health, words in (("three days old", {"at": long_ago, "version": "1.0.0", "sessions": 7, "servers": {own: {"ok_at": long_ago - 9, "error": None}}},
+                                         "The reporter runs, but it last wrote something down on 20"), ("not there", None, "The reporter runs, but it has written nothing down yet")):
+                if health:
+                    home.write("watchbill/health/host.json", health)
+                else:
+                    os.unlink(home.path("watchbill", "health", "host.json"))
+                code, out = home.run("status")
+                check("the health file is %s: status does not take it for the truth" % name, code == 0 and words in out and "may not be true" in out and "disk" in out
+                      and "Has not answered yet" not in out and "Not known whether it answers" in out and "7 sessions" not in out, out)
+        finally:
+            holds.communicate()
         code, out = home.run("status", env=dict(home.env, AI_CONTAINER_NAME="lantern-ai-container"))
         check("a container without a machine name: what to set and where", "AI_MACHINE_NAME" in out and "sandbox.local.env" in out, out)
         code, out = home.run("status", env=dict(home.env, AI_CONTAINER_NAME="lantern-ai-container", AI_MACHINE_NAME="homeserver"))
