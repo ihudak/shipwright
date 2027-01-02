@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.220.0] — 2027-01-02
+
+**A project can be given its name for [Watchbill](https://github.com/ihudak/shipwright-watchbill).** Until now a team's server showed no session, since nothing wrote the file that names it.
+
+### Added
+
+- **`/workflows-core:project`** gives a specs repository its name, and changes it later: the name, the team's server, a new key, or that an admin lets people in. It writes `.dev-workflows/project.yml` as a pull request of its own, without touching your checkout, and never shows the key. [How it works](docs/commands/project.md).
+
+### Fixed
+
+- **A link to a repository with a blank in its address was broken**: its `%20` became `%2520`.
+
 ## [1.219.0] — 2027-01-02
 
 ### Fixed

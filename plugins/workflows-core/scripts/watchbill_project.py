@@ -4,6 +4,7 @@ the request that gives it one.
 
   watchbill_project.py look  --specs <path>
   watchbill_project.py write --specs <path> [--name <text>] [--server <address> | --no-server] [--approval] [--new-key] [--not-public]
+  watchbill_project.py quiet --specs <path>
   watchbill_project.py --selftest
 
 look fetches origin first (20 s at most; where that fails it goes on with what is there and says offline) and prints one
@@ -24,6 +25,7 @@ JSON object:
   teams      the addresses of the connected servers that receive work
   own        how many connected servers receive everything. Their addresses are never printed, also where project.yml
              names one of them: server is then null
+  own_named  true where the server: of the file is one of those, so that it is not mistaken for a file without that line
   offline    true where the fetch failed
 
 A request waits where a branch watchbill/project* of origin is no ancestor of the default branch and holds a project.yml
@@ -65,12 +67,16 @@ commit, since git commit-tree calls none; the push runs their pre-push hook, as 
 settings none adds a tag, a submodule or a push option to it. After a push that was refused, a blob with the key that was never
 used stays in the clone until git cleans up.
 
+quiet keeps, in HOME/watchbill/hints (watchbill_store.py), that the person wants no line on this repository's having no name,
+for this machine: nothing goes into the repository and nothing is asked of origin. The repository is the one origin's address
+names, else the clone's folder, and the folder of the specs in it. It prints {"done", "why"}.
+
 A key is printed nowhere and is part of no command: it goes to git on its standard input, and is taken out of what a server or
 a hook says before that is shown, as each link to another host than origin's is. SIGTERM and SIGHUP end write as SIGINT does,
 with its temporary files removed; once the branch is on origin, it is recorded before anything else, and the message names it.
 
 Exit 0: it ran, also where write did nothing. Exit 2: it could not, one line on stderr. --selftest exits 0 when every case
-passes and 1 otherwise; it holds look, and scripts/selftests/watchbill_project_selftest.py, outside the plugin, what write does.
+passes and 1 otherwise; it holds look and quiet, and scripts/selftests/watchbill_project_selftest.py, outside the plugin, what write does.
 Python standard library only, 3.9 on, Linux and macOS.
 """
 
@@ -78,6 +84,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import importlib.util
 import json
 import os
@@ -184,7 +191,7 @@ def _web(folder):
     if not read_.HOST_RE.fullmatch(host):
         return None, None
     page = "%s://%s%s/%s" % (web.group(1).lower() if web else "https", host, ":" + port if port else "",
-                             urllib.parse.quote(path, safe="/~+", errors="surrogateescape"))
+                             urllib.parse.quote(path, safe="/~+%" if web else "/~+", errors="surrogateescape"))  # a web address is encoded already
     return host, page if len(page) <= MOST_PAGE else None  # a cut address would name another repository
 
 
@@ -319,7 +326,7 @@ def _waiting(read, commit):
 
 
 def _state(folder, read):
-    out = {"state": "no-repository", "project": None, "request": None, "default": None}
+    out = {"state": "no-repository", "project": None, "request": None, "default": None, "own_named": False}
     if not read:
         return out
     ref, commit = read_.default_of(read)
@@ -338,6 +345,7 @@ def _state(folder, read):
         raise
     if project:
         out["project"] = {"name": project["name"], "server": _server_of(project.get("server")), "approval": project.get("approval")}
+        out["own_named"] = bool(project.get("server")) and not out["project"]["server"]
     branch = _waiting(read, commit)
     if branch:
         host, page = _web(folder)  # no network: of a host that has to be asked for its kind there is no link here
@@ -350,7 +358,9 @@ def state_of(specs):
     """{"state", "project", "request", "default"} of a specs folder, from git's objects as the last fetch left them. Reaches no
     network; git_read.NotRun or forge.Stop where the repository cannot be read."""
     with _here():
-        return _state(*_opened(specs))
+        state = _state(*_opened(specs))
+    del state["own_named"]  # look's alone
+    return state
 
 
 def _suggested(folder, read):
@@ -385,7 +395,37 @@ def look(specs):
         return {"state": state["state"], "project": state["project"], "request": state["request"],
                 "suggested": _suggested(folder, read), "forge": kind, "page": page, "default": state["default"], "public": public,
                 "teams": [s["address"] for s in servers if s["receives"] == "work"],
-                "own": sum(s["receives"] == "everything" for s in servers), "offline": offline}
+                "own": sum(s["receives"] == "everything" for s in servers), "own_named": state["own_named"], "offline": offline}
+
+
+# ==== no line on a name ====
+
+def hint_name(specs, read=None):
+    """The name under which the store keeps what was said of the specs folder's repository (kind hints), or None where it is in
+    no repository. Reaches no network, and is the same for each clone of one origin."""
+    with _here():
+        folder, read = (specs, read) if read else _opened(specs)
+        if not read:
+            return None
+        url = forge.origin(folder)[0]
+        if url:  # an origin that is a folder here has no address
+            place = read_.address_of(url) or os.path.realpath(os.path.join(folder, re.sub(r"^file://", "", url)))
+        else:
+            place = read_._top_of(folder) or folder
+        below = read_._git(read, "rev-parse", "--show-prefix")[1].strip()
+    return "repository-" + hashlib.sha256(os.fsencode(place + "\n" + below)).hexdigest()[:32]
+
+
+def quiet(specs):
+    """What the module's docstring says quiet does and prints, as a dict."""
+    name = hint_name(specs)
+    if not name:
+        return {"done": False, "why": REFUSALS["no-repository"]}
+    try:
+        store.save("hints", name, dict(store.load("hints", name) or {}, quiet=True))
+    except OSError:
+        return {"done": False, "why": "The answer could not be kept: ~/.claude/dev-workflows cannot be written."}
+    return {"done": True, "why": None}
 
 
 # ==== the file ====
@@ -789,7 +829,7 @@ def main(argv):
         return selftest()
     parser = _Parser(prog="watchbill_project.py")
     calls = parser.add_subparsers(dest="call", required=True, parser_class=_Parser)
-    for call in ("look", "write"):
+    for call in ("look", "write", "quiet"):
         calls.add_parser(call).add_argument("--specs", required=True)
     write_ = calls.choices["write"]
     write_.add_argument("--name")
@@ -804,7 +844,7 @@ def main(argv):
     sys.stdout.reconfigure(errors="replace")
     try:
         with _ended_cleanly() if call == "write" else contextlib.nullcontext():
-            found = {"look": look, "write": write}[call](**args)
+            found = {"look": look, "write": write, "quiet": quiet}[call](**args)
             print(json.dumps(found, ensure_ascii=False), flush=True)  # before a signal can end this without a word again
     except KeyboardInterrupt:
         print("watchbill_project.py: interrupted" + (": " + _how_far() if _how_far() else ""), file=sys.stderr)
@@ -923,7 +963,7 @@ def selftest():
             got = look(work)
             check("suggested " + origin, got["suggested"] == wanted and got["state"] == "none", got)
         check("a local origin", got == {"state": "none", "project": None, "request": None, "suggested": "orchard", "forge": "other",
-              "page": None, "default": "main", "public": None, "teams": [], "own": 0, "offline": False}, got)
+              "page": None, "default": "main", "public": None, "teams": [], "own": 0, "own_named": False, "offline": False}, got)
 
         # the file, and the request for it
         work, _ = repository("there")
@@ -1132,6 +1172,46 @@ def selftest():
         check("a team's is", look(work)["project"]["server"] == "https://board.example")
         done = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "look"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         check("a call without --specs", done.returncode == 2 and not done.stdout and done.stderr.count(b"\n") == 1, done)
+
+        push(work, "main", yml + "server: https://mine.example\n")
+        check("that the file names an own server is said", look(work)["own_named"] is True)
+        push(work, "main", yml + "server: https://board.example\n")
+        check("a team's is no own one", look(work)["own_named"] is False)
+        push(work, "main", yml)
+        check("no server line is none", look(work)["own_named"] is False)
+
+        # a blank in the address, written %20 as the host writes it
+        git(work, "remote", "set-url", "origin", "https://h.example/acme/My%20Shop/_git/shop")
+        check("a %20 is not doubled", look(work)["page"] == "https://h.example/acme/My%20Shop/_git/shop", look(work)["page"])
+        git(work, "remote", "set-url", "origin", "git@h.example:acme/100%/shop.git")
+        check("a % of another address is one", look(work)["page"] == "https://h.example/acme/100%25/shop", look(work)["page"])
+
+        # no line on a repository without a name, once the person said so
+        work, _ = repository("hushed", "orchard-specs.git")
+        head, status = git(work, "rev-parse", "HEAD"), git(work, "status", "--porcelain")
+        got = quiet(work)
+        name = hint_name(work)
+        kept = os.path.join(tmp, "dw", "watchbill", "hints", name + ".json")
+        check("quiet is kept for this repository", got == {"done": True, "why": None} and store.load("hints", name) == {"quiet": True}, got)
+        check("for the person alone", os.stat(kept).st_mode & 0o777 == 0o600 and os.stat(os.path.dirname(kept)).st_mode & 0o777 == 0o700)
+        check("and nothing in the repository", (git(work, "rev-parse", "HEAD"), git(work, "status", "--porcelain")) == (head, status))
+        other = os.path.join(tmp, "hushed", "second")
+        git(tmp, "clone", "-q", git(work, "remote", "get-url", "origin"), other)
+        check("another clone of the same origin is the same repository", hint_name(other) == name)
+        os.makedirs(os.path.join(work, "docs"))
+        check("a folder of it with a file of its own is not", hint_name(os.path.join(work, "docs")) != name)
+        check("nor is another repository", hint_name(repository("hushed2")[0]) != name)
+        store.save("hints", name, {"shown": 5})
+        quiet(work)
+        check("what else is kept stays", store.load("hints", name) == {"shown": 5, "quiet": True}, store.load("hints", name))
+        got = quiet(plain)
+        check("quiet without a repository", got["done"] is False and got["why"], got)
+        done = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "quiet", "--specs", work], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        check("the quiet command", done.returncode == 0 and json.loads(done.stdout) == {"done": True, "why": None}, done)
+        os.environ["WATCHBILL_TEST_HOME"] = os.path.join(tmp, "gitconfig")  # a file, so nothing can be made below it
+        got = quiet(work)
+        check("an answer that cannot be kept is said", got["done"] is False and "dev-workflows" in got["why"], got)
+        os.environ["WATCHBILL_TEST_HOME"] = os.path.join(tmp, "dw")
 
         work, bare = repository("relative", "lantern-specs.git")
         git(work, "remote", "set-url", "origin", "../lantern-specs.git/")

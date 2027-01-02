@@ -8,7 +8,8 @@ The reporter's other scripts load it by path. HOME, ~/.claude/dev-workflows, is 
 with CLAUDE_CONFIG_DIR; a self-test sets WATCHBILL_TEST_HOME, which stands for that folder itself.
 
   HOME/watchbill.json                 {"servers": [{"address", "key", "receives"}]}; there only while a server is connected
-  HOME/watchbill/<kind>/<name>.json   kind: state, health, marks or status
+  HOME/watchbill/<kind>/<name>.json   kind: state, health, marks, status or hints (what a person said of a repository,
+                                      which watchbill_project.py writes)
   HOME/watchbill/edits/<session>      a line for each change of a file, which a hook writes (hooks/watchbill-mark.sh), and
                                       <session>.old the thousand lines before. lines() reads on where it stopped last
   HOME/watchbill/root                 one line, the plugin's folder, which the SessionStart hook writes
@@ -58,7 +59,7 @@ if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" 
     except (AttributeError, OSError, TypeError, ValueError):
         pass  # the script runs as it is
 
-KINDS = ("state", "health", "marks", "status")
+KINDS = ("state", "health", "marks", "status", "hints")
 LINES = ("edits",)  # kinds whose files hold lines and not JSON; only hooks write them
 OLD = ".old"        # the ending of the older half of such a file
 MOST_READ = 4 << 20  # bytes of one in one go; a hook lets it grow to a quarter of that
@@ -814,7 +815,7 @@ def selftest():
             check("and saving none again is fine", not connected())
 
             # state, marks, snapshots, health
-            for kind in ("state", "health", "marks", "status"):
+            for kind in KINDS:
                 value = {"id": "a", "seq": 3, "name": "Zo\u00eb \udcff\n"}
                 save(kind, "abc-1.end", value)
                 path = os.path.join(where, "watchbill", kind, "abc-1.end.json")

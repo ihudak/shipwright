@@ -621,7 +621,7 @@ class Reporter:
             sessions, parted = self._needed(observed)
             for kind in ("marks", "status", "edits"):  # of a session that can come back, what it has changed stays
                 store.prune(kind, now - OLD_SECONDS, sessions | parted if kind == "edits" else sessions)
-            for kind in ("state", "health"):  # those of other instances stay
+            for kind in ("state", "health", "hints"):  # those of other instances stay, and what a person said
                 store.prune(kind, now - OLD_SECONDS, None)
             store.tidy(now - OLD_SECONDS)
         why = None if seen["agents"] is not None else seen["why"] or "The list of sessions cannot be read"

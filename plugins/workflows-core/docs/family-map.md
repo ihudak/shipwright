@@ -94,6 +94,7 @@ flowchart TD
         epicreport["/epic-report"]:::core
         answer["/answer-recommended"]:::core
         wall["/watchbill"]:::core
+        projectname["/workflows-core:project"]:::core
         statusline["/workflows-core:statusline"]:::core
         maint["/vuln · /dev-workflows:upgrade"]:::dev
         aftermerge["/workflows-core:after-merge"]:::core

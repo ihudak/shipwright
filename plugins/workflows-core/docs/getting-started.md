@@ -122,7 +122,7 @@ The half you don't see is the **status-line cross-check**: Claude Code's own rep
 
 Claude Code ships its own built-in `/statusline` command, so typing the bare form reaches that instead of [this plugin's](commands/statusline.md) — always use the qualified form.
 
-## The other ten commands
+## The other eleven commands
 
 Four of them are how you tell the plugin family it got something wrong: [`/feedback`](commands/feedback.md) logs a note in your own words — type it qualified, `/workflows-core:feedback`, since Claude Code's built-in `/feedback` takes the bare form — while [`/prompt`](commands/prompt.md), [`/prompt-brainstorm`](commands/prompt-brainstorm.md) and [`/prompt-grill-me`](commands/prompt-grill-me.md) capture a correction you just made and then act on it — directly, by redesigning it, or by grilling it. The fifth, [`/frames`](commands/frames.md), rebuilds the index an exported design frame set must carry before anything else can read it. The sixth, [`/diagnose-session`](commands/diagnose-session.md), reads a session's transcripts and reports, with evidence, what happened in a run that went wrong.
 
@@ -130,6 +130,6 @@ The seventh, [`/after-merge`](commands/after-merge.md), is for each time you hav
 
 The next two help with a PRD that has many Epics. [`/epic-report`](commands/epic-report.md) shows where each Epic stands, whose it is, what it waits for, and which step comes next, by the rules on [What an Epic needs](reference/what-an-epic-needs.md). [`/answer-recommended`](commands/answer-recommended.md) has the session take the recommended answers by itself, so that a long command such as `/specify` or `/design` interrupts you less. It is off until you type it, or set [`WORKFLOWS_ANSWER_RECOMMENDED`](#workflows_answer_recommended).
 
-The last, [`/watchbill`](commands/watchbill.md), sets up the command that connects this machine to a Watchbill server, which shows on one page which of your sessions run where and which one needs you.
+The last two are for [Watchbill](https://github.com/ihudak/shipwright-watchbill), a server that shows on one page which of your sessions run where and which one needs you. [`/watchbill`](commands/watchbill.md) sets up the command that connects this machine to it, and [`/project`](commands/project.md) gives a specs repository the name the page shows.
 
 See the [documentation index](README.md) for everything else, including the [Workflow overview](workflow.md).

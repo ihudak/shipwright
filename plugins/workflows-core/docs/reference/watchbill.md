@@ -38,7 +38,7 @@ No session, hook or draw of the status line waits for the network. Calls have 10
 
 ## What is kept on your machine
 
-Everything is below `~/.claude/dev-workflows/`, which does not move with `CLAUDE_CONFIG_DIR`. The files are readable by you alone. With no server connected and the command not set up, none of this is written and nothing runs.
+Everything is below `~/.claude/dev-workflows/`, which does not move with `CLAUDE_CONFIG_DIR`. The files are readable by you alone. With no server connected and the command not set up, none of this is written and nothing runs, save an answer that you give [`/project`](../commands/project.md).
 
 | File or folder | What it holds | How long |
 |---|---|---|
@@ -47,6 +47,7 @@ Everything is below `~/.claude/dev-workflows/`, which does not move with `CLAUDE
 | `watchbill/edits/` | For each session, the time and folder of each change of a file: no file's name, no content. The last 1,000 to 2,000. | A day after it was written last; those of a session that runs, or can be resumed with an open command, stay, and those of a stopped container for about 7 days. |
 | `watchbill/marks/` | When a session started and ended, and what kind of failure stopped it. | A day after it was written last; those of a running session stay, and those of a stopped container for about 7 days. |
 | `watchbill/state`, `watchbill/health` | The sessions and projects the reporter has seen, which Claude account was signed in when and when its limits start again, what each server has, and how it answers. No key. | A container's or Claude folder's go after 7 days with nothing written; the running one's stay until you disconnect the last server. |
+| `watchbill/hints/` | For a specs repository where you chose *Leave it without a name* in [`/project`](../commands/project.md): that you did. | Until the last server is disconnected. |
 | `watchbill/root`, `watchbill/asked/` | Where the plugin is, and when the status line last started the reporter. | Until the last server is disconnected; `root` stays. |
 | `bin/watchbill` | The command, which [`/watchbill`](../commands/watchbill.md) writes. | Until you remove it. |
 
