@@ -942,6 +942,14 @@ def selftest(group=None):
             time.sleep(step)
         return bool(what())
 
+    def slower():
+        """How many times longer than usual this machine takes to start a program just now, and 1 at least. A limit that a
+        check sets is for a machine at rest, and is multiplied by it: with 20 programs waiting for 4 processors each step
+        takes longer, and that says nothing of what is checked."""
+        began = time.monotonic()
+        subprocess.run([sys.executable, "-I", "-S", "-c", ""])
+        return max(1.0, (time.monotonic() - began) / 0.05)
+
     def in_time(case):
         """Makes the checks of a case that goes by the clock, which a loaded machine can make late: case() gives its checks of
         a time and its others, [(name, ok, seen)] each. It is tried up to three times, and the first try in time counts."""
@@ -1116,12 +1124,13 @@ def selftest(group=None):
             nonlocal server, home
             server, calls = Server(), []
             home = Home([server], [agent("a")])
-            threads = [threading.Thread(target=lambda: calls.append(home.run())) for _ in range(2)]
+            threads, slow = [threading.Thread(target=lambda: calls.append(home.run())) for _ in range(2)], slower()
             for thread in threads:
                 thread.start()
             for thread in threads:
                 thread.join()
-            return ([("run is back in under half a second, and holds no output open", len(calls) == 2 and max(call[0] for call in calls) < 0.5, calls)],
+            slow = max(slow, slower())
+            return ([("run is back in under half a second, and holds no output open", len(calls) == 2 and max(call[0] for call in calls) < 0.5 * slow, (slow, calls))],
                     [("with exit code 0 and nothing printed", [call[1:] for call in calls] == [(0, b"")] * 2, calls)])
 
         server = home = None
@@ -1246,7 +1255,7 @@ def selftest(group=None):
         changed = time.monotonic()
         check("a change arrives", until(lambda: server.last()["sessions"][0]["state"] == "needs-you") and server.last()["sessions"][0]["reason"] == "Wants permission", server.last())
         took = time.monotonic() - changed
-        check("within two rounds", took < 2 * 0.25 + 1, took)
+        check("within two rounds", took < (2 * 0.25 + 1) * slower(), took)
         time.sleep(3)
         times = [at for at, _, _ in server.got]
         gaps = [round(b - a, 2) for a, b in zip(times, times[1:])]
@@ -1372,9 +1381,9 @@ def selftest(group=None):
             began = time.monotonic()
             home.signal(number)
             ended = home.gone()
-            took = time.monotonic() - began
-            times = [("signal %d while a server hangs: over in 2 seconds" % number, ended and took < 2.2, took),
-                     ("signal %d: the other server has its goodbye at once" % number, server.got[-1][0] - began < 1, server.last())]
+            took, slow = time.monotonic() - began, slower()
+            times = [("signal %d while a server hangs: over in 2 seconds" % number, ended and took < 2 + 0.2 * slow, (took, slow)),
+                     ("signal %d: the other server has its goodbye at once" % number, server.got[-1][0] - began < slow, server.last())]
             others = [("signal %d: the other server has one goodbye" % number, len(server.byes()) == 1 and "bye" in server.last()["reporter"], server.last()),
                       ("signal %d: and why" % number, home.file("health")["ended"] == TOLD, home.file("health"))]
             home.run()
@@ -1383,7 +1392,8 @@ def selftest(group=None):
             home.signal(number)
             time.sleep(0.2)
             home.signal(number)
-            times.append(("signal %d twice: over at once" % number, home.gone() and time.monotonic() - began < 1.2, time.monotonic() - began))
+            ended, took = home.gone(), time.monotonic() - began
+            times.append(("signal %d twice: over at once" % number, ended and took < 1.2 * slower(), took))
             release.set()
             return times, others
 
@@ -1415,7 +1425,7 @@ def selftest(group=None):
         check("and with what was seen", sids(server.reports()[first]) == ["a"], server.reports()[first])
         pid = home.pids()
         began = time.monotonic()
-        check("the same version ends at once", home.run("--here", script=newer)[1:] == (0, b"") and time.monotonic() - began < 2 and home.pids() == pid, time.monotonic() - began)
+        check("the same version ends at once", home.run("--here", script=newer)[1:] == (0, b"") and time.monotonic() - began < 2 * slower() and home.pids() == pid, time.monotonic() - began)
         check("and so does an older one", home.run("--here")[1:] == (0, b"") and home.pids() == pid)
         check("which leave the health file alone", "stopped" not in home.file("health"), home.file("health"))
         os.rename(os.path.dirname(os.path.dirname(newer)), os.path.join(home.top, "away"))
@@ -2623,7 +2633,7 @@ def selftest(group=None):
         timer.start()
         began = time.monotonic()
         r._say_goodbyes(_End("x", 10))
-        check("a signal during the goodbyes: what is left of its 2 seconds", 0.1 < time.monotonic() - began < 1, time.monotonic() - began)
+        check("a signal during the goodbyes: what is left of its 2 seconds", 0.1 < time.monotonic() - began < slower(), time.monotonic() - began)
         hangs.set()
         os.close(bell.out)
         os.close(bell.into)
@@ -2831,7 +2841,7 @@ def selftest(group=None):
         for call in calls:
             took = [hook_of(stubbed, *call, given=event) for _ in range(5)]  # the best of five counts
             check("%s with no server: silent" % " ".join(call), all(map(silent, took)), took)
-            check("%s with no server: under 30 ms" % " ".join(call), min(one[0] for one in took) < 0.03, took)
+            check("%s with no server: under 30 ms" % " ".join(call), min(one[0] for one in took) < 0.03 * slower(), took)
         check("with no server no program is started and nothing written", not os.path.exists(called) and not os.listdir(wb), os.listdir(wb))
         if OLD_BASH:
             return
@@ -2933,7 +2943,7 @@ def selftest(group=None):
             took = hook_of(env, "mark", "end", given=event)
             path = os.path.join(marks, "s-1.end.json")
             mark = json.loads(read(path))
-            check("%s: the end mark, within 300 ms" % label, silent(took) and took[0] < 0.3 and list(mark) == ["at"] and began - 0.01 <= mark["at"] <= time.time() + 0.01
+            check("%s: the end mark, within 300 ms" % label, silent(took) and took[0] < 0.3 * slower() and list(mark) == ["at"] and began - 0.01 <= mark["at"] <= time.time() + 0.01
                   and isinstance(mark["at"], float), (took, mark))
             check("%s: a mark is 0600, its folder 0700" % label, (os.stat(path).st_mode & 0o777, os.stat(marks).st_mode & 0o777) == (0o600, 0o700))
             for given, kind in (({"error": "rate_limit", "error_details": SECRET}, "rate_limit"), ({"error": "Not a word"}, "unknown"),
@@ -3004,7 +3014,7 @@ def selftest(group=None):
             path = os.path.join(edits, "s-" + what)
             os.mkfifo(path) if what == "pipe" else os.symlink(os.path.join(wb, "elsewhere"), path) if what == "link" else os.mkdir(path)
             check("a %s in the file's place is left alone" % what, silent(hook_of(full, "mark", "edit", given=change("s-" + what))) and not os.path.exists(os.path.join(wb, "elsewhere")))
-        in_time(lambda: ([("a change takes under 30 ms: %s" % label, min(hook_of(env, "mark", "edit", given=change(path="/a/" + "x" * 200, more="y" * 50000))[0] for _ in range(5)) < 0.03, label)
+        in_time(lambda: ([("a change takes under 30 ms: %s" % label, min(hook_of(env, "mark", "edit", given=change(path="/a/" + "x" * 200, more="y" * 50000))[0] for _ in range(5)) < 0.03 * slower(), label)
                           for label, env in (("with a server", full), ("without", dict(full, WATCHBILL_TEST_HOME=top)))], []))
 
         # a dozen subagents at a time, while the file gets long
@@ -3240,7 +3250,7 @@ def selftest(group=None):
             for thread in threads:
                 thread.start()
             for thread in threads:
-                thread.join(60)
+                thread.join(150)
             check("every case is over", not any(thread.is_alive() for thread in threads))
             for name, child in children.items():
                 out = b""

@@ -1520,16 +1520,16 @@ def selftest():
         def slowly(address, sent):
             told.append(sent["reporter"]["mark"])
             inside.set()
-            time.sleep(0.4)
+            time.sleep(1.2)
 
-        owner = Owner(server.address, trying=slowly, seconds=0.2)
+        owner = Owner(server.address, trying=slowly, seconds=1)
         owner.line.put(report("a"))
         inside.wait(2)
         start = time.monotonic()
         owner.line.put(report("b"))
         owner.health()
         check("a slow call holds neither put nor health", time.monotonic() - start < 0.1, time.monotonic() - start)
-        check("and takes nothing of the time of a call", until(lambda: owner.taken) and owner.health()["error"] is None, owner.health())
+        check("and takes nothing of the time of a call", until(lambda: owner.taken, 8) and owner.health()["error"] is None, owner.health())
         check("what was put during it goes in place of the one before", marks_of(server) == ["b"] and told == ["a", "b"], (marks_of(server), told))
         owner.end()
         release = threading.Event()
@@ -1568,7 +1568,7 @@ def selftest():
         for _ in range(12):
             clock.at += 1
             time.sleep(0.02)
-        check("set back, no wait grows", len(server.got) == 3, len(server.got))
+        check("set back, no wait grows", until(lambda: len(server.got) == 3), len(server.got))  # the clock stands now
         owner.end()
 
     def too_old():
@@ -1616,9 +1616,10 @@ def selftest():
     def kept_back():
         """The owner says, once the connection stands, that the report is not to go out."""
         for name in ("number", "trying"):
-            keeps = [True]
+            keeps, asked_ = [True], []
 
             def says(*args):
+                asked_.append(1)
                 if keeps:
                     raise Kept()
                 return 1
@@ -1628,7 +1629,9 @@ def selftest():
             start = time.monotonic()
             check("the last report, kept by %s: over at once" % name, owner.line.finish(report("end"), 5) is False and time.monotonic() - start < 1 and not server.got, time.monotonic() - start)
             owner = Owner(server.address, **{name: says})
+            del asked_[:]
             owner.line.put(report("a"))
+            until(lambda: asked_)
             time.sleep(0.1)
             check("one that waits, kept by %s: it goes, and that is no failure" % name, not server.got and not owner.waited and owner.health()["error"] is None and owner.line.is_alive(), (len(server.got), owner.waited, owner.health()))
             keeps.clear()
