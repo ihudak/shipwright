@@ -667,7 +667,7 @@ def selftest():
                 ("pnpm, a project whose folder is gone", without(dict(two, **{"node_modules/.pnpm/lock.yaml": asks(a=[pad])}), "b/"), {}, ("fine", [], False)),
                 ("pnpm, a link at the top alone, which serves each project", dict(without(two, "b/node_modules"), **{"node_modules/left-pad/package.json": "{}"}), {}, ("fine", [], False)),
                 ("pnpm, without node_modules in the projects, as its loader has it", dict(without(without(two, "b/node_modules"), "a/node_modules"), **{".pnp.cjs": ""}), {}, ("fine", [], False)),
-                ("pnpm, an optional one that is asked for like any other now", dict(by_pnpm(asks(a=[pad]), asks(a=[("optionalDependencies", *pad[1:])])), **{"a/node_modules/left-pad/package.json": "{}"}), {}, ("fine", [], False)),
+                ("pnpm, an optional one that is asked for like any other now", dict(by_pnpm(asks(a=[pad, odd]), asks(a=[odd, ("optionalDependencies", *pad[1:])])), **{"a/node_modules/left-pad/package.json": "{}"}), {}, ("fine", [], False)),
                 ("pnpm, its packages in a folder of another name", dict(two, **{".npmrc": "modules-dir=mods\n"}), {}, ("unknown", [], False)),
                 ("pnpm, an optional one in another version, neither on disk", by_pnpm(asks(a=[mac]), asks(a=[(*mac[:2], "2.3.2", "2.3.2")])), {}, ("fine", [], False)),
                 ("pnpm, a lock file with a conflict, nothing installed", {"package.json": manifest, "pnpm-lock.yaml": "<<<<<<< HEAD\n" + pnpm_lock}, {}, ("unknown", [], False)),
