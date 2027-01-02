@@ -1034,7 +1034,7 @@ def selftest():
                 self.now += 5
                 running = [{"sessionId": sid, "pid": 100 + ord(sid[0]), "kind": "interactive", "cwd": "/w", "name": "", "startedAt": int(T * 1000) - 9000, "status": "busy"} for sid in self.runs]
                 runs = {sid: [dict(run, project=(self.folders.get(run["specs"]) or {}).get("project")) for run in runs] for sid, runs in self.runs.items()}
-                seen = {"agents": running, "why": None, "alive": {one["pid"] for one in running}, "helper": set(), "typed": set(), "ends": {}, "failures": {}, "booted": 0.0,
+                seen = {"agents": running, "why": None, "alive": {one["pid"] for one in running}, "helper": set(), "typed": set(), "starts": {"a": T * 2}, "ends": {}, "failures": {}, "booted": 0.0,
                         "runs": runs, "projects": self.folders}
                 self.state = json.loads(json.dumps(sessions.observe(self.state, seen, self.now), allow_nan=False))
                 self.seq += 1

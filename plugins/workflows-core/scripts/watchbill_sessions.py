@@ -41,7 +41,8 @@ is damaged or of another form gives a fresh start. A Session:
 
 A failure mark counts for a done or stopped session as _mark_counts says. A missing session is closed at once where its
 end mark is newer than its present stay, or its process now runs another session (`/clear`); a `claude -p` run that never
-had a run record is never crashed. Where the machine has started since the last list that was read, all from before are
+had a run record is never crashed, nor is one without a start mark of its present stay: the hooks came after it, and it has
+no end mark to leave. Where the machine has started since the last list that was read, all from before are
 closed, also while the list cannot be read. The command is that of the newest run record there is, so an outer command is
 current again when the one typed inside it ends; where no record is left, the last one has ended.
 
@@ -112,6 +113,7 @@ FORM = 1             # of what observe returns; another one starts fresh
 MISSING_SECONDS = 60  # how long a missing session with a live process, or a list that cannot be read, stays as before
 HELPER_SECONDS = 60   # a `claude -p` run without a command is left out while younger than this
 MARK_SECONDS = 15     # how much older than the last busy reading a failure mark may be
+HOOK_SECONDS = 10  # the hook of a start can be faster than the time that the list gives of it
 END_SECONDS = 600     # how long an end is repeated
 SLEPT_SECONDS = 60    # a longer time between two calls: the reporter did not run, so no end was sent
 SEND_SECONDS = 120    # how long an end is then still repeated, at least
@@ -418,14 +420,16 @@ def _helper_run(entry, seen, now, since):
 
 def _gone(session, seen, now, restarted, gap, pids):
     """What becomes of a session that the list does not have: (the session or None, how it ended or None)."""
-    mark = _of(seen, "ends", dict).get(session["id"])
+    mark, start = (_of(seen, name, dict).get(session["id"]) for name in ("ends", "starts"))
     marked = _number(mark) and mark > session["listed_from"]  # an older one is of an earlier stay under this id
+    # whether the hooks were there when it began: without them it leaves no end mark however it ends
+    hooked = _number(start) and start >= session["marks_from"] - HOOK_SECONDS
     # pids: those of the listed sessions, none of which is this one
     if restarted or marked or session["pid"] in pids or session["pid"] not in _of(seen, "alive", set):
         if not session["shown"]:
             return None, None  # no server has heard of it
         helped = session["helper"] and session["command"] is None  # a command stays on the session once it had one
-        crashed = not (marked or restarted or helped or session["pid"] in pids or session["kind"] == "background")
+        crashed = hooked and not (marked or restarted or helped or session["pid"] in pids or session["kind"] == "background")
         return None, "crashed" if crashed else "closed"
     if session["gone_since"] is None or gap:
         session["gone_since"] = now
@@ -549,7 +553,8 @@ def selftest():
 
     def seen(*agents, **more):
         value = {"agents": list(agents), "why": None, "alive": {a.get("pid") for a in agents if isinstance(a, dict)},
-                 "helper": set(), "typed": set(), "ends": {}, "failures": {}, "runs": {}, "booted": T - 100000}
+                 "helper": set(), "typed": set(), "ends": {}, "failures": {}, "runs": {}, "booted": T - 100000,
+                 "starts": {"a": T + 1e6}}  # the hook has noted the start of a, whenever that was
         value.update(more)
         return value
 
@@ -837,6 +842,26 @@ def selftest():
     back = step(step(base, seen(alive={10}), T + 10), seen(agent()), T + 15)
     got = step(back, seen(ends={"a": T + 12}), T + 20)
     check("a mark from before this stay: crashed", ends(got) == [("a", "crashed", T + 20)], got)
+    began = one(base)["started"]
+    for name, starts, wanted in (("its start was noted", {"a": began + 0.4}, "crashed"), ("no start was noted: the hooks came after it", {}, "closed"), ("that of another session", {"b": began + 5}, "closed"),
+                                 ("the hook was a little faster than the list", {"a": began - 9}, "crashed"), ("that of an earlier stay: resumed where there were no hooks", {"a": began - 11}, "closed"), ("a damaged one", {"a": "x"}, "closed"), ("none at all", None, "closed")):
+        got = step(base, seen(starts=starts), T + 10)
+        check("dead, no end mark, %s: %s" % (name, wanted), ends(got) == [("a", wanted, T + 10)], got)
+    resumed = agent(pid=11, startedAt=int((T + 8) * 1000))
+    got = step(two(resumed), seen(starts={"a": T + 9}), T + 20)
+    check("resumed with the hooks there, and gone without an end mark: crashed", ends(got) == [("a", "crashed", T + 20)], got)
+    got = step(step(base, seen(resumed, starts={"a": T - 70}), T + 10), seen(starts={"a": T - 70}), T + 20)
+    check("resumed without them: closed, whatever was noted of the stay before", ends(got) == [("a", "closed", T + 20)], got)
+    cleared = step(step(base, seen(agent(sid="b")), T + 10), seen(agent(sid="b")), T + 15)  # /clear: another session in the same process
+    check("the one before /clear is closed", ends(cleared) == [("a", "closed", T + 10)], cleared)
+    got = step(cleared, seen(starts={"b": T + 9}), T + 20)
+    check("the one after it, noted by the hook that /clear runs: crashed", ends(got)[-1] == ("b", "crashed", T + 20), got)
+    got = step(cleared, seen(starts={"a": T + 9}), T + 20)
+    check("and not noted, in a session from before the hooks: closed", ends(got)[-1] == ("b", "closed", T + 20), got)
+    nostart = agent(startedAt=None)
+    for at, wanted in ((T - 24, "crashed"), (T - 26, "closed")):
+        got = step(two(nostart), seen(starts={"a": at}), T + 20)
+        check("one whose start the list does not tell, noted %d seconds before it was first seen: %s" % (T - at, wanted), ends(got) == [("a", wanted, T + 20)], got)
     got = step(back, seen(ends={"a": T + 17}), T + 20)
     check("one of this stay: closed", ends(got) == [("a", "closed", T + 20)], got)
     again = step(base, seen(agent(pid=11), ends={"a": T + 8}), T + 10)

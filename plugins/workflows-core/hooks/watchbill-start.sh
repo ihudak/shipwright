@@ -5,6 +5,9 @@
 # server is connected and the launcher HOME/bin/watchbill is there (/workflows-core:watchbill), it
 # notes the root all the same, which the launcher reads, and starts nothing. With neither it does
 # nothing: no process, no file.
+# Where a server is connected it also leaves marks/<session>.start.json, {"at"}: a session that goes
+# without the end mark of watchbill-mark.sh has crashed only where its start was noted, since one from
+# before the hooks leaves none.
 # Prints nothing, since what a SessionStart hook prints goes into the conversation.
 # Always exits 0 — must never block Claude.
 # A shell can hand its options on to every bash it starts (SHELLOPTS, BASHOPTS, GLOBIGNORE): none
@@ -85,6 +88,18 @@ outrun() {
     fi
 }
 
+# mark: the session's start mark, written beside its target and moved over it. Of the input it takes the
+# session's id alone, which stands near its beginning and becomes a file's name.
+mark() {
+    local LC_ALL=C input="" pattern='"session_id"[[:space:]]*:[[:space:]]*"([^"\\]*)"' sid="" marks="$dir/marks" tmp
+    IFS= read -r -t 1 -N 4096 input
+    [[ $input == \{* ]] && [[ $input =~ $pattern ]] && sid="${BASH_REMATCH[1]}"
+    [[ $sid =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$ ]] || return
+    tmp="$marks/watchbill-tmp-$$"
+    [ -d "$marks" ] || mkdir -p "$marks"
+    printf '{"at": %s}\n' "$EPOCHREALTIME" > "$tmp" && mv -f "$tmp" "$marks/$sid.start.json" || rm -f "$tmp"
+}
+
 start() {
     # HOME below is the reporter's folder (watchbill_store.py)
     home=${WATCHBILL_TEST_HOME:-~/.claude/dev-workflows}
@@ -106,11 +121,12 @@ start() {
     fi
 
     [ -f "$home/watchbill.json" ] || return
+    mark
     command -v python3 || return
     python3 -I -X utf8 "$root/scripts/watchbill.py" run </dev/null
 }
 
-# nothing of the input is asked for, so the work comes first
+# of the input only its beginning is asked for, so the work comes first
 start
 drain
 exit 0

@@ -14,7 +14,8 @@ that observe last returned of both: the folder of a session that has just ended 
   helper    of those, the `claude -p` runs: -p or --print stands among the arguments, before any --
   typed     the listed sessions whose name a person typed, in each entry that has the id: it opens with a place, or Claude Code's record of the session,
             sessions/<pid>.json in its folder, has a nameSource in TYPED. All else is Claude's title
-  ends      {id: at} of the end marks of the listed and known sessions
+  starts    {id: at} of the marks that the SessionStart hook left of the listed and known sessions
+  ends      {id: at} of their end marks
   failures  {id: {"kind", "at"}} of their StopFailure marks
   runs      {id: [{"command", "started", "unit", "project", "specs"}]} of the run records specs-git.py keeps
             (specs_git_state.py), without those that no longer protect their run; specs is the folder as the record has
@@ -948,12 +949,9 @@ def look(now, known=()):
     # of an id that is listed twice, every entry has to be typed: else a title Claude made up would pass for a name
     typed = {e["sessionId"] for e in listed} - {e["sessionId"] for e in listed if not _typed(e)}
     booted = _boot_time()
-    ends = {}  # last: see the module's docstring
-    for sid in ids:
-        at = _mark(sid, "end").get("at")
-        if isinstance(at, (int, float)):
-            ends[sid] = at
-    return {"agents": agents, "why": why, "alive": alive, "helper": helper, "typed": typed, "ends": ends,
+    # the ends last: see the module's docstring
+    starts, ends = ({sid: at for sid, at in ((sid, _mark(sid, kind).get("at")) for sid in ids) if isinstance(at, (int, float))} for kind in ("start", "end"))
+    return {"agents": agents, "why": why, "alive": alive, "helper": helper, "typed": typed, "starts": starts, "ends": ends,
             "failures": failures, "runs": runs, "projects": projects, "changes": changes, "drawn": drawn, "runs_read": runs_read, "places": places, "gone": gone, "open": open_, "booted": booted,
             "unlisted": _unlisted(every, now)}
 
@@ -1333,7 +1331,7 @@ def selftest():
             with open(os.path.join(tmp, "env")) as fh:
                 env = fh.read()
             check("claude gets no secret", "secret" not in env and "HOME=" + user in env and "AI_MACHINE_NAME" not in env, env)
-            check("nothing of them yet", got["ends"] == got["failures"] == got["runs"] == {}, got)
+            check("nothing of them yet", got["ends"] == got["starts"] == got["failures"] == got["runs"] == {}, got)
             check("the boot time is the system's", 0 < got["booted"] < time.time(), got["booted"])
             if not machine.MACOS:
                 with open("/proc/stat") as fh:
@@ -1541,9 +1539,11 @@ def selftest():
             store.save("marks", "s-1.end", {"at": 50.0})
             store.save("marks", "s-old.failure", {"at": 60.0, "kind": "rate_limit"})
             store.save("marks", "s-none.end", {"at": 70.0})
+            store.save("marks", "s-old.start", {"at": 40.0})
+            store.save("marks", "s-1.start", {"at": "x"})
             known = [{"id": "s-old", "pid": ended.pid}, {"id": "../x", "pid": -1}, "junk"]
             got = look(102.0, known)
-            check("marks of the listed and the known", got["ends"] == {"s-1": 50.0} and got["failures"] == {"s-old": {"kind": "rate_limit", "at": 60.0}}, got)
+            check("marks of the listed and the known", got["ends"] == {"s-1": 50.0} and got["failures"] == {"s-old": {"kind": "rate_limit", "at": 60.0}} and got["starts"] == {"s-old": 40.0}, got)
             check("a process that has ended is not alive", ended.pid not in got["alive"] and -1 not in got["alive"], got["alive"])
             sleeper.kill()
             for _ in range(200):

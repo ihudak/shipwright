@@ -77,7 +77,7 @@ After an update of the plugin it names the version the run began with, as long a
 
 ### `watchbill-start` (`hooks/watchbill-start.sh`)
 
-Runs at every session start, with a timeout of 5 seconds. Where a Watchbill server is connected (`~/.claude/dev-workflows/watchbill.json`), it writes where the plugin's scripts are into `watchbill/root` and starts the [reporter](watchbill.md#the-reporter), which ends at once where one runs. Where no server is connected and the `watchbill` command is set up, it notes the root alone. With neither it does nothing: no process, no file. It prints nothing.
+Runs at every session start, with a timeout of 5 seconds. Where a Watchbill server is connected (`~/.claude/dev-workflows/watchbill.json`), it writes where the plugin's scripts are into `watchbill/root`, notes when the session started, and starts the [reporter](watchbill.md#the-reporter), which ends at once where one runs. The hook of a session from before an update leaves what the newer version wrote. Where no server is connected and the `watchbill` command is set up, it notes the root alone. With neither it does nothing: no process, no file. It prints nothing.
 
 ### `watchbill-mark` (`hooks/watchbill-mark.sh`)
 

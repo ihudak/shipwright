@@ -1263,6 +1263,8 @@ def selftest(group=None):
         home.list(agent("a"), agent("b", pid=sleeper.pid))
         home.run()
         until(lambda: sids(first.last()) == ["a", "b"] and sids(second.last()) == ["a", "b"])
+        os.makedirs(os.path.join(home.home, "watchbill", "marks"), exist_ok=True)
+        home._put(os.path.join(home.home, "watchbill", "marks", "b.start.json"), {"at": time.time()})  # by the hook of its start
         home.signal(signal.SIGKILL)
         home.gone()
         state, before = home.file("state"), (len(first.got), len(second.got))
@@ -2847,6 +2849,29 @@ def selftest(group=None):
         check("start without python3: silent", silent(hook_of(no_jq, "start")))
         check("start from a root with no script: nothing", silent(hook_of(dict(full, CLAUDE_PLUGIN_ROOT=stubs), "start")) and read(root) == plugin + "\n", read(root))
 
+        # the mark of a start, by which the reporter knows that a session has an end mark to leave
+        path = os.path.join(marks, "s-1.start.json")
+        mark = json.loads(read(path))
+        check("the start mark: its time alone", list(mark) == ["at"] and isinstance(mark["at"], float) and abs(time.time() - mark["at"]) < 30 and SECRET not in read(path), mark)
+        check("it is 0600, its folder 0700, and nothing is beside it", (os.stat(path).st_mode & 0o777, os.stat(marks).st_mode & 0o777) == (0o600, 0o700) and os.listdir(marks) == ["s-1.start.json"], os.listdir(marks))
+        for source in "resume", "clear", "compact":
+            hook_of(full, "start", given=json.dumps({"session_id": "s-" + source, "transcript_path": "/x/\"session_id\": \"s-9\"", "source": source}).encode())
+        check("also for a resumed session, after /clear and after a compaction", sorted(os.listdir(marks)) == ["s-%s.start.json" % name for name in ("1", "clear", "compact", "resume")], os.listdir(marks))
+        before = all_files()
+        for given in (b"", b"not json", b'"session_id": "s-3"', b'{"session_id": "../s-3"}', b'{"session_id": "-s-3"}', b'{"session_id": "%s"}' % (b"a" * 101), b'{"session_id": 3}', b"[1]"):
+            check("%r leaves no mark, and starts the reporter all the same" % given[:30], silent(hook_of(full, "start", given=given)) and all_files() == before, all_files())
+        took = hook_of(full, "start", given=event[:-1] + b', "x": "' + b"a" * 3000000 + b'"}')
+        check("a long input is read to its end, and its session is noted", silent(took) and json.loads(read(path))["at"] > mark["at"] and took[0] < 3, took)
+        os.unlink(os.path.join(wb, "watchbill.json"))
+        os.makedirs(os.path.join(wb, "bin"))
+        for name in ("bin/watchbill", "watchbill.json"):  # with the launcher alone, and then with a server again
+            shutil.rmtree(marks, ignore_errors=True)
+            open(os.path.join(wb, name), "w").close()
+            hook_of(full, "start", given=event)
+            check("a start is noted only where a server is connected: %s" % name, os.path.exists(path) is (name == "watchbill.json"), all_files())
+        shutil.rmtree(os.path.join(wb, "bin"))
+        shutil.rmtree(marks)
+
         # the hook of a session that began before an update, run by /clear or a compaction
         cache = os.path.join(top, "config", "plugins", "cache", "market", "workflows-core")
         registry = os.path.join(top, "config", "plugins", "installed_plugins.json")
@@ -2895,7 +2920,7 @@ def selftest(group=None):
         check("handed options change nothing of it", after(ten, nine, ten, env=dict(full, SHELLOPTS="errexit:nounset:noglob:noclobber:xtrace", BASHOPTS="nullglob:failglob:nocasematch", GLOBIGNORE="*")) == ("1.216.10", "1.216.10"))
         if os.path.exists(called):
             os.unlink(called)
-        check("and no program is started for it but python3", after(ten, nine, ten, env=stubbed) == ("1.216.10", None) and read(called) == "python3\n", read(called) if os.path.exists(called) else None)
+        check("and no program is started for it but python3, and one that moves the mark", after(ten, nine, ten, env=stubbed) == ("1.216.10", None) and read(called) == "mv\npython3\n", read(called) if os.path.exists(called) else None)
         os.unlink(called)
         with open(root, "w") as fh:
             fh.write(plugin + "\n")
@@ -3057,8 +3082,8 @@ def selftest(group=None):
         check("an input whose end never comes: no hook waits for it", all_left_open(*[(env, call, given) for env in (without, full, no_jq) for call in calls[:3] for given in (event, long)],
                                                                                     (without, calls[3], event), (without, calls[3], long), (without, calls[4], event), (full, calls[4], change("s-5")), (full, calls[4], change("s-5", more="x" * 20000))), results)
         check("and a change is noted", len(lines("s-5")) == 2, lines("s-5"))
-        check("the reporter is asked for and the marks are written all the same", read(runs) == "run\n" * 2 and sorted(os.listdir(marks)) == ["s-1.end.json", "s-1.failure.json"], os.listdir(marks))
-        check("a prompt takes the failure mark then too", all_left_open((full, calls[3], event)) and os.listdir(marks) == ["s-1.end.json"], (results, os.listdir(marks)))
+        check("the reporter is asked for and the marks are written all the same", read(runs) == "run\n" * 2 and sorted(os.listdir(marks)) == ["s-1.end.json", "s-1.failure.json", "s-1.start.json"], os.listdir(marks))
+        check("a prompt takes the failure mark then too", all_left_open((full, calls[3], event)) and sorted(os.listdir(marks)) == ["s-1.end.json", "s-1.start.json"], (results, os.listdir(marks)))
         listed = subprocess.run(["ps", "-A", "-ww", "-o", "args="], stdout=subprocess.PIPE).stdout.decode("utf-8", "replace")
         check("and none leaves a process behind", linked not in listed, [line for line in listed.splitlines() if linked in line])
 
