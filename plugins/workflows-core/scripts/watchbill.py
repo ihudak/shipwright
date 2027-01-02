@@ -418,7 +418,7 @@ class Reporter:
         self.known = state.get("servers") if isinstance(state.get("servers"), dict) else {}  # of servers not connected yet
         self.observed = state.get("observed") if isinstance(state.get("observed"), dict) else {}
         self.reader, self.account_at = self.accounts.Reader(), None
-        self.history = self.accounts.held(state.get("accounts"))  # who was signed in, and when that was read
+        self.history = self.accounts.held(state.get("accounts"))  # who was signed in when, and how their windows end
         self.lock = threading.Lock()
         self.servers, self.basis, self.over = {}, None, False
         self.parting = set()  # the servers that a goodbye is on its way to
@@ -615,7 +615,9 @@ class Reporter:
         if self.account_at is None or self.passed(self.account_at, ACCOUNT_SECONDS):
             found = self.reader.read(store.account_file())
             if found is not None:  # else it is looked at again in the next round
-                self.account_at, self.history = self.moment(), self.accounts.noted(self.history, found, self.clock())
+                self.account_at = self.moment()
+                history = self.accounts.noted(self.history, found, self.clock())
+                self.history = self.report.learnt(history, shown, statuses, now)  # after the snapshots were read, as it has to be
         self.load.sample(now)
         load, memory = self.load.value(), self.memory.value(now, {s["pid"] for s in shown})
         if load is not None and memory is not None:
@@ -1994,7 +1996,7 @@ def selftest(group=None):
             os.close(bell.into)
 
     def whose_account():
-        """Who is signed in is read once a minute, and kept with its time: of a session that saw two accounts none is told."""
+        """Who is signed in is read once a minute, and kept with its time: a session that saw two accounts has none, where its limits do not tell."""
         path = os.path.join(os.environ["HOME"], ".claude.json")
 
         def put(value):
@@ -2021,7 +2023,7 @@ def selftest(group=None):
             check("when the limits were read", r.servers[OWN[0]].line.sent[-1][1]["sessions"][0]["details"].get("limitsAt") == "2027-01-01T10:40:00Z", r.servers[OWN[0]].line.sent[-1])
             check("a team hears nothing of it", r.servers[TEAM[0]].line.sent and not [word for word in ("accountId", "Ana Ltd", "organization", "limitsAt", ana[0]) if word in json.dumps([report for _, report in r.servers[TEAM[0]].line.sent])])
             check("it is read once a minute", 10 <= len(reads) <= 11 and min(b - a for a, b in zip(reads, reads[1:])) >= 60, reads)
-            kept = store.load("state", "host")["accounts"]
+            kept = store.load("state", "host")["accounts"]["read"]
             check("what is known of it is in the state file", [(one["id"], one["first"]) for one in kept] == [(ana[0], START)] and kept[0]["last"] >= clock.at - 130, kept)
 
             put(b'{"oauthAccount": {"accountUuid": "')
@@ -2064,17 +2066,71 @@ def selftest(group=None):
             r, clock = again(lambda *_: now["read"], clock=clock)
             goes(r, 20, clock)
             check("the next reporter goes on with it", told(r) == {"a": (None, None), "b": (None, None), "c": ana, "d": shop}, told(r))
-            for bad in (None, 3, {"id": "x"}, [{"id": ana[0]}]):
+            for bad in (None, 3, {"id": "x"}, {"read": [{"id": ana[0]}]}):
                 r, clock = reporter(lambda *_: now["read"], OWN, clock=clock, state={"observed": {}, "servers": {}, "accounts": bad})
                 goes(r, 20, clock)
                 check("a damaged one begins anew: %r" % (bad,), r.fault is None and told(r)["b"] == shop, (r.fault, told(r)))
             os.unlink(path)
-            r, clock = reporter(lambda *_: now["read"], OWN, clock=clock, state={"observed": {}, "servers": {}, "accounts": [float("nan")]})
+            r, clock = reporter(lambda *_: now["read"], OWN, clock=clock, state={"observed": {}, "servers": {}, "accounts": {"read": [float("nan")]}})
             goes(r, 20, clock)
             check("also where there is no file", r.fault is None and not r.unwritten and told(r)["b"] == (None, None), (r.fault, told(r)))
             put(dict(signed_in("shop"), oauthAccount=None))
             goes(r, 90, clock)
             check("nobody is signed in any more", told(r)["b"] == (None, None), told(r))
+        finally:
+            os.unlink(path)
+
+    def another_sign_in():
+        """The person signs in with another account while three sessions are open: the end of its seven days tells each of them."""
+        path, now = os.path.join(os.environ["HOME"], ".claude.json"), {"read": seen("goes-on", "answers", "silent")}
+        ana, shop, ends = account_id("ana"), account_id("shop"), {"ana": START + 200000, "shop": START + 300000}
+
+        def signs_in(name):
+            with open(path + ".new", "w") as fh:
+                json.dump(signed_in(name), fh)
+            os.replace(path + ".new", path)
+
+        def draws(sid, name, at):
+            rates = {"five_hour": {"used_percentage": 42, "resets_at": START + 90000}, "seven_day": {"used_percentage": 7, "resets_at": ends[name]}}
+            store.save("status", sid, {"at": int(at), "input": {"rate_limits": rates}, "account": "Ana", "plan": "Max", "route": "", "usage": [{"name": "usage", "percent": 3, "resets_at": None, "note": "$3 / $100 monthly"}]})
+
+        def told(found):
+            return {one["id"]: one["details"].get("accountId") for one in found.servers[OWN[0]].line.sent[-1][1]["sessions"]}
+
+        try:
+            signs_in("ana")
+            r, clock = reporter(lambda *_: now["read"], OWN)
+            for sid in ("goes-on", "answers", "silent"):
+                draws(sid, "ana", START - 30)
+            goes(r, 70, clock)
+            signs_in("shop")
+            draws("goes-on", "ana", clock.at + 1)
+            draws("answers", "shop", clock.at + 1)
+            goes(r, 130, clock)
+            check("a switch: one goes on, one answers under the new account, one says nothing since", told(r) == {"goes-on": ana, "answers": shop, "silent": ana}, told(r))
+            limits = {one["id"]: [limit["name"] for limit in one["details"]["limits"]] for one in r.servers[OWN[0]].line.sent[-1][1]["sessions"]}
+            check("the plan usage goes with the account that is signed in alone", limits == {"goes-on": ["5h", "7d"], "answers": ["5h", "7d", "usage"], "silent": ["5h", "7d", "usage"]}, limits)
+            check("an account was never told for another's limits", not [report for _, report in r.servers[OWN[0]].line.sent for one in report["sessions"] for limit in one["details"].get("limits", ())
+                                                                         if limit["name"] == "7d" and one["details"].get("accountId") not in (None, {"2027-01-03T18:13:20Z": ana, "2027-01-04T22:00:00Z": shop}[limit["resetsAt"]])])
+            signs_in("ana")
+            goes(r, 70, clock)
+            draws("goes-on", "ana", clock.at)
+            draws("answers", "shop", clock.at)
+            goes(r, 70, clock)
+            check("a switch back", told(r) == {"goes-on": ana, "answers": shop, "silent": ana}, told(r))
+
+            # no reporter runs while the person signs in again, and the session that starts brings it back
+            r.held.release()
+            clock.go(4000)
+            signs_in("shop")
+            now["read"] = seen("goes-on", "answers", "silent", agent("new", startedAt=(clock.at - 5) * 1000))
+            draws("goes-on", "ana", clock.at - 1000)
+            draws("silent", "shop", clock.at - 1000)
+            draws("new", "shop", clock.at - 1)
+            r, clock = again(lambda *_: now["read"], clock=clock)
+            goes(r, 20, clock)
+            check("a switch while no reporter ran", told(r) == {"goes-on": ana, "answers": shop, "silent": shop, "new": shop}, (told(r), r.history))
+            check("with no fault", r.fault is None, r.fault)
         finally:
             os.unlink(path)
 
@@ -2912,7 +2968,7 @@ def selftest(group=None):
     groups = {"a-day": (a_day,),
               "lines": (no_goodbye_loop, a_line_that_is_busy, leaves_while_away, a_lock_without_a_version, a_reading_hangs, another_scope_while_it_reads),
               "hooks": (hooks,),
-              "rest": (times_of_reports, not_tried_yet, stopped_and_paused, at_once, sleeps, errors, full_disk, damaged_state, whose_account, few_writes, reads_once_more, a_new_id, ends_early, what_is_read, small_parts)}
+              "rest": (times_of_reports, not_tried_yet, stopped_and_paused, at_once, sleeps, errors, full_disk, damaged_state, whose_account, another_sign_in, few_writes, reads_once_more, a_new_id, ends_early, what_is_read, small_parts)}
     def case(run, *args):
         try:
             run(*args)

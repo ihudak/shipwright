@@ -107,7 +107,7 @@ Use the same address on every machine, and **a key of its own for each machine a
 
 **Several Claude accounts** on one machine need no further connect. The servers and keys stand in `~/.claude/dev-workflows/watchbill.json`, which does not move with `CLAUDE_CONFIG_DIR`. Install the plugin for each account. An account with a config folder of its own gets a reporter of its own from its next session on, and all of them land on the machine's one card. `watchbill status` tells of the reporter of the account whose `CLAUDE_CONFIG_DIR` your terminal has.
 
-Your own server is told which account each session works with, so that it can tell two subscriptions of one name apart. Where you sign in with another account while a session is open, nobody can say whose limits it shows from then on: it has no account on the page until you close and resume it.
+Your own server is told which account each session works with, so that it can tell two subscriptions of one name apart. Where you sign in with another account while a session is open, the end of its seven-day limit tells whose limits it shows. A session without that limit, as on an Enterprise seat, has no account on the page from then on, until you close and resume it.
 
 ## Containers
 
