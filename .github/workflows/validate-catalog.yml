@@ -700,6 +700,50 @@ jobs:
           done
           exit $status
 
+      - name: Self-test the Watchbill reporter's files and lock
+        # Its failure modes are silent: a file of keys that others can read, a second reporter on one home, or a damaged file that stops every round.
+        run: python3 plugins/workflows-core/scripts/watchbill_store.py --selftest
+
+      - name: Self-test which Claude account the Watchbill reporter tells for a session
+        # Its failure modes are silent: a token or an e-mail address kept from Claude Code's file, or a session told under another account.
+        run: python3 plugins/workflows-core/scripts/watchbill_account.py --selftest
+
+      - name: Self-test what the Watchbill reporter tells of the machine
+        # Its failure modes are silent: another machine's name, a container's load told as the host's, or a program left running.
+        run: python3 plugins/workflows-core/scripts/watchbill_machine.py --selftest
+
+      - name: Self-test what the Watchbill reporter reads of the sessions
+        # Its failure modes are silent: a session missed or invented, a secret handed to claude, or a specs folder that hangs a round. A stand-in plays claude.
+        run: python3 plugins/workflows-core/scripts/watchbill_read.py --selftest
+
+      - name: Self-test the state of each session the Watchbill reporter sees
+        # Its failure modes are silent: a session that needs its person shown as working, or a closed one shown as crashed.
+        run: python3 plugins/workflows-core/scripts/watchbill_sessions.py --selftest
+
+      - name: Self-test which repository's name a Watchbill team reads
+        # Its failure mode is a leak nobody sees: the name of a private repository, told to a team.
+        run: python3 plugins/workflows-core/scripts/watchbill_repos.py --selftest
+
+      - name: Self-test what each Watchbill server is told
+        # Its failure mode is a leak nobody sees: a folder, a cost or a session of another project, sent to a team's server.
+        run: python3 plugins/workflows-core/scripts/watchbill_report.py --selftest
+
+      - name: Self-test the Watchbill reporter's line to a server
+        # Its failure modes are silent: a key sent to another address or through a proxy, or a server that is never tried again. Its servers stand on 127.0.0.1.
+        run: python3 plugins/workflows-core/scripts/watchbill_send.py --selftest
+
+      - name: Self-test the goodbye for a Watchbill reporter that is gone
+        # Its failure modes are silent: sessions of a stopped container that stay on the page for days, or those of a living one that are taken off it.
+        run: python3 plugins/workflows-core/scripts/watchbill_gone.py --selftest
+
+      - name: Self-test the Watchbill reporter's process
+        # Its failure modes are silent: no reporter, two of them, or one that never ends. It starts reporters in homes of its own.
+        run: python3 plugins/workflows-core/scripts/watchbill.py --selftest
+
+      - name: Self-test the watchbill command
+        # Its failure modes are silent: an API key left on the screen or in another file, or a saved server lost. It calls in a pseudo-terminal.
+        run: python3 plugins/workflows-core/scripts/watchbill_connect.py --selftest
+
       - name: Self-test the session branch
         # specs-repo-git §8 commits, merges and lifts session files with it on a specs
         # repository whose default branch takes no push, and §4 step 1's landing applies a
@@ -752,3 +796,17 @@ jobs:
         # once: a mutant whose text an edit has taken away. A check made to assert less shows
         # only in a run.
         run: python3 scripts/selftests/mutants.py --check
+
+      - name: The Watchbill reporter's copy of the report's schema is the server's
+        # The reporter's self-test holds each report it builds against a copy of the server's schema, and the copy
+        # against the SHA-256 in the note beside it, so a copy edited with its note passes there. Here the file of the
+        # noted commit is read from the server's public repository and compared byte for byte. It fails too where that
+        # commit is not there: a contract is copied from a pushed commit.
+        run: |
+          set -o pipefail
+          fixtures=plugins/workflows-core/scripts/fixtures
+          commit=$(jq -r .commit "$fixtures/watchbill-report.schema.source.json")
+          path=$(jq -r .path "$fixtures/watchbill-report.schema.source.json")
+          git init -q "$RUNNER_TEMP/watchbill"
+          git -C "$RUNNER_TEMP/watchbill" fetch -q --depth 1 https://github.com/ihudak/shipwright-watchbill "$commit"
+          git -C "$RUNNER_TEMP/watchbill" show "FETCH_HEAD:$path" | cmp - "$fixtures/watchbill-report.schema.json"

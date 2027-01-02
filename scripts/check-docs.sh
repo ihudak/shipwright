@@ -125,14 +125,16 @@ LOADER_SKILL="workflows-core:reference"             # copilot: "" -- one plugin,
 #   ROOT       -- hook-local shell variable (hooks/changelog-owners-reminder.sh)
 #   OWNER_REPO -- template placeholder in $REF_DIR/phase-handoff.md
 #   WORKFLOWS_STATUSLINE_TEST_ROOT -- set by the status line's own self-test, by no user
-RUNTIME_VARS="CLAUDE_PLUGIN_ROOT ARGUMENTS OSTYPE BASH_SOURCE BASH_REMATCH ROOT OWNER_REPO WORKFLOWS_STATUSLINE_TEST_ROOT"
+#   BASH_VERSINFO EPOCHREALTIME -- bash's own, read by the Watchbill hooks, not user-settable
+#   WATCHBILL_TEST_HOME -- set by the self-tests of the Watchbill reporter and its hooks, by no user
+RUNTIME_VARS="CLAUDE_PLUGIN_ROOT ARGUMENTS OSTYPE BASH_SOURCE BASH_REMATCH BASH_VERSINFO EPOCHREALTIME ROOT OWNER_REPO WORKFLOWS_STATUSLINE_TEST_ROOT WATCHBILL_TEST_HOME"
                                      # copilot: BASH_REMATCH BASH_SOURCE MODEL_ROUTING OSTYPE
                                      # OWNER_REPO PLUGIN_ROOT ROOT -- reads no ARGUMENTS; adds
                                      # MODEL_ROUTING (hook-local, hooks/preload-context.sh:62)
                                      # and PLUGIN_ROOT (host-injected plugin-root path)
 # Frozen (sorted) copy -- check_env_vars() asserts RUNTIME_VARS still sorts to exactly this,
 # so a silent edit to the list above fails check 5 instead of passing quietly.
-RUNTIME_VARS_FROZEN="ARGUMENTS BASH_REMATCH BASH_SOURCE CLAUDE_PLUGIN_ROOT OSTYPE OWNER_REPO ROOT WORKFLOWS_STATUSLINE_TEST_ROOT"
+RUNTIME_VARS_FROZEN="ARGUMENTS BASH_REMATCH BASH_SOURCE BASH_VERSINFO CLAUDE_PLUGIN_ROOT EPOCHREALTIME OSTYPE OWNER_REPO ROOT WATCHBILL_TEST_HOME WORKFLOWS_STATUSLINE_TEST_ROOT"
 
 # Which names in a plugin's scripts/ are settings of its user, for checks 5 and 9: an extended
 # regex over whole names, with no `$` before them, since a Python script names a variable in a
