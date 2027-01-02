@@ -14,7 +14,7 @@ On the server's page every Claude Code session of the machine has a card, with i
 - **Stopped**: an error or a usage limit ended its last turn, or it crashed.
 - **No signal**: the server hears nothing from the machine.
 
-Your own server also shows the machine's load, and, with the [status line](statusline.md), each session's branch, context, cost, model and limits. A session that you start shows up after about 15 seconds.
+Your own server also shows the machine's load, and, with the [status line](statusline.md), each session's branch, context, cost, model and limits. A session that you start shows up after about 15 seconds. A run that a program starts, by `claude -p` or an SDK, such as a plugin's review after a commit, is not shown, unless it runs a Shipwright command.
 
 ## Connect a machine
 

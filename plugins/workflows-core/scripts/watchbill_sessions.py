@@ -10,7 +10,7 @@ sessions of a reporter that is gone have ended.
 
   {"sessions": {id: Session}, "ended": [{"id", "how": "closed"|"crashed", "at", "project", "specs", "sure"}], "blind_since": float|None,
    "copies": {specs folder: Copy}, "left": [Copy and its "specs"], "read": [specs folder],
-   "v", "read_at", "called_at", "blind_from", "keep", "helpers", "parted"}
+   "v", "read_at", "called_at", "blind_from", "keep", "parted"}
 
 The whole of it holds only what JSON holds, so it is stored and comes back as `before` after a restart. A `before` that
 is damaged or of another form gives a fresh start. A Session:
@@ -28,7 +28,7 @@ is damaged or of another form gives a fresh start. A Session:
   busy_from  the last reading before its last busy period (at first sight, that reading), else None
   busy_at    the last reading in which its status was busy, else None
   listed_from  the first reading of its present stay in the list, in one process
-  helper     whether it is a `claude -p` run
+  helper     whether it is a helper run: `claude -p`, or one that a program started by an SDK
   marks_from while never read busy, a failure mark before this time does not count
   name, typed, title    title is the name where nobody typed it, and then name is empty
   command    {"name", "works", "started", "ended"} or None; unit, project: dicts or None
@@ -40,8 +40,8 @@ is damaged or of another form gives a fresh start. A Session:
   repo, here, held, work, followed, newest    in which repository it works: watchbill_repos.py, which also keeps parted
 
 A failure mark counts for a done or stopped session as _mark_counts says. A missing session is closed at once where its
-end mark is newer than its present stay, or its process now runs another session (`/clear`); a `claude -p` run that never
-had a run record is never crashed, nor is one without a start mark of its present stay: the hooks came after it, and it has
+end mark is newer than its present stay, or its process now runs another session (`/clear`). It has crashed only where it
+left no end mark, and never without a start mark of its present stay: the hooks came after it, and it has
 no end mark to leave. Where the machine has started since the last list that was read, all from before are
 closed, also while the list cannot be read. The command is that of the newest run record there is, so an outer command is
 current again when the one typed inside it ends; where no record is left, the last one has ended.
@@ -70,9 +70,8 @@ and never that of the run before. One that is over by then leaves the session wi
 project and folder of its session, and no project where the session waited for a reading.
 
 Every period is measured from what was last seen. Where more than GAP seconds lie between two calls (the machine slept),
-a missing session counts as missing since now, whether the list can be read or not. A `claude -p` run with no usable start
-time is young until read for HELPER_SECONDS ("helpers": {id: [first reading, process id]}, of those left out). Nothing is reported
-while blind_since is set. An end is held for END_SECONDS from its "at"; one that is held when more than SLEPT_SECONDS
+a missing session counts as missing since now, whether the list can be read or not. Nothing is reported while blind_since
+is set. An end is held for END_SECONDS from its "at"; one that is held when more than SLEPT_SECONDS
 lie between two calls is held for SEND_SECONDS more at least ("keep": {id: until}), so that it can still be sent.
 
 --selftest exits 0 when every case passes and 1 otherwise. Python standard library only, 3.9 on, Linux and macOS.
@@ -111,7 +110,6 @@ repos = _load("watchbill_repos")
 
 FORM = 1             # of what observe returns; another one starts fresh
 MISSING_SECONDS = 60  # how long a missing session with a live process, or a list that cannot be read, stays as before
-HELPER_SECONDS = 60   # a `claude -p` run without a command is left out while younger than this
 MARK_SECONDS = 15     # how much older than the last busy reading a failure mark may be
 HOOK_SECONDS = 10  # the hook of a start can be faster than the time that the list gives of it
 END_SECONDS = 600     # how long an end is repeated
@@ -189,7 +187,7 @@ def _copy(value):
 
 def _held(before):
     """A copy of what observe returned last, or a fresh start where it is not that."""
-    fresh = dict({key: None for key in TIMES}, v=FORM, sessions={}, ended=[], keep={}, helpers={}, copies={}, left=[], read=[], parted={})
+    fresh = dict({key: None for key in TIMES}, v=FORM, sessions={}, ended=[], keep={}, copies={}, left=[], read=[], parted={})
     if not (_dict(before) and before.get("v") == FORM and _dict(before.get("sessions")) and isinstance(before.get("ended"), list)):
         return fresh
     if not all(key in before and _optional(before[key], _number) for key in TIMES):
@@ -198,10 +196,8 @@ def _held(before):
         if not (_dict(session) and session.get("id") == sid and all(k in session or k in LATER for k in SESSION)
                 and all(fits(session.get(k, LATER.get(k))) for k, fits in SESSION.items())):
             return fresh
-    keep, helpers = before.get("keep"), before.get("helpers")
+    keep = before.get("keep")
     if not (_dict(keep) and all(_number(at) for at in keep.values())):
-        return fresh
-    if not (_dict(helpers) and all(isinstance(v, list) and len(v) == 2 and _number(v[0]) and type(v[1]) is int for v in helpers.values())):
         return fresh
     for end in before["ended"]:
         if not (_dict(end) and _text(end.get("id")) and end.get("how") in ("closed", "crashed") and _number(end.get("at"))
@@ -237,12 +233,15 @@ def split_name(name):
     return {"screen": int(screen), "desktop": int(desktop), "order": order}, re.sub(r"^[Pp][0-9]+", "", order).lstrip()
 
 
-def _listed(agents):
-    """The entries with a session id and a process, one for each id."""
+def _usable(entry):
+    """Whether it is an entry with a session id and a process."""
+    return _dict(entry) and _text(entry.get("sessionId")) and bool(entry["sessionId"]) and type(entry.get("pid")) is int
+
+
+def _listed(entries):
+    """The entry for each id."""
     found = {}
-    for entry in agents:
-        if not (_dict(entry) and _text(entry.get("sessionId")) and entry["sessionId"] and type(entry.get("pid")) is int):
-            continue
+    for entry in entries:
         other = found.get(entry["sessionId"])
         if other is None or _urgency(entry) > _urgency(other):
             found[entry["sessionId"]] = entry
@@ -410,12 +409,12 @@ def _read_session(sid, entry, old, seen, copies, parted, now, read_at):
     return session
 
 
-def _helper_run(entry, seen, now, since):
-    """A young `claude -p` run that runs no command: plugins make many that last seconds. Without a usable start time it
-    is as old as the readings of it, the first of them at since."""
-    started = entry.get("startedAt")
+def _left_out(entry, old, seen):
+    """Whether it is a helper run that never ran a command of Shipwright: nobody sits at it, and nobody can go there, so it
+    is not on the wall, however long it lives. Plugins start dozens in a night, such as a review after each commit."""
+    same = old is not None and old["pid"] == entry["pid"]
     return (entry["pid"] in _of(seen, "helper", set) and not _records(_of(seen, "runs", dict).get(entry["sessionId"]))
-            and now - (started / 1000 if _number(started) else since) < HELPER_SECONDS)
+            and not (same and old["command"]))  # a command stays on the session once it had one
 
 
 def _gone(session, seen, now, restarted, gap, pids):
@@ -428,8 +427,7 @@ def _gone(session, seen, now, restarted, gap, pids):
     if restarted or marked or session["pid"] in pids or session["pid"] not in _of(seen, "alive", set):
         if not session["shown"]:
             return None, None  # no server has heard of it
-        helped = session["helper"] and session["command"] is None  # a command stays on the session once it had one
-        crashed = hooked and not (marked or restarted or helped or session["pid"] in pids or session["kind"] == "background")
+        crashed = hooked and not (marked or restarted or session["pid"] in pids or session["kind"] == "background")
         return None, "crashed" if crashed else "closed"
     if session["gone_since"] is None or gap:
         session["gone_since"] = now
@@ -480,7 +478,6 @@ def observe(before, seen, now):
     booted, read_at = seen.get("booted"), held["read_at"]
     restarted = read_at is not None and _number(booted) and booted > read_at
     gap = _too_long(called_at, now)
-    helpers = {sid: [now if gap else at, pid] for sid, (at, pid) in held["helpers"].items()}
 
     if not isinstance(agents, list):
         for sid, session in list(old.items()):
@@ -502,17 +499,15 @@ def observe(before, seen, now):
                     session["work"] = repos.closed(session["work"])
                 repos.follow(session, _records(seen["runs"][sid]), seen, now)
         _renew(old.values(), copies)
-        held.update(ended=_newest(ended), keep=keep, helpers=helpers, called_at=now, parted=repos.part(held["parted"], before, old, seen, now))
+        held.update(ended=_newest(ended), keep=keep, called_at=now, parted=repos.part(held["parted"], before, old, seen, now))
         return held
 
-    listed, sessions = _listed(agents), {}
-    # a run that is still left out stays a -p run while it has its process, whether its command line can be read or not
-    known = {pid for sid, (_, pid) in helpers.items() if sid in listed and listed[sid]["pid"] == pid}
-    seen = dict(seen, helper=_of(seen, "helper", set) | known)
+    usable, sessions = [entry for entry in agents if _usable(entry)], {}
+    left_out = [entry for entry in usable if _left_out(entry, old.get(entry["sessionId"]), seen)]
+    listed = _listed([entry for entry in usable if entry not in left_out])  # a person's session can have the id of one too
     for sid, entry in listed.items():
-        if sid in old or not _helper_run(entry, seen, now, helpers.get(sid, [now])[0]):
-            sessions[sid] = _read_session(sid, entry, old.get(sid), seen, copies, held["parted"], now, read_at)
-    pids = {entry["pid"] for entry in listed.values()}
+        sessions[sid] = _read_session(sid, entry, old.get(sid), seen, copies, held["parted"], now, read_at)
+    pids = {entry["pid"] for entry in listed.values()} | {entry["pid"] for entry in left_out}
     for sid, session in old.items():
         if sid in listed:
             continue
@@ -523,8 +518,7 @@ def observe(before, seen, now):
             ended = _with(ended, session, how, now)
     ended = [end for end in ended if not sessions.get(end["id"], {}).get("shown")]  # it runs again
     _renew(sessions.values(), copies)
-    helpers = {sid: [helpers.get(sid, [now])[0], entry["pid"]] for sid, entry in listed.items() if sid not in sessions}
-    return {"v": FORM, "sessions": sessions, "ended": _newest(ended), "keep": keep, "helpers": helpers,
+    return {"v": FORM, "sessions": sessions, "ended": _newest(ended), "keep": keep,
             "copies": copies, "left": held["left"], "read": held["read"], "blind_since": None, "blind_from": None, "read_at": now, "called_at": now,
             "parted": repos.part(held["parted"], before, sessions, seen, now)}
 
@@ -748,54 +742,53 @@ def selftest():
     got = one(step(two(bg("working", "busy")), seen(bg("failed"), failures=failed_at(T - 60)), T + 10))
     check("an old mark does not", (got.get("state"), got.get("failure")) == ("stopped", None), got)
 
-    # -p runs
-    young, old = agent(started=T - 20), agent(started=T - 60)
-    check("a young -p run is left out", two(young, helper={10})["sessions"] == {}, two(young, helper={10}))
-    check("one of a minute is not", "a" in two(old, helper={10})["sessions"])
+    # helper runs: `claude -p`, and those that a program starts by an SDK
     run = {"a": [{"command": "/implement", "started": T - 10, "unit": None, "project": None}]}
-    check("nor a young one with a command", "a" in two(young, helper={10}, runs=run)["sessions"])
-    got = step(two(young, helper={10}, runs=run), seen(young, helper={10}), T + 10)
-    check("once in, it stays when its record goes", one(got).get("shown") is True, got)
-    got = rounds({}, seen(young, helper={10}), T, T + 35)
-    check("left out up to its minute", got["sessions"] == {}, got)
-    got = step(got, seen(young, helper={10}), T + 40)
-    check("then held back like any other", one(got).get("shown") is False, got)
+    for name, length in (("20 seconds", 20), ("10 minutes", 600)):
+        helps = agent(started=T)
+        got = rounds({}, seen(helps, helper={10}), T, T + length)
+        check("a helper run of %s is not on the wall" % name, got["sessions"] == {} and got["ended"] == [], got)
+        got = rounds(got, seen(), T + length + 5, T + length + 10)
+        check("nor is its end", got["sessions"] == {} and got["ended"] == [], got)
+        got = rounds({}, seen(helps, helper={10}, runs=run), T, T + length)
+        check("one of %s that runs a command of Shipwright is" % name, one(got).get("shown") is True and one(got).get("helper") is True, got)
+        got = step(got, seen(helps, helper={10}), T + length + 5)
+        check("and stays when its record goes", one(got).get("shown") is True, got)
+        check("it ends as any other: crashed", ends(step(got, seen(), T + length + 10)) == [("a", "crashed", T + length + 10)], got)
+        check("or closed", ends(step(got, seen(ends={"a": T + length + 7}), T + length + 10)) == [("a", "closed", T + length + 10)], got)
+    got = rounds({}, seen(agent(startedAt=None), helper={10}), T, T + 300)
+    check("one with no start time is none either", got["sessions"] == {}, got)
+    got = rounds(got, seen(agent(startedAt=None), helper={10}, runs=run), T + 305, T + 310)
+    check("one that runs a command later is there from then on", one(got).get("shown") is True, got)
 
-    nostart = agent(startedAt=None)
-    got = rounds({}, seen(nostart, helper={10}), T, T + 55)
-    check("a -p run with no start time is left out", got["sessions"] == {}, got)
-    got = step(got, seen(nostart, helper={10}), T + 60)
-    check("until it was read for a minute", one(got).get("shown") is False, got)
-    slept = step(step({}, seen(nostart, helper={10}), T), seen(nostart, helper={10}), T + 9000)
-    check("a sleep does not make that minute", slept["sessions"] == {}, slept)
-    got = rounds(step(rounds({}, seen(nostart, helper={10}), T, T + 30), seen(), T + 35), seen(nostart, helper={10}), T + 40, T + 95)
-    check("one that was gone between begins anew", got["sessions"] == {}, got)
-    got = rounds({}, seen(nostart, helper={10}), T, T + 30)
-    got = rounds(got, unread, T + 35, T + 55)
-    got = step(got, seen(nostart, helper={10}), T + 60)
-    check("a list that could not be read does not begin it anew", one(got).get("shown") is False, got)
+    helps = agent(started=T)
+    got = step(step({}, seen(helps, helper={10}), T), seen(helps), T + 5)
+    check("what it is cannot be read just now: it waits as any other", one(got).get("shown") is False, got)
+    check("and when it is gone, nobody has heard of it", step(got, seen(), T + 10)["ended"] == [] and step(got, seen(), T + 10)["sessions"] == {})
+    got = step(got, seen(helps, helper={10}), T + 10)
+    check("or when it can be read again", got["sessions"] == {} and got["ended"] == [], got)
 
-    helped = two(agent(started=T - 70), helper={10})
-    got = step(helped, seen(), T + 10)
-    check("a -p run without a command that is gone is closed", ends(got) == [("a", "closed", T + 10)], got)
-    helped = two(agent(started=T - 70), helper={10}, runs=run)
-    got = step(step(helped, seen(agent(started=T - 70), helper={10}), T + 10), seen(), T + 15)
-    check("one that ran a command has crashed", ends(got) == [("a", "crashed", T + 15)], got)
-    helped = two(agent(started=T - 70), helper={10})
-    unsaid = step(helped, seen(agent(started=T - 70)), T + 10)
-    got = step(unsaid, seen(), T + 15)
-    check("a command line not read once: still a -p run, and closed", one(unsaid).get("helper") is True and ends(got) == [("a", "closed", T + 15)], got)
-    got = step(helped, seen(agent(started=T - 70, pid=11)), T + 10)
-    check("another process does not take the flag over", one(got).get("helper") is False, got)
+    shown = two(helps)
+    got = step(shown, seen(helps, helper={10}), T + 10)
+    check("one that was shown before this version goes as closed", got["sessions"] == {} and ends(got) == [("a", "closed", T + 10)], got)
+    got = rounds(got, seen(helps, helper={10}), T + 15, T + 60)
+    check("and does not come back", got["sessions"] == {} and ends(got) == [("a", "closed", T + 10)], got)
+    was = dict(two(helps, helper={10}, runs=run), helpers={"x": [T, 7]})
+    check("what an older version kept of helper runs is no reason to begin anew", "a" in step(was, seen(helps, helper={10}), T + 10)["sessions"] and "helpers" not in step(was, seen(helps, helper={10}), T + 10))
+    unsaid = step(two(helps, helper={10}, runs=run), seen(helps), T + 10)
+    check("not read once: one with a command is still a helper run", one(unsaid).get("helper") is True and one(unsaid).get("shown") is True, unsaid)
 
-    young = agent(started=T - 20)
-    left = step({}, seen(young, helper={10}), T)
-    got = step(left, seen(young), T + 5)
-    check("a young -p run whose command line is not read once stays left out", got["sessions"] == {}, got)
-    got = rounds(got, seen(young), T + 10, T + 45)
-    check("and is a -p run when its minute is over", one(got).get("helper") is True, got)
-    got = step(left, seen(agent(started=T - 20, pid=11)), T + 5)
-    check("another process is not taken for it", one(got).get("helper") is False, got)
+    person, helps = agent(status="idle"), agent(pid=11, status="busy")
+    got = step(two(person), seen(person, helps, helper={11}), T + 10)
+    check("a helper run under the id of a person's session changes nothing of it", one(got).get("pid") == 10 and one(got).get("state") == "done" and got["ended"] == [], got)
+    got = step(two(person), seen(helps, helper={11}, ends={"a": T + 7}), T + 10)
+    check("nor does it take the place of one that is closed", got["sessions"] == {} and ends(got) == [("a", "closed", T + 10)], got)
+    got = step(two(agent(), runs=run), seen(helps, helper={11}), T + 10)
+    check("also where that one ran a command", got["sessions"] == {} and [end[0] for end in ends(got)] == ["a"], got)
+    got = step(two(helps, helper={11}, runs=run), seen(agent(pid=12)), T + 10)
+    check("another process is not taken for one", one(got).get("helper") is False, got)
+    got = step(two(bg("working")), seen(bg("working")), T + 10)
+    check("a background session is no helper run", "a" in got["sessions"], got)
 
     # gone, the process alive
     base = two(agent())
@@ -1124,8 +1117,7 @@ def selftest():
     spoiled = [None, 3, [], "x", {"sessions": {}}, {"sessions": {"a": {"state": "working"}}, "ended": []}, dict(whole, v=0),
                dict(whole, sessions=[]), dict(whole, ended=[{"id": "a"}]), dict(whole, ended=[{"id": "x", "how": "closed", "at": T, "project": 3}]), dict(whole, copies=3), dict(whole, copies={"/s": {"project": 3}}),
                dict(whole, copies={"/s": {"project": {}, "tip": "x"}}), dict(whole, left={}), dict(whole, left=[{"project": {}, "tip": 1}]), dict(whole, ended=3), dict(whole, read_at="x"), dict(whole, blind_from="x"),
-               dict(whole, blind_since=[]), dict(whole, keep=3), dict(whole, keep={"a": "x"}),
-               dict(whole, helpers=3), dict(whole, helpers={"a": None})]
+               dict(whole, blind_since=[]), dict(whole, keep=3), dict(whole, keep={"a": "x"})]
     deep = {}
     for _ in range(100000):
         deep = {"x": deep}

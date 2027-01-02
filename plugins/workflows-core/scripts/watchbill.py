@@ -1314,6 +1314,23 @@ def selftest(group=None):
         before = len(server.got)
         check("the lock is free, and the next one goes on", until(lambda: len(server.got) > before) and len(set(server.ids())) == 1, server.ids())
 
+    def started_by_a_program():
+        """A run that a plugin starts by an SDK, as a review after each commit: it is on no wall and keeps no reporter."""
+        server = Server()
+        home, sleeper = Home([server], IDLE_SECONDS=1, sessions__MISSING_SECONDS=0.5), subprocess.Popen(["sleep", "60"])
+        os.makedirs(os.path.join(home.user, ".claude", "sessions"))
+        for pid, sid, entrypoint in ((os.getpid(), "a", "cli"), (sleeper.pid, "review", "sdk-py")):
+            home._put(os.path.join(home.user, ".claude", "sessions", "%d.json" % pid), {"sessionId": sid, "entrypoint": entrypoint})
+        home.list(agent("a"), agent("review", pid=sleeper.pid))
+        home.run()
+        check("the person's session is there", until(lambda: sids(server.last()) == ["a"]), server.last())
+        time.sleep(1)
+        home.list(agent("review", pid=sleeper.pid))
+        check("with the run alone the reporter ends", home.gone() and home.file("health")["ended"] == "There was no session any more", home.file("health"))
+        sleeper.kill()
+        sleeper.wait()
+        check("no server ever heard of it", not [report for report in server.reports() if "review" in json.dumps(report)], server.last())
+
     def not_on_the_list():
         """A claude in a terminal of its own, which Claude Code's list does not have."""
         if not LINUX:
@@ -3244,7 +3261,7 @@ def selftest(group=None):
             case(first_starts)
             children = {name: subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__), "--selftest", name], stdin=subprocess.DEVNULL,
                                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for name in groups}
-            beside = [(outlives_its_caller,), (a_group_of_containers,), (a_change_arrives,), (killed_hard,), (no_session,), (not_on_the_list,), (a_session_comes_late,), (signals, signal.SIGTERM), (signals, signal.SIGINT), (signals, signal.SIGHUP), (a_logout,),
+            beside = [(outlives_its_caller,), (a_group_of_containers,), (a_change_arrives,), (killed_hard,), (no_session,), (started_by_a_program,), (not_on_the_list,), (a_session_comes_late,), (signals, signal.SIGTERM), (signals, signal.SIGINT), (signals, signal.SIGHUP), (a_logout,),
                       (newer_version,), (an_old_one_that_stays,), (no_lock,), (no_list,), (claude_hangs,), (other_servers,), (from_a_hook,), (repositories,)]
             threads = [threading.Thread(target=case, args=one, daemon=True) for one in beside]
             for thread in threads:

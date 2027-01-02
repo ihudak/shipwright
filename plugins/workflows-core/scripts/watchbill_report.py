@@ -900,7 +900,7 @@ def selftest():
         copies = {one["specs"]: {"project": one["project"], "tip": T - 5000, "moved": None, "newest": T - 5000, "since": None}
                   for one in [*several, *(ended if isinstance(ended, list) else ())] if isinstance(one, dict) and isinstance(one.get("project"), dict) and isinstance(one["specs"], str)}
         return dict({"copies": copies, "left": [], "read": list(copies), "v": 1, "sessions": {s["id"]: s for s in several}, "ended": [], "blind_since": None, "blind_from": None,
-                     "read_at": T, "called_at": T, "keep": {}, "helpers": {}, "parted": {}}, **more)
+                     "read_at": T, "called_at": T, "keep": {}, "parted": {}}, **more)
 
     def snapshot(**more):
         return dict({"at": T - 42, "branch": "MARK-branch", "added": 42421, "removed": 42422, "account": "MARK-account", "plan": "MARK-plan", "route": "", "shipwright": "MARK-1.212.1", "usage_at": T - 100, "compact_at": 424201, "compact_off": False, "compact_set": 424202,

@@ -11,7 +11,8 @@ that observe last returned of both: the folder of a session that has just ended 
   agents    what `claude agents --json` lists, less the entries with no session id or process; None where it cannot be
             read, and why says why in words for a person
   alive     of the processes listed and known, those that run
-  helper    of those, the `claude -p` runs: -p or --print stands among the arguments, before any --
+  helper    of those, the runs that a program started: Claude Code's record of the session has an entrypoint that begins with
+            sdk, or -p or --print stands among the arguments, before any --
   typed     the listed sessions whose name a person typed, in each entry that has the id: it opens with a place, or Claude Code's record of the session,
             sessions/<pid>.json in its folder, has a nameSource in TYPED. All else is Claude's title
   starts    {id: at} of the marks that the SessionStart hook left of the listed and known sessions
@@ -778,20 +779,30 @@ def _is_print(words):
     return False
 
 
-def _typed(entry):
+def _record(entry):
+    """Claude Code's own record of the listed session, or {}: it is named by the process id alone, so one that another
+    process has left says nothing."""
+    folder = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    try:
+        record = json.loads((_bytes_of(os.path.join(folder, "sessions", "%d.json" % entry["pid"]), 1 << 20) or b"").decode("utf-8"))
+        return record if record["sessionId"] == entry["sessionId"] else {}
+    except (ValueError, KeyError, TypeError, RecursionError):
+        return {}
+
+
+def _typed(entry, record):
     """Whether a person typed the session's name."""
     name = entry.get("name")
     if not isinstance(name, str) or not name:
         return False
-    if sessions.split_name(name)[0]:
-        return True
-    folder = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
-    try:
-        record = json.loads((_bytes_of(os.path.join(folder, "sessions", "%d.json" % entry["pid"]), 1 << 20) or b"").decode("utf-8"))
-        # the same session and name: a record left by another process, or one not yet written, says nothing
-        return (record["sessionId"] == entry["sessionId"] and record["name"] == name and record["nameSource"] in TYPED)
-    except (ValueError, KeyError, TypeError, RecursionError):
-        return False
+    source = record.get("nameSource")
+    return bool(sessions.split_name(name)[0]) or record.get("name") == name and isinstance(source, str) and source in TYPED
+
+
+def _by_sdk(record):
+    """Whether a program started it: `cli` is a person's terminal, an editor has a name of its own, and `claude -p` and the
+    SDKs have names that begin with sdk."""
+    return isinstance(record.get("entrypoint"), str) and record["entrypoint"].startswith("sdk")
 
 
 def _mark(sid, kind):
@@ -915,6 +926,8 @@ def look(now, known=()):
     pids = {e["pid"] for e in listed} | {s["pid"] for s in known if type(s.get("pid")) is int and 0 < s["pid"] < 2 ** 31}
     alive = {pid for pid in pids if _running(pid)}
     helper = {pid for pid, words in _arguments(alive).items() if pid in alive and _is_print(words)} if alive else set()
+    records = [(e, _record(e)) for e in listed]
+    helper |= {e["pid"] for e, record in records if _by_sdk(record)}
     ids = [e["sessionId"] for e in listed]
     ids = list(dict.fromkeys(ids + [s["id"] for s in known if isinstance(s.get("id"), str)]))
     failures = {}
@@ -947,7 +960,7 @@ def look(now, known=()):
     folders = [run["specs"] for found in runs.values() for run in found] + [s.get("specs") for s in known]
     projects = _copies(folders, now)
     # of an id that is listed twice, every entry has to be typed: else a title Claude made up would pass for a name
-    typed = {e["sessionId"] for e in listed} - {e["sessionId"] for e in listed if not _typed(e)}
+    typed = {e["sessionId"] for e in listed} - {e["sessionId"] for e, record in records if not _typed(e, record)}
     booted = _boot_time()
     # the ends last: see the module's docstring
     starts, ends = ({sid: at for sid, at in ((sid, _mark(sid, kind).get("at")) for sid in ids) if isinstance(at, (int, float))} for kind in ("start", "end"))
@@ -973,6 +986,8 @@ def _is_session(words):
     """Whether these are the arguments of a claude that a person talks to."""
     before = [word for word in (words[1:words.index("--", 1)] if "--" in words[1:] else words[1:]) if word]
     for word in before:
+        if word.startswith(("--input-format", "--output-format")):
+            return False  # for -p alone: so an SDK starts it
         # short ones can be joined, as far as they take no value: -cp is -c and -p, and -np is a name
         joined = re.match(r"-(c*)([pvh])", word) if not word.startswith("--") else None
         if word in NO_SESSION_FLAGS or joined:
@@ -1375,7 +1390,7 @@ def selftest():
                         check("nor before a minute has passed without it", counts(1190, 60, []) == [0] * 12 and counts(1250, 30, [])[-1] == 1)
                         without(pid)
                         check("nor once it is over", counts(1280, 60, [])[-1] == 0)
-                    for name, words, more in (("-p", ("-p", "x"), {}), ("--print behind another word", ("--model", "opus", "--print"), {}), ("agents", ("agents",), {}), ("mcp", ("mcp", "serve"), {}), ("--version", ("--version",), {}),
+                    for name, words, more in (("-p", ("-p", "x"), {}), ("a run by an SDK", ("--output-format", "stream-json", "--verbose", "--input-format", "stream-json"), {}), ("the same in one word", ("--output-format=stream-json",), {}), ("--print behind another word", ("--model", "opus", "--print"), {}), ("agents", ("agents",), {}), ("mcp", ("mcp", "serve"), {}), ("--version", ("--version",), {}),
                                               ("-cp", ("-cp", "x"), {}), ("-pc", ("-pc", "x"), {}), ("agents behind an option and its value", ("--model", "opus", "agents"), {}), ("one behind an option without a value", ("--dangerously-skip-permissions", "doctor"), {}),
                                               ("one behind a value that is joined", ("--model=opus", "mcp"), {}), ("-cv", ("-cv",), {}),
                                               ("remote-control", ("remote-control",), {}), ("no terminal", (), {"tty": 0}), ("one of another program", (), {"name": "sleep"}), ("one that has ended", (), {"state_": "Z"}),
@@ -1503,6 +1518,18 @@ def selftest():
             put(os.path.join(tmp, "config", "sessions", "%d.json" % printer.pid), json.dumps(dict(sessionId="s-2", name="Fix the login", nameSource="user")))
             check("the record is in Claude's folder", look(101.0, [])["typed"] == {"s-1", "s-2"})
             del os.environ["CLAUDE_CONFIG_DIR"]
+
+            # what started a run, by the same record
+            own = {"sleeper": sleeper.pid, "printer": printer.pid}
+            for name, value, wanted in (("a person's session", dict(sessionId="s-1", entrypoint="cli"), {"printer"}), ("one in an editor", dict(sessionId="s-1", entrypoint="claude-vscode"), {"printer"}),
+                                        ("a run by the SDK for Python", dict(sessionId="s-1", entrypoint="sdk-py"), {"printer", "sleeper"}), ("for TypeScript", dict(sessionId="s-1", entrypoint="sdk-ts"), {"printer", "sleeper"}),
+                                        ("`claude -p`", dict(sessionId="s-1", entrypoint="sdk-cli"), {"printer", "sleeper"}), ("another session's record", dict(sessionId="s-9", entrypoint="sdk-py"), {"printer"}),
+                                        ("one that does not say", dict(sessionId="s-1"), {"printer"}), ("one that says it in another form", dict(sessionId="s-1", entrypoint=["sdk-py"]), {"printer"}), ("no dict", ["sdk-py"], {"printer"})):
+                put(os.path.join(user, ".claude", "sessions", "%d.json" % sleeper.pid), json.dumps(value))
+                got_ = look(101.0, [])
+                check("a helper run: " + name, got_["helper"] == {own[one] for one in wanted} and len(got_["agents"]) == 2, got_["helper"])
+            os.unlink(os.path.join(user, ".claude", "sessions", "%d.json" % sleeper.pid))
+            check("where the record is gone its arguments tell", look(101.0, [])["helper"] == {printer.pid})
 
             record(printer, sessionId="s-2", name="Lawsuit of client Orchard", nameSource="auto")
             put(answer, json.dumps([entry("s-2", sleeper, "S1D2 tests", status="idle"), entry("s-2", printer, "Lawsuit of client Orchard")]))
