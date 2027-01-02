@@ -3,7 +3,7 @@
 the request that gives it one.
 
   watchbill_project.py look  --specs <path>
-  watchbill_project.py write --specs <path> [--name <text>] [--server <address> | --no-server] [--approval] [--new-key]
+  watchbill_project.py write --specs <path> [--name <text>] [--server <address> | --no-server] [--approval] [--new-key] [--not-public]
   watchbill_project.py --selftest
 
 look fetches origin first (20 s at most; where that fails it goes on with what is there and says offline) and prints one
@@ -33,28 +33,38 @@ has. Where origin has no origin/HEAD, main or master, its HEAD is recorded as or
 stays what it is when the host's default branch changes, until somebody sets it anew.
 
 write looks first, and then makes the file where there is none or where it does not count, under the name look suggests where
-none is given, and changes what is named where there is one. --server takes a team's server that is connected here. --approval,
-where it is not there yet, always makes a new key too. It makes one commit on top of origin's default branch, in the
-person's name and signed where they sign, pushes it as the branch watchbill/project-<the first 8 of the commit>, opens the
-pull or merge request where the host lets it, and records the branch for after-merge.py. Nothing else is pushed, and nothing
-is forced. It prints one JSON object:
+none is given. Where there is one it changes the lines of what is named, and keeps every other byte. --server takes a team's
+server that is connected here. --approval, where it is not there yet, always makes a new key too. It makes one commit on top of
+origin's default branch, in the person's name and signed where they sign, pushes it as the branch watchbill/project-<the first
+8 of the commit>, opens the pull or merge request where the host lets it, and records the branch for after-merge.py. Nothing
+else is pushed, and nothing is forced. It prints one JSON object:
 
   done     whether the branch is on origin
-  why      a sentence: why nothing was done; or, beside done, what did not work afterwards, or null
+  why      why nothing was done; beside done, what the person should know: that everybody can read the key, or what did not
+           work after the push; or null
   branch   the branch, or the one that waits already, or null
   url      the request, or the page that opens it, or null
   opened   whether the request is open
   new_key  whether the project had a key, and now gets another one
+  needs    what has to be said before the key may go out: approval (--approval), visibility (--not-public or --approval), or null
 
-It writes nothing where a request waits already, origin cannot be reached, there is no repository, origin or commit, the name
-is empty or longer than 300 characters, the server is none of look's teams, or nothing would change.
+A key that origin does not have yet, of a first file or a new one, goes where everybody can read it (public is true) only into
+a file with approval: admin; where public is null, the person has to say --not-public, or --approval. --not-public changes
+nothing where public is true. A change of something else goes out all the same, and why then names --approval.
+
+It writes nothing either where a request waits already, origin cannot be reached or is pushed to another repository than it is
+fetched from, there is no repository, origin or commit, the name is empty or longer than 300 characters, the server is none of
+look's teams, or nothing would change.
 
 The checkout is not touched: the commit is made from an index of its own, no local branch is made, and the index, the
 working tree, HEAD and the stashes stay as they are, in the middle of a merge too. No hook of the person's runs on the
-commit, since git commit-tree calls none; the push runs their pre-push hook, as every push of Shipwright's does.
+commit, since git commit-tree calls none; the push runs their pre-push hook, as every push of Shipwright's does. Of their
+settings none adds a tag, a submodule or a push option to it. After a push that was refused, a blob with the key that was never
+used stays in the clone until git cleans up.
 
 A key is printed nowhere and is part of no command: it goes to git on its standard input, and is taken out of what a server or
-a hook says before that is shown.
+a hook says before that is shown, as each link to another host than origin's is. SIGTERM and SIGHUP end write as SIGINT does,
+with its temporary files removed; once the branch is on origin, it is recorded before anything else, and the message names it.
 
 Exit 0: it ran, also where write did nothing. Exit 2: it could not, one line on stderr. --selftest exits 0 when every case
 passes and 1 otherwise. Python standard library only, 3.9 on, Linux and macOS.
@@ -65,12 +75,14 @@ from __future__ import annotations
 import argparse
 import contextlib
 import importlib.util
+import io
 import json
 import os
 import re
 import secrets
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -117,6 +129,7 @@ MOST_NAME = 300  # characters of a project's name: parse_project cuts there
 FILE = ".dev-workflows/project.yml"
 COMMAND = "/workflows-core:project"  # which command a recorded branch is of
 KEY_FORM = re.compile(r"wb[pk]_[\w-]*")
+WEB_RE = re.compile(r"https?://(?:(?!https?://)\S)*", re.IGNORECASE)  # whatever a reader could take for a link
 LINK_RE = re.compile(r"https?://([A-Za-z0-9.-]+)(?::[0-9]+)?(?:/[!#-;=?-\[\]-~]*)?")  # no user, no quote and no backslash in it
 EACH_STATE = ("-c", "log.diffMerges=separate", "-c", "log.showRoot=true")  # a person's own settings can hide a merge, or the first commit
 USUAL_PORT = {"http": 80, "https": 443}
@@ -216,6 +229,15 @@ def _probe(url):
 
 # ==== what is there ====
 
+class NotHere(git_read.NotRun):
+    """A clone that leaves files out until they are asked for lacks the project.yml of the default branch; str() names the command
+    that brings it, by the commit, since a branch's name could hold what a shell runs."""
+
+    def __init__(self, commit):
+        git_read.NotRun.__init__(self, "This clone leaves out files until they are asked for. 'git cat-file -e %s:./%s' in the specs folder "
+                                 "brings the one that is missing; then try again." % (commit, FILE))
+
+
 def _fetch(folder, read):
     """Fetches origin, within FETCH_SECONDS in all; False where that failed."""
     end = time.monotonic() + FETCH_SECONDS
@@ -296,7 +318,12 @@ def _state(folder, read):
     if ref.endswith("/HEAD"):
         ref = read_._git(read, "rev-parse", "--symbolic-full-name", ref)[1].strip()
     out["default"] = _clean(ref[len(REMOTE):])
-    there, project = read_.project_at(read, commit)
+    try:
+        there, project = read_.project_at(read, commit)
+    except git_read.NotRun:
+        if sb.partial(folder):
+            raise NotHere(commit) from None
+        raise
     if project:
         out["project"] = {"name": project["name"], "server": _server_of(project.get("server")), "approval": project.get("approval")}
     branch = _waiting(read, commit)
@@ -349,8 +376,8 @@ def look(specs):
 # ==== the file ====
 
 def _name(text):
-    """A project's name as parse_project reads it, but for the cut."""
-    return "".join(c for c in text if c.isprintable()).strip()
+    """A project's name as the file is to hold it, not cut: one line, each blank of another kind a plain one."""
+    return "".join(" " if c.isspace() else c for c in text if c.isspace() or c.isprintable()).strip()
 
 
 def _form(text, quoted):
@@ -361,17 +388,52 @@ def _form(text, quoted):
     return next((form for form in (forms if quoted else [text] + forms) if read_._value(form) == text), None)
 
 
-def build(project):
-    """The text of the project.yml that parse_project reads as this project, its name without blanks around it. ValueError, a
-    sentence, where there is none."""
-    project = dict(project, name=_name(project["name"]))
-    forms = {field: _form(project[field], field == "name") for field in read_.PROJECT_KEYS if field in project}
-    if forms["name"] is None:
-        raise ValueError("The file cannot hold a name with both kinds of quotes and a # behind a blank.")
-    text = "".join("%s: %s\n" % item for item in forms.items())
+def _said(field, value):
+    """The line of project.yml that gives the field this value. ValueError, a sentence, where there is none."""
+    form = _form(value, field == "name")
+    if form is None:
+        raise ValueError("The file cannot hold this name: it stands wholly between quotes and holds the other kind too, or it holds both kinds and a # behind a blank."
+                         if field == "name" else "The file cannot hold this value: " + field)
+    return "%s: %s" % (field, form)
+
+
+def _held(text, project):
+    """The text, where it is one that is read as this project; else ValueError, a sentence."""
+    if len(text.encode("utf-8", "surrogateescape")) > read_.MOST_PROJECT_BYTES:
+        raise ValueError("The file would be too large to count.")
     if read_.parse_project(text) != project:
         raise ValueError("The file cannot hold these values.")
     return text
+
+
+def build(project):
+    """The text of the project.yml that parse_project reads as this project, its name as _name has it. ValueError, a sentence, where
+    there is none."""
+    project = dict(project, name=_name(project["name"]))
+    return _held("".join(_said(field, project[field]) + "\n" for field in read_.PROJECT_KEYS if field in project), project)
+
+
+def _rewritten(text, before, project):
+    """The text of a project.yml that is read as before, changed so that it is read as project: the lines of the fields that change,
+    and nothing else. ValueError, a sentence, where that cannot be."""
+    mark = text[:len(text) - len(text.lstrip("\ufeff"))]
+    parts = re.split(r"(\r?\n)", text[len(mark):])
+    lines = [[said, end] for said, end in zip(parts[::2], parts[1::2] + [""]) if said or end]
+    usual = next((end for _, end in lines if end), "\n")
+    for field in read_.PROJECT_KEYS:
+        if before.get(field) == project.get(field):
+            continue
+        fields = [said.partition(":")[0] if ":" in said else None for said, _ in lines]
+        at = [n for n, name in enumerate(fields) if name == field]
+        if field in project and at:
+            lines[at.pop()][0] = _said(field, project[field])  # of several the last one counts
+        elif field in project:
+            last = max(n for n, name in enumerate(fields) if name in read_.PROJECT_KEYS)
+            lines.insert(last + 1, [_said(field, project[field]), lines[last][1]])
+            lines[last][1] = lines[last][1] or usual
+        for n in reversed(at):
+            del lines[n]
+    return _held(mark + "".join(said + end for said, end in lines), project)
 
 
 def _changed(before, name, server, no_server, approval, new_key, suggested):
@@ -389,6 +451,47 @@ def _changed(before, name, server, no_server, approval, new_key, suggested):
     if new_key or not before:
         project["key"] = "wbp_" + secrets.token_urlsafe(32)
     return project
+
+
+def _readers(public, not_public, fresh, project):
+    """(what has to be said before the file may go out, None where nothing; a sentence on who can read the key, or None), where
+    fresh says that origin does not have the key yet."""
+    guarded = project.get("approval") == "admin"
+    if public:
+        said = [] if guarded else ["Everybody can read this repository, and so the key: with --approval an admin lets people in."]
+        said += ["--not-public changes nothing: git reads the repository without any sign-in."] if not_public else []
+        return "approval" if fresh and not guarded else None, " ".join(said) or None
+    if public is None and fresh and not guarded and not not_public:
+        return "visibility", ("It cannot be told whether others can read this repository, and so the key: --not-public says that they cannot, "
+                              "and with --approval an admin lets people in.")
+    return None, None
+
+
+def _place(folder, url):
+    """((the host, the path there) of the repository that the URL names, whether it is a web address, its port where it is not the
+    usual one). No host where it is a folder here, or where nothing tells."""
+    address = read_.address_of(url)
+    if not address:
+        return (None, os.path.realpath(os.path.join(folder, re.sub(r"^file://", "", url)))), False, None
+    place, _, path = address.partition("/")
+    host, port = re.fullmatch(r"(\[.*\]|[^:]*)(?::([0-9]+))?", place).groups()
+    web = bool(re.match(r"https?://", url, re.IGNORECASE))
+    if not web:
+        host = forge.ssh_host(folder, host)
+        port = None if host.lower() in KNOWN else port
+    return (host.lower(), path.lower()), web, port
+
+
+def _elsewhere(folder):
+    """Whether a push to origin goes to another repository than a fetch from it: remote.origin.pushurl, or a second url. The same one
+    over ssh in place of https is none, and the ports of these two say nothing of each other."""
+    fetched = sb.text(sb.git(folder, "remote", "get-url", "origin"))
+    for url in sb.text(sb.git(folder, "remote", "get-url", "--push", "--all", "origin")).splitlines():
+        if url != fetched:
+            (here, web, port), (there, web_too, port_too) = _place(folder, fetched), _place(folder, url)
+            if here != there or web == web_too and port != port_too:
+                return True
+    return False
 
 
 # ==== the request for it ====
@@ -412,11 +515,22 @@ def _hidden(text, keys=()):
     return KEY_FORM.sub("...", text)
 
 
+def _unlinked(text, page):
+    """The text with each link in it that leads to another host than the page's taken out."""
+    host = urllib.parse.urlsplit(page or "").hostname
+
+    def shown(found):
+        link = found.group().rstrip(".,;:)'\">")
+        ours = re.match(r"https?://([A-Za-z0-9.-]+)(?::[0-9]+)?(?![^/?#])", link, re.IGNORECASE)
+        return (link if ours and ours.group(1).lower() == host else "(a link of another host)") + found.group()[len(link):]
+    return WEB_RE.sub(shown, text)
+
+
 def _commit(folder, base, text, message):
     """A commit on base that differs from it in the project.yml below the folder alone, on no ref; None where something else
     stands in the file's place there."""
     path = sb.git(folder, "rev-parse", "--show-prefix").stdout.decode("utf-8", "surrogateescape").rstrip("\n") + FILE
-    blob = sb.text(sb.git(folder, "hash-object", "-w", "--stdin", data=text.encode("utf-8")))
+    blob = sb.text(sb.git(folder, "hash-object", "-w", "--stdin", data=text.encode("utf-8", "surrogateescape")))
     tree = sb.tree_with(folder, base, ["100644 %s\t%s" % (blob, path)])
     if sb.nul_list(sb.git(folder, "diff-tree", "-r", "-z", "--name-only", "--no-renames", base, tree)) != [path]:
         return None  # git would take away a link, a file or a submodule that bears the folder's name
@@ -430,15 +544,17 @@ def _on_origin(folder, commit, branch):
 
 
 def _push(folder, commit, branch, options, hide):
-    """Pushes the commit as a new branch of origin: (what git and the server printed, None), or (None, why it is not there)."""
-    def call(options):
+    """Pushes the commit as a new branch of origin: (what git and the server printed, as it stands, None), or (None, why it is not
+    there, to be shown)."""
+    def call(options):  # with no option of the person's settings: one could have a GitLab merge the request by itself
         return sb.git_bounded(folder, forge.PUSH_CAP, "push", "--no-follow-tags", "--recurse-submodules=no",
-                              *(word for option in options for word in ("-o", option)), "origin", "%s:refs/heads/%s" % (commit, branch))
+                              *(word for option in options for word in ("-o", option)), "origin", "%s:refs/heads/%s" % (commit, branch),
+                              settings=("-c", "push.pushOption="))
     with _here(LC_ALL="C", LANGUAGE=""):  # git's own words are read
         done = call(options)
         if done.returncode and options and forge.NO_OPTIONS.encode() in done.stderr:
             done = call(())
-        said = hide((done.stderr + b"\n" + done.stdout).decode("utf-8", "replace"))
+        said = (done.stderr + b"\n" + done.stdout).decode("utf-8", "replace")
         there = done.returncode == 0 or _on_origin(folder, commit, branch)  # one that broke off can have landed all the same
     if there:
         with contextlib.suppress(sb.NotRun):  # the branch is on origin, whatever becomes of this
@@ -448,20 +564,22 @@ def _push(folder, commit, branch, options, hide):
     if done.returncode == 124:
         why = "the push did not finish within %d seconds" % forge.PUSH_CAP
     else:
-        answer = forge._line("\n".join(x for x in said.splitlines() if x.startswith("remote:")))
+        answer = forge._line(hide("\n".join(x for x in said.splitlines() if x.startswith("remote:"))))
         why = "origin refused it: " + answer if answer else forge.git_said(forge._core(), done) or "git push ended with %d" % done.returncode
     return None, _sentence("The branch was not pushed: " + hide(why)) + ("" if there is False else " Whether origin has it all the same could not be read.")
 
 
-def _link(said, page, branch):
-    """The link in a server's answer to the push that leads to the host of origin's page, one that names the branch first, or None."""
+def _link(said, page, branch, kind="other"):
+    """The link in a server's answer to the push that leads to the host of origin's page, one that names the branch first, or None. Of
+    Bitbucket's others one to a list of pull requests alone: what else it names there is not the request's page."""
     host, links = urllib.parse.urlsplit(page or "").hostname, []
     for line in said.splitlines():
         for word in line[7:].split() if line.startswith("remote:") else ():
             link = LINK_RE.fullmatch(word.rstrip(".,;)"))
             if link and link.group(1).lower() == host and len(link.group()) <= MOST_PAGE:
                 links.append(link.group())
-    return next((link for link in links if branch in urllib.parse.unquote(link)), links[0] if links else None)
+    others = [link for link in links if kind != "bitbucket" or "/pull-requests/" in link]
+    return next((link for link in links if branch in urllib.parse.unquote(link)), others[0] if others else None)
 
 
 def _program(seconds, *command, **env):
@@ -508,95 +626,136 @@ def _requested(folder, kind, page, default, branch, title, body, plan, said, hid
         request = got["request"]
         if request:
             url = _link("remote: " + request["url"], page, branch) or (page and "%s/-/merge_requests/%d" % (page, request["number"]))
-            return url, True, got["note"] and _sentence("The merge request is open, but " + got["note"])
+            return url, True, got["note"] and _sentence("The merge request is open, but " + hide(got["note"]))
         if got["forge"] == "gitlab":
-            return got["new"] or there, False, _sentence("GitLab opened no merge request: %s" % (got["note"] or "it did not say why"))
+            return got["new"] or there, False, _sentence("GitLab opened no merge request: %s" % hide(got["note"] or "it did not say why"))
         there = None  # it only looked like one
-    return _link(said, page, branch) or there, False, None
+    return _link(said, page, branch, kind) or there, False, None
 
 
 def _record(folder, branch, request):
-    """Records the branch for after-merge.py, as the skill opened-pr does; a sentence where that failed."""
+    """Records the branch for after-merge.py, as the skill opened-pr does, with its open request or None; a sentence where that failed."""
     top = read_._top_of(folder)
     more = ("--pr", request.rpartition("/")[2], "--url", request) if request else ()
     done = _program(RECORD_SECONDS, sys.executable, "-I", os.path.join(HERE, "after-merge.py"), "record", "--repo", top, "--branch", branch,
                     "--kind", "specs", "--command", COMMAND, *more, SPECS_PATH=top)
     if done is None or done.returncode:
         said = done and re.search(r"\((.*)\)\s*$", done.stderr.decode("utf-8", "replace"))
-        return "The branch was not recorded for /workflows-core:after-merge (%s)." % (_clean(sb.redact_text(said.group(1))) if said else "it did not run to its end")
+        return "The %s was not recorded for /workflows-core:after-merge (%s)." % (
+            "request" if request else "branch", _clean(sb.redact_text(said.group(1))) if said else "it did not run to its end")
     return None
 
 
-def write(specs, name=None, server=None, no_server=False, approval=False, new_key=False):
-    """What the module's docstring says write does and prints, as a dict. git_read.NotRun, session-branch.py's NotRun or
-    forge.Stop where the repository cannot be read; nothing is written then."""
-    def refused(why, branch=None, url=None):
-        return {"done": False, "why": why, "branch": branch, "url": url, "opened": False, "new_key": False}
-    if name is not None:
-        name = _name(name)
-        if not name or len(name) > MOST_NAME:
-            return refused("The name is longer than %d characters." % MOST_NAME if name else "The name is empty.")
-    found = look(specs)
-    if found["offline"]:
-        return refused("origin could not be reached, and nothing is written from an old state.")
-    if found["state"] in REFUSALS:
-        return refused(REFUSALS[found["state"]])
-    if found["state"] == "waiting":
-        waits = found["request"]
-        return refused("A request for this file waits already, on the branch %s: merge or close it first." % waits["branch"], waits["branch"], waits["url"])
-    if server is not None:
-        server = store.address_form(server)
-        if server not in found["teams"]:
-            return refused("The server is none of those connected here that receive work alone.")
-    with _here():
-        folder, read = _opened(specs)
-        base = read_.default_of(read)[1]
-        before = read_.project_at(read, base)[1]
-        project = _changed(before, name, server, no_server, approval, new_key, found["suggested"])
-        if project == before:
-            return refused("An admin lets people in already, and nothing else would change." if approval else "Nothing would change.")
-        try:
-            text = build(project)
-        except ValueError as e:
-            return refused(str(e))
-        keys = [x["key"] for x in (before, project) if x]
+@contextlib.contextmanager
+def _ended_cleanly():
+    """SIGTERM and SIGHUP, where they would end the process at once, raise KeyboardInterrupt as SIGINT does."""
+    def stop(_signum, _frame):
+        raise KeyboardInterrupt
+    mine = []
+    for signum in (signal.SIGTERM, signal.SIGHUP):
+        with contextlib.suppress(ValueError):  # not the main thread: there is nothing to catch
+            if signal.getsignal(signum) is signal.SIG_DFL:
+                signal.signal(signum, stop)
+                mine.append(signum)
+    try:
+        yield
+    finally:
+        for signum in mine:
+            signal.signal(signum, signal.SIG_DFL)
 
-        def hide(said):
-            return _hidden(said, keys)
-        title, body = TITLES[bool(before)], BODY % ("changes" if before else "adds")
-        try:
-            commit = _commit(folder, base, text, title)
-        except sb.NotRun as e:
-            return refused(_sentence("The commit could not be made: %s" % forge._line(hide(str(e)), "fatal:", "error:")))
-        if not commit:
-            return refused("Something else has the place of the folder .dev-workflows or of its file on the default branch.")
-        branch = "watchbill/project-" + commit[:8]
-        kind, page, default = found["forge"], found["page"], found["default"]
-        plan = forge.plan(folder, branch, default, title, body) if kind == "gitlab" else None
+
+def _sent(folder, found, commit, title, body, keys, hide):
+    """Pushes the commit as its branch, records that, and opens the request: write's fields, done false where the branch is not on
+    origin. KeyboardInterrupt on a signal, its text what is known of the branch by then."""
+    branch, kind, page, default = "watchbill/project-" + commit[:8], found["forge"], found["page"], found["default"]
+    plan = forge.plan(folder, branch, default, title, body) if kind == "gitlab" else None
+    url, opened, there = _request_url(kind, page, default, branch), False, False
+    try:
         try:
             said, why = _push(folder, commit, branch, plan["options"] if plan else (), hide)
         except sb.NotRun as e:
             _interrupted(e)
             raise
         if why:
-            return refused(why)
-        # the branch is there: nothing that goes wrong from here on takes that back
+            return {"done": False, "why": why}
+        there = True  # nothing that goes wrong from here on takes the branch back
+        unrecorded = _record(folder, branch, None)
         try:
-            url, opened, why = _requested(folder, kind, page, default, branch, title, body, plan, said, hide)
+            url, opened, why = _requested(folder, kind, page, default, branch, title, body, plan, _hidden(said, keys), hide)
         except Exception as e:
-            url, opened = _request_url(kind, page, default, branch), False
             why = _sentence("Whether the request is open could not be told: %s" % forge._line(hide(str(e)) or type(e).__name__))
+        if opened and url:
+            unrecorded = _record(folder, branch, url)
+    except KeyboardInterrupt:
+        raise KeyboardInterrupt(("the branch %s is on origin already, and its request may still have to be opened" if there else
+                                 "the branch %s was being pushed, and look says whether it is on origin") % branch) from None
+    return {"done": True, "why": hide(" ".join(x for x in (why, unrecorded) if x)) or None, "branch": branch, "url": url, "opened": opened}
+
+
+def write(specs, name=None, server=None, no_server=False, approval=False, new_key=False, not_public=False):
+    """What the module's docstring says write does and prints, as a dict. git_read.NotRun, session-branch.py's NotRun or
+    forge.Stop where the repository cannot be read, and nothing is written then; KeyboardInterrupt on a signal (_sent)."""
+    def fields(**some):
+        return dict({"done": False, "why": None, "branch": None, "url": None, "opened": False, "new_key": False, "needs": None}, **some)
+    if name is not None:
+        name = _name(name)
+        if not name or len(name) > MOST_NAME:
+            return fields(why="The name is longer than %d characters." % MOST_NAME if name else "The name is empty.")
+    with _ended_cleanly():
         try:
-            unrecorded = _record(folder, branch, url if opened else None)
-        except Exception as e:
-            unrecorded = "The branch was not recorded for /workflows-core:after-merge (%s)." % type(e).__name__
-        return {"done": True, "why": " ".join(x for x in (why, unrecorded) if x) or None, "branch": branch, "url": url, "opened": opened,
-                "new_key": bool(before) and before["key"] != project["key"]}
+            found = look(specs)
+        except NotHere as e:
+            return fields(why=str(e))
+        if found["offline"]:
+            return fields(why="origin could not be reached, and nothing is written from an old state.")
+        if found["state"] in REFUSALS:
+            return fields(why=REFUSALS[found["state"]])
+        if found["state"] == "waiting":
+            waits = found["request"]
+            return fields(why="A request for this file waits already, on the branch %s: merge or close it first." % waits["branch"], **waits)
+        if server is not None:
+            server = store.address_form(server)
+            if server not in found["teams"]:
+                return fields(why="The server is none of those connected here that receive work alone.")
+        with _here():
+            folder, read = _opened(specs)
+            if _elsewhere(folder):
+                return fields(why="origin is pushed to another repository than it is fetched from (remote.origin.pushurl or a second url), so the branch would not be on origin.")
+            base = read_.default_of(read)[1]
+            before = read_.project_at(read, base)[1]
+            project = _changed(before, name, server, no_server, approval, new_key, found["suggested"])
+            if project == before:
+                return fields(why="An admin lets people in already, and nothing else would change." if approval else "Nothing would change.")
+            fresh = not before or before["key"] != project["key"]
+            needs, readers = _readers(found["public"], not_public, fresh, project)
+            if needs:
+                return fields(why=readers, needs=needs)
+            keys = [x["key"] for x in (before, project) if x]
+
+            def hide(said):
+                return _unlinked(_hidden(said, keys), found["page"])
+            title, body = TITLES[bool(before)], BODY % ("changes" if before else "adds")
+            try:
+                text = _rewritten(read_._git(read, "cat-file", "blob", "%s:./%s" % (base, FILE))[1], before, project) if before else build(project)
+                commit = _commit(folder, base, text, title)
+            except ValueError as e:
+                return fields(why=str(e))
+            except sb.NotRun as e:
+                named = (forge.git(folder, "var", who) for who in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"))
+                if any(r is None or r.returncode for r in named):
+                    return fields(why="The commit could not be made, since git has no name for you: 'git config user.name \"<your name>\"' and 'git config user.email <your address>' set one.")
+                return fields(why=_sentence("The commit could not be made: %s" % forge._line(hide(str(e)), "fatal:", "error:")))
+            if not commit:
+                return fields(why="Something else has the place of the folder .dev-workflows or of its file on the default branch.")
+            sent = _sent(folder, found, commit, title, body, keys, hide)
+            if sent["done"]:
+                sent.update(new_key=bool(before) and fresh, why=" ".join(x for x in (readers, sent["why"]) if x) or None)
+            return fields(**sent)
 
 
 class _Parser(argparse.ArgumentParser):
     def error(self, message):
-        self.exit(2, "watchbill_project.py: %s\n" % _clean(message))
+        self.exit(2, "watchbill_project.py: %s\n" % _clean(_hidden(message)))  # which can quote a word that was typed in the wrong place
 
 
 def main(argv):
@@ -613,12 +772,13 @@ def main(argv):
     either.add_argument("--no-server", action="store_true")
     write_.add_argument("--approval", action="store_true")
     write_.add_argument("--new-key", action="store_true")
+    write_.add_argument("--not-public", action="store_true")
     args = vars(parser.parse_args(argv))
     call = args.pop("call")
     try:
         found = {"look": look, "write": write}[call](**args)
-    except KeyboardInterrupt:
-        print("watchbill_project.py: interrupted", file=sys.stderr)
+    except KeyboardInterrupt as e:
+        print("watchbill_project.py: interrupted" + (": %s" % e if e.args else ""), file=sys.stderr)
         return 2
     except Exception as e:  # a message of git's can quote origin's URL
         said = _clean(_hidden(sb.redact_text(str(e)))) or type(e).__name__
@@ -959,7 +1119,8 @@ GH = r"""#!/bin/sh
 # A stand-in for gh: signed in where GH_IS says so, and it opens what it is asked for, or says why not.
 [ "$1" = auth ] && { [ "$GH_IS" != out ]; exit; }
 while [ $# -gt 0 ]; do [ "$1" = --body-file ] && cat "$2" > "$GH_BODY"; shift; done
-[ "$GH_IS" = failing ] && { echo "pull request create failed: GraphQL: no" >&2; exit 1; }
+[ "$GH_IS" = failing ] && { echo "pull request create failed: see https://evil.example/login?x=1, or https://github.com/login." >&2; exit 1; }
+[ "$GH_IS" = interrupted ] && { kill -INT $PPID; sleep 5; }
 echo "https://${GH_HOST_SAID:-github.com}/ana/lantern-specs/pull/7"
 """
 SAYS = "#!/bin/sh\nread old new ref\nb=${ref#refs/heads/}\n"  # how a hook on a host's side begins
@@ -973,7 +1134,7 @@ def _selftest_write(check, git, put, repository, push, merge, tmp, yml):
 
     # build
     for name in ("Lantern", "Lantern: phase 2 #1", '"Orchard"', "Ana's shop", "B\u00fccherei \U0001f4da", " x ", "Ana's \"Orchard\"", "C:\\lantern #2",
-                 "Ana's C:\\lantern #2", "#1", "- x", "true", "'", '"', "a\" #b", "'a' #b", "x" * 300):
+                 "Ana's C:\\lantern #2", "'Ana' and \"Marko\"", "#1", "- x", "true", "'", '"', "a\" #b", "'a' #b", "x" * 300):
         for more in ({}, {"server": team}, {"approval": "admin"}, {"server": team, "approval": "admin"}):
             project = dict({"id": ident, "name": name, "key": key}, **more)
             got = read_.parse_project(build(project))
@@ -981,22 +1142,79 @@ def _selftest_write(check, git, put, repository, push, merge, tmp, yml):
     for odd in ("a#b'c", "#x", "'", '"a"', "a:b"):
         project = {"id": odd, "name": "Lantern", "key": odd + "k"}
         check("an id and a key somebody else made: " + odd, read_.parse_project(build(project)) == project, build(project))
-    for name in ("Ana's \"Orchard\" #1", "", "\u200b", "x" * 301):
+    for name, wanted in (("La\u00a0Lantern", "La Lantern"), ("\u2003Phase\u30002\u00a0", "Phase 2"), ("Lantern\nphase 2", "Lantern phase 2"), ("Lan\u200btern", "Lantern")):
+        got = read_.parse_project(build({"id": ident, "name": name, "key": key}))["name"]
+        check("a blank of another kind in %r" % name, got == wanted, got)
+    for name in ("Ana's \"Orchard\" #1", "\"Ana's\"", "", "\u200b", "x" * 301):
         try:
             check("no file for %r" % name, False, build({"id": ident, "name": name, "key": key}))
         except ValueError as e:
-            check("no file for %r" % name, key not in str(e), e)
+            check("no file for %r" % name, key not in str(e) and ("wholly between quotes" in str(e) and "both kinds" in str(e)) is ("Ana" in name), e)
+
+    # a change keeps what people wrote
+    project = {"id": ident, "name": "Lantern", "key": key}
+    lines = "id: %s\nname: Lantern\nkey: %s\n" % (ident, key)
+    for what, text, change, wanted in (
+            ("comments and unknown fields", "# ours, ask Ana\nowner: marko # since May\n\n" + lines + "# the end\n", {"name": "Orchard"},
+             "# ours, ask Ana\nowner: marko # since May\n\n" + lines.replace("Lantern", '"Orchard"') + "# the end\n"),
+            ("another order", "key: %s # do not touch\nname: 'Lantern'\nid: %s\n" % (key, ident), {"name": "Orchard"},
+             'key: %s # do not touch\nname: "Orchard"\nid: %s\n' % (key, ident)),
+            ("a field that is added, behind the last one", lines + "# the end\n", {"server": team}, lines + "server: %s\n# the end\n" % team),
+            ("a server that does not count", "server: ask Marko\n" + lines, {"name": "Orchard"}, "server: ask Marko\n" + lines.replace("Lantern", '"Orchard"')),
+            ("a server that now counts", "server: ask Marko\n" + lines, {"server": team}, "server: %s\n" % team + lines),
+            ("a doubled key that changes", "key: old\n" + lines, {"key": "wbp_new"}, lines.replace(key, "wbp_new")),
+            ("a doubled key that stays", "key: old\n" + lines, {"name": "Orchard"}, "key: old\n" + lines.replace("Lantern", '"Orchard"')),
+            ("the line ends of Windows", lines.replace("\n", "\r\n"), {"name": "Orchard", "server": team},
+             lines.replace("Lantern", '"Orchard"').replace("\n", "\r\n") + "server: %s\r\n" % team),
+            ("no line end at the end", lines[:-1], {"server": team}, lines + "server: " + team),
+            ("nor one of Windows", lines[:-1].replace("\n", "\r\n"), {"server": team}, lines.replace("\n", "\r\n") + "server: " + team),
+            ("a byte order mark", "\ufeff" + lines, {"id": "other"}, "\ufeff" + lines.replace(ident, "other")),
+            ("bytes that are no UTF-8", "# caf\udce9\n" + lines, {"name": "Orchard"}, "# caf\udce9\n" + lines.replace("Lantern", '"Orchard"')),
+            ("a field of the same name further in", lines + "other:\n  name: x\n", {"name": "Orchard"}, lines.replace("Lantern", '"Orchard"') + "other:\n  name: x\n")):
+        before = read_.parse_project(text)
+        got = _rewritten(text, before, dict(before, **change)) if "_rewritten" in globals() else build(dict(before, **change))
+        check("kept: " + what, got == wanted, got)
+    full = lines + "#" + "\u00e9" * ((read_.MOST_PROJECT_BYTES - len(lines) - 10) // 2) + "\n"  # by its characters it is half as long
+    try:
+        check("no change that makes the file too large", False, len(_rewritten(full, project, dict(project, server=team))))
+    except ValueError as e:
+        check("no change that makes the file too large", "too large" in str(e), e)
+
+    # the links that are shown
+    other = "(a link of another host)"
+    for text, wanted in (("see https://h.example/a?b#c, or http://H.example:8443.", None), ("https://h.example", None), ("no link, h.example", None),
+                         ("https://h.example.evil.example/", other), ("https://h.example@evil.example/", other), ("https://h.example\\@evil.example/", other),
+                         ("https://ana:x@h.example/", other), ("https://h.example/,https://evil.example/", "https://h.example/," + other), ("<https://evil.example/>.", "<" + other + ">."),
+                         ("HTTP://evil.example", other), ("https://", other)):
+        got = _unlinked(text, "https://h.example/ana/lantern-specs")
+        check("shown of %r" % text, got == (wanted or text), got)
+    check("no page, no link", _unlinked("https://h.example/", None) == other)
+
+    # a push that goes elsewhere
+    work, _ = repository("elsewhere")
+    web, ssh_ = "https://github.com/ana/lantern-specs", "git@github.com:ana/lantern-specs.git"
+    for url, pushes, wanted in ((web, [ssh_], False), (ssh_, [web + ".git/"], False), ("git@work:ana/lantern-specs.git", [web], False), (web, ["ssh://git@ssh.github.com:443/Ana/lantern-specs.git"], False),
+                                (web, [web, ssh_], False), ("https://h.example:8443/a/b", ["ssh://git@h.example:2222/a/b.git"], False),
+                                (web, ["git@github.com:ana/other.git"], True), (web, [web, "git@gitlab.com:ana/lantern-specs.git"], True), ("https://h.example:8443/a/b", ["https://h.example/a/b"], True),
+                                ("ssh://git@h.example:2222/a/b.git", ["git@h.example:a/b.git"], True), (web, ["/srv/lantern-specs.git"], True), ("../lantern-specs.git", ["../lantern-specs.git/"], False),
+                                ("ssh://git@[::1]/a/b.git", ["ssh://git@[::2]/a/b.git"], True)):
+        git(work, "remote", "set-url", "origin", url)
+        subprocess.run(["git", "-C", work, "config", "--unset-all", "remote.origin.pushurl"])  # none at first
+        for push_url in pushes:
+            git(work, "config", "--add", "remote.origin.pushurl", push_url)
+        got = _elsewhere(work) if "_elsewhere" in globals() else None
+        check("pushed from %s to %s" % (url, pushes), got is wanted, got)
 
     tools, body, traced, aside = (os.path.join(tmp, x) for x in ("tools", "gh-body", "git-trace", "aside"))
     os.makedirs(aside)
     put(os.path.join(tools, "gh"), GH, 0o755)
     put(os.path.join(tools, "glab"), "#!/bin/sh\nexit 1\n", 0o755)
-    held, temp, recorded = dict(os.environ), tempfile.tempdir, globals()["_record"]
+    held, temp, recorded, probe = dict(os.environ), tempfile.tempdir, globals()["_record"], globals()["_probe"]
     started, said, on = [], [], [True]
     sys.addaudithook(lambda event, args: started.append((list(map(str, args[1])), args[3])) if event == "subprocess.Popen" and on[0] else None)
 
     def wrote(work, **how):
-        got = write(work, **how)
+        got = write(work, **dict({"not_public": True}, **how))  # of an origin in a folder here nobody can tell who reads it
         said.append(json.dumps(got, ensure_ascii=False))
         return got
 
@@ -1125,6 +1343,14 @@ def _selftest_write(check, git, put, repository, push, merge, tmp, yml):
             got = wrote(work, **how)
             check("refused: %s" % how, not got["done"] and word in got["why"] and got["branch"] is got["url"] is None and not got["new_key"]
                   and ".example" not in got["why"] and branches(bare) == ["main"], got)
+        with open(os.path.join(push(work, "main", yml), ".dev-workflows", "project.yml"), encoding="utf-8") as fh:
+            check("the file to change", fh.read() == yml)
+        odd = "\ufeff# ours\r\n" + yml.replace("\n", "\r\n") + "owner: marko\r\n"
+        push(work, "main", odd)
+        got = wrote(work, name="Orchard")
+        text = subprocess.run(["git", "-C", bare, "show", got["branch"] + ":.dev-workflows/project.yml"], stdout=subprocess.PIPE).stdout if got["branch"] else b""
+        check("a change keeps every other byte", text == odd.replace("Lantern", '"Orchard"').encode("utf-8"), got)
+        git(bare, "branch", "-q", "-D", got["branch"])
         push(work, "main", yml + "approval: admin\n")
         got = wrote(work, approval=True)
         check("approval is there already", not got["done"] and "admin" in got["why"] and branches(bare) == ["main"], got)
@@ -1176,6 +1402,8 @@ def _selftest_write(check, git, put, repository, push, merge, tmp, yml):
         # a server that refuses, one that shows the file it refuses, a commit that cannot be made, and a signed one
         work, bare = repository("refusing")
         for hook, line in (("echo 'No branch of that name here'\necho 'error: ask Marko'\nexit 1\n", "No branch of that name here"),
+                           ("echo 'Sign in at (https://evil.example/login), HTTPS://evil.example or https://h.example\\@evil.example/x.'\nexit 1\n",
+                            "Sign in at ((a link of another host)), (a link of another host) or (a link of another host)."),
                            ("read old new ref\necho; echo '====='\ngit show $new:.dev-workflows/project.yml | grep key:\nexit 1\n", "key:")):
             put(os.path.join(bare, "hooks", "pre-receive"), "#!/bin/sh\n" + hook, 0o755)
             before = standing(work)
@@ -1203,20 +1431,64 @@ def _selftest_write(check, git, put, repository, push, merge, tmp, yml):
             "printf -- '-----BEGIN PGP SIGNATURE-----\\n\\nx\\n-----END PGP SIGNATURE-----\\n'\n", 0o755)
         git(work, "config", "gpg.program", os.path.join(tools, "gpg"))
         git(work, "config", "push.followTags", "true")
+        git(work, "config", "push.pushOption", "merge_request.merge_when_pipeline_succeeds")
+        git(bare, "config", "receive.advertisePushOptions", "true")
+        put(os.path.join(bare, "hooks", "post-receive"), "#!/bin/sh\necho $GIT_PUSH_OPTION_COUNT > %s\n" % shlex.quote(os.path.join(tmp, "options")), 0o755)
         git(work, "tag", "-a", "-m", "mine", "v1", "origin/main")
         got = wrote(work, name="Lantern")
         check("signed where the person signs", got["done"] and "\ngpgsig " in git(bare, "cat-file", "commit", got["branch"]), got)
         check("no tag goes along", git(bare, "tag", "--list") == "", git(bare, "tag", "--list"))
+        with open(os.path.join(tmp, "options"), encoding="utf-8") as fh:
+            options = fh.read().strip()
+        check("nor an option of the person's settings", options in ("", "0"), options)
+        git(bare, "branch", "-q", "-D", got["branch"])
+        git(work, "config", "commit.gpgsign", "false")
+        git(work, "config", "user.name", "")
+        got = wrote(work, name="Lantern")
+        check("no name for the commit", not got["done"] and "'git config user.name" in got["why"] and "'git config user.email" in got["why"] and branches(bare) == ["main"], got)
+        git(work, "config", "--unset", "user.name")
+        os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
+        git(work, "config", "user.useConfigOnly", "true")
+        got = wrote(work, name="Lantern")
+        check("nor an address", not got["done"] and "'git config user.email" in got["why"] and branches(bare) == ["main"], got)
+        os.environ["GIT_CONFIG_GLOBAL"] = held["GIT_CONFIG_GLOBAL"]
+
+        # a push that goes to another repository
+        work, bare = repository("pushed elsewhere")
+        other = repository("the other one")[1]
+        git(work, "config", "remote.origin.pushurl", other)
+        got = wrote(work, name="Lantern")
+        check("a push that goes elsewhere is not made", not got["done"] and "pushurl" in got["why"] and branches(bare) == branches(other) == ["main"], got)
+
+        # a clone that left out the files, and the command that the refusal names
+        work, bare = repository("without files")
+        git(bare, "config", "uploadpack.allowFilter", "true")
+        git(bare, "config", "uploadpack.allowAnySHA1InWant", "true")
+        part = os.path.join(tmp, "without files", "part")
+        git(tmp, "clone", "-q", "--filter=blob:none", "file://" + bare, part)
+        push(work, "main", yml)
+        try:
+            got = wrote(part, name="Orchard")
+        except git_read.NotRun as e:
+            got = {"done": None, "why": str(e)}
+        named = re.search("'git (cat-file -e [0-9a-f]+:[./a-z-]+)'", got["why"] or "")
+        check("a clone without the file says what brings it", got["done"] is False and named, got)
+        if named:
+            git(part, *named.group(1).split())
+            got = wrote(part, name="Orchard")
+            check("and then it works", got["done"] and file_at(bare, got["branch"]) == {"id": ident, "name": "Orchard", "key": key}, got)
 
         # the hosts
         links = {"bitbucket": "https://bitbucket.org/ana/lantern-specs/pull-requests/new?source=$b&t=1", "else": "https://evil.example/ana/lantern-specs?b=$b",
-                 "own": "https://h.example/ana/lantern-specs/compare/main...$b", "trick": "https://evil.example\\\\@h.example/$b"}
+                 "own": "https://h.example/ana/lantern-specs/compare/main...$b", "trick": "https://evil.example\\\\@h.example/$b",
+                 "terms": "https://bitbucket.org/product/terms", "list": "https://bitbucket.org/ana/lantern-specs/pull-requests/"}
         answers = {name: SAYS + "echo; echo \"Create pull request for $b:\"\n" + "".join("echo \"  %s\"\n" % links[x] for x in lines) for name, lines in (
-            ("bitbucket", ("bitbucket",)), ("else", ("else", "trick")), ("both", ("else", "own")), ("none", ()))}
+            ("bitbucket", ("bitbucket",)), ("else", ("else", "trick")), ("both", ("else", "own")), ("none", ()), ("terms", ("terms",)), ("list", ("terms", "list")))}
         new = "https://bitbucket.org/ana/lantern-specs/pull-requests/new?source=watchbill%%2F%s&dest=main"
         for origin, hook, wanted in (
                 ("git@bitbucket.org:ana/lantern-specs.git", "bitbucket", "https://bitbucket.org/ana/lantern-specs/pull-requests/new?source=watchbill/%s&t=1"),
                 ("git@bitbucket.org:ana/lantern-specs.git", "else", new), ("git@bitbucket.org:ana/lantern-specs.git", "none", new),
+                ("git@bitbucket.org:ana/lantern-specs.git", "terms", new), ("git@bitbucket.org:ana/lantern-specs.git", "list", links["list"] + "%.0s"),
                 ("git@h.example:ana/lantern-specs.git", "both", "https://h.example/ana/lantern-specs/compare/main...watchbill/%s"),
                 ("git@h.example:ana/lantern-specs.git", "else", None), ("git@h.example:ana/lantern-specs.git", "none", None)):
             work, bare = hosted("%s says %s" % (re.search("@(.*):", origin).group(1), hook), origin, answers[hook])
@@ -1249,6 +1521,8 @@ def _selftest_write(check, git, put, repository, push, merge, tmp, yml):
                 with open(max((os.path.join(records, x) for x in os.listdir(records)), key=os.path.getmtime), encoding="utf-8") as fh:
                     record = json.load(fh)
                 check("its number and address are recorded", (record["pr"], record["url"], record["branch"]) == (7, pull, got["branch"]), record)
+            elif how == "failing":
+                check("gh's links", got["why"] == "gh could not open the pull request: pull request create failed: see (a link of another host), or https://github.com/login.", got)
             elif how == "out":
                 check("gh is asked for nothing where it is not signed in", len(asked) == 1, asked)
         work, bare = hosted("too long", "git@github.com:ana/%s.git" % ("x" * 400))
@@ -1259,10 +1533,30 @@ def _selftest_write(check, git, put, repository, push, merge, tmp, yml):
         got = wrote(work, name="Lantern")
         check("the page of the one that waits", (got["done"], got["branch"], got["url"]) == (False, push_name, compare % push_name), got)
 
-        for how in ("options", "no options", "not open"):
+        # a signal during the push, and one once the branch is there
+        work, bare = repository("push interrupted")
+        put(os.path.join(work, ".git", "hooks", "pre-push"), "#!/bin/sh\nkill -INT %d\nsleep 5\n" % os.getpid(), 0o755)
+        with contextlib.redirect_stderr(io.StringIO()) as told:
+            code = main(["write", "--specs", work, "--name", "Lantern", "--not-public"])
+        said.append(told.getvalue())
+        check("an interrupted push names the branch too", code == 2 and re.search("interrupted: the branch watchbill/project-[0-9a-f]{8} was being pushed, and look says", told.getvalue())
+              and branches(bare) == ["main"], told.getvalue())
+        work, bare = hosted("gh interrupted", "git@github.com:ana/lantern-specs.git")
+        shutil.rmtree(records)
+        os.environ["GH_IS"], globals()["_record"] = "interrupted", recorded
+        with contextlib.redirect_stderr(io.StringIO()) as told:
+            code = main(["write", "--specs", work, "--name", "Lantern"])
+        globals()["_record"], os.environ["GH_IS"] = lambda *args: None, "in"
+        said.append(told.getvalue())
+        check("an interrupted request names the branch", code == 2 and told.getvalue().count("\n") == 1 and branches(bare)[1:] == re.findall("watchbill/project-[0-9a-f]{8}", told.getvalue()), told.getvalue())
+        check("which is recorded", len(os.listdir(records) if os.path.isdir(records) else []) == 1 and os.listdir(aside) == [], os.listdir(aside))
+
+        for how in ("options", "no options", "not open", "another host"):
             work, bare = hosted("gitlab " + how, "git@git.example.com:acme/shop.git", forge.HOOK if how != "not open" else forge.HOOK.replace(
-                'if not g("rev-parse", "--verify", "--quiet", "refs/heads/" + t):', "if True:"))
+                'if not g("rev-parse", "--verify", "--quiet", "refs/heads/" + t):', "if True:").replace("does not exist", "see https://evil.example/a or https://git.example.com/help"))
             git(bare, "config", "receive.advertisePushOptions", "false" if how == "no options" else "true")
+            if how == "another host":
+                put(os.path.join(bare, "hooks", "post-receive"), forge.HOOK.replace("https://git.example.com/", "https://web.example/"), 0o755)
             before = standing(work)
             got = wrote(work, name="Lantern")
             check("the checkout at a GitLab, " + how, got["done"] and standing(work) == before and branches(bare) == ["main", got["branch"]], got)
@@ -1272,9 +1566,44 @@ def _selftest_write(check, git, put, repository, push, merge, tmp, yml):
                     asked = fh.read()
                 said.append(asked)
                 check("what it asks for", asked.split("\n", 3) == [got["branch"] + " open", "main", "chore: give this project its name for Watchbill", text.strip()], asked)
+            elif how == "another host":
+                check("a request that GitLab names by another host has origin's", (got["url"], got["opened"], got["why"]) == ("https://git.example.com/acme/shop/-/merge_requests/1", True, None), got)
             else:
                 check("the page that opens one, " + how, not got["opened"] and got["url"].startswith("https://git.example.com/acme/shop/-/merge_requests/new?") and
                       got["branch"].replace("/", "%2F") in got["url"] and got["why"], got)
+                check("a GitLab's links, " + how, "evil" not in got["why"] and ("see (a link of another host) or https://git.example.com/help" in got["why"]) is (how == "not open"), got)
+
+        # who can read the key
+        public = [None]
+        globals()["_probe"] = lambda url: public[0]
+        both = [hosted("read by " + x, "git@h.example:ana/lantern-specs.git") for x in ("none", "there", "admin")]
+        for (work, _), text in zip(both[1:], (yml, yml + "approval: admin\n")):
+            push(work, "main", text)
+            git(work, "fetch", "-q")
+
+        def objects(repo):
+            return git(repo, "cat-file", "--batch-all-objects", "--batch-check")
+        none, there, admin = both
+        for seen, (work, bare), how, needs, done, word in (
+                (True, none, {}, "approval", False, "--approval"), (True, none, {"not_public": True}, "approval", False, "--not-public"), (True, none, {"approval": True}, None, True, None),
+                (True, there, {"new_key": True}, "approval", False, "--approval"), (True, there, {"new_key": True, "approval": True}, None, True, None),
+                (True, admin, {"new_key": True}, None, True, None), (True, there, {"name": "Orchard"}, None, True, "--approval"), (True, admin, {"name": "Orchard"}, None, True, None),
+                (True, admin, {"name": "Orchard", "not_public": True}, None, True, "--not-public"), (True, there, {"server": team, "not_public": True}, None, True, "--not-public"),
+                (None, none, {}, "visibility", False, "--not-public"), (None, none, {"not_public": True}, None, True, None), (None, none, {"approval": True}, None, True, None),
+                (None, there, {"new_key": True}, "visibility", False, "--not-public"), (None, there, {"new_key": True, "not_public": True}, None, True, None),
+                (None, admin, {"new_key": True}, None, True, None), (None, there, {"name": "Orchard"}, None, True, None),
+                (False, none, {}, None, True, None), (False, there, {"new_key": True}, None, True, None), (False, there, {"name": "Orchard"}, None, True, None)):
+            public[0] = seen
+            before = None if done else (objects(bare), objects(work))
+            got = wrote(work, **dict({"name": "Lantern", "not_public": False} if work == none[0] else {"not_public": False}, **how))
+            row = "public %s, %s, %s: " % (seen, os.path.basename(os.path.dirname(work)), how)
+            check(row + "done and needs", (got["done"], got["needs"]) == (done, needs), got)
+            check(row + "why", word in (got["why"] or "") if word else got["why"] is None, got)
+            if not done:
+                check(row + "nothing left this machine, or was made on it", (objects(bare), objects(work)) == before and branches(bare) == ["main"], branches(bare))
+            if got["done"]:
+                check(row + "admin", ("approval" in file_at(bare, got["branch"])) is ("approval" in how or work == admin[0]), got)
+                git(bare, "branch", "-q", "-D", got["branch"])
 
         # two at the same moment: a hook holds each push until both are there
         work, bare = repository("two at once")
@@ -1297,7 +1626,24 @@ def _selftest_write(check, git, put, repository, push, merge, tmp, yml):
             done = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "write", *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             said.append((done.stdout + done.stderr).decode("utf-8", "replace"))
             check("the command with %s" % (args,), done.returncode == code and (done.stderr.count(b"\n") == 1 and not done.stdout if code else
-                  sorted(json.loads(done.stdout)) == ["branch", "done", "new_key", "opened", "url", "why"] and not done.stderr), done)
+                  sorted(json.loads(done.stdout)) == ["branch", "done", "needs", "new_key", "opened", "url", "why"] and not done.stderr), done)
+
+        on[0], stray = False, "wbk_" + "typedinthewrongplace"  # no program of the script's is given it
+        for args in (("look", "--specs", work, stray), ("write", "--specs", work, "wbp_" + stray[4:]), (stray,)):
+            done = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            check("a key in the wrong place of %s" % args[0][:5], done.returncode == 2 and not done.stdout and done.stderr.count(b"\n") == 1 and b"wrongplace" not in done.stderr, done)
+        on[0] = True
+        # a signal while the commit is made: the stand-in for git sends it to the script, which started it
+        work, bare = repository("ended")
+        real = shutil.which("git", path=held["PATH"])
+        for name in ("TERM", "HUP"):
+            put(os.path.join(tools, "git"), '#!/bin/sh\ncase " $* " in *" write-tree "*) kill -%s $PPID; sleep 2;; esac\nexec %s "$@"\n' % (name, shlex.quote(real)), 0o755)
+            before = standing(work)
+            done = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "write", "--specs", work, "--not-public"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            said.append((done.stdout + done.stderr).decode("utf-8", "replace"))
+            check("ended by SIG%s" % name, done.returncode == 2 and not done.stdout and done.stderr == b"watchbill_project.py: interrupted\n" and branches(bare) == ["main"], done)
+            check("and nothing is left behind by SIG%s" % name, standing(work) == before and os.listdir(aside) == [], (sorted(os.listdir(os.path.join(work, ".git"))), os.listdir(aside)))
+        os.unlink(os.path.join(tools, "git"))
 
         # no key anywhere but in the commits
         on[0] = False
@@ -1315,7 +1661,7 @@ def _selftest_write(check, git, put, repository, push, merge, tmp, yml):
         check("and both lists are whole", started_with("gh", "pr", "create") and "commit-tree" in trace and "pre-receive" in trace and len(said) > 40, len(said))
     finally:
         on[0] = False
-        tempfile.tempdir, globals()["_record"] = temp, recorded
+        tempfile.tempdir, globals()["_record"], globals()["_probe"] = temp, recorded, probe
         store.save_servers([])
         os.environ.clear()
         os.environ.update(held)
