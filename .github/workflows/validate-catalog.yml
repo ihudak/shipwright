@@ -748,6 +748,11 @@ jobs:
         # Its failure modes are silent: a project's key or an own server's address printed, a checkout that is moved, or a second identity offered. Its origins are local.
         run: python3 plugins/workflows-core/scripts/watchbill_project.py --selftest
 
+      - name: Self-test the request that gives a project its Watchbill identity
+        # Its failure modes are silent: a key printed, or pushed where everybody can read it, a checkout that is changed, a line of the file that somebody wrote lost. It is a
+        # file of its own, scripts/selftests/watchbill_project_selftest.py, so that the script's stays short. Its origins are local, and its hosts are stand-ins.
+        run: python3 scripts/selftests/watchbill_project_selftest.py
+
       - name: Self-test the session branch
         # specs-repo-git §8 commits, merges and lifts session files with it on a specs
         # repository whose default branch takes no push, and §4 step 1's landing applies a
