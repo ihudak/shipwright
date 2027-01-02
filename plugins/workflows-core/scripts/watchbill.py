@@ -618,15 +618,27 @@ class Reporter:
         load, memory = self.load.value(), self.memory.value(now, {s["pid"] for s in shown})
         if load is not None and memory is not None:
             load["sessionsMemoryBytes"] = memory
-        if self.pruned_at is None or self.passed(self.pruned_at, PRUNE_SECONDS):
+        # a list that could not be read says nothing of who is gone
+        if seen["agents"] is not None and (self.pruned_at is None or self.passed(self.pruned_at, PRUNE_SECONDS)):
             self.pruned_at = self.moment()
+            sessions, parted = self._needed(observed)
             for kind in ("marks", "status", "edits"):  # of a session that can come back, what it has changed stays
-                store.prune(kind, now - OLD_SECONDS, {*observed["sessions"], *(observed["parted"] if kind == "edits" else ())})
+                store.prune(kind, now - OLD_SECONDS, sessions | parted if kind == "edits" else sessions)
             for kind in ("state", "health"):  # those of other instances stay
                 store.prune(kind, now - OLD_SECONDS, None)
             store.tidy(now - OLD_SECONDS)
         why = None if seen["agents"] is not None else seen["why"] or "The list of sessions cannot be read"
         return seen["projects"], observed, statuses, load, why, seen.get("unlisted", 0)
+
+    def _needed(self, observed):
+        """(the sessions, those that can come back) of all the reporters of this home: each sees others, as in containers that
+        share it, and their files lie in one place."""
+        sessions, parted = set(), set()
+        for held in [observed] + [(store.load("state", name) or {}).get("observed") for name in store.names("state")]:
+            for found, name in ((sessions, "sessions"), (parted, "parted")):
+                several = held.get(name) if isinstance(held, dict) else None
+                found.update(several if isinstance(several, dict) else ())
+        return sessions, parted
 
     def _signed_in(self, shown, statuses):
         """The history of watchbill_account.py with who is signed in now, and what the sessions teach. It is read after their
@@ -2600,6 +2612,46 @@ def selftest(group=None):
         os.close(bell.out)
         os.close(bell.into)
 
+    def what_another_one_needs():
+        """Two instances in one home, as two containers that share it: each sees sessions that the other does not."""
+        r, clock = reporter(lambda *_: seen("a"), OWN)
+        now = {"read": seen("b", project=ORCHARD)}
+        other, _ = again(lambda *_: now["read"], clock=clock, instance="lantern-2")
+
+        def old(kind, name, **held):
+            path = os.path.join(store.home(), "watchbill", kind, name)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w") as fh:
+                json.dump(held, fh)
+            os.utime(path, (clock.at - 90000, clock.at - 90000))
+
+        def put():
+            for sid in ("a", "b", "parted", "nobody"):
+                for kind, name in (("status", sid + ".json"), ("marks", sid + ".failure.json"), ("marks", sid + ".start.json"), ("edits", sid), ("edits", sid + ".old")):
+                    old(kind, name, at=1)
+
+        def left():
+            return {kind: sorted({name.partition(".")[0] for name in os.listdir(os.path.join(store.home(), "watchbill", kind))}) for kind in ("status", "marks", "edits")}
+
+        goes(other, 20, clock)
+        state = store.load("state", "lantern-2")
+        state["observed"]["parted"] = {"parted": {}}  # one that is closed and can be resumed
+        store.save("state", "lantern-2", state)
+        store.save("state", "damaged", {"observed": {"sessions": 3, "parted": [1]}})
+        put()
+        r.read.look = lambda *_: seen(agents=None, why="x")
+        r._round()
+        check("a round whose list could not be read removes nothing", left() == {kind: ["a", "b", "nobody", "parted"] for kind in ("status", "marks", "edits")}, left())
+        r.read.look = lambda *_: seen("a")
+        clock.go(5)
+        r._round()
+        check("what the other one's sessions need stays", left() == {"status": ["a", "b"], "marks": ["a", "b"], "edits": ["a", "b", "parted"]} and r.fault is None, (left(), r.fault))
+        store.drop("state", "lantern-2")
+        put()
+        clock.go(4000)
+        r._round()
+        check("once that one is forgotten it goes", left() == {kind: ["a"] for kind in ("status", "marks", "edits")}, left())
+
     def what_is_read():
         sleeper = str(uuid.uuid4())
         now = {"read": seen("a", sleeper)}
@@ -3073,7 +3125,7 @@ def selftest(group=None):
     groups = {"a-day": (a_day,),
               "lines": (no_goodbye_loop, a_line_that_is_busy, leaves_while_away, a_lock_without_a_version, a_reading_hangs, another_scope_while_it_reads),
               "hooks": (hooks,),
-              "rest": (times_of_reports, not_tried_yet, stopped_and_paused, at_once, sleeps, errors, full_disk, damaged_state, whose_account, another_sign_in, few_writes, reads_once_more, a_new_id, ends_early, what_is_read, small_parts)}
+              "rest": (times_of_reports, not_tried_yet, stopped_and_paused, at_once, sleeps, errors, full_disk, damaged_state, whose_account, another_sign_in, few_writes, reads_once_more, a_new_id, ends_early, what_is_read, what_another_one_needs, small_parts)}
     def case(run, *args):
         try:
             run(*args)
