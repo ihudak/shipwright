@@ -30,7 +30,7 @@ A session is told under an account only where that is certain:
 
 The plan usage is sent only for the account that it was fetched for.
 
-Of each usage limit your own server gets its name, how much of it is used and when it starts again. Where the reporter knows them, it also gets what the limit is of (five hours, seven days or a month), the model that it is for, and the amounts of a budget in US dollars. A limit that has started again is sent for another 24 hours.
+Of each usage limit your own server gets its name, how much of it is used and when it starts again. Where the reporter knows them, it also gets what the limit is of (five hours, seven days or a month), the model that it is for, and the amounts of a budget with their currency. A limit that has started again is sent for another 24 hours.
 
 No session, hook or draw of the status line waits for the network. Calls have 10 seconds. A server that is away is tried again after 5 seconds, then after longer and longer waits, up to 5 minutes.
 

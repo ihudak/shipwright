@@ -155,6 +155,7 @@ FAILURES = dict({word: "Error from the API" for word in ("server_error", "invali
 LIMITS = (("five_hour", "5h"), ("seven_day", "7d"), ("spend_limit", "spend"))  # named as the status line names them
 MONEY = "usage"  # so it names the monthly budget in the plan usage
 WINDOW_RE = re.compile(r"(5h|7d)(?:-(.+))?")
+CURRENCY_RE = re.compile(r"[A-Za-z]{3}")
 SEAT = "claude_enterprise"  # the kind of account that has a budget alone
 
 # what moves all the time while a session works: no reason to send a report before its minute is over
@@ -349,11 +350,15 @@ def _about(name, limit, alone):
     period = "monthly" if name == MONEY else _text(limit.get("period"))
     if not match and period == "monthly" and not (name == MONEY and alone):
         window = "month"
-    spent, most = (_number(limit.get(field), MOST_AMOUNT) for field in ("used_usd", "limit_usd"))
+    # the input has its amounts in dollars, and the plan usage names the currency of its own
+    named = limit.get("currency") if "currency" in limit else "USD"
+    currency = named.upper() if isinstance(named, str) and CURRENCY_RE.fullmatch(named) else ""
+    spent, budget = (_number(limit.get(field, limit.get(other)), MOST_AMOUNT) if currency else None for field, other in (("spent", "used_usd"), ("budget", "limit_usd")))
     note = _text(limit.get("note"))
-    if spent is not None and most is not None:
+    if spent is not None and budget is not None:
         note = "" if window else period  # the text of the status line has the amounts once more
-    return {"window": window, "model": model, "spentUsd": spent, "limitUsd": most, "note": note}
+    return {"window": window, "model": model and model[0].upper() + model[1:], "spent": spent, "budget": budget, "note": note,
+            "currency": currency if currency != "USD" and (spent, budget) != (None, None) else ""}
 
 
 def _reason(session):
@@ -1432,7 +1437,7 @@ def selftest():
         "model": "MARK-Opus", "effort": "MARK-high", "thinking": False, "agent": "MARK-agent", "account": "MARK-account", "plan": "MARK-plan", "claudeVersion": "MARK-2.1.358", "shipwrightVersion": "MARK-1.212.1",
         "title": "MARK title of a", "runningMs": 4242000, "accountId": "4242424242424242", "organization": "MARK-organization", "limitsAt": "2027-01-01T10:39:18Z",
         "limits": [{"name": "5h", "window": "5h", "percent": 42, "resetsAt": "2027-01-01T11:40:00Z"}, {"name": "7d", "window": "7d", "percent": 43.5, "resetsAt": "2027-01-04T10:40:00Z"},
-                   {"name": "spend", "window": "month", "percent": 100, "spentUsd": 42.424, "limitUsd": 500}, {"name": "7d-opus", "window": "7d", "model": "opus", "percent": 42.42, "resetsAt": "2027-01-01T13:10:00Z", "note": "MARK-note"}]}
+                   {"name": "spend", "window": "month", "percent": 100, "spent": 42.424, "budget": 500}, {"name": "7d-opus", "window": "7d", "model": "Opus", "percent": 42.42, "resetsAt": "2027-01-01T13:10:00Z", "note": "MARK-note"}]}
     whose = {"accountId": "4242424242424242", "organization": "MARK-organization", "account": "MARK-account", "plan": "MARK-plan"}
     a, b, _, d = got["sessions"]
     check("all that the contract knows of a snapshot", a.get("details") == everything, a.get("details"))
@@ -1476,7 +1481,7 @@ def selftest():
     check("no snapshots at all", first(made(observed(bare), own, statuses=None))["details"] == least)
     got = first(made(observed(bare), own, statuses={"a": snapshot(input="x")}))["details"]
     check("a damaged part leaves the others", got == dict(least, branch="MARK-branch", uncommittedAdded=42421, uncommittedRemoved=42422, account="MARK-account", plan="MARK-plan", shipwrightVersion="MARK-1.212.1", limitsAt="2027-01-01T10:39:18Z", limits=[
-        {"name": "5h", "window": "5h", "percent": 1}, {"name": "7d-opus", "window": "7d", "model": "opus", "percent": 42.42, "resetsAt": "2027-01-01T13:10:00Z", "note": "MARK-note"}]), got)
+        {"name": "5h", "window": "5h", "percent": 1}, {"name": "7d-opus", "window": "7d", "model": "Opus", "percent": 42.42, "resetsAt": "2027-01-01T13:10:00Z", "note": "MARK-note"}]), got)
     got = first(made(observed(bare), own, statuses={"a": snapshot(account="", plan="", route="Bedrock")}))["details"]
     check("a route stands for the account, as in the status line", got.get("account") == "Bedrock" and "plan" not in got, got)
     check("also where the snapshot names an account beside it", first(made(observed(bare), own, statuses={"a": snapshot(route="Bedrock")}))["details"].get("account") == "Bedrock")
@@ -1550,29 +1555,37 @@ def selftest():
     def row(name, **more):
         return dict({"name": name, "percent": 5, "resets_at": None, "note": ""}, **more)
 
-    money = row("usage", note="$425.54 / $1000.00 monthly", used_usd=425.54, limit_usd=1000)
-    budget = {"name": "usage", "window": "month", "spentUsd": 425.54, "limitUsd": 1000}
-    beside = {"name": "usage", "spentUsd": 425.54, "limitUsd": 1000, "note": "monthly"}  # no window: so the text says it
+    money = row("usage", note="$425.54 / $1000.00 monthly", spent=425.54, budget=1000, currency="USD")
+    budget = {"name": "usage", "window": "month", "spent": 425.54, "budget": 1000}
+    beside = {"name": "usage", "spent": 425.54, "budget": 1000, "note": "monthly"}  # no window: so the text says it
     hours, days = {"name": "5h", "window": "5h"}, {"name": "7d", "window": "7d"}
     for name, given, wanted in (
             ("those of the plan usage", dict(usage=[row("5h"), row("7d"), row("7d-opus"), row("7d-claude-opus"), row("5h-sonnet"), row("7d-\u00f3pus")]),
-             [hours, days, dict(days, name="7d-opus", model="opus"), dict(days, name="7d-claude-opus", model="claude-opus"), dict(hours, name="5h-sonnet", model="sonnet"), dict(days, name="7d-\u00f3pus", model="\u00f3pus")]),
+             [hours, days, dict(days, name="7d-opus", model="Opus"), dict(days, name="7d-claude-opus", model="Claude-opus"), dict(hours, name="5h-sonnet", model="Sonnet"), dict(days, name="7d-\u00f3pus", model="\u00d3pus")]),
             ("others", dict(usage=[row("30d"), row("7days"), row("7d-"), row("x7d"), row("7d opus")]), [{"name": "30d"}, {"name": "7days"}, {"name": "7d-"}, {"name": "x7d"}, {"name": "7d opus"}]),
             ("the budget of a seat", dict(usage=[money], kind="claude_enterprise"), [budget]),
             ("money beside the five hours", dict(usage=[row("5h"), money]), [hours, budget]),
             ("money beside the seven days of the session's own input", dict(rates={"seven_day": {"used_percentage": 1, "resets_at": T + 9}}, usage=[money]), [days, budget]),
             ("money beside five hours that are over", dict(rates={"five_hour": {"used_percentage": 1, "resets_at": T - 9}}, usage=[money]), [hours, budget]),
             ("money alone, where the plan has hours and days that nobody knows now", dict(usage=[money]), [beside]),
-            ("so with the week of one model alone", dict(usage=[row("7d-opus"), money], kind=""), [dict(days, name="7d-opus", model="opus"), beside]),
-            ("a budget in another money", dict(usage=[dict(money, used_usd=None, limit_usd=None, note="EUR 4.00 / EUR 10.00 monthly")], kind="claude_enterprise"), [{"name": "usage", "window": "month", "note": "EUR 4.00 / EUR 10.00 monthly"}]),
+            ("so with the week of one model alone", dict(usage=[row("7d-opus"), money], kind=""), [dict(days, name="7d-opus", model="Opus"), beside]),
+            ("a budget in another money", dict(usage=[dict(money, currency="EUR", note="EUR 425.54 / EUR 1000.00 monthly")], kind="claude_enterprise"), [dict(budget, currency="EUR")]),
+            ("one written small", dict(usage=[dict(money, currency="eur")], kind="claude_enterprise"), [dict(budget, currency="EUR")]),
+            ("dollars written small", dict(usage=[dict(money, currency="usd")], kind="claude_enterprise"), [budget]),
+            ("a money that has no such name: ''", dict(usage=[dict(money, currency='')], kind="claude_enterprise"), [{"name": "usage", "window": "month", "note": "$425.54 / $1000.00 monthly"}]),
+            ("a money that has no such name: 'EURO'", dict(usage=[dict(money, currency='EURO')], kind="claude_enterprise"), [{"name": "usage", "window": "month", "note": "$425.54 / $1000.00 monthly"}]),
+            ("a money that has no such name: 'E1R'", dict(usage=[dict(money, currency='E1R')], kind="claude_enterprise"), [{"name": "usage", "window": "month", "note": "$425.54 / $1000.00 monthly"}]),
+            ("a money that has no such name: None", dict(usage=[dict(money, currency=None)], kind="claude_enterprise"), [{"name": "usage", "window": "month", "note": "$425.54 / $1000.00 monthly"}]),
+            ("a money that has no such name: 3", dict(usage=[dict(money, currency=3)], kind="claude_enterprise"), [{"name": "usage", "window": "month", "note": "$425.54 / $1000.00 monthly"}]),
+            ("a money that has no such name: 'aß'", dict(usage=[dict(money, currency='aß')], kind="claude_enterprise"), [{"name": "usage", "window": "month", "note": "$425.54 / $1000.00 monthly"}]),
             ("one of an older status line", dict(usage=[{"name": "usage", "percent": 5, "resets_at": None, "note": "$4.00 / $10.00 monthly"}], kind="claude_enterprise"), [{"name": "usage", "window": "month", "note": "$4.00 / $10.00 monthly"}]),
-            ("amounts that are none", dict(usage=[dict(money, used_usd=-1, limit_usd="9")], kind="claude_enterprise"), [{"name": "usage", "window": "month", "note": "$425.54 / $1000.00 monthly"}]),
-            ("one amount alone", dict(usage=[dict(money, used_usd=None)], kind="claude_enterprise"), [{"name": "usage", "window": "month", "limitUsd": 1000, "note": "$425.54 / $1000.00 monthly"}]),
-            ("the other one alone", dict(usage=[dict(money, limit_usd=None)], kind="claude_enterprise"), [{"name": "usage", "window": "month", "spentUsd": 425.54, "note": "$425.54 / $1000.00 monthly"}]),
-            ("nothing spent yet", dict(usage=[dict(money, used_usd=0)], kind="claude_enterprise"), [dict(budget, spentUsd=0)]),
-            ("a spend limit by the month", dict(rates={"spend_limit": {"used_percentage": 1, "used_usd": 1, "limit_usd": 9, "period": "monthly"}}), [{"name": "spend", "window": "month", "spentUsd": 1, "limitUsd": 9}]),
-            ("one that does not say of what time", dict(rates={"spend_limit": {"used_percentage": 1, "used_usd": 1, "limit_usd": 9}}), [{"name": "spend", "spentUsd": 1, "limitUsd": 9}]),
-            ("one by the week, which is no week of the account", dict(rates={"spend_limit": {"used_percentage": 1, "used_usd": 1, "limit_usd": 9, "period": "weekly"}}), [{"name": "spend", "spentUsd": 1, "limitUsd": 9, "note": "weekly"}]),
+            ("amounts that are none", dict(usage=[dict(money, spent=-1, budget="9", currency="EUR")], kind="claude_enterprise"), [{"name": "usage", "window": "month", "note": "$425.54 / $1000.00 monthly"}]),
+            ("one amount alone", dict(usage=[dict(money, spent=None, currency="EUR")], kind="claude_enterprise"), [{"name": "usage", "window": "month", "budget": 1000, "currency": "EUR", "note": "$425.54 / $1000.00 monthly"}]),
+            ("the other one alone", dict(usage=[dict(money, budget=None)], kind="claude_enterprise"), [{"name": "usage", "window": "month", "spent": 425.54, "note": "$425.54 / $1000.00 monthly"}]),
+            ("nothing spent yet", dict(usage=[dict(money, spent=0)], kind="claude_enterprise"), [dict(budget, spent=0)]),
+            ("a spend limit by the month", dict(rates={"spend_limit": {"used_percentage": 1, "used_usd": 1, "limit_usd": 9, "period": "monthly"}}), [{"name": "spend", "window": "month", "spent": 1, "budget": 9}]),
+            ("one that does not say of what time", dict(rates={"spend_limit": {"used_percentage": 1, "used_usd": 1, "limit_usd": 9}}), [{"name": "spend", "spent": 1, "budget": 9}]),
+            ("one by the week, which is no week of the account", dict(rates={"spend_limit": {"used_percentage": 1, "used_usd": 1, "limit_usd": 9, "period": "weekly"}}), [{"name": "spend", "spent": 1, "budget": 9, "note": "weekly"}]),
             ("one of which only the part is known", dict(rates={"spend_limit": {"used_percentage": 1}}), [{"name": "spend"}])):
         got = fields(**given)
         check("what a limit is of: " + name, got == wanted, got)

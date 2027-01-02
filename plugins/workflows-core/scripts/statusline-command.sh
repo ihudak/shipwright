@@ -961,10 +961,10 @@ if [ -n "$_pu_name" ]; then
                    and (.monthly_limit | type) == "number" and .monthly_limit > 0)
           | (.decimal_places // 2) as $dp
           | (if (.currency // "USD") == "USD" then "$" else ((.currency // "") + " ") end) as $c
-          | (if $c == "$" then [(.used_credits // 0), .monthly_limit] | map(. / pow(10; $dp) | tostring) else [] end) as $usd
+          | ([(.used_credits // 0), .monthly_limit] | map(. / pow(10; $dp) | tostring)) as $amounts
           | [ "usage",
               ((.utilization // (100 * (.used_credits // 0) / .monthly_limit)) | tostring), "",
-              "\($c)\(money(.used_credits // 0; $dp)) / \($c)\(money(.monthly_limit; $dp)) monthly" ] + $usd )
+              "\($c)\(money(.used_credits // 0; $dp)) / \($c)\(money(.monthly_limit; $dp)) monthly" ] + $amounts + [.currency // "USD"] )
         ) ]
       | reduce .[] as $r ([]; if any(.[]; .[0] == $r[0]) then . else . + [$r] end)
       | .[] | join("\u001f")' "$_pu_cache" 2>/dev/null)
@@ -995,8 +995,8 @@ fi
 
 # plan usage (opt-in): one segment per line of `plan_usage_lines`, each
 # "label<US>percent<US>reset-epoch<US>detail" (US = \037: a tab is IFS
-# whitespace, so an empty field between two would collapse), and behind a budget in dollars what
-# is spent and how much it is, for the snapshot below alone; a 5h or 7d window the input
+# whitespace, so an empty field between two would collapse), and behind a budget what is
+# spent, how much it is and in which currency, for the snapshot below alone; a 5h or 7d window the input
 # already carried is not drawn twice
 if [ -n "$plan_usage_lines" ]; then
   while IFS="$(printf '\037')" read -r pu_label pu_pct pu_reset pu_detail _; do
@@ -1053,7 +1053,7 @@ if [ -f "$_wb_home/watchbill.json" ] && [ "${BASH_VERSINFO[0]:-0}" -ge 5 ]; then
                usage_at: (env.WB_USAGE_AT | number),
                usage: [env.WB_USAGE | split("\n")[] | split("\u001f") | select(length > 0 and .[0] != "")
                        | {name: .[0], percent: (.[1] // "" | number), resets_at: (.[2] // "" | number),
-                          note: (.[3] // ""), used_usd: (.[4] // "" | number), limit_usd: (.[5] // "" | number)}]}' > "$_wb_tmp" \
+                          note: (.[3] // ""), spent: (.[4] // "" | number), budget: (.[5] // "" | number), currency: (.[6] // "")}]}' > "$_wb_tmp" \
         && [ -s "$_wb_tmp" ] && mv -f "$_wb_tmp" "$_wb_file" || rm -f "$_wb_tmp"
     } >/dev/null 2>&1
   fi
