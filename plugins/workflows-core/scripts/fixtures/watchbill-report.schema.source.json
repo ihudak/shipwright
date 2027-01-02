@@ -2,7 +2,7 @@
   "what": "watchbill-report.schema.json is a copy, byte for byte, of this file. It is never edited here: a new one is copied with its commit and SHA-256.",
   "repository": "shipwright-watchbill",
   "branch": "plan/reporter",
-  "commit": "9f889163ed96ba9dc1ade45b9d756fcf8153a7ab",
+  "commit": "1fa3591dbabc696661a0493296b7d72080b08dac",
   "path": "contract/report.schema.json",
-  "sha256": "43c0a5a4d20f03ca4e0adfa3f93b212610b31f2e7dc5e605cd7f62001145c41d"
+  "sha256": "dd9b3cd9a29124ac69ebfa3d6786b5da974fadb701a4e036442d18d49c133b2e"
 }

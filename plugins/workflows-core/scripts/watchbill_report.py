@@ -53,7 +53,7 @@ build takes:
   machine    what watchbill_machine.machine() gives, or None
   load       what its Load.value() gives, or None, with sessionsMemoryBytes beside it where that is known
   statuses   {session id: the snapshot of the status line}: {"at", "input", "branch", "added", "removed", "account",
-             "plan", "route", "shipwright", "compact_at", "compact_off", "usage_at", "usage": [{"name", "percent",
+             "plan", "route", "shipwright", "compact_at", "compact_off", "compact_set", "usage_at", "usage": [{"name", "percent",
              "resets_at", "note"}]}. One from before the session's present process counts as missing
   server     the server, as watchbill_store.servers() gives it: {"address", "key", "receives"}
   reporter   {"id", "seq", "version", "started"}, started being when this process began, and "bye": True in the last
@@ -409,6 +409,7 @@ def _details(session, snapshot, limits):
         "contextWindow": _count(of("context_window", "context_window_size")),
         "compactAt": None if off is True else _count(snapshot.get("compact_at")),
         "autoCompact": None if off is None else not off,
+        "compactSet": None if off is True else _count(snapshot.get("compact_set")),  # where another one is in force: a warning
         "tokensIn": _count(of("context_window", "total_input_tokens")),
         "tokensOut": _count(of("context_window", "total_output_tokens")),
         "costUsd": _number(of("cost", "total_cost_usd"), MOST_AMOUNT),
@@ -902,7 +903,7 @@ def selftest():
                      "read_at": T, "called_at": T, "keep": {}, "helpers": {}, "parted": {}}, **more)
 
     def snapshot(**more):
-        return dict({"at": T - 42, "branch": "MARK-branch", "added": 42421, "removed": 42422, "account": "MARK-account", "plan": "MARK-plan", "route": "", "shipwright": "MARK-1.212.1", "usage_at": T - 100, "compact_at": 424201, "compact_off": False,
+        return dict({"at": T - 42, "branch": "MARK-branch", "added": 42421, "removed": 42422, "account": "MARK-account", "plan": "MARK-plan", "route": "", "shipwright": "MARK-1.212.1", "usage_at": T - 100, "compact_at": 424201, "compact_off": False, "compact_set": 424202,
                      "usage": [{"name": "5h", "percent": 1, "resets_at": None, "note": ""},
                                {"name": "7d-opus", "percent": 42.42, "resets_at": T + 9000, "note": "MARK-note"}],
                      "input": status_input()}, **more)
@@ -980,7 +981,7 @@ def selftest():
     check("nothing private is anywhere in it", not re.search("MARK|424|home.example|addr:|everything|10:39:18|accountId|organization|limitsAt|compact", text), text)
     full = json.dumps(made(everywhere, own))
     for word in ("MARK-workstation", "MARK-here", "MARK-branch", "MARK-account", "MARK-gone", "MARK reason", "MARK title of a", "Lantern MARK", "42.4242", "42420003", "MARK-board",
-                 "4242424242424242", "MARK-organization", "10:39:18", "accountId", "limitsAt", "compactAt", "autoCompact"):
+                 "4242424242424242", "MARK-organization", "10:39:18", "accountId", "limitsAt", "compactAt", "autoCompact", "compactSet"):
         check("though it was there to be found: " + word, word.lower() in full.lower())
 
     later = {"new": "MARK", "host": {"name": "MARK"}}
@@ -1434,7 +1435,7 @@ def selftest():
     check("all ends", got["ended"] == [{"id": "h", "how": "crashed", "at": "2027-01-01T10:39:50Z"}, {"id": "g", "how": "closed", "at": "2027-01-01T10:40:00Z"}], got["ended"])
     everything = {
         "folder": "/home/ana/MARK-a", "repo": "MARK-here", "addedFolders": ["/home/ana/MARK-specs"], "branch": "MARK-branch", "worktree": "MARK-tree", "linesAdded": 42425, "linesRemoved": 42426,
-        "uncommittedAdded": 42421, "uncommittedRemoved": 42422, "contextPercent": 42.5, "contextWindow": 424200, "compactAt": 424201, "autoCompact": True, "tokensIn": 42423, "tokensOut": 42424, "costUsd": 42.4242,
+        "uncommittedAdded": 42421, "uncommittedRemoved": 42422, "contextPercent": 42.5, "contextWindow": 424200, "compactAt": 424201, "autoCompact": True, "compactSet": 424202, "tokensIn": 42423, "tokensOut": 42424, "costUsd": 42.4242,
         "model": "MARK-Opus", "effort": "MARK-high", "thinking": False, "agent": "MARK-agent", "account": "MARK-account", "plan": "MARK-plan", "claudeVersion": "MARK-2.1.358", "shipwrightVersion": "MARK-1.212.1",
         "title": "MARK title of a", "runningMs": 4242000, "accountId": "4242424242424242", "organization": "MARK-organization", "limitsAt": "2027-01-01T10:39:18Z",
         "limits": [{"name": "5h", "window": "5h", "percent": 42, "resetsAt": "2027-01-01T11:40:00Z"}, {"name": "7d", "window": "7d", "percent": 43.5, "resetsAt": "2027-01-04T10:40:00Z"},
@@ -1481,7 +1482,7 @@ def selftest():
     check("one written in the second of the start counts", first(made(observed(bare), own, statuses={"a": snapshot(at=T - 3600.5)}))["details"] == dict(everything, limitsAt="2027-01-01T09:39:59Z"))
     check("no snapshots at all", first(made(observed(bare), own, statuses=None))["details"] == least)
     got = first(made(observed(bare), own, statuses={"a": snapshot(input="x")}))["details"]
-    check("a damaged part leaves the others", got == dict(least, compactAt=424201, autoCompact=True, branch="MARK-branch", uncommittedAdded=42421, uncommittedRemoved=42422, account="MARK-account", plan="MARK-plan", shipwrightVersion="MARK-1.212.1", limitsAt="2027-01-01T10:39:18Z", limits=[
+    check("a damaged part leaves the others", got == dict(least, compactAt=424201, autoCompact=True, compactSet=424202, branch="MARK-branch", uncommittedAdded=42421, uncommittedRemoved=42422, account="MARK-account", plan="MARK-plan", shipwrightVersion="MARK-1.212.1", limitsAt="2027-01-01T10:39:18Z", limits=[
         {"name": "5h", "window": "5h", "percent": 1}, {"name": "7d-opus", "window": "7d", "model": "Opus", "percent": 42.42, "resetsAt": "2027-01-01T13:10:00Z", "note": "MARK-note"}]), got)
     got = first(made(observed(bare), own, statuses={"a": snapshot(account="", plan="", route="Bedrock")}))["details"]
     check("a route stands for the account, as in the status line", got.get("account") == "Bedrock" and "plan" not in got, got)
@@ -1548,15 +1549,16 @@ def selftest():
     check("before its end the session's own input goes first", five_hours(T, usage=[{"name": "5h", "percent": 3, "resets_at": T + 21600, "note": ""}])[0] == was)
 
     # where Claude compacts the conversation by itself
-    for name, given, wanted in (("a size", {"compact_at": 400000, "compact_off": False}, {"compactAt": 400000, "autoCompact": True}), ("switched off", {"compact_at": None, "compact_off": True}, {"autoCompact": False}),
-                                ("switched off, whatever size stands beside it", {"compact_at": 400000, "compact_off": True}, {"autoCompact": False}), ("not known", {"compact_at": None, "compact_off": None}, {}),
+    for name, given, wanted in (("a size", {"compact_at": 400000, "compact_off": False}, {"compactAt": 400000, "autoCompact": True}),
+                                ("another one than is set", {"compact_at": 400000, "compact_off": False, "compact_set": 1000000}, {"compactAt": 400000, "autoCompact": True, "compactSet": 1000000}), ("switched off", {"compact_at": None, "compact_off": True}, {"autoCompact": False}),
+                                ("switched off, whatever size stands beside it", {"compact_at": 400000, "compact_off": True, "compact_set": 1000000}, {"autoCompact": False}), ("not known", {"compact_at": None, "compact_off": None}, {}),
                                 ("a size alone", {"compact_at": 400000, "compact_off": None}, {"compactAt": 400000}), ("a damaged size", {"compact_at": "400000", "compact_off": False}, {"autoCompact": True}),
-                                ("another damaged one", {"compact_at": -1, "compact_off": "no"}, {})):
-        got = first(made(observed(bare), own, statuses={"a": snapshot(**given)}))["details"]
-        check("where Claude compacts: " + name, {key: got[key] for key in ("compactAt", "autoCompact") if key in got} == wanted, got)
+                                ("another damaged one", {"compact_at": -1, "compact_off": "no", "compact_set": "1M"}, {})):
+        got = first(made(observed(bare), own, statuses={"a": snapshot(**dict({"compact_set": None}, **given))}))["details"]
+        check("where Claude compacts: " + name, {key: got[key] for key in ("compactAt", "autoCompact", "compactSet") if key in got} == wanted, got)
     older = {key: value for key, value in snapshot().items() if not key.startswith("compact")}
     got = first(made(observed(bare), own, statuses={"a": older}))["details"]
-    check("a snapshot of an older status line says nothing of it", not {"compactAt", "autoCompact"} & set(got) and got["contextPercent"] == 42.5, got)
+    check("a snapshot of an older status line says nothing of it", not {"compactAt", "autoCompact", "compactSet"} & set(got) and got["contextPercent"] == 42.5, got)
 
     # what each limit is of
     def fields(rates=None, usage=(), kind="claude_max"):
@@ -1787,7 +1789,8 @@ def selftest():
         check("not for %s alone" % name, changed(base, report(**same)) is False, name)
         check("which changes neither", base == before)
     for name, new in (("a state", dict(sessions=[session(state="done")])), ("a reason", dict(sessions=[session(state="needs-you", reason="x")])), ("a new session", dict(sessions=[session(), session("b")])),
-                      ("none left", dict(sessions=[])), ("an end", dict(ended=[end("g")])), ("another model", with_input(model={"display_name": "x"})), ("auto-compaction that is switched off", dict(statuses={"a": snapshot(compact_at=None, compact_off=True)})), ("a branch", dict(statuses={"a": snapshot(branch="x")})),
+                      ("none left", dict(sessions=[])), ("an end", dict(ended=[end("g")])), ("another model", with_input(model={"display_name": "x"})), ("auto-compaction that is switched off", dict(statuses={"a": snapshot(compact_at=None, compact_off=True)})),
+                      ("the warning that Claude compacts at another size than is set", dict(statuses={"a": snapshot(compact_set=None)})), ("a branch", dict(statuses={"a": snapshot(branch="x")})),
                       ("a command", dict(sessions=[session(command=command(ended=T))])), ("a project's server", dict(sessions=[session(project=gone)])), ("another machine", dict(machine=dict(machine, name="x"))),
                       ("a goodbye", dict(reporter=dict(reporter, bye=True))), ("a name", dict(git_name="Marko")), ("the first details", dict(statuses={})), ("another account", dict(history=past(("0123456789abcdef", T - 9000, T), **{"0123456789abcdef": other_one}))), ("another name of its organization", dict(history=past(("4242424242424242", T - 9000, T), **{"4242424242424242": dict(SIGNED_IN, organization="x")})))):
         check("for " + name, changed(base, report(**new)) is True and changed(report(**new), base) is True, name)
