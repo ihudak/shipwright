@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.219.0] — 2027-01-02
+
+### Fixed
+
+- **The Epic report called code merged that is not**, in these cases:
+  - a later build only removes something, and its pull request is still open, as long as nobody else has changed the same files meanwhile;
+  - a merge was reverted, reapplied, and the reapply reverted, with another build merged in between;
+  - a merge was reverted, and a later squash, which does not bring the work again, only lists in its message what was taken back on its branch;
+  - a merge was reverted, and a later commit comes from a computer whose clock is days behind;
+  - a later build stands on another computer alone, and was not pushed;
+  - a merge was reverted by a merge request of GitLab, whose title has a number like `(!8)`.
+- **Where Git does not print the history of the default branch, the report says that this is not decided.** It went on as if nothing had been merged or taken back.
+- The page *What an Epic needs* names four more cases that the report does not see, and when merged code counts as not merged.
+
 ## [1.218.0] — 2027-01-02
 
 **Your Claude Code sessions, of every machine, can be seen on one page.** [Watchbill](https://github.com/ihudak/shipwright-watchbill) is a server that you host yourself. This release adds the reporter, which tells it what runs on your machine. [How to connect a machine](docs/commands/watchbill.md).

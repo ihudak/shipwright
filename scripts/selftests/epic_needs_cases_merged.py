@@ -420,7 +420,56 @@ def group_merged_content(tmp):
         builds.append(built(repo, files=files))
         if title:
             repo.squash("feat/a", title)
-    same(lands(repo, *builds), tip, "a build that only removes what the one before it brought, in an open pull request")
+    same(lands(repo, *builds), rule5_NO, "a build that only removes what the one before it brought, in an open pull request")
+    repo.there({"bell.txt": None}, message="Leave the bell out (#9)")
+    same(lands(repo, *builds), rule5_YES, "and once that is merged")
+
+    for what, files in (("removes a file", {"bell.txt": None}), ("takes a line out", {"list.txt": "one\ntwo\nthree\n"}), ("removes one and goes on in another", {"bell.txt": None, "alert.txt": "a\nb\n"})):
+        repo = shop_of(tmp)
+        one = built(repo, files={"alert.txt": "a\n", "bell.txt": "b\n", "list.txt": "one\ntwo\nthree\nfour\n"})
+        repo.squash("feat/a", KEYED + " (#7)")
+        two = built(repo, files=files)
+        same(lands(repo, one, two), rule5_NO, "a later build that %s of what was merged, in an open pull request" % what)
+        repo.there(files, message="Tidy it up (#8)")
+        repo.there({"log.txt": "said\n"}, message="chore: go on")
+        same(lands(repo, one, two), rule5_YES, "a later build that %s of what was merged, squashed too" % what)
+
+    repo = shop_of(tmp)
+    repo.there({"version.txt": "1\n"}, message="chore: 1")
+    one = built(repo)
+    repo.squash("feat/a", KEYED + " (#7)")
+    repo.there({"version.txt": "2\n"}, message="chore: 2")
+    repo.git("fetch", "-q", "origin")
+    repo.git("switch", "-q", "feat/a")
+    Repo.now[0] += 60
+    repo.git("merge", "-q", "--no-edit", "origin/main")
+    repo.git("switch", "-q", "main")
+    two = built(repo, files={"bell.txt": "b\n"})
+    same(lands(repo, one, two), rule5_NO, "a later build on a branch that has taken the default branch in, in an open pull request")
+    repo.there({"version.txt": "3\n"}, message="chore: 3")
+    repo.squash("feat/a", KEYED + " (#9)")
+    same(lands(repo, one, two), rule5_YES, "and squashed, while the default branch went on in a file that the branch took in")
+
+    repo = shop_of(tmp)
+    one = built(repo)
+    repo.squash("feat/a", KEYED + " (#7)")
+    repo.there({"notes/8.txt": "said\n"}, message="chore: a note for the next release")
+    repo.git("fetch", "-q", "origin")
+    repo.git("switch", "-q", "feat/a")
+    Repo.now[0] += 60
+    repo.git("merge", "-q", "--no-edit", "origin/main")
+    repo.git("switch", "-q", "main")
+    two = built(repo, files={"bell.txt": "b\n"})
+    repo.there({"notes/8.txt": None}, message="chore: release")
+    repo.squash("feat/a", KEYED + " (#9)")
+    same(lands(repo, one, two), rule5_YES, "a later build on a branch that took a file in which the default branch has removed since")
+
+    repo = shop_of(tmp)
+    one = built(repo, files={"alert.txt": "a\n", "bell.txt": "b\n"})
+    repo.squash("feat/a", KEYED + " (#7)")
+    two = built(repo, files={"bell.txt": None})
+    three = entry(repo.here({}, "feat/a", True, KEYED)[:9], Repo.now[0])
+    same(lands(repo, one, two, three), rule5_NO, "a removal that no pull request has brought yet, behind it a build that changes nothing")
 
     repo = shop_of(tmp)
     one = built(repo, files={"alert.txt": "a\n", "list.txt": "one\ntwo\nthree\nfour\n"})
@@ -588,6 +637,78 @@ def group_merged_taken_back(tmp):
     same(lands(repo, one), rule5_YES, "a squash after a review of which nothing is here, and a colleague's commit that names the key")
     repo.revert(said)
     same(lands(repo, one), rule5_BACK, "and the colleague's commit reverted: by the titles it can be the one that brought the work")
+
+
+def group_merged_second_review(tmp):
+    """[U05/AC09]: what a second review found in the merged test."""
+    repo = shop_of(tmp)
+    one = built(repo)
+    back = repo.revert(repo.squash("feat/a", KEYED + " (#7)"))
+    repo.there({"log.txt": "said\n"}, message="Tidy up (#9)\n\n* Bring it again\n\nThis reverts commit %s.\n\n* Take it out again\n\nThis reverts commit %s." % (back, "ab" * 20))
+    same(lands(repo, one), rule5_BACK, "a squash that lists a revert of the revert, and of a commit that came never here")
+    repo.revert(back)
+    same(lands(repo, one), rule5_YES, "and a revert of the revert alone")
+
+    repo = shop_of(tmp)
+    one = built(repo)
+    back = repo.revert(repo.squash("feat/a", KEYED + " (#7)"))
+    repo.there({"alert.txt": "a\n"}, message="Save alerts after all (#9)\n\nThis reverts commit %s.\n\n* Not this way\n\nThis reverts commit %s." % (back, "ab" * 20))
+    same(lands(repo, one), rule5_YES, "a squash that brings the work again, and lists what was taken back on its branch too")
+
+    repo = shop_of(tmp)
+    one = built(repo)
+    repo.there({"alert.txt": "other words\n"}, "feat/a", message="fix: what the review found")
+    again = repo.revert(repo.revert(repo.squash("feat/a", KEYED + " (#7)")))
+    repo.drop("feat/a")
+    same(lands(repo, one), rule5_YES, "merged, shown by its title alone, reverted and reapplied")
+    repo.revert(again)
+    same(lands(repo, one), rule5_BACK, "and the reapply reverted")
+
+    repo = shop_of(tmp)
+    one = built(repo)
+    repo.there({"alert.txt": "other words\n"}, "feat/a", message="fix: what the review found")
+    again = repo.revert(repo.revert(repo.squash("feat/a", KEYED + " (#7)")))
+    repo.drop("feat/a")
+    repo.catch_up()
+    two = built(repo, "feat/b", {"bell.txt": "b\n"}, message="[ACME-7-01] Ring a bell")
+    repo.squash("feat/b", "[ACME-7-01] Ring a bell (#8)")
+    repo.drop("feat/b")
+    same(lands(repo, one, two), rule5_YES, "a second build merged behind a reapply of the first")
+    repo.revert(again)
+    same(lands(repo, one, two), rule5_BACK, "and that reapply reverted behind it")
+
+    repo = shop_of(tmp)
+    one = built(repo)
+    repo.squash("feat/a", KEYED + " (!7)")
+    repo.there({"alert.txt": None}, message='Revert "%s" (!8)' % KEYED)
+    same(lands(repo, one), rule5_BACK, "reverted by a merge request, whose title has a number as GitLab writes it")
+
+    for how, bring in (("a merge", lambda repo: rule5_merge(repo, "feat/a", KEYED + " (#7)")), ("a squash", lambda repo: repo.squash("feat/a", KEYED + " (#7)"))):
+        repo = shop_of(tmp)
+        one = built(repo)
+        brought = bring(repo)
+        repo.revert(brought, *(("-m", "1") if how == "a merge" else ()))
+        Repo.now[0] -= 5 * 86400
+        repo.there({"log.txt": "said\n"}, message="chore: from a computer whose clock is behind")
+        Repo.now[0] += 5 * 86400
+        same(lands(repo, one), rule5_BACK, "%s that was reverted, behind a commit from a computer whose clock is five days behind" % how)
+
+    repo = shop_of(tmp)
+    one = built(repo)
+    two = built(repo, files={"bell.txt": "b\n"}, push=False)
+    repo.squash("feat/a", KEYED + " (#7)")
+    repo.drop("feat/a")
+    same(lands(rule5_second(repo, "second"), one, two), rule5_open("neither"), "a later build that stands on another computer alone, and the title of the earlier one, merged after it was written")
+
+    repo = shop_of(tmp)
+    one = built(repo)
+    repo.revert(repo.squash("feat/a", KEYED + " (#7)"))
+    before = Clone._out
+    Clone._out = lambda self, *args: None if args[:2] == ("log", "--date-order") else before(self, *args)
+    try:
+        same(lands(repo, one), rule5_open("unreadable"), "git does not print the history of the default branch")
+    finally:
+        Clone._out = before
 
 
 def group_merged_release(tmp):
