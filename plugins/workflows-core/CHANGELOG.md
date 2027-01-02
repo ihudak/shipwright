@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.217.0] — 2027-01-02
+
+### Added
+
+- **The status line shows where Claude Code compacts the conversation by itself**: `compact:1.0M` behind the window's size. The size is measured from what Claude Code reports and not taken from the setting alone, so where another size is in force than the one you set, the line says so: `compact:400.0k ⚠ set:1.0M`. Needs Claude Code 2.1.336.
+
 ## [1.216.0] — 2027-01-01
 
 ### Fixed
