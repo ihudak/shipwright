@@ -431,7 +431,7 @@ def main():
         check("the hook after a compaction read the transcript", pointed, "it said nothing of the command")
         left = sorted(os.listdir(os.path.join(watchbill, "marks")))
         check("the Watchbill hooks noted the root, a changed file's folder and their marks", os.path.isfile(os.path.join(watchbill, "root"))
-              and os.path.isfile(os.path.join(watchbill, "edits", SESSION)) and left == [SESSION + ".end.json", SESSION + ".failure.json"], left)
+              and os.path.isfile(os.path.join(watchbill, "edits", SESSION)) and left == [SESSION + ".end.json", SESSION + ".failure.json", SESSION + ".start.json"], left)
         try:
             with open(os.path.join(tmp, "notes")) as fh:
                 notes = fh.read()
