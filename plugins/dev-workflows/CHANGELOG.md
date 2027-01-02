@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.111.0] — 2027-01-02
+
+### Changed
+
+- **The question on missing packages says that npm's install empties `node_modules`**, and what packages had built there is gone afterwards. The run now names each such package with the command that builds it again, also as a likely reason where tests fail.
+- **You install by hand where pnpm plugins are in use**, since every install runs their code, and where a later yarn takes a package from a git repository.
+- **A command that failed outside its tests is asked about in every run.** Once accepted, it had covered whatever broke there later, such as a module that no longer compiles.
+
+### Fixed
+
+- **In a pnpm workspace, a package that a project asks for and that is not linked there was called fine**, since another project had it. The tests then failed for want of it.
+- **A lock file that cannot be read, as with a merge conflict in it, no longer counts as *nothing is installed***, so no install is offered that has to fail.
+- **Two packages that nothing is wrong with were named**: one that npm marks as needed by nothing, and one for any system.
+- Names of systems in a lock file reach the question without control characters, and cut. An accepted failure without a name is asked about again once it had passed.
+- **`/fix` no longer writes a reply without the names of the passing tests into its baseline file**, as `/implement` since 4.110.0.
+
 ## [4.110.0] — 2027-01-01
 
 ### Added

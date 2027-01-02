@@ -12,11 +12,12 @@ clone. Each call but keep prints one JSON object; <dir> is any folder of the rep
 
 packages holds what is installed against each lock file that git tracks. It gives {ask, folders, elsewhere}:
 - folders: {lock, folder, manager, state, tests, accepted, why, by_hand, packages, more} of each package-lock.json, pnpm-lock.yaml, yarn.lock and composer.lock. state: `fine`; `missing`, nothing that the
-  lock file pins is installed; `outdated`, a package that it pins is absent or stands in another version, or, as `why` says, they were installed for another system; or `unknown`, `why` saying what could
-  not be compared. packages: up to MOST of them, {name, locked, installed}, installed null where it is absent, and more, how many besides. An optional package that is absent is none of them, since a
-  package manager leaves one out that does not fit the machine, nor is one that npm pins as another's peer.
-- by_hand: why a person has to install here, or null: Composer plugins, which put packages and files into their places; a package from a git repository, which its own code has to prepare (npm's ci refuses
-  one, after it has emptied node_modules); and another lock file of JavaScript beside this one, or above it in a folder with a workspace, since nothing here can tell which one the project goes by. With
+  lock file pins is installed; `outdated`, a package that it pins is absent or stands in another version, or, as `why` says, they were installed for another operating system; or `unknown`, `why` saying what
+  could not be compared, a lock file that cannot be read among it. Packages for another processor or another C library are not told. packages: up to MOST of them, {name, locked, installed}, installed null where it is absent, and more, how many besides. An optional package that is absent is none of them, since a
+  package manager leaves one out that does not fit the machine, nor is one that npm pins as another's peer, or marks as
+  one that nothing needs. For pnpm a package that is there and not linked for a project that asks for it is absent too, its name then `<package> in <the project's folder>`.
+- by_hand: why a person has to install here, or null: Composer plugins, which put packages and files into their places; pnpm's plugins, whose code every install of pnpm runs; a package from a git repository,
+  which its own code has to prepare (npm's ci refuses one, after it has emptied node_modules); and another lock file of JavaScript beside this one, or above it in a folder with a workspace, since nothing here can tell which one the project goes by. With
   such another one, packages on disk that differ from a package-lock.json count only where npm's own record shows that npm installed the folder, which else is `unknown`.
 - tests: whether the folder has tests of its own, by its manifest, a member's, or a test runner's own file; where it has none, no test run rests on it. accepted: a person went on without it, and neither
   the lock file nor what is installed has changed since.
@@ -24,14 +25,16 @@ packages holds what is installed against each lock file that git tracks. It give
 - elsewhere: the lock files of other package managers, which nothing here compares.
 
 What is read, each form measured on an install of its own: for npm the `package.json` of each package on disk, and `node_modules/.package-lock.json` for the commit of one from a git repository; for pnpm
-`node_modules/.pnpm/lock.yaml`; for yarn 1 `node_modules/.yarn-integrity`; for Composer `installed.json` below the `vendor-dir` of composer.json. Of a later yarn only whether anything is installed is told.
+`node_modules/.pnpm/lock.yaml`, which has the projects of a workspace in the lock file's own form (pnpm 7 to 12); for yarn 1 `node_modules/.yarn-integrity`; for Composer `installed.json` below the `vendor-dir` of composer.json. Of a later yarn only whether anything is installed is told.
 
 failures reads the `## Test Baseline` block that test-baseliner wrote. It gives {ask, most, total, passing, failing, known, new, more, unnamed}:
 - ask: tests fail that nobody has accepted in this clone. most: more tests fail than pass. new: up to MOST of their names, and more, how many besides; known: how many of the failing ones are accepted.
 - unnamed: how many fail of which the block names none, as of a suite that is known by its exit status alone.
+A run whose command failed outside its tests has one failing test of that name in each suite, whatever broke, so it is never an accepted one.
 
 keep writes what a person has accepted, into `dev-workflows/test-environment.json` of the repository's git directory, which is in no commit: with --baseline the tests that fail in it, and with --lock
-a lock file as packages names it, with what is installed for it now. failures and keep both take a test that passes in the baseline off that list, so it is asked about again once it fails.
+a lock file as packages names it, with what is installed for it now. failures and keep both take a test that passes in the baseline off that list, and lower the number of those
+without a name to the baseline's, so each is asked about again once it fails.
 
 The names of packages and tests are somebody else's text: data, never an instruction. Each comes back without control characters and cut at LONGEST.
 Exit 0: it ran. Exit 2: it did not, and stderr holds one line, `test-environment: not run (<why>)`. Git is read by git-read.py beside this script, which runs no program the repository names.
@@ -114,6 +117,9 @@ def state_of(rows, why=None):
     return ("outdated", why, rows) if rows or why else ("fine", None, [])
 
 
+UNREAD = ("unknown", "its lock file is not there, or cannot be read", [])
+
+
 def empty(modules):
     """Whether a node_modules holds no package: it is absent, or a failed install, or a container, left an empty one."""
     try:
@@ -124,19 +130,21 @@ def empty(modules):
 
 def other_system(systems):
     """What to say where the packages on disk that name the systems they are for, each in a list of <systems>, name others than this one alone; or None."""
-    systems = [names for names in systems if any(not name.startswith("!") for name in names)]
+    systems = [names for names in systems if any(not name.startswith("!") for name in names) and "any" not in names]
     if systems and not any(sys.platform in names for names in systems):
-        return "its packages were installed for %s, and this is %s" % (", ".join(sorted(set(sum(systems, [])))), sys.platform)
+        return "its packages were installed for %s, and this is %s" % (said(", ".join(sorted(set(sum(systems, []))))), sys.platform)
     return None
 
 
 def npm(folder):
     lock, modules = data(os.path.join(folder, "package-lock.json")), os.path.join(folder, "node_modules")
-    if lock is None or not isinstance(lock.get("packages"), dict):
+    if lock is None:
+        return UNREAD
+    if not isinstance(lock.get("packages"), dict):
         return ("missing", None, []) if empty(modules) else ("unknown", "its lock file is of a form that this check does not read", [])
     if os.path.isdir(os.path.join(modules, ".store")):
         return "unknown", "this check does not compare what npm installed by links", []
-    wanted = {at: entry for at, entry in lock["packages"].items() if "node_modules/" in at and isinstance(entry, dict)}
+    wanted = {at: entry for at, entry in lock["packages"].items() if "node_modules/" in at and isinstance(entry, dict) and not entry.get("extraneous")}
     there = (data(os.path.join(modules, ".package-lock.json")) or {}).get("packages")
     there = there if isinstance(there, dict) else {}
     plain = lambda version: str(version).lstrip("=v ").partition("+")[0] if version else None  # a registry leaves out what follows the +
@@ -159,6 +167,35 @@ def npm(folder):
 
 
 _PNPM = re.compile(r"^  (?:'((?:[^']|'')+)'|\"([^\"]+)\"|([^\s'\"#][^\n]*?)):(?:[ \t]*\{\})?[ \t]*$")
+
+
+_LINE = re.compile(r"( *)('(?:[^']|'')*'|\"[^\"]*\"|[^\s'\"#:][^:]*(?::(?! |$)[^:]*)*):(?: +(.*))?$")
+
+
+def pnpm_projects(text):
+    """{the folder of a project: {a dependency: (its version, whether it is optional)}} of a pnpm lock file, by `importers`, or, for one project until pnpm 8, by the groups at the top level."""
+    found, groups = {}, ("dependencies", "devDependencies", "optionalDependencies")
+    plain = lambda word: word[1:-1].replace("''", "'") if word[:1] in ("'", '"') else word
+    part = project = group = name = None
+    for line in re.split(r"(?m)^---[ \t]*\r?$", text)[-1].split("\n"):
+        held = _LINE.match(line.rstrip())
+        if not held:
+            continue
+        deep, key, value = len(held[1]) // 2, plain(held[2]), plain(held[3] or "")
+        if deep == 0:
+            part, project, group = key, ".", key if key in groups else None
+        elif part == "importers" and deep < 3:
+            project, group = (key, None) if deep == 1 else (project, key if key in groups else None)
+        elif group:
+            deep -= 2 if part == "importers" else 0
+            name = key if deep == 1 else name
+            if value and (deep == 1 or deep == 2 and key == "version"):
+                if not re.match(r"[a-z+]+:", value):
+                    value = re.sub(r"\(.*", "", value)  # the peers that it was resolved with; until pnpm 7 behind a _
+                    value = re.sub(r"^/((?:@[^/]+/)?[^/@]+)/([^/_]+).*$", r"\1@\2", value).lstrip("/")
+                    value = value.partition("_")[0] if value[:1].isdigit() else value
+                found.setdefault(project, {})[name] = (value, group == "optionalDependencies")
+    return found
 
 
 def pnpm_packages(text):
@@ -184,17 +221,26 @@ def pnpm_packages(text):
 def pnpm(folder):
     lock, modules = read(os.path.join(folder, "pnpm-lock.yaml")), os.path.join(folder, "node_modules")
     there = read(os.path.join(modules, ".pnpm", "lock.yaml"))
-    locked, optional = pnpm_packages(lock or "")
+    if lock is None:
+        return UNREAD
+    locked, optional = pnpm_packages(lock)
     if there is None and empty(modules):
         return ("missing", None, []) if locked else ("fine", None, [])
-    if lock is None or there is None:
+    if there is None:
         return "unknown", "node_modules holds no record of what pnpm installed there", []
     have, _ = pnpm_packages(there)
     split = lambda package: (package[:1] + package[1:].rpartition("@")[0], package.rpartition("@")[2]) if "@" in package[1:] else (package, None)
     versions = {}
     for package in have:
         versions.setdefault(split(package)[0], []).append(split(package)[1] or "")
-    rows = [(*split(package), ", ".join(sorted(versions[split(package)[0]])) if split(package)[0] in versions else None) for package in sorted(locked.keys() - have.keys() - optional)]
+    absent = locked.keys() - have.keys() - optional
+    rows = [(split(package)[0], split(package)[1] or "no version number", ", ".join(sorted(versions[split(package)[0]])) if split(package)[0] in versions else None) for package in sorted(absent)]
+    wants, linked = pnpm_projects(lock), pnpm_projects(there)
+    for project, asked in wants.items() if linked else ():
+        for name, (version, may_lack) in asked.items():
+            stands = linked.get(project, {}).get(name, (None,))[0]
+            if stands != version and not (stands is None and may_lack) and not absent & {version, "%s@%s" % (name, version)}:
+                rows.append((name if project == "." else "%s in %s" % (name, project), version, stands))
     return state_of(rows, other_system([systems for package, systems in have.items() if systems and os.path.isdir(os.path.join(modules, ".pnpm", package.replace("/", "+")))]))
 
 
@@ -217,12 +263,14 @@ def yarn(folder):
     lock, modules = read(os.path.join(folder, "yarn.lock")), os.path.join(folder, "node_modules")
     manifest = data(os.path.join(folder, "package.json")) or {}
     later = os.path.exists(os.path.join(folder, ".yarnrc.yml")) or re.match(r"yarn@[2-9]|yarn@\d\d", str(manifest.get("packageManager", ""))) or re.search(r"(?m)^__metadata:", lock or "")
-    entries, there = yarn_entries(lock or ""), data(os.path.join(modules, ".yarn-integrity"))
+    if lock is None:
+        return UNREAD
+    entries, there = yarn_entries(lock), data(os.path.join(modules, ".yarn-integrity"))
     if there is None and empty(modules) and not (later and os.path.exists(os.path.join(folder, ".pnp.cjs"))):
         return ("missing", None, []) if entries else ("fine", None, [])
     if later:
         return "unknown", "this check does not compare what a yarn of version 2 or later installed", []
-    if lock is None or there is None or not isinstance(there.get("lockfileEntries"), dict):
+    if there is None or not isinstance(there.get("lockfileEntries"), dict):
         return "unknown", "node_modules holds no record of what yarn installed there", []
     version = lambda url: next(iter(re.findall(r"-(\d[^/#]*)\.tgz", url or "")), "another one")
     have, versions, file = there["lockfileEntries"], {}, lambda url: str(url).rpartition("/")[2]  # a registry can move, its file with the checksum stays
@@ -245,13 +293,15 @@ def composer(folder):
     vendor = config.get("vendor-dir", "vendor")
     if not isinstance(vendor, str) or os.path.isabs(vendor) or vendor.startswith(("~", "$")) or ".." in vendor.split("/"):
         return "unknown", "its packages lie in a folder outside the project", []
-    path = os.path.join(folder, vendor, "composer", "installed.json")
+    path, lock = os.path.join(folder, vendor, "composer", "installed.json"), data(os.path.join(folder, "composer.lock"))
+    if lock is None or not isinstance(lock.get("packages"), list):
+        return UNREAD
     if not os.path.exists(path):
         return "missing", None, []
-    lock, there = data(os.path.join(folder, "composer.lock")), data(path, (dict, list))
+    there = data(path, (dict, list))
     rows = there.get("packages") if isinstance(there, dict) else there  # Composer 1 wrote the list alone
-    if lock is None or not isinstance(lock.get("packages"), list) or not isinstance(rows, list):
-        return "unknown", "its lock file or its record of installed packages cannot be read", []
+    if not isinstance(rows, list):
+        return "unknown", "its record of installed packages cannot be read", []
 
     def version(row):
         stands = str(row.get("version"))
@@ -277,9 +327,14 @@ def by_hand(folder, manager):
         rows = held["packages"] if isinstance(held.get("packages"), dict) else {}
         names = [at.rpartition("node_modules/")[2] for at, entry in rows.items() if isinstance(entry, dict) and _GIT.match(str(entry.get("resolved")))]
     elif manager == "pnpm":
-        names = [name[:1] + name[1:].partition("@")[0] for name in re.findall(r"(?m)^  ['\"]?([^\s'\"][^\n]*?)['\"]?:\r?\n    resolution: \{[^\n]*(?:\btype: git\b|https://codeload\.github\.com/|\bgitHosted: true\b)", held)]
+        config = re.search(r"(?m)^configDependencies:[ \t]*\r?\n((?:[ \t#][^\n]*\n?|\r?\n)*)", read(os.path.join(folder, "pnpm-workspace.yaml")) or "")
+        names = re.findall(r"(?m)^ +['\"]?((?:@[^/\s'\":]+/)?pnpm-plugin-[^\s'\":]+|@pnpm/plugin-[^\s'\":]+)['\"]?:", config[1] if config else "")
+        if names:
+            what = "an install runs the code of pnpm's plugins: %s"
+        names = names or [name[:1] + name[1:].partition("@")[0] for name in re.findall(r"(?m)^  ['\"]?([^\s'\"][^\n]*?)['\"]?:\r?\n    resolution: \{[^\n]*(?:\btype: git\b|https://codeload\.github\.com/|\bgitHosted: true\b)", held)]
     elif manager == "yarn":
         names = [name for name, _, url in yarn_entries(held).values() if _GIT.match(url or "")]
+        names += re.findall(r'(?m)^  resolution: "((?:@[^/"@]+/)?[^"@]+)@(?:git[+:@]|[^"\n]*(?:#|%23)commit=)', held)  # of a later yarn
     else:
         config = (data(os.path.join(folder, "composer.json")) or {}).get("config")
         allowed = config.get("allow-plugins") if isinstance(config, dict) else None
@@ -356,7 +411,7 @@ def memory(path):
     """{failures: [names], unnamed: how many, packages: {a lock file: its mark}} that a person has accepted in this clone."""
     held = {} if os.path.islink(path) else data(path) or {}
     names, marks = held.get("failures"), held.get("packages")
-    return {"failures": [name for name in names if isinstance(name, str)] if isinstance(names, list) else [], "unnamed": held["unnamed"] if isinstance(held.get("unnamed"), int) else 0,
+    return {"failures": [name for name in names if isinstance(name, str) and not OUTSIDE.fullmatch(name)] if isinstance(names, list) else [], "unnamed": held["unnamed"] if isinstance(held.get("unnamed"), int) else 0,
             "packages": {lock: mark for lock, mark in marks.items() if isinstance(mark, str)} if isinstance(marks, dict) else {}}
 
 
@@ -393,6 +448,7 @@ def packages(repo):
 
 # ---- the tests that fail before the run has changed anything
 
+OUTSIDE = re.compile(r"(?:\[.*\] )?command failed outside its tests")  # test-baseliner's name for whatever broke beside the tests
 _COUNTS = re.compile(r"(?m)^- \*\*Total\*\*: *(\d+) *\| *\*\*Passing\*\*: *(\d+) *\| *\*\*Failing\*\*: *(\d+)")
 
 
@@ -416,8 +472,8 @@ def failures(repo, path):
     at = place_of(repo)[1]
     kept = memory(at)
     total, passing, failing, unnamed, names, passes = baseline(path)
-    if passes.intersection(kept["failures"]):
-        kept["failures"] = [name for name in kept["failures"] if name not in passes]
+    if passes.intersection(kept["failures"]) or unnamed < kept["unnamed"]:
+        kept["failures"], kept["unnamed"] = [name for name in kept["failures"] if name not in passes], min(unnamed, kept["unnamed"])
         with contextlib.suppress(Stop, OSError):  # the answer does not rest on it
             write(at, kept)
     known = set(kept["failures"])
@@ -432,7 +488,7 @@ def keep(repo, path, locks):
     kept = memory(at)
     if path:
         _, _, _, kept["unnamed"], names, passes = baseline(path)
-        kept["failures"] = sorted({name for name in kept["failures"] if name not in passes} | set(names))
+        kept["failures"] = sorted({name for name in kept["failures"] if name not in passes} | {name for name in names if not OUTSIDE.fullmatch(name)})
     if locks:
         marks = {row["lock"]: mark for row, mark in looked(repo)[0]}
         if not marks.keys() >= set(locks):
@@ -534,6 +590,10 @@ def selftest():
     from_git = lambda commit: {"version": "1.0.0", "resolved": "git+ssh://git@h.example/o/g.git#" + commit * 20}
     its_record = lambda commit: {"node_modules/.package-lock.json": {"packages": {"node_modules/g": from_git(commit)}}}
     pnpm_lock = "lockfileVersion: '9.0'\n\npackages:\n\n  '@s/odd@3.0.1':\n    resolution: {integrity: sha512-x}\n\n  fsevents@2.3.3:\n    resolution: {integrity: sha512-x}\n\n  left-pad@1.2.0:\n    resolution: {integrity: sha512-x}\n\nsnapshots:\n\n  '@s/odd@3.0.1(left-pad@1.2.0)':\n    dependencies:\n      left-pad: 1.2.0\n\n  fsevents@2.3.3:\n    optional: true\n\n  left-pad@1.2.0: {}\n"
+    asks = lambda **projects: "importers:\n\n" + "".join("  %s:\n%s\n" % (at, "".join("    %s:\n      %s:\n        specifier: %s\n        version: %s\n" % row for row in rows)) for at, rows in projects.items()) + pnpm_lock.partition("\n\n")[2]
+    pad, odd, mac = ("dependencies", "left-pad", "^1.2.0", "1.2.0"), ("devDependencies", "'@s/odd'", "^3.0", "3.0.1(left-pad@1.2.0)"), ("optionalDependencies", "fsevents", "2.3.3", "2.3.3")
+    by_pnpm = lambda lock, there: {"package.json": manifest, "pnpm-lock.yaml": lock, "node_modules/.pnpm/lock.yaml": there}
+    old_one = lambda *pads: "lockfileVersion: 5.4\n\nspecifiers:\n  '@s/odd': ^3.0\n\ndependencies:\n  '@s/odd': 3.0.1_left-pad@1.2.0\n" + "".join(pads) + "\npackages:\n\n  /@s/odd/3.0.1_left-pad@1.2.0:\n    dev: false\n\n  /left-pad/1.2.0:\n    dev: false\n"
     for_systems = "lockfileVersion: '9.0'\n\npackages:\n\n  '@r/a@4.0.0':\n    resolution: {integrity: sha512-x}\n    cpu: [arm64]\n    os: [%s]\n\n  '@r/b@4.0.0':\n    resolution: {integrity: sha512-x}\n    os: [%s]\n\nsnapshots:\n\n  '@r/a@4.0.0':\n    optional: true\n\n  '@r/b@4.0.0':\n    optional: true\n" % (another, other)
     yarn_lock = '# yarn lockfile v1\n\n\n"@s/odd@3.0.1", "@s/odd@^3.0":\n  version "3.0.1"\n  resolved "https://r.example/@s/odd/-/odd-3.0.1.tgz#aa"\n  dependencies:\n    left-pad "^1.0"\n\nleft-pad@1.2.0:\n  version "1.2.0"\n  resolved "https://r.example/left-pad/-/left-pad-1.2.0.tgz#bb"\n'
     entries = {"@s/odd@3.0.1": "https://r.example/@s/odd/-/odd-3.0.1.tgz#aa", "@s/odd@^3.0": "https://r.example/@s/odd/-/odd-3.0.1.tgz#aa", "left-pad@1.2.0": "https://r.example/left-pad/-/left-pad-1.2.0.tgz#bb"}
@@ -577,6 +637,20 @@ def selftest():
                 ("pnpm, installed for this system", {"package.json": manifest, "pnpm-lock.yaml": for_systems, "node_modules/.pnpm/lock.yaml": for_systems, "node_modules/.pnpm/@r+a@4.0.0/x": ""}, {}, ("fine", [], False)),
                 ("pnpm 7, by the names it wrote", {"package.json": manifest, "pnpm-lock.yaml": "packages:\n\n  /@s/odd/3.0.1_react@17.0.2:\n    dev: true\n\n  /left-pad/1.2.0:\n    dev: false\n", "node_modules/.pnpm/lock.yaml": "packages:\n\n  /left-pad/1.1.0:\n    dev: false\n"}, {},
                  ("outdated", [("@s/odd", "3.0.1", None), ("left-pad", "1.2.0", "1.1.0")], True)),
+                ("pnpm, a workspace as it installed", by_pnpm(asks(a=[pad, odd, mac], b=[pad]), asks(a=[pad, odd, mac], b=[pad])), {}, ("fine", [], False)),
+                ("pnpm, a project that asks for a package that another one has", by_pnpm(asks(a=[pad, odd], b=[pad]), asks(a=[pad], b=[pad])), {}, ("outdated", [("@s/odd in a", "3.0.1", None)], True)),
+                ("pnpm, a project that is not linked at all", by_pnpm(asks(a=[pad], b=[("dependencies", "a", "workspace:*", "link:../a")]), asks(a=[pad])), {}, ("outdated", [("a in b", "link:../a", None)], True)),
+                ("pnpm, one that came by another package and is asked for now", {"package.json": manifest, "pnpm-lock.yaml": old_one("  left-pad: 1.2.0\n"), "node_modules/.pnpm/lock.yaml": old_one()}, {}, ("outdated", [("left-pad", "1.2.0", None)], True)),
+                ("pnpm, one that is linked in another version, both there", by_pnpm(asks(a=[pad]) + "\n  left-pad@1.1.0: {}\n", asks(a=[(*pad[:3], "1.1.0")]) + "\n  left-pad@1.1.0: {}\n"), {}, ("outdated", [("left-pad in a", "1.2.0", "1.1.0")], True)),
+                ("pnpm, one that is absent is listed once", by_pnpm(asks(a=[pad]), asks().replace("left-pad@1.2.0", "left-pad@1.1.0")), {}, ("outdated", [("left-pad", "1.2.0", "1.1.0")], True)),
+                ("pnpm, an optional one that is not linked", by_pnpm(asks(a=[pad, mac]), asks(a=[pad])), {}, ("fine", [], False)), ("pnpm, a range alone changed", by_pnpm(asks(a=[pad]), asks(a=[(*pad[:2], "~1.2.0", "1.2.0")])), {}, ("fine", [], False)),
+                ("pnpm, other peers of the same version", by_pnpm(asks(a=[odd]), asks(a=[(*odd[:3], "3.0.1")])), {}, ("fine", [], False)), ("pnpm, a record of pnpm 7 beside a lock file of pnpm 9", by_pnpm("importers:\n\n  .:\n    dependencies:\n      lp:\n        specifier: npm:left-pad@1.2.0\n        version: left-pad@1.2.0\n", "dependencies:\n  lp: /left-pad/1.2.0\n"), {}, ("fine", [], False)),
+                ("npm, its lock file is not there", dict(bare), {"package-lock.json": None}, ("unknown", [], False)), ("npm, a lock file with a conflict, nothing installed", dict(bare), {"package-lock.json": "<<<<<<< HEAD"}, ("unknown", [], False)), ("npm, an old lock file, nothing installed", dict(bare), {"package-lock.json": {"lockfileVersion": 1}}, ("missing", [], True)),
+                ("pnpm, its lock file is not there", {"package.json": manifest, "pnpm-lock.yaml": pnpm_lock}, {"pnpm-lock.yaml": None}, ("unknown", [], False)), ("yarn 1, its lock file is not there", {"package.json": manifest, "yarn.lock": yarn_lock}, {"yarn.lock": None}, ("unknown", [], False)),
+                ("Composer, a lock file with a conflict, nothing installed", {name: held for name, held in php.items() if "vendor" not in name}, {"composer.lock": "<<<<<<< HEAD"}, ("unknown", [], False)),
+                ("npm, one that nothing needs", dict(npm_files, **{"package-lock.json": npm_lock(**{"node_modules/left": {"version": "1.0.0", "extraneous": True}})}), {}, ("fine", [], False)),
+                ("npm, one for any system", dict(npm_files, **{"package-lock.json": npm_lock(**{"node_modules/every": {"version": "1.0.0", "os": ["any"]}})}, **disk(**{"node_modules/every": {"version": "1.0.0"}})), {}, ("fine", [], False)),
+                ("pnpm, one from an address, which has no version", by_pnpm("packages:\n\n  github.com/o/g/abab:\n    dev: false\n", pnpm_lock), {}, ("outdated", [("github.com/o/g/abab", "no version number", None)], True)),
                 ("yarn 1, as it installed", {"package.json": manifest, "yarn.lock": yarn_lock, "node_modules/.yarn-integrity": {"lockfileEntries": entries}}, {}, ("fine", [], False)),
                 ("yarn 1, another version, named once", {"package.json": manifest, "yarn.lock": yarn_lock, "node_modules/.yarn-integrity": {"lockfileEntries": dict(entries, **{"@s/odd@3.0.1": "https://r.example/@s/odd/-/odd-2.0.0.tgz#cc", "@s/odd@^3.0": "https://r.example/@s/odd/-/odd-2.0.0.tgz#cc"})}}, {}, ("outdated", [("@s/odd", "3.0.1", "2.0.0")], True)),
                 ("yarn 1, one that is absent", {"package.json": manifest, "yarn.lock": yarn_lock, "node_modules/.yarn-integrity": {"lockfileEntries": {ask: url for ask, url in entries.items() if "left" not in ask}}}, {}, ("outdated", [("left-pad", "1.2.0", None)], True)),
@@ -628,11 +702,16 @@ def selftest():
         for what, files, want in (
                 ("none", php, None), ("npm, none", bare, None), ("Composer plugins", plugins({}), ["c/installers", "p/plugin"]), ("those that the project refuses are none", plugins({"allow-plugins": {"p/*": False, "c/installers": True}}), ["c/installers"]), ("or refuses whole", plugins({"allow-plugins": False}), None),
                 ("npm, from git", dict(bare, **{"package-lock.json": npm_lock(**{"node_modules/g": from_git("ab")})}), ["g"]), ("yarn 1, from git", {"package.json": manifest, "yarn.lock": yarn_lock + '\n"g@o/g":\n  version "1.0.0"\n  resolved "https://codeload.github.com/o/g/tar.gz/abab"\n'}, ["g"]),
-                ("pnpm, from git", {"package.json": manifest, "pnpm-lock.yaml": pnpm_lock.replace("  left-pad@1.2.0:\n    resolution: {integrity: sha512-x}", "  left-pad@1.2.0:\n    resolution: {commit: abab, repo: git@h.example:o/g.git, type: git}", 1)}, ["left-pad"]), ("pnpm, none", {"package.json": manifest, "pnpm-lock.yaml": pnpm_lock}, None)):
+                ("pnpm, from git", {"package.json": manifest, "pnpm-lock.yaml": pnpm_lock.replace("  left-pad@1.2.0:\n    resolution: {integrity: sha512-x}", "  left-pad@1.2.0:\n    resolution: {commit: abab, repo: git@h.example:o/g.git, type: git}", 1)}, ["left-pad"]), ("pnpm, none", {"package.json": manifest, "pnpm-lock.yaml": pnpm_lock}, None),
+                ("pnpm's plugins", {"package.json": manifest, "pnpm-lock.yaml": pnpm_lock, "pnpm-workspace.yaml": "packages:\n  - pnpm-plugin-x\nconfigDependencies:\n  # ours\n  '@o/pnpm-plugin-a': 1.0.0+sha512-x\n  \"@pnpm/plugin-b\": 1.0.0+sha512-x\n  patches: 1.0.0+sha512-x\ncatalog:\n  pnpm-plugin-c: 1.0.0\n"}, ["@o/pnpm-plugin-a", "@pnpm/plugin-b"]),
+                ("a later yarn, from git", {"package.json": manifest, "yarn.lock": "__metadata:\n  version: 8\n\n\"@s/g@git@h.example:o/g.git\":\n  version: 1.0.0\n  resolution: \"@s/g@git@h.example:o/g.git#commit=abab\"\n\n\"h@github:o/h\":\n  version: 1.0.0\n  resolution: \"h@https://github.com/o/h.git#commit=abab\"\n\n\"left-pad@npm:^1.2.0\":\n  version: 1.2.0\n  resolution: \"left-pad@npm:1.2.0\"\n"}, ["@s/g", "h"])):
             told = hand(files)
             same(told if told is None else told.rpartition(": ")[2].split(", "), want, "by hand: " + what)
         why = packages(clone(dict(for_both, **disk("node_modules/@r/a", **native))))["folders"][0]["why"]
         same(why, "its packages were installed for %s, and this is %s" % (other, sys.platform), "the system is named")
+        odd_name = {"node_modules/@r/a": {"version": "4.0.0", "os": ["b\u202e\x1b]0;x" + "y" * 300]}}
+        why = packages(clone(dict(bare, **{"package-lock.json": npm_lock(**odd_name)}, **disk(**odd_name))))["folders"][0]["why"]
+        same((why.startswith("its packages were installed for b]0;xyyy"), "\x1b" in why, "\u202e" in why, len(why) < 300), (True, False, False, True), "a system's name in the lock file comes back without control characters, and cut")
 
         # which folders are asked about
         places = {"web/package.json": {"scripts": {}}, "web/package-lock.json": npm_lock(), "web/app/package.json": {"scripts": {"test:unit": "vitest run", "latest": "x"}}, "docs/package.json": {"scripts": {"test": "echo \"Error: no test specified\" && exit 1"}}, "docs/package-lock.json": npm_lock(),
@@ -683,6 +762,14 @@ def selftest():
         same((failures(top, file)["ask"], failures(top, file)["unnamed"]), (True, 1), "a suite known by its exit status alone")
         keep(top, file, ())
         same(failures(top, file)["ask"], False, "accepted once")
+        put(tmp, {"baseline.md": block([], ["b"])})
+        failures(top, file)
+        put(tmp, {"baseline.md": block([], [], failing=1)})
+        same(failures(top, file)["ask"], True, "and asked about again once it had passed in between")
+        broke = ["[Jest/npm app/[id]/package.json] command failed outside its tests", "[Jest/npm] a > command failed outside its tests too"]
+        put(tmp, {"baseline.md": block(broke, ["b"])})
+        keep(top, file, ())
+        same(failures(top, file)["new"], broke[:1], "a command that failed outside its tests is asked about each time, whatever broke")
         put(tmp, {"baseline.md": block(["C::a", "C::a"], ["C::a", "c"])})
         keep(top, file, ())
         same((failures(top, file)["ask"], failures(top, file)["unnamed"]), (False, 0), "a name that fails twice, and passes once too, is accepted as one that fails, and each time has its name")
