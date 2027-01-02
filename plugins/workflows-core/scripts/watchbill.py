@@ -3300,7 +3300,7 @@ def selftest(group=None):
         for one, home in made:
             os.environ["WATCHBILL_TEST_HOME"] = home
             one.held.release()
-            for path in glob.glob(store.lock_path("host")[:-len("lock")] + "*"):
+            for path in glob.glob(store.lock_path(getattr(one, "instance", "host"))[:-len("lock")] + "*"):
                 os.unlink(path)
         for name, value in before.items():
             os.environ.pop(name, None)
