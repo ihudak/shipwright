@@ -74,7 +74,7 @@ It works on every question Claude asks in that session, also outside the command
 
 | The recommended answer | `on` | `threats` |
 |---|---|---|
-| Answer it in this design, defer it to the design, record a decision for it, or it does not arise here | taken | taken |
+| Answer it in this design, defer it to the design (asked where that replaces an answer after the ARD's review), record a decision for it, or it does not arise here | taken | taken |
 | Not a threat: drop it, or withdraw it | asked | taken |
 | Another Epic has it, or it is not this design's | asked | taken |
 | Return it to the architect | asked | taken |
@@ -105,6 +105,8 @@ Relying on such an Epic gives nobody new work. It is recommended only where an a
 A command that interviews you, such as `/specify`, `/design` or `/create-prd`, plays each part back before it writes it, and asks you to confirm it. With this switched on, that question holds only **what the run assumed itself**: what it took for your intent, and each choice, limit or exception that no document, no code and no answer of yours gives. The rest of the part is shown and waits for nothing. Where the run assumed nothing, there is no question.
 
 `/specify` then asks at most three times in place of five or more: at the scope, for the problem statement too; at the acceptance criteria, for the stories too; and before the review, for what came up since.
+
+**What the review leads to is asked about once more, before the pull request.** An assumption made after the last of these questions, a test case that says what its criterion leaves open, and a change to words you confirmed or gave yourself are listed in one question, with no recommended answer, so it waits for you. Where there is none, there is no question. `/specify`, `/update-spec`, `/design`, `/create-prd`, `/update-prd` and `/create-ard` ask it.
 
 What was only shown was not confirmed by you. So the final report and the pull request carry one line, `Shown, not confirmed in person: <the parts>`. Read those parts in the pull request before you merge it.
 

@@ -4,7 +4,7 @@
 # Below it, four lines:
 # Line 1: session-name  version  agent  cwd  project_dir  added_dirs
 # Line 2: repo/dir  git-branch  context-bar  emoji%  tokens  cost  velocity  model
-# Line 3: effort  thinking  duration  context sizes
+# Line 3: effort  thinking  duration  context sizes  where auto-compaction comes
 # Line 4: 5h rate-limit bar  weekly rate-limit bar  gateway spend-limit bar
 #         plus, opt-in (WORKFLOWS_STATUSLINE_PLAN_USAGE=1), the plan usage the
 #         status-line input does not carry: a monthly usage budget and per-model
@@ -83,6 +83,7 @@ _json_fields=$(printf '%s' "$input" 2>/dev/null | jq -r '
     f((.workspace.added_dirs // []) | join(" 📂 ")),
     f(.workspace.git_worktree // ""),
     f(.model.display_name // ""),
+    f(.model.id // ""),
     f(.context_window.used_percentage // ""),
     f(.context_window.remaining_percentage // ""),
     f(.context_window.total_input_tokens // ""),
@@ -111,7 +112,7 @@ _json_fields=$(printf '%s' "$input" 2>/dev/null | jq -r '
     f(.cost.total_cost_usd // .cost.session_cost_usd // .session.cost_usd // .costUSD // empty)
   ] | map(. + "\u001f") | join("")')
 _us=$'\037'
-for _jf in cwd project_dir added_dirs git_branch model used_pct remaining_pct total_in_tok \
+for _jf in cwd project_dir added_dirs git_branch model model_id used_pct remaining_pct total_in_tok \
            total_out_tok ctx_win_size session_id session_name version transcript effort \
            thinking agent_name five_pct five_reset week_pct week_reset spend_pct \
            spend_reset spend_usd spend_period lines_added lines_removed duration_ms cost_direct; do
@@ -389,6 +390,76 @@ fmt_tok() {
     else printf "%d", $1
   }'
 }
+
+# ── where auto-compaction comes ──────────────────────────────────────────────
+# Claude Code hands over no figure for it, but the tokens in the context and, since 2.1.336, what
+# percentage of the auto-compact window they are. So the window in force is measured from those two,
+# as the span the percentage leaves open, one point either way since nothing says how it is rounded,
+# and never taken from a setting alone. A size that lies in the span is drawn: the one set, else the
+# 400k a model with a 1M window has by default, else the model's whole window; where none does, what
+# the two figures give. A `~` stands before it while the span is wide, under 20 percent and at 100, or
+# where no known size lies in it. A size that is set and lies outside the span is named behind a `⚠`:
+# something else is in force.
+# _cmp_size <name> <value>: sets <name> to a size in tokens, from 200000, 200k or 1M; else to ""
+_cmp_size() {
+  local v="$2" n=1
+  case $v in *[kK]) n=1000; v="${v%?}" ;; *[mM]) n=1000000; v="${v%?}" ;; esac
+  case $v in ''|*[!0-9]*|??????????*) v="" ;; *) v=$(( 10#$v * n )); [ "$v" -gt 0 ] || v="" ;; esac
+  printf -v "$1" '%s' "$v"
+}
+compact_at="" compact_set="" compact_off=""
+_cmp_ver=0
+if [[ $version =~ ^([0-9]{1,6})\.([0-9]{1,6})\.([0-9]{1,6}) ]]; then
+  _cmp_ver=$(( (10#${BASH_REMATCH[1]} * 1000000 + 10#${BASH_REMATCH[2]}) * 1000000 + 10#${BASH_REMATCH[3]} ))
+fi
+case $total_in_tok in ''|*[!0-9]*|0|??????????*) ;; *)
+  if [ "$_cmp_ver" -ge 2000001000336 ] && [[ $used_pct =~ ^[0-9]{1,4}(\.[0-9]+)?$ ]]; then
+    _cmp_size _cmp_want "${CLAUDE_CODE_AUTO_COMPACT_WINDOW:-}"
+    for _cmp_f in "${DISABLE_AUTO_COMPACT:-}" "${DISABLE_COMPACT:-}"; do
+      case $_cmp_f in 1|[Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Oo][Nn]) compact_off=1 ;; esac
+    done
+    # the settings files, the one that wins first. The first that names a size, or `auto`, decides
+    # the size, and the first that says whether auto-compaction is on decides that
+    _cmp_done=$_cmp_want _cmp_on=""
+    for _cmp_f in "/Library/Application Support/ClaudeCode/managed-settings.json" /etc/claude-code/managed-settings.json \
+                  "${project_dir:-$cwd}/.claude/settings.local.json" "${project_dir:-$cwd}/.claude/settings.json" \
+                  "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"; do
+      [ -f "$_cmp_f" ] || continue
+      _cmp_got=$(jq -r --arg id "$model_id" '
+        # a model by its plain name, without a provider in front or a version, date or [1m] behind. A short key such as
+        # `opus` means one model of several and does not say which, so its size is compared with nothing, as `auto` is
+        def name: sub("^.*claude-"; "claude-") | sub("[@\\[].*$"; "") | sub("-v[0-9]+(:[0-9]+)?$"; "") | sub("-[0-9]{8}$"; "");
+        def size: if type == "number" and . >= 100000 then floor elif . == "auto" then . else empty end;
+        ([(try (.modelSettings | to_entries[] | select((.key | name) == ($id | name)) | .value.autoCompactWindow | size) catch empty),
+          (try (.modelSettings | to_entries[] | .key as $k | select(($k | contains("-") | not) and ($id | contains("-" + $k + "-")))
+                | .value.autoCompactWindow | size | "auto") catch empty),
+          (.autoCompactWindow | size)] | first // "" | tostring)
+        + "|" + (.autoCompactEnabled | tostring)' "$_cmp_f" 2>/dev/null)
+      [ -n "$_cmp_on" ] || case ${_cmp_got##*|} in true|false) _cmp_on=${_cmp_got##*|} ;; esac
+      if [ -z "$_cmp_done" ] && [ -n "${_cmp_got%%|*}" ]; then
+        _cmp_size _cmp_want "${_cmp_got%%|*}"
+        _cmp_done=1
+      fi
+    done
+    [ "$_cmp_on" != false ] || compact_off=1
+    _cmp_size _cmp_whole "$ctx_win_size"
+    if [ -z "$compact_off" ]; then
+      _cmp_got=$(awk -v t="$total_in_tok" -v p="$used_pct" -v want="${_cmp_want:-0}" -v whole="${_cmp_whole:-0}" 'BEGIN {
+  if (want && want < 100000) want = 100000
+  if (want && whole && want > whole) want = whole
+  low = p >= 99.5 ? 0 : t * 100 / (p + 1); high = p > 1 ? t * 100 / (p - 1) : 0
+  n = split(want " 400000 " whole, size, " "); at = 0; about = p < 20 || p >= 99.5 ? "~" : ""
+  for (i = 1; i <= n && !at; i++)
+    if (size[i] > 0 && (!whole || size[i] <= whole) && size[i] >= low && (!high || size[i] <= high)) at = size[i]
+  if (!at && p > 0) { at = t * 100 / p; about = "~" }
+  if (!at) exit
+  other = want && (want < low || high && want > high) ? want : ""
+  printf "%s%d|%s", about, at, other
+}')
+      compact_at="${_cmp_got%%|*}" compact_set="${_cmp_got##*|}"
+    fi
+  fi ;;
+esac
 
 # ── rate-limit helpers ────────────────────────────────────────────────────────
 rate_bar_segment() {
@@ -839,6 +910,16 @@ if [ -n "$ctx_win_size" ] && [ "$ctx_win_size" != "null" ] && [ "$ctx_win_size" 
   win_fmt=$(fmt_tok "$ctx_win_size")
   [ -n "$tok_seg" ] && tok_seg="${tok_seg} "
   tok_seg="${tok_seg}$(dim)$(rgb 140 140 140)win:$(reset)$(dim)$(rgb 160 160 160)${win_fmt}$(reset)"
+fi
+# where auto-compaction comes: the size measured, and behind a ⚠ one that is set and not in force
+if [ -n "$compact_off" ]; then
+  [ -n "$tok_seg" ] && tok_seg="${tok_seg} "
+  tok_seg="${tok_seg}$(dim)$(rgb 140 140 140)compact:$(reset)$(rgb 220 120 0)off$(reset)"
+elif [ -n "$compact_at" ]; then
+  _cmp_about="${compact_at%%[0-9]*}"
+  [ -n "$tok_seg" ] && tok_seg="${tok_seg} "
+  tok_seg="${tok_seg}$(dim)$(rgb 140 140 140)compact:$(reset)$(rgb 220 200 0)${_cmp_about}$(fmt_tok "${compact_at#"$_cmp_about"}")$(reset)"
+  [ -n "$compact_set" ] && tok_seg="${tok_seg} $(rgb 220 40 20)⚠ set:$(fmt_tok "$compact_set")$(reset)"
 fi
 if [ -n "$tok_seg" ]; then
   [ -n "$line3" ] && line3="${line3} ${PIPE} "

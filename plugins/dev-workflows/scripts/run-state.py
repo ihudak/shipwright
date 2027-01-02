@@ -1675,7 +1675,7 @@ def cmd_after(f, repo, args, out, session):
     else:
         cmd_persist(f, ["step_groups.-1.report", entry["report"]], _Quiet(), session)
         lacked = field(text, "Degraded inputs") or "none"
-        notes = listed(text, "Settled by the run") + ([] if is_none(lacked) else [
+        notes = ["Known limit, accepted: %s" % x for x in listed(text, "Known limits")] + listed(text, "Settled by the run") + ([] if is_none(lacked) else [
             "code-writer (%s) worked without %s, which it could not read" % (who, lacked)])
         runs = ["%s (in the scratch checkout of HEAD)" % r for r in listed(text, "Runs")]
         more = [w for key, items in (("assumptions", notes), ("report.commands_run", runs + listed(text, "Tool runs")))
@@ -3510,6 +3510,7 @@ def selftest_dispatch(check, call):
 
         report("needs_decision", "### Settled by the run\n- kept the name \u2014 as the plan has it\n  and as the code has it\n- _or_ none",
                "### Runs\n- `npm test x` \u2014 red \u2014 decides 1", "### Tool runs\n- none", "### Out of scope\n- repository `b` \u2014 y",
+               "### Known limits\n- an empty list is refused \u2014 `a.py:3` \u2014 no caller sends one\n- _or_ none",
                "### Decision\nQuestion: which?\nOptions:\n1. this\n2. that\nAlready coded: 3", degraded="summary_file at /s")
         code, out = go("after-dispatch", "code-writer", "--status", "needs_decision")
         back = json.loads(out)
@@ -3519,6 +3520,8 @@ def selftest_dispatch(check, call):
               and got("report.commands_run") == ["`npm test x` \u2014 red \u2014 decides 1 (in the scratch checkout of HEAD)"])
         check("after-dispatch gives what the run acts on", back["out_of_scope"] == ["repository `b` \u2014 y"] and "1. this" in back["decision"]
               and back["steps"].startswith("3 coded") and back["tool_runs"] == [] and "blocked" not in back)
+        check("after-dispatch records each known limit as accepted", "Known limit, accepted: an empty list is refused \u2014 `a.py:3` \u2014 no caller sends one"
+              in got("assumptions") and "known_limits" not in back)
         check("after-dispatch persists the report, takes its record, and removes the request", not os.path.exists(made["request"])
               and got("tree.when") == "after dispatch:code-writer" and "step_groups.0.report" in got("durable"))
         check("after-dispatch refuses a dispatch that has returned", go("after-dispatch", "code-writer", "--status", "done")[0] == 2)
