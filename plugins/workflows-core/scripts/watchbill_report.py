@@ -53,8 +53,8 @@ build takes:
   machine    what watchbill_machine.machine() gives, or None
   load       what its Load.value() gives, or None, with sessionsMemoryBytes beside it where that is known
   statuses   {session id: the snapshot of the status line}: {"at", "input", "branch", "added", "removed", "account",
-             "plan", "route", "shipwright", "usage": [{"name", "percent", "resets_at", "note"}]}. One from before the
-             session's present process counts as missing
+             "plan", "route", "shipwright", "usage_at", "usage": [{"name", "percent", "resets_at", "note"}]}. One from before
+             the session's present process counts as missing
   server     the server, as watchbill_store.servers() gives it: {"address", "key", "receives"}
   reporter   {"id", "seq", "version", "started"}, started being when this process began, and "bye": True in the last
              report of a reporter that ends
@@ -62,7 +62,7 @@ build takes:
   now        the time
   servers    all connected servers, in that form: a person's own server is told which of them get a project
   told       what tried or remember gave last for this server, None at first
-  history    the accounts that were signed in, as watchbill_account.noted and learnt give them
+  history    who was signed in and what is known of the accounts, as learnt gives it
 
 What a team's server knows is not to be seen in observed. So the caller keeps `told` for each server's address, beside
 observed in its state file, for every server alike:
@@ -349,8 +349,15 @@ def _reason(session):
 
 
 def learnt(history, several, statuses, now):
-    """The history of watchbill_account.py with what the snapshots of these sessions say of the accounts."""
-    return accounts.learnt(history, [(session["started"], accounts.drawn(_snapshot(statuses.get(session["id"]), session))) for session in several], now)
+    """The history of watchbill_account.py with what these sessions, all that are open, teach of the accounts."""
+    return accounts.learnt(history, _drawn(several, statuses), now)
+
+
+def _drawn(several, statuses):
+    """The sessions as watchbill_account.py takes them. Where Claude Code's list gave no time of the start, started is when
+    the session was first seen, and marks_from is earlier: then nobody knows when it began."""
+    return {session["id"]: (session.get("started") if session.get("marks_from") == session.get("started") else None,
+                            accounts.drawn(_snapshot(_dict(statuses).get(session["id"]), session))) for session in several if _id(session.get("id"))}
 
 
 def _details(session, snapshot, limits):
@@ -383,8 +390,6 @@ def _details(session, snapshot, limits):
         "effort": _text(of("effort", "level")),
         "thinking": _flag(of("thinking", "enabled")),
         "agent": _text(of("agent", "name")),
-        "account": _text(snapshot.get("account")) or _text(snapshot.get("route")),  # as the status line draws it
-        "plan": _text(snapshot.get("plan")),
         "limits": [_kept({"name": name, "percent": percent, "resetsAt": _time(at), "note": note})
                    for name, percent, at, note in limits],
         "limitsAt": _time(snapshot.get("at")) if limits else None,
@@ -396,13 +401,16 @@ def _details(session, snapshot, limits):
     })
 
 
-def _private(session, snapshot, history, now):
-    account = accounts.of(history, session.get("started"), accounts.drawn(snapshot), now)  # None where it cannot be told, or there is none
-    if account and not account["signed_in"]:
-        snapshot = dict(snapshot, usage=[])  # the status line asks for the plan usage as whoever is signed in
+def _private(session, snapshot, account, now):
+    """account: what accounts.of has for the session, or None. The account and the plan that the snapshot names are those of
+    whoever was signed in when it was drawn, and so is its plan usage: they are not sent for another account, or for none."""
+    if not (account and account["usage"]):
+        snapshot = dict(snapshot, usage=[])
     details = _details(session, snapshot, _limits(snapshot, now))
     if account:
-        details.update(_kept({"accountId": account["id"], "organization": _text(account["organization"])}))
+        details.update(_kept(dict({name: _text(account[name]) for name in accounts.NAMES}, accountId=account["id"])))
+    else:
+        details.update(_kept({"account": _text(snapshot.get("route"))}))  # how it is paid, as the status line draws it
     return _kept({"reason": _reason(session), "place": _named(session)[0], "details": details})
 
 
@@ -593,6 +601,7 @@ def build(observed, machine, load, statuses, server, reporter, git_name, now, *,
         shown = _of_team(shown, observed, server.get("address"))
     ends = ends_for(server, ends, observed, told)
 
+    whose = accounts.of(history, _drawn(shown, statuses), now) if everything else {}
     entries, projects = [], {}  # projects: {id: (what makes this copy the newest, the project)}
     for session in sorted(shown, key=_heard, reverse=True):
         if len(entries) == MOST_SESSIONS:
@@ -607,7 +616,7 @@ def build(observed, machine, load, statuses, server, reporter, git_name, now, *,
         if entry is None:
             continue
         if everything:
-            entry.update(_private(session, _snapshot(_dict(statuses).get(session["id"]), session), history, now))
+            entry.update(_private(session, _snapshot(_dict(statuses).get(session["id"]), session), whose.get(session["id"]), now))
         entries.append(entry)
         age = _number(_copy_of(session, observed).get("tip")) or 0, entry["startedAt"], entry["id"]  # a steady choice between two of one age
         if project and (project["id"] not in projects or age > projects[project["id"]][0]):
@@ -868,16 +877,19 @@ def selftest():
                      "read_at": T, "called_at": T, "keep": {}, "helpers": {}, "parted": {}}, **more)
 
     def snapshot(**more):
-        return dict({"at": T - 42, "branch": "MARK-branch", "added": 42421, "removed": 42422, "account": "MARK-account", "plan": "MARK-plan", "route": "", "shipwright": "MARK-1.212.1",
+        return dict({"at": T - 42, "branch": "MARK-branch", "added": 42421, "removed": 42422, "account": "MARK-account", "plan": "MARK-plan", "route": "", "shipwright": "MARK-1.212.1", "usage_at": T - 100,
                      "usage": [{"name": "5h", "percent": 1, "resets_at": None, "note": ""},
                                {"name": "7d-opus", "percent": 42.42, "resets_at": T + 9000, "note": "MARK-note"}],
                      "input": status_input()}, **more)
 
-    # the account of a session, as the reporter has read it
-    signed_in = [{"id": "4242424242424242", "organization": "MARK-organization", "shown": accounts.shown("MARK-account", "MARK-plan"), "first": T - 9000, "last": T - 30}]
+    # the sign-in, as the reporter has read it
+    SIGNED_IN = {"organization": "MARK-organization", "account": "MARK-account", "plan": "MARK-plan", "ends": []}
 
-    def past(*read, **ends):
-        return {"read": list(read), "ends": ends}
+    def past(*read, changed=None, one=None, **accounts_):
+        """A history: these lines, each (id, first, last), and these accounts beside the one of the marks."""
+        return {"read": [{"id": ident, "first": first, "last": last} for ident, first, last in read], "accounts": dict({"4242424242424242": SIGNED_IN}, **accounts_), "changed": changed, "one": one}
+
+    signed_in = past(("4242424242424242", T - 9000, T + 3600))
 
     def status_input(**more):
         return dict({"session_id": "a", "session_name": "MARK", "version": "MARK-2.1.358", "transcript_path": "/MARK", "cwd": "/MARK",
@@ -887,6 +899,9 @@ def selftest():
                      "cost": {"total_cost_usd": 42.4242, "total_duration_ms": 4242000.7, "total_lines_added": 42425, "total_lines_removed": 42426},
                      "rate_limits": {"five_hour": {"used_percentage": 42, "resets_at": T + 3600}, "seven_day": {"used_percentage": 43.5, "resets_at": T + 86400 * 3},
                                      "spend_limit": {"used_percentage": 104.2, "used_usd": 42.424, "limit_usd": 500, "period": "monthly"}}}, **more)
+
+    def rates_of(week):
+        return status_input(rate_limits={"seven_day": {"used_percentage": 1, "resets_at": week}})
 
     def fault(report):
         """What is wrong with a report, as a server or a sender would find it, or None."""
@@ -899,7 +914,7 @@ def selftest():
     def made(now_observed, server=team, now=T, told=None, **more):
         """build, with the checks that every report has to pass: nothing handed in is changed, and a server takes the report."""
         given = dict(observed=now_observed, machine=machine, load=load, statuses={sid: snapshot() for sid in now_observed.get("sessions") or ()},
-                     server=server, reporter=reporter, git_name="Ana", now=now, servers=servers, told=told, history=past(*signed_in))
+                     server=server, reporter=reporter, git_name="Ana", now=now, servers=servers, told=told, history=signed_in)
         given.update(more)
         before = copy.deepcopy(given)
         report = build(**given)
@@ -1398,7 +1413,7 @@ def selftest():
         "title": "MARK title of a", "runningMs": 4242000, "accountId": "4242424242424242", "organization": "MARK-organization", "limitsAt": "2027-01-01T10:39:18Z",
         "limits": [{"name": "5h", "percent": 42, "resetsAt": "2027-01-01T11:40:00Z"}, {"name": "7d", "percent": 43.5, "resetsAt": "2027-01-04T10:40:00Z"},
                    {"name": "spend", "percent": 100, "note": "$42.42 / $500.00 monthly"}, {"name": "7d-opus", "percent": 42.42, "resetsAt": "2027-01-01T13:10:00Z", "note": "MARK-note"}]}
-    whose = {"accountId": "4242424242424242", "organization": "MARK-organization"}
+    whose = {"accountId": "4242424242424242", "organization": "MARK-organization", "account": "MARK-account", "plan": "MARK-plan"}
     a, b, _, d = got["sessions"]
     check("all that the contract knows of a snapshot", a.get("details") == everything, a.get("details"))
     known = set(schema["$defs"]["Report"]["properties"]["sessions"]["items"]["properties"]["details"]["properties"])
@@ -1444,36 +1459,49 @@ def selftest():
         {"name": "5h", "percent": 1}, {"name": "7d-opus", "percent": 42.42, "resetsAt": "2027-01-01T13:10:00Z", "note": "MARK-note"}]), got)
     got = first(made(observed(bare), own, statuses={"a": snapshot(account="", plan="", route="Bedrock")}))["details"]
     check("a route stands for the account, as in the status line", got.get("account") == "Bedrock" and "plan" not in got, got)
+    check("also where the snapshot names an account beside it", first(made(observed(bare), own, statuses={"a": snapshot(route="Bedrock")}))["details"].get("account") == "Bedrock")
     check("with a route there is no subscription, whoever is signed in", not {"accountId", "organization"} & set(got) and "limitsAt" in got, got)
 
     # the account, and when the limits were read
-    def account(history, status=None, **more):
-        got = first(made(observed(session(**more)), own, statuses={"a": status}, history=past(*history) if isinstance(history, list) else history))["details"]
-        return got.get("accountId"), got.get("organization")
+    def account(history, status=None, now=T, **more):
+        got = first(made(observed(session(**more)), own, statuses={"a": status}, history=history, now=now))["details"]
+        return tuple(got.get(name) for name in ("accountId", "organization", "account", "plan"))
 
-    other_one = dict(signed_in[0], id="0123456789abcdef", organization="", first=T - 1000)
-    both = [dict(signed_in[0], last=T - 1060), other_one]
-    wanted = "4242424242424242", "MARK-organization"
-    check("without a snapshot", account(signed_in) == wanted, account(signed_in))
-    check("signed in anew while it runs: its snapshot is from before", account(both, snapshot(at=T - 2000)) == wanted, account(both, snapshot(at=T - 2000)))
-    check("its snapshot is from after, or there is none", account(both, snapshot()) == account(both) == (None, None), (account(both, snapshot()), account(both)))
-    check("a snapshot of the process before counts for nothing", account(both, snapshot(at=T - 2000), started=T - 500) == ("0123456789abcdef", None), account(both, snapshot(at=T - 2000), started=T - 500))
-    late = [dict(signed_in[0], first=T - 20, last=T)]
-    check("drawn before the first reading, as the same account or as another", account(late, snapshot()) == wanted and account(late, snapshot(plan="Team")) == account(late, snapshot(account="Ana")) == (None, None), account(late, snapshot()))
-    week = status_input()["rate_limits"]["seven_day"]["resets_at"]
-    told_by = past(*both, **{"4242424242424242": [["seven_day", week, T - 1100]]})
-    check("signed in anew while it runs: its longest window tells the account", account(told_by, snapshot()) == wanted, account(told_by, snapshot()))
-    got = first(made(observed(session()), own, statuses={"a": snapshot()}, history=told_by))["details"]["limits"]
-    check("then it is told without the plan usage, which is that of whoever is signed in", [x["name"] for x in got] == ["5h", "7d", "spend"], got)
-    told_by = past(*both, **{"4242424242424242": [["seven_day", week + 999, T - 1100]]})
-    got = first(made(observed(session()), own, statuses={"a": snapshot(at=T - 42)}, history=dict(told_by, read=[both[0], dict(other_one, last=T)])))["details"]
-    check("and with it where that is its own", got.get("accountId") == "0123456789abcdef" and [x["name"] for x in got["limits"]] == ["5h", "7d", "spend", "7d-opus"], got)
-    now_observed = observed(session(), session("b"), session("c"), session("d", started=T - 10))
-    got = learnt(past(dict(signed_in[0], last=T)), list(now_observed["sessions"].values()), {"a": snapshot(), "b": snapshot(route="Bedrock"), "c": [3], "d": snapshot(at=T - 400)}, T)
-    check("what the sessions teach of the account", got["ends"] == {"4242424242424242": [["seven_day", int(week), T - 42]]}, got)
-    for history in (None, [], {}, [3], [dict(signed_in[0], id="MARK")], [dict(signed_in[0], id=None)]):
-        check("nobody is known to be signed in: %r" % (history,), account(history, snapshot()) == (None, None), account(history, snapshot()))
-    check("the organization is a text like any", account([dict(signed_in[0], organization="Orchard\n\x1b[1m" + "x" * 900)])[1] == "Orchard [1m" + "x" * 189)
+    week, none = int(status_input()["rate_limits"]["seven_day"]["resets_at"]), (None,) * 4
+    mine, other_one = ("4242424242424242", "MARK-organization", "MARK-account", "MARK-plan"), {"organization": "", "account": "Ana", "plan": "Team", "ends": []}
+    theirs = ("0123456789abcdef", None, "Ana", "Team")
+    both = (("4242424242424242", T - 9000, T - 1060), ("0123456789abcdef", T - 1000, T))
+    switched = past(*both, changed=T - 1000, **{"0123456789abcdef": other_one})
+    check("without a snapshot", account(signed_in) == mine, account(signed_in))
+    check("another account is signed in since: its snapshot is from before, and goes by its account and not by what it shows itself", account(switched, snapshot(at=T - 2000, account="Ana", plan="Team")) == mine)
+    check("its snapshot is from after, or there is none: nothing is said of the account, and neither name nor plan of the snapshot", account(switched, snapshot()) == account(switched) == none, (account(switched, snapshot()), account(switched)))
+    check("a snapshot of the process before counts for nothing", account(switched, snapshot(at=T - 2000), started=T - 500, marks_from=T - 500) == theirs, account(switched, snapshot(at=T - 2000), started=T - 500, marks_from=T - 500))
+    check("one whose start nobody knows has none", account(switched, snapshot(), started=T - 500, marks_from=T - 1100) == none)
+    told_by = past(*both, changed=T - 1000, **{"0123456789abcdef": other_one, "4242424242424242": dict(SIGNED_IN, ends=[week])})
+    check("the end of its seven days tells the account", account(told_by, snapshot()) == mine, account(told_by, snapshot()))
+
+    def limits(history, now=T, **more):
+        got = first(made(observed(session()), own, statuses={"a": snapshot(**more)}, history=history, now=now))["details"]
+        return [x["name"] for x in got.get("limits", ())]
+
+    check("the plan usage goes with the account that was signed in when it was fetched", limits(signed_in) == ["5h", "7d", "spend", "7d-opus"], limits(signed_in))
+    check("it is that of nobody else", limits(told_by) == limits(switched) == limits(past(both[1], **{"0123456789abcdef": other_one}), usage_at=T - 1000) == ["5h", "7d", "spend"], (limits(told_by), limits(switched)))
+    check("nor of one with a route", limits(signed_in, route="API key") == ["5h", "7d", "spend"])
+    now_observed = observed(session(), session("b"), session("c"), session("d", started=T - 10, marks_from=T - 10), session("e", started=T - 500, marks_from=T - 1000))
+    got = learnt(past(("4242424242424242", T - 9000, T)), list(now_observed["sessions"].values()), {"a": snapshot(), "b": snapshot(route="Bedrock", input=rates_of(week + 1)), "c": [3], "d": snapshot(at=T - 400, input=rates_of(week + 2)), "e": snapshot(input=rates_of(week))}, T)
+    check("what the sessions teach of the account", got == past(("4242424242424242", T - 9000, T), one=week, **{"4242424242424242": dict(SIGNED_IN, ends=[week])}), got)
+    calls, real = [], accounts.of
+    accounts.of = lambda *args: calls.append(1) or real(*args)
+    try:
+        made(now_observed, own)
+        made(now_observed)
+    finally:
+        accounts.of = real
+    check("the accounts are worked out once for a report, and not at all for a team's", len(calls) == 1, calls)
+    for history in (None, [], {}, past(("MARK", 1, 2)), past((None, T - 9000, T))):
+        check("nobody is known to be signed in: %r" % (history,), account(history, snapshot()) == none, account(history, snapshot()))
+    got = account(past(("4242424242424242", T - 9000, T), **{"4242424242424242": dict(SIGNED_IN, organization="Orchard\n\x1b[1m" + "x" * 900, plan="")}))
+    check("its names are texts like any", got[1] == "Orchard [1m" + "x" * 189 and got[3] is None, got)
     for name, status, wanted in (("no limits", snapshot(usage=[], input=status_input(rate_limits={})), None), ("limits that are all over", snapshot(usage=[], input=status_input(rate_limits={"five_hour": {"used_percentage": 42, "resets_at": T - 1}})), None),
                                  ("limits of the plan usage", snapshot(input=3), "2027-01-01T10:39:18Z"), ("no snapshot", None, None)):
         got = first(made(observed(session()), own, statuses={"a": status}))["details"]
@@ -1662,7 +1690,7 @@ def selftest():
     for name, new in (("a state", dict(sessions=[session(state="done")])), ("a reason", dict(sessions=[session(state="needs-you", reason="x")])), ("a new session", dict(sessions=[session(), session("b")])),
                       ("none left", dict(sessions=[])), ("an end", dict(ended=[end("g")])), ("another model", with_input(model={"display_name": "x"})), ("a branch", dict(statuses={"a": snapshot(branch="x")})),
                       ("a command", dict(sessions=[session(command=command(ended=T))])), ("a project's server", dict(sessions=[session(project=gone)])), ("another machine", dict(machine=dict(machine, name="x"))),
-                      ("a goodbye", dict(reporter=dict(reporter, bye=True))), ("a name", dict(git_name="Marko")), ("the first details", dict(statuses={})), ("another account", dict(history=past(other_one))), ("another name of its organization", dict(history=past(dict(signed_in[0], organization="x"))))):
+                      ("a goodbye", dict(reporter=dict(reporter, bye=True))), ("a name", dict(git_name="Marko")), ("the first details", dict(statuses={})), ("another account", dict(history=past(("0123456789abcdef", T - 9000, T), **{"0123456789abcdef": other_one}))), ("another name of its organization", dict(history=past(("4242424242424242", T - 9000, T), **{"4242424242424242": dict(SIGNED_IN, organization="x")})))):
         check("for " + name, changed(base, report(**new)) is True and changed(report(**new), base) is True, name)
     check("for a team too", changed(report(team), report(team)) is False and changed(report(team), report(team, sessions=[session(state="done")])) is True)
     shuffled = [session(s, since=T - i) for i, s in enumerate("abc")]

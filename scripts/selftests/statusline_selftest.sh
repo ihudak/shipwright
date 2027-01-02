@@ -920,8 +920,18 @@ check "wb: without jq there is no snapshot, and the reporter is started all the 
 wb_new; wb_draw "$WBIN" PATH="$work/bin:$work/nojq"
 check "wb: without python3 nothing is started" '[ -z "$ERR" ] && wb_calls 0'
 
-wb_new; cp "$work/budget.json" "$WB/plan-usage.json"; touch "$WB/plan-usage.attempt"
-wb_draw "$WBIN" WORKFLOWS_STATUSLINE_PLAN_USAGE=1 ANTHROPIC_API_KEY=x
+# usage_at: whose numbers these are goes by the time of the file, which is that of whoever was signed in then
+wb_usage() { # wb_usage <age in seconds> [VAR=value ...]: a draw with a reply that is so old; FETCHED = its time
+  wb_new; cp "$work/budget.json" "$WB/plan-usage.json"; touch "$WB/plan-usage.attempt"
+  FETCHED=$(python3 -c 'import os, sys, time; t = int(time.time()) - int(sys.argv[2]); os.utime(sys.argv[1], (t, t)); print(t)' "$WB/plan-usage.json" "$1")
+  shift; wb_draw "$WBIN" "$@"
+}
+wb_usage 5000 WORKFLOWS_STATUSLINE_PLAN_USAGE=1
+check "wb: a reply that is too old to be drawn has no time in the snapshot either" 'wb_snap ".usage == [] and has(\"usage_at\") and .usage_at == null"'
+wb_usage 1000
+check "wb: nor has one where the plan usage is switched off" 'wb_snap ".usage == [] and has(\"usage_at\") and .usage_at == null"'
+wb_usage 1000 WORKFLOWS_STATUSLINE_PLAN_USAGE=1 ANTHROPIC_API_KEY=x
+check "wb: when the plan usage was fetched is in the snapshot" 'wb_snap ".usage_at == $FETCHED"'
 check "wb: the plan usage and the route are in the snapshot" 'wb_snap ".route == \"API key\" and .account == \"\" and .plan == \"\" and (.usage | map(.name) == [\"7d\", \"7d-fable\", \"usage\"]) and .usage[0].percent == 35 and (.usage[0].resets_at > now) and .usage[2].resets_at == null and .usage[2].note == \"\$425.54 / \$1000.00 monthly\""'
 # the slow stand-in is done before the folder it writes into goes
 for i in $(seq 1 100); do [ -e "$slow_home/slept" ] && break; sleep 0.1; done

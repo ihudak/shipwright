@@ -856,7 +856,7 @@ fi
 # a render only reads the cache, so it never waits on the network, and a cache
 # older than an hour is not drawn. The token is never printed, written to disk
 # or put on a command line: curl reads its header from stdin.
-plan_usage_lines=""
+plan_usage_lines="" plan_usage_at=""
 if [ "${WORKFLOWS_STATUSLINE_PLAN_USAGE:-}" = "1" ]; then
   _pu_dir="$HOME/.claude/dev-workflows"
   _pu_cache="$_pu_dir/plan-usage.json"
@@ -908,7 +908,10 @@ if [ "${WORKFLOWS_STATUSLINE_PLAN_USAGE:-}" = "1" ]; then
     ) </dev/null >/dev/null 2>&1 &
   fi
 
-  if [ -f "$_pu_cache" ] && [ $(( _pu_now - $(_pu_mtime "$_pu_cache") )) -lt 3600 ]; then
+  # its time is read before it is: a newer reply that comes in between is taken for an older one, never the other way round
+  [ -f "$_pu_cache" ] && plan_usage_at=$(_pu_mtime "$_pu_cache")
+  [ -n "$plan_usage_at" ] && [ $(( _pu_now - plan_usage_at )) -ge 3600 ] && plan_usage_at=""
+  if [ -n "$plan_usage_at" ]; then
     # windows: five_hour, seven_day and any five_hour_* / seven_day_* (per model)
     # that carries a utilization; a model-scoped weekly limit the endpoint lists
     # only in `limits` (kind weekly_scoped, scope.model.display_name), as 7d-<model>;
@@ -1026,12 +1029,13 @@ if [ -f "$_wb_home/watchbill.json" ] && [ "${BASH_VERSINFO[0]:-0}" -ge 5 ]; then
       printf '%s' "$input" \
         | WB_AT="$_wb_now" WB_BRANCH="$branch" WB_ADDED="$git_added" WB_REMOVED="$git_removed" \
           WB_ACCOUNT="$_id_name" WB_PLAN="$_id_plan" WB_ROUTE="$_id_route" WB_VERSION="$_id_pv" \
-          WB_USAGE="$plan_usage_lines" jq -cn '
+          WB_USAGE="$plan_usage_lines" WB_USAGE_AT="$plan_usage_at" jq -cn '
             def number: (tonumber? // null);
             input | select(type == "object")
             | {at: (env.WB_AT | number), input: ., branch: env.WB_BRANCH,
                added: (env.WB_ADDED | number), removed: (env.WB_REMOVED | number),
                account: env.WB_ACCOUNT, plan: env.WB_PLAN, route: env.WB_ROUTE, shipwright: env.WB_VERSION,
+               usage_at: (env.WB_USAGE_AT | number),
                usage: [env.WB_USAGE | split("\n")[] | split("\u001f") | select(length > 0 and .[0] != "")
                        | {name: .[0], percent: (.[1] // "" | number), resets_at: (.[2] // "" | number),
                           note: (.[3] // "")}]}' > "$_wb_tmp" \
