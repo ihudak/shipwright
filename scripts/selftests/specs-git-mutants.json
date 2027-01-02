@@ -7443,8 +7443,8 @@
     "id": "t_switch_submodule_said",
     "group": "start",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "            print(json.dumps(asked_once(a, lambda: submodules_named_after(a.specs, lambda: start(",
-    "new": "            print(json.dumps(asked_once(a, lambda: (lambda _, f: f())(a.specs, lambda: start(",
+    "old": "            print(json.dumps(named_at_last(a, asked_once(a, lambda: submodules_named_after(a.specs, lambda: start(",
+    "new": "            print(json.dumps(named_at_last(a, asked_once(a, lambda: (lambda _, f: f())(a.specs, lambda: start(",
     "fails": "t_switch_submodule: B4"
   },
   {
@@ -8846,6 +8846,54 @@
     "old": "    if head is not None and not misrooted and rec[\"remote\"] == \"none\":",
     "new": "    if head is not None and not misrooted and rec[\"remote\"] == \"\":",
     "fails": "t_default_local: the start's"
+  },
+  {
+    "id": "no_name_nn_last",
+    "group": "no_name",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "out[\"print\"] = out[\"print\"] + [line]",
+    "new": "out[\"print\"] = [line] + out[\"print\"]",
+    "fails": "nn_last:"
+  },
+  {
+    "id": "no_name_nn_once",
+    "group": "no_name",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "line = None if rec is None or state.earlier(rec) else",
+    "new": "line = None if rec is None else",
+    "fails": "nn_once:"
+  },
+  {
+    "id": "no_name_nn_next",
+    "group": "no_name",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "and not (out[\"next\"] or out[\"ask\"] or out[\"error\"])",
+    "new": "and not (out[\"ask\"] or out[\"error\"])",
+    "fails": "nn_next:"
+  },
+  {
+    "id": "no_name_nn_misplaced",
+    "group": "no_name",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "out[\"gate\"] == \"pass\" and out[\"specs_git\"] != \"misrooted\"",
+    "new": "out[\"gate\"] == \"pass\"",
+    "fails": "nn_misplaced:"
+  },
+  {
+    "id": "no_name_nn_stopped",
+    "group": "no_name",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "and not (out[\"next\"] or out[\"ask\"] or out[\"error\"])",
+    "new": "and not (out[\"next\"] or out[\"ask\"])",
+    "fails": "nn_stopped:"
+  },
+  {
+    "id": "no_name_nn_unloaded",
+    "group": "no_name",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "os.path.isfile(os.path.join(os.path.dirname(state.root()), \"watchbill.json\")) and out[\"gate\"]",
+    "new": "out[\"gate\"]",
+    "fails": "nn_unloaded:"
   },
   {
     "id": "ha_in_progress",

@@ -8,7 +8,8 @@
 .github/workflows/macos.yml runs it on macOS; .github/workflows/validate-catalog.yml keeps its own step per script on
 Linux and does not use it. The scripts are found, never listed: each .py file in a plugin's scripts/ folder, or at any
 depth of its references/ folder, whose text holds "--selftest" in quotes, one of each set of byte-identical copies, and
-the shell self-tests beside this file that SHELL names. So a new script's self-test runs on macOS with no edit here. A
+the self-tests beside this file that SHELL and PYTHON name: the shell scripts', and a second one of a script whose own
+would take too long with it. So a new script's self-test runs on macOS with no edit here. A
 name is a file's base name; one matching no script is a usage error, as is a selection that leaves none, so a renamed
 script cannot drop out of a selection unseen.
 
@@ -45,6 +46,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 RUNNING = []  # the tests under way
 SHELL = ("statusline_selftest.sh", "statusline_refresh_selftest.sh", "preload_context_selftest.sh")
+PYTHON = ("watchbill_project_selftest.py",)
 
 
 def shipped(root=ROOT):
@@ -62,6 +64,8 @@ def shipped(root=ROOT):
         seen[digest], found[name] = path, [sys.executable, path, "--selftest"]
     for name in SHELL:
         found[name] = ["bash", os.path.join(ROOT, "scripts", "selftests", name)]
+    for name in PYTHON:
+        found[name] = [sys.executable, os.path.join(ROOT, "scripts", "selftests", name)]
     return found
 
 
@@ -154,7 +158,7 @@ def selftest():
             os.makedirs(os.path.dirname(os.path.join(tmp, "plugins", rel)), exist_ok=True)
             with open(os.path.join(tmp, "plugins", rel), "w") as fh:
                 fh.write(text)
-        got = {name: os.path.relpath(c[1], os.path.join(tmp, "plugins")) for name, c in shipped(tmp).items() if name not in SHELL}
+        got = {name: os.path.relpath(c[1], os.path.join(tmp, "plugins")) for name, c in shipped(tmp).items() if name not in SHELL + PYTHON}
         check(got == {"one.py": os.path.join("a", "scripts", "one.py"), "two.py": os.path.join("a", "references", "deep", "two.py")}, "which scripts are found: %r" % got)
         beat = os.path.join(tmp, "beat")
         child = "import time\nwhile True:\n    open(%r, 'a').write('x'); time.sleep(0.05)" % beat

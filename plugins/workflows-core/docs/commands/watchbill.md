@@ -129,7 +129,7 @@ You choose for each server:
 
 [What is sent to whom](https://github.com/ihudak/shipwright-watchbill/blob/main/docs/what-is-sent.md) has every field. On your own server, others who are in the same project still see your session only as a team gets it.
 
-A team's server gets a session only where `.dev-workflows/project.yml` in the specs repository names that server, and a later version of Shipwright writes that file.
+A team's server gets a session only where `.dev-workflows/project.yml` in the specs repository names that server. [`/project`](project.md) writes that file.
 
 ### Which repository a team sees
 
@@ -182,4 +182,5 @@ The last line comes after the last server. Then revoke the key under **Keys**. W
 - [Workflow overview](../workflow.md#cross-cutting-commands): where this command sits among the others.
 - [Watchbill reference](../reference/watchbill.md): the files on your machine, how long they stay, and what runs when.
 - [Hooks](../reference/hooks.md): the two hooks that serve the reporter.
+- [`/project`](project.md): give a project its name.
 - [`/statusline`](statusline.md): what the cards' details come from.

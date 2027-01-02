@@ -111,7 +111,7 @@ SHOWN = "That looks like a key. It stands on the screen now: revoke it on the se
 A_LINK = "watchbill.json is a link. Your key would land where it leads. Put a plain file there, or remove the link."
 NOT_READ = ("What is saved of your servers cannot be read, so nothing is changed. Remove ~/.claude/dev-workflows/watchbill.json"
             " and connect each server again.")
-KEPT = ("state", "health", "marks", "status", "edits", "asked")  # the folders below HOME/watchbill
+KEPT = ("state", "health", "marks", "status", "edits", "hints", "asked")  # the folders below HOME/watchbill
 RECEIVES = {"everything": "Receives everything", "work": "Receives only projects that name it"}
 
 
@@ -1409,7 +1409,7 @@ def selftest():
         home = Home()
         home.connected((address, "everything", KEY))
         home.write("watchbill/state/%s.json" % INSTANCE, {"observed": {}, "servers": {address: {"id": IDENT, "seq": 3}}})
-        for kept in ("status/a.json", "marks/a.end.json", "edits/a", "edits/a.old", "asked/workstation__", "state/old-box.json", "health/old-box.json",
+        for kept in ("status/a.json", "marks/a.end.json", "edits/a", "edits/a.old", "asked/workstation__", "state/old-box.json", "health/old-box.json", "hints/repository-old.json",
                      "marks/watchbill-tmp-1", "root"):
             home.write("watchbill/" + kept, "{}")
         home.write("bin/watchbill", "x")

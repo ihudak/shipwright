@@ -438,6 +438,8 @@ T = {
     "pre.submodules": "Submodules: what stands at <path list> is not the commit this checkout names for it, since no switch, pull, merge or replay this plugin makes updates a submodule. The command beneath does; it writes over a file an ignore rule hides in one, without a word, and moves one off a commit no branch there holds, so save such a file or commit first.\ngit -C \"<SPECS_PATH>\" submodule update --init --recursive --checkout -- <path list>",
     # After it, or alone: a submodule the new commit does not hold, whose folder git leaves (submodules_named_after).
     "pre.submodules.gone": "Submodules: a submodule still stands at <path list>, where this checkout holds none any more, since no switch, pull, merge or replay this plugin makes removes one. git status lists its folder as untracked: move it away, or remove it once nothing in it is wanted.",
+    # §3's *The line on a project without a name*: the last line of a start, which watchbill_project.py's hint gives.
+    "pre.no-name": "This project has no name on your Watchbill server yet: /workflows-core:project gives it one.",
     "pre.leave-failed": "Specs preflight: could not switch from merged <branch> to <default> (<git's first error line>)",
     # In these three, <the first line of its stderr> is the line the entry point's CLI prints on stderr:
     # specs-git: not run (<why>).

@@ -70,6 +70,8 @@ OPTION = 65000  # bytes of the longest push option git sends whole
 TITLE = 255     # characters of the longest title GitLab takes
 MOVED = 3600    # seconds after a push by which GitLab has long moved an open request's head to it
 SHORT = 300  # of a server's line
+SSH_NAMES = {"ssh.github.com": "github.com", "altssh.gitlab.com": "gitlab.com",  # a host's names for ssh over another port
+             "altssh.bitbucket.org": "bitbucket.org", "ssh.bitbucket.org": "bitbucket.org"}
 
 
 class Stop(Exception):
@@ -164,6 +166,15 @@ def origin(root):
     return first, None, None, None
 
 
+def ssh_host(root, host):
+    """The host that <host> of an ssh origin stands for: what `ssh -G` names for it, an alias of ~/.ssh/config among them, and of
+    SSH_NAMES the web's name."""
+    r = _ssh(root, "-G", host)
+    real = re.search(r"(?m)^hostname (\S+)$", r.stdout.decode("utf-8", "replace")) if r and r.returncode == 0 else None
+    host = real.group(1) if real else host
+    return SSH_NAMES.get(host.lower(), host)
+
+
 def which(root):
     return {k: v for k, v in _which(root).items() if k != "web"}
 
@@ -175,9 +186,7 @@ def _which(root):
         return out
     web = re.match(r"(https?)://", url, re.I)
     if not web:  # an alias of ~/.ssh/config names another host
-        r = _ssh(root, "-G", host)
-        real = re.search(r"(?m)^hostname (\S+)$", r.stdout.decode("utf-8", "replace")) if r and r.returncode == 0 else None
-        out["host"] = {"ssh.github.com": "github.com", "altssh.gitlab.com": "gitlab.com"}.get(real.group(1), real.group(1)) if real else host
+        out["host"] = ssh_host(root, host)
     out["web"] = "%s://%s%s" % (web.group(1).lower() if web else "https", out["host"], ":" + port if web and port else "")
     if out["host"].lower() == "github.com":
         return dict(out, forge="github")
@@ -664,6 +673,9 @@ def selftest():
             check(kind(url) == want, "%s is %s: %r" % (url, want, kind(url)))
         got = run("which", "--repo", w)
         check("tok" not in json.dumps(got) and got.get("host") is None, "a path has no host: %r" % got)
+        for name, real in (("ssh.github.com", "github.com"), ("altssh.gitlab.com", "gitlab.com"), ("altssh.bitbucket.org", "bitbucket.org"), ("ssh.bitbucket.org", "bitbucket.org")):
+            kind("git@%s:acme/shop.git" % name)
+            check(run("which", "--repo", w).get("host") == real, "%s is %s: %r" % (name, real, run("which", "--repo", w)))
         kind("ssh://git@git.example.com:2222/a/b/shop.git")
         check(run("which", "--repo", w).get("slug") == "a/b/shop" and "-p 2222" in open(log).read(), "a nested group and its port: %r" % run("which", "--repo", w))
         v, _ = world("https", url="https://forge.example/acme/shop.git")

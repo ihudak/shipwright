@@ -6074,6 +6074,41 @@ def _still_open(facts, legacy, date):
         lapsed = unread
 
 
+def group_settle_project(tmp):
+    """after-merge.py on a branch that watchbill_project.py pushed: no branch of its name was ever here, and it is no unit's."""
+    _tools(tmp)
+    name = "watchbill/project-1a2b3c4d"
+    for how in ("kept", "deleted"):
+        _no_records()
+        repo, other, bare = _clone(tmp, how), os.path.join(tmp, how + "-other"), os.path.join(tmp, "remote", "acme", how + ".git")
+        _git(tmp, tmp, "clone", "-q", bare, other)
+        _git(tmp, other, "checkout", "-qb", name)
+        _commit(tmp, other, ".dev-workflows/project.yml", "name: Lantern\n")
+        _git(tmp, other, "push", "-q", "origin", name)
+        head = _out(tmp, other, "rev-parse", "HEAD")
+        _git(tmp, repo, "fetch", "-q", "origin")
+        r = _cli(tmp, "record", "--repo", repo, "--branch", name, "--kind", "specs", "--command", "/workflows-core:project", "--pr", "7",
+                 "--url", URL % (how, 7), SPECS_PATH=repo)
+        _same((r.returncode, r.stderr, [(x["branch"], x["head"], x["key"], x["pr"]) for x in _op().read_all()[0]]), (0, "", [(name, head, None, 7)]),
+              "the project's branch is recorded with its commit")
+        _gh_says(tmp, _pr(7, name, "OPEN", repo=how, headRefOid=head))
+        got = _check(tmp, "--specs", repo)
+        _same(([(i["state"], i["evidence"], i["folder"]) for i in got["items"]], got["skipped"]), ([("open", "host", None)], []), "it is open")
+        _git(tmp, other, "checkout", "-q", "main")
+        _git(tmp, other, "merge", "-q", "--squash", name)
+        _git(tmp, other, "commit", "-qm", "squash")
+        _git(tmp, other, "push", "-q", "origin", "main", *([":" + name] if how == "deleted" else []))
+        _gh_says(tmp, _pr(7, name, repo=how, headRefOid=head))
+        got, said = _check(tmp, "--specs", repo), []
+        _same([(i["state"], i["evidence"], i["merged_head"]) for i in got["items"]], [("merged", "host", head)], "then merged")
+        entry = _settle(tmp, *got["items"], specs=repo, said=said)["repos"][0]
+        b = entry["branches"][0]
+        _same((entry["pulled"], entry["stayed"], entry["notes"], b["deleted"], b["kept"], b["record"], b["elsewhere"], _op().read_all(),
+               os.path.exists(os.path.join(repo, ".dev-workflows", "project.yml"))), (True, None, [], False, None, "removed", False, ([], []), True),
+              "the checkout has the file, and the record is gone, the branch %s at origin" % how)
+        _same(said[-1:], ["  #7  merged \u2014 %s is gone here already" % name], "and the report says so")
+
+
 def group_pointers(tmp):
     """resume_pointers.py: which pointers are open, and which can go."""
     classify = _rp().classify
@@ -7850,7 +7885,7 @@ GROUPS = (group_settle_folders, group_settle, group_settle_random, group_report_
           group_check_fallback, group_settle_unread, group_secrets, group_settle_held, group_settle_gone,
           group_settle_mounted,
           group_settle_beside, group_settle_broken, group_settle_meanwhile, group_english, group_fetches, group_foreign_refs,
-          group_settle_trouble, group_settle_specs, group_pointers, group_prune, group_next, group_waits,
+          group_settle_trouble, group_settle_specs, group_settle_project, group_pointers, group_prune, group_next, group_waits,
           group_next_merges, group_to_merge, group_selftest)
 AT_MOST = 4  # groups side by side: each runs git by the hundred
 

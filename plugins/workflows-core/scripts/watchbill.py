@@ -621,7 +621,7 @@ class Reporter:
             sessions, parted = self._needed(observed)
             for kind in ("marks", "status", "edits"):  # of a session that can come back, what it has changed stays
                 store.prune(kind, now - OLD_SECONDS, sessions | parted if kind == "edits" else sessions)
-            for kind in ("state", "health"):  # those of other instances stay
+            for kind in ("state", "health", "hints"):  # those of other instances stay, and what a person said
                 store.prune(kind, now - OLD_SECONDS, None)
             store.tidy(now - OLD_SECONDS)
         why = None if seen["agents"] is not None else seen["why"] or "The list of sessions cannot be read"
@@ -2717,6 +2717,11 @@ def selftest(group=None):
                 path = os.path.join(store.home(), "watchbill", kind, name)
                 open(path, "a").close()
                 os.utime(path, (START - age, START - age))
+        store.save("hints", "repository-old", {"quiet": True})
+        hints = os.path.join(store.home(), "watchbill", "hints")
+        for name in ("repository-old.json", "watchbill-tmp-old"):
+            open(os.path.join(hints, name), "a").close()
+            os.utime(os.path.join(hints, name), (START - 90000, START - 90000))
         asked = os.path.join(store.home(), "watchbill", "asked")
         os.makedirs(asked, exist_ok=True)
         for folder, name, age in ((asked, "old_host_", 90000), (asked, "watchbill-tmp-old", 90000), (asked, "new_host_", 80000),
@@ -2733,6 +2738,8 @@ def selftest(group=None):
         for kind in ("state", "health"):
             check("what a broken-off save of the %s left goes, and nothing else there" % kind, sorted(os.listdir(os.path.join(store.home(), "watchbill", kind)))
                   == ["host.json"] * (kind == "state") + ["old-container.json", "watchbill-tmp-new"], os.listdir(os.path.join(store.home(), "watchbill", kind)))
+        check("what a person said of a repository stays, however old, and what a broken-off save left goes", os.listdir(hints) == ["repository-old.json"]
+              and store.load("hints", "repository-old") == {"quiet": True}, os.listdir(hints))
         store.save("marks", "c.end", {"at": 1})
         os.utime(os.path.join(store.home(), "watchbill", "marks", "c.end.json"), (START - 90000, START - 90000))
         clock.go(5)

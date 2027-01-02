@@ -20,6 +20,7 @@
 | see what a command grounds on, and how to turn a source off | [Grounding sources](reference/grounding.md) |
 | know why a run asks about a secret before it commits, or took something out of a file | [A question about what a commit adds](reference/environment.md#a-question-about-what-a-commit-adds) |
 | see on one page which sessions run where and which one needs you | [`/watchbill`](commands/watchbill.md) |
+| give a project the name that page shows, or change it | [`/project`](commands/project.md) |
 | understand what a run cost | [Session cost](reference/session-cost.md) |
 
 ## Commands
@@ -30,6 +31,7 @@
 - [`/epic-report`](commands/epic-report.md) — show where the Epics of a PRD stand, whose they are, what can start now, what has to wait and for what, and the next step for each.
 - [`/feedback`](commands/feedback.md) — log a note about the plugin itself, for the maintainer to aggregate.
 - [`/frames`](commands/frames.md) — (re)build the index every `design/<frame-set>/` of one resolved folder must carry before anything can read it.
+- [`/project`](commands/project.md) — give a specs repository the name it has on a Watchbill server, or change it, as a pull request of its own.
 - [`/prompt`](commands/prompt.md) — log a correction you just made to a command's output, then apply the fix directly.
 - [`/prompt-brainstorm`](commands/prompt-brainstorm.md) — log a correction, then hand off to `superpowers:brainstorming` to redesign it together, where that skill is installed.
 - [`/prompt-grill-me`](commands/prompt-grill-me.md) — log a correction, then grill the fix inline with a bounded interrogation.
@@ -51,4 +53,4 @@
 
 ## Status
 
-This plugin ships 11 slash commands, 17 agents, and 51 reference files. Most of what it carries is not a command: it is the shared corpus and the agents the sibling plugins in this family — `dev-workflows`, `product-workflows`, `docs-workflows` and `security-workflows` — read and dispatch, kept here so more than one plugin can depend on one copy. All four declare it, which is what makes it shared rather than merely reused.
+This plugin ships 12 slash commands, 17 agents, and 51 reference files. Most of what it carries is not a command: it is the shared corpus and the agents the sibling plugins in this family — `dev-workflows`, `product-workflows`, `docs-workflows` and `security-workflows` — read and dispatch, kept here so more than one plugin can depend on one copy. All four declare it, which is what makes it shared rather than merely reused.
