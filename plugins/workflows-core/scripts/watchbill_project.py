@@ -22,11 +22,13 @@ JSON object:
   offline    true where the fetch failed
 
 A request waits where a branch watchbill/project* of origin is no ancestor of the default branch and holds a project.yml
-other than that branch's. state_of(specs) gives state, project, request and default from git's objects alone, as the last
-fetch left them, and reaches no network.
+that has never stood on the default branch: a request merged by a squash or a rebase is over, also where its branch is kept
+and the file has changed since, and so a change back to an earlier state does not read as waiting. state_of(specs) gives
+state, project, request and default from git's objects alone, as the last fetch left them, and reaches no network.
 
 The checkout is never touched: a fetch writes origin's refs alone, and removes those of watchbill/* that origin no longer
-has. Where origin has no origin/HEAD, main or master, its HEAD is recorded as origin/HEAD.
+has. Where origin has no origin/HEAD, main or master, its HEAD is recorded as origin/HEAD. An origin/HEAD that was recorded
+stays what it is when the host's default branch changes, until somebody sets it anew.
 
 Exit 0: it ran. Exit 2: it could not, one line on stderr. --selftest exits 0 when every case passes and 1 otherwise. Python
 standard library only, 3.9 on, Linux and macOS.
@@ -41,6 +43,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -79,8 +82,8 @@ FETCH_SECONDS = 20
 PUBLIC_SECONDS = 10
 REMOTE = "refs/remotes/origin/"
 WAITING = REMOTE + "watchbill/project"
-WEB_HOSTS = {"ssh.github.com": "github.com", "altssh.gitlab.com": "gitlab.com",
-             "altssh.bitbucket.org": "bitbucket.org", "ssh.bitbucket.org": "bitbucket.org"}
+MOST_PAGE = 300  # characters of a repository's page
+USUAL_PORT = {"http": 80, "https": 443}
 KNOWN = {"github.com": "github", "gitlab.com": "gitlab", "bitbucket.org": "bitbucket"}
 PROXIES = ("http_proxy", "https_proxy", "all_proxy", "no_proxy")
 AUTHORITIES = ("SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "GIT_SSL_CAINFO", "GIT_SSL_CAPATH")  # whom to trust, no credential
@@ -119,15 +122,13 @@ def _web(folder):
     if not host or not path:
         return None, None
     web = re.match(r"(https?)://", url, re.IGNORECASE)
-    if not web:  # an alias of ~/.ssh/config names another host
-        done = forge._ssh(folder, "-G", host)
-        real = re.search(r"(?m)^hostname (\S+)$", done.stdout.decode("utf-8", "replace")) if done and done.returncode == 0 else None
-        host, port = real.group(1) if real else host, None
-    host = WEB_HOSTS.get(host.lower(), host)
+    if not web:
+        host, port = forge.ssh_host(folder, host), None
     if not read_.HOST_RE.fullmatch(host):
         return None, None
-    return host, _clean("%s://%s%s/%s" % (web.group(1).lower() if web else "https", host, ":" + port if port else "",
-                                          urllib.parse.quote(path, safe="/~+", errors="surrogateescape")))
+    page = "%s://%s%s/%s" % (web.group(1).lower() if web else "https", host, ":" + port if port else "",
+                             urllib.parse.quote(path, safe="/~+", errors="surrogateescape"))
+    return host, page if len(page) <= MOST_PAGE else None  # a cut address would name another repository
 
 
 def _request_url(kind, page, default, branch):
@@ -144,6 +145,13 @@ def _request_url(kind, page, default, branch):
     return None
 
 
+def _interrupted(e):
+    """session-branch.py catches a signal that comes while it waits for git and says so in its NotRun: it is the person's, and
+    ends the call as it would anywhere else."""
+    if re.search(r" ended by signal \d+$", str(e)):
+        raise KeyboardInterrupt from None
+
+
 def _probe(url):
     """True where git reads the repository at url without any credential, False where it is refused or not found, None where
     that cannot be told. Nothing of the person's reaches the call: an empty HOME, no configuration, helper or prompt."""
@@ -151,10 +159,15 @@ def _probe(url):
         env = {k: v for k, v in os.environ.items() if k.lower() in PROXIES or k in AUTHORITIES or k == "PATH"}
         env.update(HOME=empty, XDG_CONFIG_HOME=empty, GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
                    GIT_CEILING_DIRECTORIES=os.path.dirname(empty), GIT_TERMINAL_PROMPT="0", LC_ALL="C")
-        command = ["git", "-C", empty, "-c", "credential.helper=", "-c", "core.askPass=", "ls-remote", "--heads", url]
+        # emptyAuth: else libcurl signs in with the user id's Kerberos ticket where a host asks for Negotiate, whatever HOME says
+        command = ["git", "-C", empty, "-c", "credential.helper=", "-c", "core.askPass=", "-c", "http.emptyAuth=false",
+                   "ls-remote", "--heads", url]
         try:
             done = sb._bounded(command, env, PUBLIC_SECONDS, ("ls-remote",))  # ends git's transport with it
-        except (OSError, sb.NotRun):
+        except sb.NotRun as e:
+            _interrupted(e)
+            return None
+        except OSError:
             return None
     if done.returncode == 0:
         return True
@@ -171,7 +184,8 @@ def _fetch(folder, read):
         left = end - time.monotonic()
         try:
             return left > 0 and sb.git_bounded(folder, left, *args).returncode == 0
-        except sb.NotRun:
+        except sb.NotRun as e:
+            _interrupted(e)
             return False
     # no branch's tracking ref is removed but one of watchbill/*: a request that was closed must not wait for ever
     fetched = call("fetch", "--no-tags", "--no-prune", "origin") and \
@@ -181,16 +195,38 @@ def _fetch(folder, read):
     return fetched
 
 
+def _host_port(address):
+    """(host, port) an address names, the port "" where it is its scheme's own; the host without a dot at its end."""
+    parts = store.ADDRESS_RE.fullmatch(address)
+    scheme, place = parts.group(1).lower(), parts.group(2).lower()
+    host, port = re.fullmatch(r"(.*?)(?::([0-9]*))?", place).groups()
+    return host.rstrip("."), "" if not port or int(port) == USUAL_PORT[scheme] else port
+
+
 def _server_of(server):
-    """The server project.yml names, unless it is one that receives everything, whose address is printed nowhere."""
-    if server and store.connected() and store.address_form(server) in {s["address"] for s in store.servers() if s["receives"] == "everything"}:
-        return None
-    return server
+    """The server project.yml names, unless it lies where one lies that receives everything, whose address is printed nowhere,
+    in whichever spelling; a team's own address is printed all the same."""
+    if not server or not store.connected():
+        return server
+    servers = store.servers()
+    if store.address_form(server) in {s["address"] for s in servers if s["receives"] == "work"}:
+        return server
+    own = {_host_port(s["address"]) for s in servers if s["receives"] == "everything"}
+    return None if _host_port(server) in own else server
+
+
+def _stood(read, commit):
+    """The ids of every project.yml that the branch ending in the commit has held, along its first parents."""
+    code, log = read_._git(read, "log", "--first-parent", "-m", "--no-renames", "--raw", "--no-abbrev", "--format=", commit,
+                           "--", "./.dev-workflows/project.yml")
+    if code:
+        raise git_read.NotRun("git cannot read the history of project.yml")
+    return {line.split()[3] for line in log.split("\n") if line.startswith(":")}
 
 
 def _waiting(read, commit):
-    """The branch of origin that asks for another project.yml than the commit holds, the newest of several, or None."""
-    held = read_._object(read, commit + ":./.dev-workflows/project.yml")
+    """The branch of origin that asks for a project.yml the commit's branch has never held, the newest of several, or None."""
+    stood = None
     code, refs = read_._git(read, "for-each-ref", "--sort=-committerdate", "--format=%(refname)", REMOTE + "watchbill/")
     if code:
         raise git_read.NotRun("git cannot list origin's branches")
@@ -201,8 +237,10 @@ def _waiting(read, commit):
         if merged not in (0, 1):
             raise git_read.NotRun("git cannot compare two commits")
         asked = read_._object(read, ref + ":./.dev-workflows/project.yml")
-        if merged == 1 and asked and asked != held:
-            return _clean(ref[len(REMOTE):])
+        if merged == 1 and asked:
+            stood = _stood(read, commit) if stood is None else stood
+            if asked not in stood:
+                return _clean(ref[len(REMOTE):])
     return None
 
 
@@ -282,6 +320,9 @@ def main(argv):
     args = parser.parse_args(argv)
     try:
         found = look(args.specs)
+    except KeyboardInterrupt:
+        print("watchbill_project.py: interrupted", file=sys.stderr)
+        return 2
     except Exception as e:  # a message of git's can quote origin's URL
         said = _clean(sb.redact_text(str(e))) or type(e).__name__
         print("watchbill_project.py: the repository could not be looked at: %s" % said, file=sys.stderr)
@@ -417,6 +458,25 @@ def selftest():
             check("state_of reads what was fetched", state_of(work) == {"state": "waiting", "project": got["project"],
                   "request": got["request"], "default": "main"}, state_of(work))
 
+            # a merged request whose branch is kept, and a later change of the file on the default branch
+            for how in ("squash", "rebase"):
+                work, _ = repository("kept " + how)
+                push(work, "watchbill/project-3", yml)
+                other = tempfile.mkdtemp(dir=tmp)
+                git(tmp, "clone", "-q", git(work, "remote", "get-url", "origin"), other)
+                git(other, "commit", "-q", "--allow-empty", "-m", "meanwhile")
+                if how == "squash":
+                    git(other, "merge", "-q", "--squash", "origin/watchbill/project-3")
+                    git(other, "commit", "-q", "-m", "squashed")
+                else:
+                    git(other, "cherry-pick", "origin/watchbill/project-3")
+                git(other, "push", "-q", "origin", "HEAD:main")
+                push(work, "main", yml + "server: https://board.example\n")
+                got = look(work)
+                check("kept after a %s, then changed" % how, got["state"] == "there" and got["request"] is None, got)
+            push(work, "watchbill/project-4", yml + "approval: admin\n")
+            check("another request still waits", look(work)["request"] == {"branch": "watchbill/project-4", "url": None}, look(work))
+
             # what does not count, and what is missing
             work, _ = repository("invalid")
             push(work, "main", "name: Lantern\nkey: %s\n" % key)
@@ -490,12 +550,20 @@ def selftest():
                 check("the request's link at " + url, got["request"] == {"branch": "watchbill/project-7", "url": wanted}, got)
                 check("state_of's too", state_of(work)["request"] == got["request"], state_of(work))
 
+            git(work, "remote", "set-url", "origin", "git@h.example:team/" + "x" * 400 + ".git")
+            del probed[:]
+            got = look(work)
+            check("too long an address", (got["page"], got["public"], got["request"]["url"], probed) == (None, None, None, []), (got, probed))
+
             # a password in origin's URL
             for i, url in enumerate(("https://ana:s3cretpw@127.0.0.1:1/team/lantern-specs.git", "https://ana:s3c@retpw@127.0.0.1:1/team/lantern-specs.git",
                                      "https://127.0.0.1:1/team/lantern-specs.git?token=s3cretpw")):
                 git(work, "remote", "set-url", "origin", url)
+                del probed[:]
                 got = look(work)
-                check("no password %d" % i, "s3c" not in json.dumps(got) and "retpw" not in json.dumps(got), got)
+                done = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "look", "--specs", work], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                said = json.dumps([got, probed]) + (done.stdout + done.stderr).decode("utf-8", "replace")
+                check("no password %d" % i, done.returncode == 0 and "s3c" not in said and "retpw" not in said, said)
 
             # the servers
             store.save_servers([{"address": "https://board.example", "key": "wbk_teamkeyteamkey", "receives": "work"},
@@ -506,6 +574,12 @@ def selftest():
             check("the servers", got["teams"] == ["https://board.example"] and got["own"] == 1, got)
             check("an own server is not printed", "mine.example" not in json.dumps(got).lower() and "wbk_" not in json.dumps(got) and
                   got["project"] == {"name": "Lantern", "server": None, "approval": "admin"}, got)
+            for spelled in ("http://mine.example", "https://mine.example.:443/api", "HTTP://Mine.Example:80/"):
+                push(work, "main", yml + "server: %s\napproval: admin\n" % spelled)
+                got = look(work)
+                check("an own server as " + spelled, got["state"] == "there" and got["project"]["server"] is None, got)
+            push(work, "main", yml + "server: https://mine.example:8443\n")
+            check("another port is another server", look(work)["project"]["server"] == "https://mine.example:8443", look(work))
             push(work, "main", yml + "server: https://board.example\n")
             check("a team's is", look(work)["project"]["server"] == "https://board.example")
             done = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "look"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -537,9 +611,26 @@ def selftest():
             with open(record, encoding="utf-8") as fh:
                 seen = fh.read()
             check("without any credential", "ls-remote --heads https://h.example/a.git" in seen and "credential.helper=" in seen and
+                  "http.emptyAuth=false" in seen and "core.askPass=" in seen and
                   "GIT_CONFIG_NOSYSTEM=1" in seen and "GIT_TERMINAL_PROMPT=0" in seen and "https_proxy=http://proxy.example:3128" in seen
                   and "SECRET_TOKEN" not in seen and "GIT_ASKPASS=/bin/false" not in seen and "\nHOME=%s\n" % tmp not in seen
                   and "gitconfig" not in seen, seen)
+
+            # the person's interrupt ends the call: the stand-in sends it to its caller during the probe, or during a fetch
+            def interrupted(call):
+                try:
+                    return "answered %r" % (call(),)
+                except KeyboardInterrupt:
+                    return None
+            real = shutil.which("git", path=before["PATH"])
+            put(os.path.join(fake, "git"), '#!/bin/sh\nkill -INT $PPID\nsleep 5\n', 0o755)
+            got = interrupted(lambda: probe("https://h.example/a.git"))
+            check("an interrupted probe", got is None, got)
+            put(os.path.join(fake, "git"), '#!/bin/sh\ncase " $* " in *" fetch "*) kill -INT $PPID; sleep 5;; esac\nexec %s "$@"\n' % shlex.quote(real), 0o755)
+            got = interrupted(lambda: look(work))
+            check("an interrupted fetch", got is None, got)
+            done = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "look", "--specs", work], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            check("the interrupted command", done.returncode == 2 and not done.stdout and done.stderr.count(b"\n") == 1, done)
     finally:
         globals()["_probe"] = probe
         os.environ.clear()
