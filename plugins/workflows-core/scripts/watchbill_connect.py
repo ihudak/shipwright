@@ -164,8 +164,16 @@ def _typed():
 
 # ==== signals and the terminal ====
 
+_woken = []  # the two ends of a pipe into which a signal writes a byte
+
+
 def _listen():
     heard = []
+    if not _woken:
+        _woken.extend(os.pipe())
+        for end in _woken:
+            os.set_blocking(end, False)
+        signal.set_wakeup_fd(_woken[1], warn_on_full_buffer=False)
 
     def stop(number, frame):
         if not heard:  # a second one does not break off what the first one puts back
@@ -220,6 +228,11 @@ def _terminal(fd=0):
 def _read_line(fd):
     data = b""
     while b"\n" not in data and len(data) < 65536:
+        # a signal that comes right before a read would be heard only after it, which is when something is typed
+        if _woken and fd not in select.select([fd, _woken[0]], [], [])[0]:
+            with contextlib.suppress(BlockingIOError):
+                os.read(_woken[0], 4096)
+            continue
         chunk = os.read(fd, 4096)
         if not chunk:
             raise _Signal()  # the input has ended, as by Ctrl+D
@@ -1014,6 +1027,9 @@ def selftest():
     failed, ran, counting, stops, homes, outputs, arguments = [], [0], threading.Lock(), [], [], [], []
     KEY, KEY2 = "wbk_example_not_a_real_key_0123456789", "wbk_example_another_not_real_key_987654"
     temp = tempfile.mkdtemp(prefix="watchbill-connect-")
+    # the homes below hand on nothing of this either: in a container the reporter is named after its host name then
+    before = {name: os.environ.pop(name) for name in list(os.environ) if name.startswith("AI_") or name in ("DEV_CONTAINER_MODE", "CLAUDE_CONFIG_DIR")}
+    INSTANCE = store.instance()
     HOOK = os.path.join(os.path.dirname(HERE), "hooks", "watchbill-start.sh")
     BASH = shutil.which("bash")
 
@@ -1348,14 +1364,14 @@ def selftest():
     def without_a_reporter():
         server, other, home = Server(), Server(), Home()
         home.connected((server.address, "work", KEY), (other.address, "everything", KEY2))
-        home.write("watchbill/state/host.json", {"observed": {}, "servers": {server.address: {"id": IDENT, "seq": 41}}})
+        home.write("watchbill/state/%s.json" % INSTANCE, {"observed": {}, "servers": {server.address: {"id": IDENT, "seq": 41}}})
         code, out = home.run("disconnect", server.address)
         bye = server.byes()
         check("disconnect without one: a goodbye with the id and the next seq", code == 0 and len(bye) == 1 and bye[0]["reporter"]["id"] == IDENT
               and bye[0]["reporter"]["seq"] == 42 and bye[0]["reporter"]["scope"] == "work" and server.got[0][1] == "Bearer " + KEY, (out, bye))
-        check("the seq is in the file", home.load("watchbill/state/host.json")["servers"][server.address]["seq"] == 42)
+        check("the seq is in the file", home.load("watchbill/state/%s.json" % INSTANCE)["servers"][server.address]["seq"] == 42)
         check("only that server goes, and nothing is removed", home.config() == {other.address: ("everything", KEY2)} and "removed" not in out
-              and os.path.isfile(home.path("watchbill", "state", "host.json")) and not other.got, (out, home.config()))
+              and os.path.isfile(home.path("watchbill", "state", INSTANCE + ".json")) and not other.got, (out, home.config()))
         code, out = home.run("disconnect", server.address)
         check("one that is not connected: which are", code == 1 and "not connected" in out and other.address in out, out)
         code, out = home.run("disconnect")
@@ -1372,7 +1388,7 @@ def selftest():
         stops.remove(away.stop)
         home = Home()
         home.connected((address, "everything", KEY))
-        home.write("watchbill/state/host.json", {"observed": {}, "servers": {address: {"id": IDENT, "seq": 3}}})
+        home.write("watchbill/state/%s.json" % INSTANCE, {"observed": {}, "servers": {address: {"id": IDENT, "seq": 3}}})
         for kept in ("status/a.json", "marks/a.end.json", "edits/a", "edits/a.old", "asked/workstation__", "state/old-box.json", "health/old-box.json",
                      "marks/watchbill-tmp-1", "root"):
             home.write("watchbill/" + kept, "{}")
@@ -1527,9 +1543,9 @@ def selftest():
         home.connected((own, "everything", KEY), (team, "work", KEY2))
         code, out = home.run("status")
         check("status with no reporter", code == 0 and "Has not answered yet" in out and "The reporter does not run. It has not run yet. It starts with your next session." in out, out)
-        home.write("watchbill/state/host.json", {"observed": {"copies": {"/specs": {"project": {"id": "p1", "name": "Orchard\x1b[2J"}},
+        home.write("watchbill/state/%s.json" % INSTANCE, {"observed": {"copies": {"/specs": {"project": {"id": "p1", "name": "Orchard\x1b[2J"}},
                                                                          "/more": {"project": {"id": "p2", "name": "Lantern"}}}}})
-        home.write("watchbill/health/host.json", {"at": time.time() - 500, "ended": "KeyError at watchbill.py:12", "sessions": 7, "servers": {
+        home.write("watchbill/health/%s.json" % INSTANCE, {"at": time.time() - 500, "ended": "KeyError at watchbill.py:12", "sessions": 7, "servers": {
             own: {"ok_at": 1700000000.0, "error": "The server cannot be reached", "status": {"p1": "pending"}},
             team: {"ok_at": time.time(), "error": None, "refused": "projects[0].id", "status": {"p1": "pending", "p2": "removed", "p3": "member"}}}})
         code, out = home.run("status")
@@ -1538,7 +1554,7 @@ def selftest():
         check("the projects that wait or were removed, of the team's alone", out.count("waits for an admin") == 1 and "Orchard[2J: waits" in out
               and "Lantern: an admin removed you" in out and "\x1b" not in out, out)
         check("no name of an exception or a file", "The reporter has an error of its own" in out and "KeyError" not in out and ".py" not in out, out)
-        home.write("watchbill/health/host.json", {"at": 1, "stopped": {"at": 2, "why": "An older reporter does not leave"}})
+        home.write("watchbill/health/%s.json" % INSTANCE, {"at": 1, "stopped": {"at": 2, "why": "An older reporter does not leave"}})
         check("why it could not begin", "The reporter does not run. An older reporter does not leave. It starts" in home.run("status")[1])
 
         # the reporter lives, and what it wrote down of itself is old: a disk that is full or cannot be written
@@ -1549,9 +1565,9 @@ def selftest():
             for name, health, words in (("three days old", {"at": long_ago, "version": "1.0.0", "sessions": 7, "servers": {own: {"ok_at": long_ago - 9, "error": None}}},
                                          "The reporter runs, but it last wrote something down on 20"), ("not there", None, "The reporter runs, but it has written nothing down yet")):
                 if health:
-                    home.write("watchbill/health/host.json", health)
+                    home.write("watchbill/health/%s.json" % INSTANCE, health)
                 else:
-                    os.unlink(home.path("watchbill", "health", "host.json"))
+                    os.unlink(home.path("watchbill", "health", INSTANCE + ".json"))
                 code, out = home.run("status")
                 check("the health file is %s: status does not take it for the truth" % name, code == 0 and words in out and "may not be true" in out and "disk" in out
                       and "Has not answered yet" not in out and "Not known whether it answers" in out and "7 sessions" not in out, out)
@@ -1712,7 +1728,7 @@ def selftest():
         server, home = Server(), Home(**{"connect.ADOPT_SECONDS": 1})
         os.makedirs(home.path())
         mark = hashlib.sha256(os.fsencode(os.path.realpath(home.path()))).hexdigest()[:8]
-        os.symlink("/dev/null", "/tmp/watchbill-%d-%s-host.lock" % (os.getuid(), mark))  # no reporter can have it
+        os.symlink("/dev/null", "/tmp/watchbill-%d-%s-%s.lock" % (os.getuid(), mark, INSTANCE))  # no reporter can have it
         call = Call(home, "connect", server.address)
         check("none runs", call.answer() and call.done(15) == 0 and "Connected. The reporter starts with your next session." in call.text(), call.text())
 
@@ -1799,6 +1815,19 @@ def selftest():
               and not os.path.lexists(home.path("watchbill.json")) and target in out, (out, held()))
 
     def small_words():
+        # a signal ends the wait for a line also where it came right before it: it is heard by a pipe, and not by the read alone
+        typed, woken = os.pipe(), os.pipe()
+        for end in woken:
+            os.set_blocking(end, False)
+        _woken[:], got = woken, []
+        os.write(woken[1], b"\x01")
+        reads = threading.Thread(target=lambda: got.append(_read_line(typed[0])), daemon=True)
+        reads.start()
+        check("a signal wakes who waits for a line", until(lambda: not select.select([woken[0]], [], [], 0)[0]) and not got)
+        os.write(typed[1], b"a line\n")
+        reads.join(5)
+        check("and the line comes all the same", got == [b"a line\n"], got)
+        del _woken[:]
         server, home = Server(), Home()
         call = Call(home, "connect", server.address)
         call.sees("Type 1 or 2: ")
@@ -2046,6 +2075,7 @@ def selftest():
             thread.join(30)
         for stop in stops:
             stop()
+        os.environ.update(before)
         shutil.rmtree(temp, ignore_errors=True)
     for line in failed:
         print("FAIL " + line[:2000])

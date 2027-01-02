@@ -249,6 +249,7 @@ class _Bell:
             os.read(self.out, 4096)
 
     def listen(self):
+        signal.set_wakeup_fd(self.into, warn_on_full_buffer=False)  # a signal that comes right before a wait ends it too
         for number in SIGNALS:
             signal.signal(number, self._heard)
         signal.pthread_sigmask(signal.SIG_UNBLOCK, SIGNALS)
@@ -3223,9 +3224,10 @@ def selftest(group=None):
         except BaseException:
             check("%s came to its end" % run.__name__, False, traceback.format_exc()[-1200:])
 
-    envs = ("WATCHBILL_TEST_HOME", "WATCHBILL_TEST_TIMES", "CLAUDE_CONFIG_DIR", "AI_CONTAINER_NAME", "DEV_CONTAINER_MODE", "HOME")
+    envs = ("WATCHBILL_TEST_HOME", "WATCHBILL_TEST_TIMES", "CLAUDE_CONFIG_DIR", "AI_MACHINE_NAME", "AI_CONTAINER_NAME", "AI_CONTAINER_VERSION", "DEV_CONTAINER_MODE", "HOME")
     before, hook = {name: os.environ.pop(name, None) for name in envs}, threading.excepthook
     os.environ["HOME"] = os.path.join(temp, "nobody")  # nothing of the person's own is read
+    os.environ["AI_MACHINE_NAME"] = "workstation"  # without it a container is no machine
     os.mkdir(os.environ["HOME"])
     try:
         if group is None:
