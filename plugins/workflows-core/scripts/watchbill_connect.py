@@ -1064,7 +1064,7 @@ def selftest():
         takes longer, and that says nothing of what is checked."""
         began = time.monotonic()
         subprocess.run([sys.executable, "-I", "-S", "-c", ""])
-        return max(1.0, (time.monotonic() - began) / 0.05)
+        return max(1.0, (time.monotonic() - began) / 0.025)
 
     class Server:
         """A Watchbill that keeps what it gets: (report, Authorization). report(body) and start() give (status, body, headers)."""
@@ -1200,7 +1200,8 @@ def selftest():
         def clean(self):
             for _ in range(3):
                 for pid in self.pids():
-                    os.kill(pid, signal.SIGKILL)
+                    with contextlib.suppress(ProcessLookupError):  # it has ended since it was listed
+                        os.kill(pid, signal.SIGKILL)
                 if until(lambda: not self.pids(), 2):
                     break
             mark = hashlib.sha256(os.fsencode(os.path.realpath(self.home))).hexdigest()[:8]
@@ -2007,9 +2008,10 @@ def selftest():
             for thread in threads:
                 thread.join(40)
             slow = max(slow, slower())
-            # on a machine at rest all ten have to do it, at the first try; on a loaded one before connect waits no longer
-            well = len(took) == many and all(ok and (seconds < 13 or slow > 1) for ok, seconds in took)
-            if well or slow == 1:
+            # on a machine at rest, which the ten homes of this case slow down themselves, all have to do it at the first try;
+            # on a loaded one before connect waits no longer
+            well = len(took) == many and all(ok and (seconds < 13 or slow > 2) for ok, seconds in took)
+            if well or slow <= 2:
                 break
         check("a slow first reading: the sessions are named within 13 seconds, ten times out of ten", well, (slow, took))
 

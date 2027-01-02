@@ -1111,6 +1111,16 @@ def selftest():
         for name in ("_projects", "_asking", "_units", "_reading", "_wanted", "_found_folders", "_changed", "_places", "_tops", "_gone", "_unplaced", "_placing", "_still", "_missing", "_scan"):
             globals().get(name, {}).clear()
 
+    def before_any_answer(now, known_):
+        """What look gives while all that it reads in the background takes its time."""
+        back, real = threading.Event(), _start
+        globals()["_start"] = lambda threads, specs, work, at: real(threads, specs, lambda *args: back.wait(10) and work(*args), at)
+        try:
+            return look(now, known_)
+        finally:
+            back.set()
+            globals()["_start"] = real
+
     def settle():
         for thread in list(_asking.values()) + list(globals().get("_reading", {}).values()) + list(globals().get("_placing", {}).values()):
             thread.join(10)
@@ -1488,7 +1498,8 @@ def selftest():
                 children.append(lost)
                 lost.stdout.readline()
                 until = time.time() + 5
-                while machine.process(lost.pid)[0] != "claude" and time.time() < until:
+                # in the midst of an exec it has its new name before its arguments and its environment
+                while (machine.process(lost.pid)[0] != "claude" or _folder_of(lost.pid) is None) and time.time() < until:
                     time.sleep(0.01)
                 count = _claudes().get(lost.pid)  # where a claude runs this self-test, it stands above it
                 check("a real process in a terminal", count and count[2] is (not count[1]), count)
@@ -1669,7 +1680,8 @@ def selftest():
             idle = repository(os.path.join(tmp, "idle"), "git@h.example:team/idle-specs.git", [(".dev-workflows/project.yml", yml + "server: https://watch.example.com\n")])
             over = known + [{"id": "s-idle", "pid": ended.pid, "specs": idle}, {"id": "s-none", "specs": ""}, {"id": "s-odd", "specs": 3}, {"id": "s-rel", "specs": "idle"},
                             {"id": "s-nul", "specs": "/x\0y"}, {"id": "s-gone", "specs": os.path.join(tmp, "nowhere")}]
-            check("a folder that was not read yet is absent", look(1000.0, over).get("projects") == {}, look(1000.0, over).get("projects"))
+            got = before_any_answer(1000.0, over)
+            check("a folder that was not read yet is absent", got.get("projects") == {}, got.get("projects"))
             settle()
             got = look(1001.0, over).get("projects") or {}
             check("the projects of the runs and of the sessions known before, with their age", {k: p["project"].get("server") for k, p in got.items()} ==
@@ -1841,7 +1853,7 @@ def selftest():
                 store.save("status", sid, snapshot)
             older = known + [{"id": "s-old", "pid": ended.pid, "folder": api}, {"id": "s-gone", "how": "closed", "specs": "", "project": None}]
             noted("s-gone", [4990, "/gone"])
-            got = look(5000.0, older)
+            got = before_any_answer(5000.0, older)
             check("the changes by time, of the sessions listed and known, and of no end", got["changes"] == {
                 "s-1": [[4980.25, 4990.5, 4995], [api, src, os.path.join(shop, "notes")]], "s-2": [[], []], "s-old": [[], []]}, got["changes"])
             check("the folder drawn last", got["drawn"] == {"s-1": [4999, tree]}, got["drawn"])
