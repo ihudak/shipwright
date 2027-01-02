@@ -2847,6 +2847,59 @@ def selftest(group=None):
         check("start without python3: silent", silent(hook_of(no_jq, "start")))
         check("start from a root with no script: nothing", silent(hook_of(dict(full, CLAUDE_PLUGIN_ROOT=stubs), "start")) and read(root) == plugin + "\n", read(root))
 
+        # the hook of a session that began before an update, run by /clear or a compaction
+        cache = os.path.join(top, "config", "plugins", "cache", "market", "workflows-core")
+        registry = os.path.join(top, "config", "plugins", "installed_plugins.json")
+
+        def installed(version, text=None, edition=None, script=True):
+            """The folder of that version, as Claude Code installs it; its script notes which one ran."""
+            folder = os.path.join(cache, version)
+            os.makedirs(os.path.join(folder, ".claude-plugin"), exist_ok=True)
+            os.makedirs(os.path.join(folder, "scripts"), exist_ok=True)
+            with open(os.path.join(folder, ".claude-plugin", "plugin.json"), "w") as fh:
+                fh.write(text or '{\n  "name": "workflows-core",\n  "version": "%s",\n  "description": "x"\n}\n' % version)
+            if edition:
+                with open(os.path.join(folder, "edition"), "w") as fh:
+                    fh.write(edition + "\n")
+            if script:
+                with open(os.path.join(folder, "scripts", "watchbill.py"), "w") as fh:
+                    fh.write("import os\nwith open(os.environ['WATCHBILL_TEST_HOME'] + '.run', 'a') as fh:\n    fh.write('%s\\n')\n" % version)
+            return folder
+
+        def after(stands, hook, registered, newer=False, env=full):
+            """(the version in the root, the version that ran) once the hook of one version has run where another stands."""
+            for path in (runs, root, registry):
+                if os.path.exists(path):
+                    os.unlink(path)
+            with open(root, "w") as fh:
+                fh.write(stands + "\n")
+            if registered:
+                with open(registry, "w") as fh:
+                    json.dump({"version": 2, "plugins": {"workflows-core@market": [{"scope": "user", "installPath": registered}]}}, fh)
+                os.utime(registry, (time.time() + (60 if newer else -60),) * 2)
+            took = hook_of(dict(env, CLAUDE_PLUGIN_ROOT=hook), "start", given=event)
+            check("silent", silent(took), took)
+            return os.path.basename(read(root).rstrip("\n")), read(runs).strip() if os.path.exists(runs) else None
+
+        one, nine, ten = (installed(version) for version in ("1.215.9", "1.216.9", "1.216.10"))
+        forked, odd, empty = installed("1.300.0", edition="Another"), installed("0.0.1-dev", '{"version": "0.0.1-dev"}'), installed("2.0.0", script=False)
+        for name, given, wanted in (("an older one leaves the newer one's place, and runs its script", (ten, nine, ten), "1.216.10"), ("also by the second number", (nine, one, nine), "1.216.9"),
+                                    ("a newer one takes it", (nine, ten, ten), "1.216.10"), ("a step back to an older version is followed", (ten, nine, nine), "1.216.9"),
+                                    ("without a registry the versions tell", (ten, nine, None), "1.216.10"), ("a newer one whose script is gone holds nobody up", (empty, nine, ten), "1.216.9"),
+                                    ("versions of two editions are not compared", (forked, nine, None), "1.216.9"), ("nor is one that is none", (ten, odd, None), "0.0.1-dev")):
+            got = after(*given)
+            check("the root after an update: %s" % name, got == (wanted, wanted), got)
+        for name, given, wanted in (("another edition has been installed since", (forked, nine, forked), "1.300.0"), ("and this one is it", (forked, nine, nine), "1.216.9"), ("between versions of one edition the numbers tell", (one, nine, ten), "1.216.9")):
+            got = after(*given, newer=True)
+            check("with a registry that is newer than the root: %s" % name, got == (wanted, wanted), got)
+        check("handed options change nothing of it", after(ten, nine, ten, env=dict(full, SHELLOPTS="errexit:nounset:noglob:noclobber:xtrace", BASHOPTS="nullglob:failglob:nocasematch", GLOBIGNORE="*")) == ("1.216.10", "1.216.10"))
+        if os.path.exists(called):
+            os.unlink(called)
+        check("and no program is started for it but python3", after(ten, nine, ten, env=stubbed) == ("1.216.10", None) and read(called) == "python3\n", read(called) if os.path.exists(called) else None)
+        os.unlink(called)
+        with open(root, "w") as fh:
+            fh.write(plugin + "\n")
+
         # the marks, with jq and without
         for label, env in (("jq", full), ("no jq", no_jq)):
             shutil.rmtree(marks, ignore_errors=True)

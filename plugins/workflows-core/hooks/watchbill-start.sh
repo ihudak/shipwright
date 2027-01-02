@@ -35,6 +35,56 @@ drain() {
     done < <(while IFS= read -r -N 65536 _; do printf .; done)
 }
 
+# version <plugin root>: its version in $found, or nothing where that is no dotted number
+version() {
+    local line pattern='"version"[[:space:]]*:[[:space:]]*"([0-9]+(\.[0-9]+)*)"'
+    found=""
+    [ -f "$1/.claude-plugin/plugin.json" ] || return 0
+    while IFS= read -r line || [ -n "$line" ]; do
+        [[ $line =~ $pattern ]] && { found="${BASH_REMATCH[1]}"; return 0; }
+    done < "$1/.claude-plugin/plugin.json"
+    return 0
+}
+
+edition() {
+    found=""
+    [ -f "$1/edition" ] && IFS= read -r found < "$1/edition"
+    found="${found:-Shipwright}"
+}
+
+# older <a> <b>: whether both are versions and a is older than b
+older() {
+    local x y i
+    [ -n "$1" ] && [ -n "$2" ] || return 1
+    IFS=. read -ra x <<< "$1"
+    IFS=. read -ra y <<< "$2"
+    for (( i = 0; i < ${#x[@]} || i < ${#y[@]}; i++ )); do
+        (( 10#${x[i]:-0} == 10#${y[i]:-0} )) || { (( 10#${x[i]:-0} < 10#${y[i]:-0} )); return; }
+    done
+    return 1
+}
+
+# outrun: whether the root that is noted ($old) stays, since this hook is that of a session from before an
+# update, run by /clear or a compaction. By the rule of statusline-refresh.sh: a newer version of the same
+# edition wrote it, or, where the two cannot be compared, the plugin registry has changed since; and the
+# registry does not name this one as installed now, as it does after a step back to an older version.
+outrun() {
+    local reg held="" one two mine theirs
+    [[ $old == /* ]] && [ -f "$old/scripts/watchbill.py" ] || return 1
+    case "$root" in */plugins/cache/*) reg="${root%%/plugins/cache/*}/plugins/installed_plugins.json" ;; *) reg=~/.claude/plugins/installed_plugins.json ;; esac
+    [ -f "$reg" ] && IFS= read -r -d "" held < "$reg"  # all of it
+    [[ $held == *"\"$root\""* ]] && return 1
+    version "$root"; mine=$found
+    version "$old"; theirs=$found
+    edition "$root"; one=$found
+    edition "$old"; two=$found
+    if [ "$one" = "$two" ] && [ -n "$mine" ] && [ -n "$theirs" ]; then
+        older "$mine" "$theirs"
+    else
+        [ "$reg" -nt "$dir/root" ]
+    fi
+}
+
 start() {
     # HOME below is the reporter's folder (watchbill_store.py)
     home=${WATCHBILL_TEST_HOME:-~/.claude/dev-workflows}
@@ -49,7 +99,9 @@ start() {
     [ -d "$dir" ] || mkdir -p "$dir"
     old=""
     [ -f "$dir/root" ] && IFS= read -r old < "$dir/root"
-    if [ "$old" != "$root" ]; then
+    if [ "$old" != "$root" ] && outrun; then
+        root=$old  # its reporter is the one to start
+    elif [ "$old" != "$root" ]; then
         printf '%s\n' "$root" > "$dir/watchbill-tmp-root-$$" && mv -f "$dir/watchbill-tmp-root-$$" "$dir/root" || rm -f "$dir/watchbill-tmp-root-$$"
     fi
 
