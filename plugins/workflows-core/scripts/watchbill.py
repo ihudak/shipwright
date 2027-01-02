@@ -600,6 +600,8 @@ class Reporter:
     def gather(self, now):
         """All that a round reads: (the specs folders' projects, what observe gives, the snapshots of the status line, the
         load, why the list cannot be read, how many sessions it does not have). It runs in a thread of its own, one at a time."""
+        if self.signed_in_at is None:  # before the list, which can take long: a person can sign in anew meanwhile
+            self.history = self._signed_in([], {})
         before = self.observed
         known, ended, parted = before.get("sessions"), before.get("ended"), before.get("parted")
         seen = self.read.look(now, (list(known.values()) if isinstance(known, dict) else []) + (ended if isinstance(ended, list) else [])
@@ -2052,7 +2054,7 @@ def selftest(group=None):
             check("nobody signs in while the machine sleeps", told(r)["a"] == told(r)["d"] == ana and len(r.history["read"]) == 1, (told(r), r.history))
 
             put(signed_in("shop"))
-            goes(r, 10, clock)
+            goes(r, 20, clock)
             now["read"] = seen("a", "b", "c", "d", new("e"), project=ORCHARD)
             now["read"]["agents"][3]["startedAt"] = r.observed["sessions"]["d"]["started"] * 1000
             goes(r, 30, clock)
@@ -2212,6 +2214,28 @@ def selftest(group=None):
                 goes(r, 20, clock)
                 check("the session in container %s has the account" % container, told(r) == {container: shop}, (told(r), r.history))
             check("with no fault", r.fault is None, r.fault)
+
+            # a home of its own, in which the session waited with a question on trust: 45 seconds after it began it brings the
+            # reporter, and while that waits for its first list of sessions, the person signs in with another account
+            for answers in "ana", "shop":  # the session goes over to the new account, or goes on under the old one
+                signs_in("shop")
+                sessions.clear()
+                starts("s")
+                clock.go(45)
+                began = clock.at
+
+                def slow(*_):
+                    if clock.at == began:
+                        clock.go(12)
+                        signs_in("ana")
+                        draws("s", answers)
+                    return now["read"]
+
+                r, clock = reporter(slow, OWN, clock=clock)
+                goes(r, 90, clock)
+                taught = {ident: one["ends"] for ident, one in r.history["accounts"].items() if one["ends"]}
+                check("a sign-in in the first minute, and it answers as %s: nothing wrong is told or taught" % answers, not wrong(r) and not taught and told(r) == {"s": None}
+                      and [(one["id"], one["start"]) for one in r.history["read"]] == [(shop, True), (ana, False)], (told(r), r.history))
         finally:
             os.unlink(path)
 

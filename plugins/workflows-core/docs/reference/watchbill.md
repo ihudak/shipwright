@@ -24,7 +24,7 @@ Where a server receives everything, the reporter also looks at Claude Code's own
 
 A session is told under an account only where that is certain:
 
-- It began while that account was signed in, or started the reporter itself, and nobody had signed in with another one when its status line was last drawn. The end of its seven-day limit counts once it is 15 seconds old.
+- It began while that account was signed in, or started the reporter itself, and nobody had signed in with another one when its status line was last drawn. Around a sign-in 15 seconds are left out on both sides, since it takes its time.
 - Or its seven-day limit ends at the same time as that of such a session.
 - Or this reporter has never seen a sign of a second account.
 
