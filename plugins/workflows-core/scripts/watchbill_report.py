@@ -133,6 +133,7 @@ TIME_RE = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([
 PRIVATE = "addr:"  # how the id of a project without project.yml begins
 
 SHORT_TEXT = 60      # of a summary and a title in a report that is too large
+FREE_SECONDS = 86400  # how long a limit that has started again is still told of
 START_SECONDS = 60   # how long a team's wall waits for the folders after a start
 MOST_TEXT = 200      # what a server keeps of a text or a name; the contract lets more through
 QUIET_SECONDS = 600  # how long a team's server is told that no session is left
@@ -324,16 +325,18 @@ def _spent(limit):
 
 
 def _limits(snapshot, now):
-    """[(name, percent, when it starts again or None, note)]. One that has started again since is left out: what was used
-    of it then says nothing of now."""
+    """[(name, percent, when it starts again or None, note)]. One that has started again since goes on for FREE_SECONDS as it
+    was: a page makes of it that the limit is free again, which is what a person waits for."""
     rates, found = _dict(_dict(snapshot.get("input")).get("rate_limits")), {}
     given = [(name, _dict(rates.get(key)), "used_percentage") for key, name in LIMITS]
     given += [(_text(_dict(usage).get("name")), _dict(usage), "percent") for usage in _list(snapshot.get("usage"))]
     for name, limit, field in given:
         percent, resets = _percent(limit.get(field)), limit.get("resets_at")
-        if name and percent is not None and name not in found:  # a window of the input is there again in the plan usage
-            found[name] = (name, percent, resets if _between(resets, 0, LAST_TIME) else None, _text(limit.get("note")) or _spent(limit))
-    return [limit for limit in found.values() if limit[2] is None or limit[2] > now]
+        resets = resets if _between(resets, 0, LAST_TIME) else None
+        last = found.get(name)  # a window of the input is there again in the plan usage, which can have the one after it
+        if name and percent is not None and (last is None or last[2] is not None and last[2] <= now and resets is not None and resets > last[2]):
+            found[name] = (name, percent, resets, _text(limit.get("note")) or _spent(limit))
+    return [limit for limit in found.values() if limit[2] is None or now - limit[2] < FREE_SECONDS]
 
 
 def _reason(session):
@@ -1374,7 +1377,8 @@ def selftest():
             ("two that are full", {"five_hour": dict(full_one, resets_at=T + 60), "seven_day": full_one}, (), {"5h": "2027-01-01T10:41:00Z", "7d": at_nine}),
             ("one that is not full", {"five_hour": dict(full_one, used_percentage=99.9)}, (), {}),
             ("one that names no reset", {"five_hour": {"used_percentage": 100}}, (), {"5h": None}),
-            ("one that is over", {"five_hour": dict(full_one, resets_at=T - 60)}, (), {}),
+            ("one that is over", {"five_hour": dict(full_one, resets_at=T - 60)}, (), {"5h": "2027-01-01T10:39:00Z"}),
+            ("one that has been over for a day", {"five_hour": dict(full_one, resets_at=T - 86400)}, (), {}),
             ("a full one of the plan usage", {}, [{"name": "7d-opus", "percent": 101, "resets_at": nine, "note": ""}], {"7d-opus": at_nine}),
             ("a full one behind more than are sent", {}, many + [{"name": "7d-opus", "percent": 100, "resets_at": nine, "note": ""}], {"7d-opus": at_nine}),
             ("damaged limits", {"five_hour": 3, "seven_day": {"used_percentage": "100", "resets_at": []}}, [None, {"name": None, "percent": 100, "resets_at": nine}], {})):
@@ -1502,13 +1506,29 @@ def selftest():
         check("nobody is known to be signed in: %r" % (history,), account(history, snapshot()) == none, account(history, snapshot()))
     got = account(past(("4242424242424242", T - 9000, T), **{"4242424242424242": dict(SIGNED_IN, organization="Orchard\n\x1b[1m" + "x" * 900, plan="")}))
     check("its names are texts like any", got[1] == "Orchard [1m" + "x" * 189 and got[3] is None, got)
-    for name, status, wanted in (("no limits", snapshot(usage=[], input=status_input(rate_limits={})), None), ("limits that are all over", snapshot(usage=[], input=status_input(rate_limits={"five_hour": {"used_percentage": 42, "resets_at": T - 1}})), None),
+    for name, status, wanted in (("no limits", snapshot(usage=[], input=status_input(rate_limits={})), None), ("limits that have been over for a day", snapshot(usage=[], input=status_input(rate_limits={"five_hour": {"used_percentage": 42, "resets_at": T - 86401}})), None),
                                  ("limits of the plan usage", snapshot(input=3), "2027-01-01T10:39:18Z"), ("no snapshot", None, None)):
         got = first(made(observed(session()), own, statuses={"a": status}))["details"]
         check("when the limits were read: " + name, got.get("limitsAt") == wanted and ("limits" in got) == (wanted is not None), got)
     check("the folder now, where Claude Code lists none", first(made(observed(session(folder="")), own))["details"]["folder"] == "/home/ana/MARK-now")
-    passed = first(made(observed(bare), own, now=T + 3600))["details"]["limits"]
-    check("a limit that has begun again is no longer known", [x["name"] for x in passed] == ["7d", "spend", "7d-opus"], passed)
+    def five_hours(now, **more):
+        got = first(made(observed(bare), own, now=now, statuses={"a": snapshot(**more)}, history=past(("4242424242424242", T - 9000, now))))["details"]
+        return [limit for limit in got.get("limits", ()) if limit["name"] == "5h"], got
+
+    was = [{"name": "5h", "percent": 42, "resetsAt": "2027-01-01T11:40:00Z"}]  # at T + 3600
+    for name, now, wanted in (("before its end", T + 3599, was), ("at its end", T + 3600, was), ("a second after it", T + 3601, was), ("nearly a day after it", T + 3600 + 86399, was), ("a day after it", T + 3600 + 86400, [])):
+        check("a limit goes on with its last percentage and its end: " + name, five_hours(now)[0] == wanted, five_hours(now)[0])
+    newer = {"five_hour": {"used_percentage": 3, "resets_at": T + 21600}}
+    check("until a newer reading takes its place", five_hours(T + 3700, at=T + 3650, input=status_input(rate_limits=newer))[0] == [{"name": "5h", "percent": 3, "resetsAt": "2027-01-01T16:40:00Z"}])
+    for again, wanted in ((T + 21600, [{"name": "5h", "percent": 3, "resetsAt": "2027-01-01T16:40:00Z"}]), (T + 3500, was), (None, was)):
+        got = five_hours(T + 3700, at=T + 3650, usage_at=T + 3640, usage=[{"name": "5h", "percent": 3, "resets_at": again, "note": ""}])[0]
+        check("also where the plan usage has it: one that starts again at %r" % (again,), got == wanted, got)
+    check("before its end the session's own input goes first", five_hours(T, usage=[{"name": "5h", "percent": 3, "resets_at": T + 21600, "note": ""}])[0] == was)
+    over = {"seven_day": {"used_percentage": 100, "resets_at": T - 1}}
+    got = first(made(observed(session()), own, statuses={"a": snapshot(at=T - 50, input=status_input(rate_limits=over))}, history=past(both[1], changed=T - 1000, **{"0123456789abcdef": dict(other_one, ends=[int(T - 1)])})))["details"]
+    check("an end that has passed is sent, and tells no account", got["limits"] == [{"name": "7d", "percent": 100, "resetsAt": "2027-01-01T10:39:59Z"}] and "accountId" not in got and got["limitsAt"] == "2027-01-01T10:39:10Z", got)
+    got = learnt(past(("4242424242424242", T - 9000, T)), [session()], {"a": snapshot(at=T - 50, input=status_input(rate_limits=over))}, T)
+    check("nor does it teach one", got == past(("4242424242424242", T - 9000, T)), got)
 
     # ---- what cannot be sent ----
     junk = [None, True, 3, -1, 2.5, 1e300, 10 ** 400, float("nan"), float("inf"), "", " ", "x" * 20000, "\U0001f600" * 20000, "\ud800", "a\x00b\nc\x9b", "..", "\ufeff", [], [None], {}, {"x": 1}]
