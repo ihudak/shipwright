@@ -321,10 +321,6 @@ class _End(Exception):
         self.why, self.seconds, self.look = why, seconds, look
 
 
-class _Gone(Exception):
-    """A line asks for a server that is not connected any more, or connected in another way."""
-
-
 class _Server:
     """A server as it is connected, its line, and what it knows. before: what the state file holds of it, or the _Server
     with its old key or scope."""
@@ -730,14 +726,14 @@ class Reporter:
     def _number(self, one):
         with self.lock:
             if one.over or self.over:
-                raise _Gone()
+                raise self.send.Kept()  # not of a server that is not connected any more, or in another way
             one.seq, one.tried_at = one.seq + 1, self.steady()
             return one.seq
 
     def _trying(self, one, sent):
         with self.lock:
             if one.over or self.over:
-                raise _Gone()
+                raise self.send.Kept()
             one.told = self.report.tried(one.told, sent)
             self._save_state()
 
@@ -1946,6 +1942,23 @@ def selftest(group=None):
         check("a session that has left is in no report any more", later and all(sids_ == ["a"] for sids_ in later), later)
         r.servers[server.address].line.finish(None, 0)
 
+    def ends_while_a_line_sends():
+        """The reporter ends, or the server is taken out, between two steps of its line: that is no fault of anybody's."""
+        server = Server()
+        for name, over in (("the reporter ends", lambda r, one: setattr(r, "over", True)), ("the server is taken out", lambda r, one: setattr(one, "over", True))):
+            r, clock = reporter(lambda *_: seen("a"), (server.address, "everything"), lines=None)
+            goes(r, 5, clock)
+            one = r.servers[server.address]
+            check("%s: a report went out before" % name, until(lambda: one.line.health()["ok_at"]), one.line.health())
+            time.sleep(0.05)
+            many = len(server.got)
+            over(r, one)
+            clock.go(60)
+            one.line.put(one.last, clock.at)
+            time.sleep(0.3)
+            check("%s: nothing goes out, and nothing went wrong" % name, len(server.got) == many and one.line.health()["error"] is None, (len(server.got) - many, one.line.health()))
+            one.line.finish(None, 0)
+
     def another_scope_while_it_reads():
         """The configuration changes while the sessions are read, which can take long."""
         change = []
@@ -2569,7 +2582,7 @@ def selftest(group=None):
             try:
                 call()
                 check("%s after the end" % name, False)
-            except _Gone:
+            except r.send.Kept:
                 check("%s after the end" % name, True)
         gone.line.outdated("")
         check("and nothing has changed", (gone.id, gone.seq, gone.told) == before and store.load("state", "host")["servers"][OWN[0]]["seq"] <= gone.seq, state)
@@ -3123,7 +3136,7 @@ def selftest(group=None):
     # the cases in this process change its environment and its modules, so they run one after another; each group of them
     # runs in a process of its own, beside the others and the cases that start reporters
     groups = {"a-day": (a_day,),
-              "lines": (no_goodbye_loop, a_line_that_is_busy, leaves_while_away, a_lock_without_a_version, a_reading_hangs, another_scope_while_it_reads),
+              "lines": (no_goodbye_loop, a_line_that_is_busy, leaves_while_away, a_lock_without_a_version, a_reading_hangs, ends_while_a_line_sends, another_scope_while_it_reads),
               "hooks": (hooks,),
               "rest": (times_of_reports, not_tried_yet, stopped_and_paused, at_once, sleeps, errors, full_disk, damaged_state, whose_account, another_sign_in, few_writes, reads_once_more, a_new_id, ends_early, what_is_read, what_another_one_needs, small_parts)}
     def case(run, *args):
