@@ -933,6 +933,21 @@ check "wb: nor has one where the plan usage is switched off" 'wb_snap ".usage ==
 wb_usage 1000 WORKFLOWS_STATUSLINE_PLAN_USAGE=1 ANTHROPIC_API_KEY=x
 check "wb: when the plan usage was fetched is in the snapshot" 'wb_snap ".usage_at == $FETCHED"'
 check "wb: the plan usage and the route are in the snapshot" 'wb_snap ".route == \"API key\" and .account == \"\" and .plan == \"\" and (.usage | map(.name) == [\"7d\", \"7d-fable\", \"usage\"]) and .usage[0].percent == 35 and (.usage[0].resets_at > now) and .usage[2].resets_at == null and .usage[2].note == \"\$425.54 / \$1000.00 monthly\""'
+# the amounts of the budget, as numbers beside the text, which is drawn as it was
+wb_money() { # wb_money <jq filter on extra_usage>
+  wb_new; jq ".extra_usage |= ($1)" "$work/budget.json" > "$WB/plan-usage.json"; touch "$WB/plan-usage.attempt"
+  wb_draw "$WBIN" WORKFLOWS_STATUSLINE_PLAN_USAGE=1
+}
+wb_money .
+check "wb: the budget's amounts are numbers in the snapshot" 'wb_snap ".usage[2].used_usd == 425.54 and .usage[2].limit_usd == 1000" && has "usage [^ ]+ 43% \\\$425.54 / \\\$1000.00 monthly$"'
+check "wb: another limit has none" 'wb_snap "[.usage[:2][] | .used_usd, .limit_usd] == [null, null, null, null]"'
+wb_money '.used_credits = 1234567 | .monthly_limit = 50000000 | .decimal_places = 4'
+check "wb: with other decimal places" 'wb_snap ".usage[2].used_usd == 123.4567 and .usage[2].limit_usd == 5000"'
+wb_money '.used_credits = null | del(.currency, .decimal_places)'
+check "wb: nothing spent, no currency named" 'wb_snap ".usage[2].used_usd == 0 and .usage[2].limit_usd == 1000"'
+wb_money '.currency = "EUR"'
+check "wb: another currency stands in the text alone" '[ -z "$ERR" ] && wb_snap ".usage[2].used_usd == null and .usage[2].limit_usd == null and .usage[2].note == \"EUR 425.54 / EUR 1000.00 monthly\"" && has "EUR 425.54 / EUR 1000.00 monthly$"'
+
 # a reply for each Claude folder: they can have different sign-ins
 short() { python3 -c 'import hashlib, os, sys; print(hashlib.sha256(os.fsencode(os.path.realpath(sys.argv[1]))).hexdigest()[:8])' "$1"; }
 wb_usage 1000

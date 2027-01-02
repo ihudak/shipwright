@@ -30,6 +30,8 @@ A session is told under an account only where that is certain:
 
 The plan usage is sent only for the account that it was fetched for.
 
+Of each usage limit your own server gets its name, how much of it is used and when it starts again. Where the reporter knows them, it also gets what the limit is of (five hours, seven days or a month), the model that it is for, and the amounts of a budget in US dollars. A limit that has started again is sent for another 24 hours.
+
 No session, hook or draw of the status line waits for the network. Calls have 10 seconds. A server that is away is tried again after 5 seconds, then after longer and longer waits, up to 5 minutes.
 
 **Network.** `https` is checked against the name of the address. `http` goes only to this machine and to home-network addresses. No redirect is followed, and no proxy is used. The key goes to its own server alone.
@@ -48,7 +50,7 @@ Everything is below `~/.claude/dev-workflows/`, which does not move with `CLAUDE
 | `watchbill/root`, `watchbill/asked/` | Where the plugin is, and when the status line last started the reporter. | Until the last server is disconnected; `root` stays. |
 | `bin/watchbill` | The command, which [`/watchbill`](../commands/watchbill.md) writes. | Until you remove it. |
 
-The snapshot in `watchbill/status/` is written at each draw once any server is connected, also where only a team's is, and none of it is sent to a team. A usage limit's note can be an amount of money. Old files are removed by a running reporter. After you disconnect the last server, all of `watchbill/` but `root` is removed.
+The snapshot in `watchbill/status/` is written at each draw once any server is connected, also where only a team's is, and none of it is sent to a team. A usage limit can hold amounts of money. Old files are removed by a running reporter. After you disconnect the last server, all of `watchbill/` but `root` is removed.
 
 The reporter also keeps two lock files in `/tmp`.
 

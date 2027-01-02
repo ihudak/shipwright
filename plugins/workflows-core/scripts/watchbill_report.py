@@ -153,6 +153,9 @@ FAILURES = dict({word: "Error from the API" for word in ("server_error", "invali
                                                          "billing_error", "account_on_hold")},
                 **{word: "Needs a new sign-in" for word in ("authentication_failed", "oauth_org_not_allowed", "cloud_credential_error")})
 LIMITS = (("five_hour", "5h"), ("seven_day", "7d"), ("spend_limit", "spend"))  # named as the status line names them
+MONEY = "usage"  # so it names the monthly budget in the plan usage
+WINDOW_RE = re.compile(r"(5h|7d)(?:-(.+))?")
+SEAT = "claude_enterprise"  # the kind of account that has a budget alone
 
 # what moves all the time while a session works: no reason to send a report before its minute is over
 RUNNING = ("tokensIn", "tokensOut", "contextPercent", "costUsd", "limits", "limitsAt", "runningMs")
@@ -318,15 +321,10 @@ def _snapshot(value, session):
     return value
 
 
-def _spent(limit):
-    """What was spent of a spend limit, as the status line writes it."""
-    used, most = (_number(limit.get(name), MOST_AMOUNT) for name in ("used_usd", "limit_usd"))
-    return "" if used is None or most is None else ("$%.2f / $%.2f %s" % (used, most, _text(limit.get("period")))).strip()
-
-
-def _limits(snapshot, now):
-    """[(name, percent, when it starts again or None, note)]. One that has started again since goes on for FREE_SECONDS as it
-    was: a page makes of it that the limit is free again, which is what a person waits for."""
+def _limits(snapshot, now, kind):
+    """[(name, percent, when it starts again or None, the other fields)]. One that has started again since goes on for
+    FREE_SECONDS as it was: a page makes of it that the limit is free again, which is what a person waits for. kind: that of
+    the account (watchbill_account.py), or ""."""
     rates, found = _dict(_dict(snapshot.get("input")).get("rate_limits")), {}
     given = [(name, _dict(rates.get(key)), "used_percentage") for key, name in LIMITS]
     given += [(_text(_dict(usage).get("name")), _dict(usage), "percent") for usage in _list(snapshot.get("usage"))]
@@ -335,8 +333,27 @@ def _limits(snapshot, now):
         resets = resets if _between(resets, 0, LAST_TIME) else None
         last = found.get(name)  # a window of the input is there again in the plan usage, which can have the one after it
         if name and percent is not None and (last is None or last[2] is not None and last[2] <= now and resets is not None and resets > last[2]):
-            found[name] = (name, percent, resets, _text(limit.get("note")) or _spent(limit))
-    return [limit for limit in found.values() if limit[2] is None or now - limit[2] < FREE_SECONDS]
+            found[name] = (name, percent, resets, limit)
+    found = [one for one in found.values() if one[2] is None or now - one[2] < FREE_SECONDS]
+    # the plan usage's money is all that a seat of an organization has, and comes on top of the hours and days of any other
+    # plan. Where these are not known, a month alone would say that all work stops with it
+    alone = kind != SEAT and not {"5h", "7d"} & {name for name, *_ in found}
+    return [(name, percent, resets, _about(name, limit, alone)) for name, percent, resets, limit in found]
+
+
+def _about(name, limit, alone):
+    """What the limit is of, as far as that is known, and what no other field says, as a note. The names are those that the
+    status line makes: 5h, 7d, 7d-opus, usage, spend. alone: whether the money of a plan stands without its hours and days."""
+    match = WINDOW_RE.fullmatch(name)
+    window, model = match.groups() if match else ("", "")
+    period = "monthly" if name == MONEY else _text(limit.get("period"))
+    if not match and period == "monthly" and not (name == MONEY and alone):
+        window = "month"
+    spent, most = (_number(limit.get(field), MOST_AMOUNT) for field in ("used_usd", "limit_usd"))
+    note = _text(limit.get("note"))
+    if spent is not None and most is not None:
+        note = "" if window else period  # the text of the status line has the amounts once more
+    return {"window": window, "model": model, "spentUsd": spent, "limitUsd": most, "note": note}
 
 
 def _reason(session):
@@ -393,8 +410,7 @@ def _details(session, snapshot, limits):
         "effort": _text(of("effort", "level")),
         "thinking": _flag(of("thinking", "enabled")),
         "agent": _text(of("agent", "name")),
-        "limits": [_kept({"name": name, "percent": percent, "resetsAt": _time(at), "note": note})
-                   for name, percent, at, note in limits],
+        "limits": [_kept(dict(about, name=name, percent=percent, resetsAt=_time(at))) for name, percent, at, about in limits],
         "limitsAt": _time(snapshot.get("at")) if limits else None,
         "claudeVersion": _text(given.get("version")),
         "shipwrightVersion": _text(snapshot.get("shipwright")),
@@ -409,7 +425,7 @@ def _private(session, snapshot, account, now):
     whoever was signed in when it was drawn, and so is its plan usage: they are not sent for another account, or for none."""
     if not (account and account["usage"]):
         snapshot = dict(snapshot, usage=[])
-    details = _details(session, snapshot, _limits(snapshot, now))
+    details = _details(session, snapshot, _limits(snapshot, now, account["kind"] if account else ""))
     if account:
         details.update(_kept(dict({name: _text(account[name]) for name in accounts.NAMES}, accountId=account["id"])))
     else:
@@ -886,7 +902,7 @@ def selftest():
                      "input": status_input()}, **more)
 
     # the sign-in, as the reporter has read it
-    SIGNED_IN = {"organization": "MARK-organization", "account": "MARK-account", "plan": "MARK-plan", "ends": []}
+    SIGNED_IN = {"organization": "MARK-organization", "account": "MARK-account", "plan": "MARK-plan", "kind": "claude_max", "ends": []}
 
     def past(*read, changed=None, one=None, **accounts_):
         """A history: these lines, each (id, first, last), and these accounts beside the one of the marks."""
@@ -1415,8 +1431,8 @@ def selftest():
         "uncommittedAdded": 42421, "uncommittedRemoved": 42422, "contextPercent": 42.5, "contextWindow": 424200, "tokensIn": 42423, "tokensOut": 42424, "costUsd": 42.4242,
         "model": "MARK-Opus", "effort": "MARK-high", "thinking": False, "agent": "MARK-agent", "account": "MARK-account", "plan": "MARK-plan", "claudeVersion": "MARK-2.1.358", "shipwrightVersion": "MARK-1.212.1",
         "title": "MARK title of a", "runningMs": 4242000, "accountId": "4242424242424242", "organization": "MARK-organization", "limitsAt": "2027-01-01T10:39:18Z",
-        "limits": [{"name": "5h", "percent": 42, "resetsAt": "2027-01-01T11:40:00Z"}, {"name": "7d", "percent": 43.5, "resetsAt": "2027-01-04T10:40:00Z"},
-                   {"name": "spend", "percent": 100, "note": "$42.42 / $500.00 monthly"}, {"name": "7d-opus", "percent": 42.42, "resetsAt": "2027-01-01T13:10:00Z", "note": "MARK-note"}]}
+        "limits": [{"name": "5h", "window": "5h", "percent": 42, "resetsAt": "2027-01-01T11:40:00Z"}, {"name": "7d", "window": "7d", "percent": 43.5, "resetsAt": "2027-01-04T10:40:00Z"},
+                   {"name": "spend", "window": "month", "percent": 100, "spentUsd": 42.424, "limitUsd": 500}, {"name": "7d-opus", "window": "7d", "model": "opus", "percent": 42.42, "resetsAt": "2027-01-01T13:10:00Z", "note": "MARK-note"}]}
     whose = {"accountId": "4242424242424242", "organization": "MARK-organization", "account": "MARK-account", "plan": "MARK-plan"}
     a, b, _, d = got["sessions"]
     check("all that the contract knows of a snapshot", a.get("details") == everything, a.get("details"))
@@ -1460,7 +1476,7 @@ def selftest():
     check("no snapshots at all", first(made(observed(bare), own, statuses=None))["details"] == least)
     got = first(made(observed(bare), own, statuses={"a": snapshot(input="x")}))["details"]
     check("a damaged part leaves the others", got == dict(least, branch="MARK-branch", uncommittedAdded=42421, uncommittedRemoved=42422, account="MARK-account", plan="MARK-plan", shipwrightVersion="MARK-1.212.1", limitsAt="2027-01-01T10:39:18Z", limits=[
-        {"name": "5h", "percent": 1}, {"name": "7d-opus", "percent": 42.42, "resetsAt": "2027-01-01T13:10:00Z", "note": "MARK-note"}]), got)
+        {"name": "5h", "window": "5h", "percent": 1}, {"name": "7d-opus", "window": "7d", "model": "opus", "percent": 42.42, "resetsAt": "2027-01-01T13:10:00Z", "note": "MARK-note"}]), got)
     got = first(made(observed(bare), own, statuses={"a": snapshot(account="", plan="", route="Bedrock")}))["details"]
     check("a route stands for the account, as in the status line", got.get("account") == "Bedrock" and "plan" not in got, got)
     check("also where the snapshot names an account beside it", first(made(observed(bare), own, statuses={"a": snapshot(route="Bedrock")}))["details"].get("account") == "Bedrock")
@@ -1472,7 +1488,7 @@ def selftest():
         return tuple(got.get(name) for name in ("accountId", "organization", "account", "plan"))
 
     week, none = int(status_input()["rate_limits"]["seven_day"]["resets_at"]), (None,) * 4
-    mine, other_one = ("4242424242424242", "MARK-organization", "MARK-account", "MARK-plan"), {"organization": "", "account": "Ana", "plan": "Team", "ends": []}
+    mine, other_one = ("4242424242424242", "MARK-organization", "MARK-account", "MARK-plan"), {"organization": "", "account": "Ana", "plan": "Team", "kind": "claude_team", "ends": []}
     theirs = ("0123456789abcdef", None, "Ana", "Team")
     both = (("4242424242424242", T - 9000, T - 1060), ("0123456789abcdef", T - 1000, T))
     switched = past(*both, changed=T - 1000, **{"0123456789abcdef": other_one})
@@ -1515,18 +1531,55 @@ def selftest():
         got = first(made(observed(bare), own, now=now, statuses={"a": snapshot(**more)}, history=past(("4242424242424242", T - 9000, now))))["details"]
         return [limit for limit in got.get("limits", ()) if limit["name"] == "5h"], got
 
-    was = [{"name": "5h", "percent": 42, "resetsAt": "2027-01-01T11:40:00Z"}]  # at T + 3600
+    was = [{"name": "5h", "window": "5h", "percent": 42, "resetsAt": "2027-01-01T11:40:00Z"}]  # at T + 3600
     for name, now, wanted in (("before its end", T + 3599, was), ("at its end", T + 3600, was), ("a second after it", T + 3601, was), ("nearly a day after it", T + 3600 + 86399, was), ("a day after it", T + 3600 + 86400, [])):
         check("a limit goes on with its last percentage and its end: " + name, five_hours(now)[0] == wanted, five_hours(now)[0])
     newer = {"five_hour": {"used_percentage": 3, "resets_at": T + 21600}}
-    check("until a newer reading takes its place", five_hours(T + 3700, at=T + 3650, input=status_input(rate_limits=newer))[0] == [{"name": "5h", "percent": 3, "resetsAt": "2027-01-01T16:40:00Z"}])
-    for again, wanted in ((T + 21600, [{"name": "5h", "percent": 3, "resetsAt": "2027-01-01T16:40:00Z"}]), (T + 3500, was), (None, was)):
+    check("until a newer reading takes its place", five_hours(T + 3700, at=T + 3650, input=status_input(rate_limits=newer))[0] == [{"name": "5h", "window": "5h", "percent": 3, "resetsAt": "2027-01-01T16:40:00Z"}])
+    for again, wanted in ((T + 21600, [{"name": "5h", "window": "5h", "percent": 3, "resetsAt": "2027-01-01T16:40:00Z"}]), (T + 3500, was), (None, was)):
         got = five_hours(T + 3700, at=T + 3650, usage_at=T + 3640, usage=[{"name": "5h", "percent": 3, "resets_at": again, "note": ""}])[0]
         check("also where the plan usage has it: one that starts again at %r" % (again,), got == wanted, got)
     check("before its end the session's own input goes first", five_hours(T, usage=[{"name": "5h", "percent": 3, "resets_at": T + 21600, "note": ""}])[0] == was)
+
+    # what each limit is of
+    def fields(rates=None, usage=(), kind="claude_max"):
+        given = past(("4242424242424242", T - 9000, T + 3600), **{"4242424242424242": dict(SIGNED_IN, kind=kind)})
+        got = first(made(observed(bare), own, statuses={"a": snapshot(input=status_input(rate_limits=rates or {}), usage=list(usage))}, history=given))["details"]
+        return [{name: value for name, value in limit.items() if name not in ("percent", "resetsAt")} for limit in got.get("limits", ())]
+
+    def row(name, **more):
+        return dict({"name": name, "percent": 5, "resets_at": None, "note": ""}, **more)
+
+    money = row("usage", note="$425.54 / $1000.00 monthly", used_usd=425.54, limit_usd=1000)
+    budget = {"name": "usage", "window": "month", "spentUsd": 425.54, "limitUsd": 1000}
+    beside = {"name": "usage", "spentUsd": 425.54, "limitUsd": 1000, "note": "monthly"}  # no window: so the text says it
+    hours, days = {"name": "5h", "window": "5h"}, {"name": "7d", "window": "7d"}
+    for name, given, wanted in (
+            ("those of the plan usage", dict(usage=[row("5h"), row("7d"), row("7d-opus"), row("7d-claude-opus"), row("5h-sonnet"), row("7d-\u00f3pus")]),
+             [hours, days, dict(days, name="7d-opus", model="opus"), dict(days, name="7d-claude-opus", model="claude-opus"), dict(hours, name="5h-sonnet", model="sonnet"), dict(days, name="7d-\u00f3pus", model="\u00f3pus")]),
+            ("others", dict(usage=[row("30d"), row("7days"), row("7d-"), row("x7d"), row("7d opus")]), [{"name": "30d"}, {"name": "7days"}, {"name": "7d-"}, {"name": "x7d"}, {"name": "7d opus"}]),
+            ("the budget of a seat", dict(usage=[money], kind="claude_enterprise"), [budget]),
+            ("money beside the five hours", dict(usage=[row("5h"), money]), [hours, budget]),
+            ("money beside the seven days of the session's own input", dict(rates={"seven_day": {"used_percentage": 1, "resets_at": T + 9}}, usage=[money]), [days, budget]),
+            ("money beside five hours that are over", dict(rates={"five_hour": {"used_percentage": 1, "resets_at": T - 9}}, usage=[money]), [hours, budget]),
+            ("money alone, where the plan has hours and days that nobody knows now", dict(usage=[money]), [beside]),
+            ("so with the week of one model alone", dict(usage=[row("7d-opus"), money], kind=""), [dict(days, name="7d-opus", model="opus"), beside]),
+            ("a budget in another money", dict(usage=[dict(money, used_usd=None, limit_usd=None, note="EUR 4.00 / EUR 10.00 monthly")], kind="claude_enterprise"), [{"name": "usage", "window": "month", "note": "EUR 4.00 / EUR 10.00 monthly"}]),
+            ("one of an older status line", dict(usage=[{"name": "usage", "percent": 5, "resets_at": None, "note": "$4.00 / $10.00 monthly"}], kind="claude_enterprise"), [{"name": "usage", "window": "month", "note": "$4.00 / $10.00 monthly"}]),
+            ("amounts that are none", dict(usage=[dict(money, used_usd=-1, limit_usd="9")], kind="claude_enterprise"), [{"name": "usage", "window": "month", "note": "$425.54 / $1000.00 monthly"}]),
+            ("one amount alone", dict(usage=[dict(money, used_usd=None)], kind="claude_enterprise"), [{"name": "usage", "window": "month", "limitUsd": 1000, "note": "$425.54 / $1000.00 monthly"}]),
+            ("the other one alone", dict(usage=[dict(money, limit_usd=None)], kind="claude_enterprise"), [{"name": "usage", "window": "month", "spentUsd": 425.54, "note": "$425.54 / $1000.00 monthly"}]),
+            ("nothing spent yet", dict(usage=[dict(money, used_usd=0)], kind="claude_enterprise"), [dict(budget, spentUsd=0)]),
+            ("a spend limit by the month", dict(rates={"spend_limit": {"used_percentage": 1, "used_usd": 1, "limit_usd": 9, "period": "monthly"}}), [{"name": "spend", "window": "month", "spentUsd": 1, "limitUsd": 9}]),
+            ("one that does not say of what time", dict(rates={"spend_limit": {"used_percentage": 1, "used_usd": 1, "limit_usd": 9}}), [{"name": "spend", "spentUsd": 1, "limitUsd": 9}]),
+            ("one by the week, which is no week of the account", dict(rates={"spend_limit": {"used_percentage": 1, "used_usd": 1, "limit_usd": 9, "period": "weekly"}}), [{"name": "spend", "spentUsd": 1, "limitUsd": 9, "note": "weekly"}]),
+            ("one of which only the part is known", dict(rates={"spend_limit": {"used_percentage": 1}}), [{"name": "spend"}])):
+        got = fields(**given)
+        check("what a limit is of: " + name, got == wanted, got)
+
     over = {"seven_day": {"used_percentage": 100, "resets_at": T - 1}}
     got = first(made(observed(session()), own, statuses={"a": snapshot(at=T - 50, input=status_input(rate_limits=over))}, history=past(both[1], changed=T - 1000, **{"0123456789abcdef": dict(other_one, ends=[int(T - 1)])})))["details"]
-    check("an end that has passed is sent, and tells no account", got["limits"] == [{"name": "7d", "percent": 100, "resetsAt": "2027-01-01T10:39:59Z"}] and "accountId" not in got and got["limitsAt"] == "2027-01-01T10:39:10Z", got)
+    check("an end that has passed is sent, and tells no account", got["limits"] == [{"name": "7d", "window": "7d", "percent": 100, "resetsAt": "2027-01-01T10:39:59Z"}] and "accountId" not in got and got["limitsAt"] == "2027-01-01T10:39:10Z", got)
     got = learnt(past(("4242424242424242", T - 9000, T)), [session()], {"a": snapshot(at=T - 50, input=status_input(rate_limits=over))}, T)
     check("nor does it teach one", got == past(("4242424242424242", T - 9000, T)), got)
 

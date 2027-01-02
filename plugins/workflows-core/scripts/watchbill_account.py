@@ -9,9 +9,9 @@ Claude Code keeps who is signed in under oauthAccount in .claude.json, for all s
 also holds keys and the person's e-mail address, so the fields of FIELDS are taken out of it by name, and nothing else of it
 leaves Reader.read, neither in a value nor in an exception.
 
-  Reader().read(path)   {"id", "organization", "account", "plan"}; {} where nobody is signed in; None where that cannot be told
-                        now: the file is missing, just being written, or damaged. While its time and size are the same it is
-                        not read again
+  Reader().read(path)   {"id", "organization", "account", "plan", "kind"}; {} where nobody is signed in; None where that cannot
+                        be told now: the file is missing, just being written, or damaged. While its time and size are
+                        the same it is not read again
   noted(history, found, now, apart)    the history with this reading
   drawn(snapshot)       what a snapshot of the status line says of the account, for the next two
   learnt(history, several, now)    the history with what the open sessions teach
@@ -21,6 +21,7 @@ leaves Reader.read, neither in a value nor in an exception.
                  machine, and made of nothing that could be guessed
   organization, account, plan    its names, as the status line shows them, or "" where one holds an @: an organization of a
                  person's own is made of their address, and so can their name be
+  kind           Claude Code's word for the organization, such as claude_enterprise
 
 Which account a session has:
 
@@ -58,7 +59,7 @@ A history is what its caller keeps in the state file:
                                                      account, and held together; None is for nobody. start: whether first is
                                                      a reporter's first reading, with the account as it was before; else the
                                                      line begins with a change, or after a time in which it could not look
-   "accounts": {id: {"organization", "account", "plan", "ends": [the ends it was taught]}},
+   "accounts": {id: {"organization", "account", "plan", "kind", "ends": [the ends it was taught]}},
    "changed": when the last change of the sign-in was read | None,
    "one": the one end that all open sessions showed so far | None for none | False once there was a second one}
 
@@ -97,6 +98,7 @@ MOST_NAME = 300
 ID_RE = re.compile(r"[0-9a-f]{16}")
 FIELDS = ("accountUuid", "organizationUuid", "organizationName", "displayName", "planDisplayName", "organizationType")
 NAMES = ("organization", "account", "plan")
+KEPT = NAMES + ("kind",)
 PLANS = {"claude_pro": "Pro", "claude_max": "Max", "claude_team": "Team", "claude_enterprise": "Enterprise"}  # as statusline-command.sh
 
 
@@ -114,7 +116,7 @@ def _taken(text):
         return {}
     ids = person + "\n" + (company if isinstance(company, str) else "")
     return {"id": hashlib.sha256(ids.encode("utf-8", "surrogatepass")).hexdigest()[:16], "organization": _name(organization),
-            "account": _name(name), "plan": _name(plan) or PLANS.get(_name(kind), _name(kind))}
+            "account": _name(name), "plan": _name(plan) or PLANS.get(_name(kind), _name(kind)), "kind": _name(kind)}
 
 
 def _name(value):
@@ -171,7 +173,7 @@ def held(value):
         if not (isinstance(line, dict) and set(line) == {"id", "first", "last", "start"} and isinstance(line["start"], bool) and _number(line["first"]) and _number(line["last"]) and (line["id"] is None or _is_id(line["id"]) and line["id"] in accounts)):
             return empty
     for ident, account in accounts.items():
-        if not (_is_id(ident) and isinstance(account, dict) and set(account) == {*NAMES, "ends"} and all(isinstance(account[name], str) for name in NAMES)
+        if not (_is_id(ident) and isinstance(account, dict) and set(account) == {*KEPT, "ends"} and all(isinstance(account[name], str) for name in KEPT)
                 and isinstance(account["ends"], list) and all(map(_number, account["ends"]))):
             return empty
     return {"read": [dict(line) for line in read], "accounts": {ident: dict(account, ends=list(account["ends"])) for ident, account in accounts.items()}, "changed": changed, "one": one}
@@ -198,7 +200,7 @@ def noted(history, found, now, apart=None):
             history["changed"] = now
         read = read[-MOST_LINES + 1:] + [{"id": ident, "first": now, "last": now, "start": apart is None and last["id"] == ident}]
     if ident:
-        accounts[ident] = {**{name: found.get(name) or "" for name in NAMES}, "ends": accounts.get(ident, {}).get("ends", [])}
+        accounts[ident] = {**{name: found.get(name) or "" for name in KEPT}, "ends": accounts.get(ident, {}).get("ends", [])}
     return _tidy(dict(history, read=read), now)
 
 
@@ -267,7 +269,7 @@ def _alone(history, started, snapshot, now):
 
 
 def of(history, several, now):
-    """{session id: {"id", "organization", "account", "plan", "usage"}} of these sessions, as learnt takes them: those of whose
+    """{session id: {"id", "organization", "account", "plan", "kind", "usage"}} of these sessions, as learnt takes them: those of whose
     account it is certain. usage: whether the plan usage in its snapshot is that account's own."""
     history, found = held(history), {}
     signed_in = history["read"][-1]["id"] if history["read"] else None
@@ -285,7 +287,7 @@ def of(history, several, now):
             ident = signed_in if _alone(history, started, snapshot, now) else None
         if ident:
             account = history["accounts"][ident]
-            found[sid] = dict({name: account[name] for name in NAMES}, id=ident, usage=ident == signed_in and _own_usage(history, snapshot))
+            found[sid] = dict({name: account[name] for name in KEPT}, id=ident, usage=ident == signed_in and _own_usage(history, snapshot))
     return found
 
 
@@ -326,7 +328,7 @@ def selftest():
 
     def account(**more):
         return {"numStartups": 7, "primaryApiKey": SECRET, "oauthAccount": dict({"accountUuid": ANA, "emailAddress": ADDRESS, "organizationUuid": TEAM, "organizationName": "Orchard Ltd",
-                                                                                "displayName": "Ana", "planDisplayName": "Max"}, **more), "projects": {"/home/ana/x": {"history": [SECRET]}}}
+                                                                                "displayName": "Ana", "planDisplayName": "Max", "organizationType": "claude_max"}, **more), "projects": {"/home/ana/x": {"history": [SECRET]}}}
 
     def read(value, reader=None):
         put(value)
@@ -335,15 +337,16 @@ def selftest():
     try:
         # ---- the file ----
         got = read(account())
-        check("the id is made of the two ids, and the organization has its name", got == {"id": HASH, "organization": "Orchard Ltd", "account": "Ana", "plan": "Max"}, got)
+        check("the id is made of the two ids, and the organization has its name", got == {"id": HASH, "organization": "Orchard Ltd", "account": "Ana", "plan": "Max", "kind": "claude_max"}, got)
         check("another organization of the same person is another account", read(account(organizationUuid="x"))["id"] != HASH and read(account(accountUuid="x"))["id"] != HASH)
-        check("without an organization", read(account(organizationUuid=None, organizationName=None)) == {"id": hashlib.sha256((ANA + "\n").encode()).hexdigest()[:16], "organization": "", "account": "Ana", "plan": "Max"})
+        check("without an organization", read(account(organizationUuid=None, organizationName=None)) == {"id": hashlib.sha256((ANA + "\n").encode()).hexdigest()[:16], "organization": "", "account": "Ana", "plan": "Max", "kind": "claude_max"})
         for given, name, plan in ((dict(planDisplayName=None, organizationType="claude_enterprise"), "Ana", "Enterprise"), (dict(planDisplayName="", organizationType="claude_pro"), "Ana", "Pro"), (dict(planDisplayName=None, organizationType="claude_new"), "Ana", "claude_new"),
-                                  (dict(planDisplayName=None), "Ana", ""), (dict(displayName=None), "", "Max"), (dict(displayName=7), "", "Max"), (dict(displayName=ADDRESS), "", "Max"), (dict(displayName=" Ana ", planDisplayName=ADDRESS), "Ana", "")):
+                                  (dict(planDisplayName=None, organizationType=None), "Ana", ""), (dict(displayName=None), "", "Max"), (dict(displayName=7), "", "Max"), (dict(displayName=ADDRESS), "", "Max"), (dict(displayName=" Ana ", planDisplayName=ADDRESS, organizationType=""), "Ana", "")):
             got = read(account(**given))
             check("its name and plan: %r" % (given,), (got["account"], got["plan"]) == (name, plan), got)
+        check("what kind of account it is", [read(account(organizationType=kind))["kind"] for kind in ("claude_enterprise", None, 3)] == ["claude_enterprise", "", ""])
         for name in (ADDRESS + "'s Organization", "ana@example", "@", "  ", "", 7, None, ["x"]):
-            check("no name of an organization, or one that holds an address: %r" % (name,), read(account(organizationName=name)) == {"id": HASH, "organization": "", "account": "Ana", "plan": "Max"}, read(account(organizationName=name)))
+            check("no name of an organization, or one that holds an address: %r" % (name,), read(account(organizationName=name)) == {"id": HASH, "organization": "", "account": "Ana", "plan": "Max", "kind": "claude_max"}, read(account(organizationName=name)))
         check("a long one is cut", read(account(organizationName="x" * 1000))["organization"] == "x" * MOST_NAME)
         for name, value in (("no account", {"numStartups": 1}), ("null", {"oauthAccount": None}), ("no id of the person", account(accountUuid=None)), ("an empty one", account(accountUuid="")), ("one that is none", account(accountUuid=[ANA])),
                             ("an account of another kind", {"oauthAccount": [SECRET]})):
@@ -363,7 +366,7 @@ def selftest():
         os.mkfifo(path)
         check("a pipe is not waited for", Reader().read(path) is None)
         os.unlink(path)
-        found = {"id": HASH, "organization": "Orchard Ltd", "account": "Ana", "plan": "Max"}
+        found = {"id": HASH, "organization": "Orchard Ltd", "account": "Ana", "plan": "Max", "kind": "claude_max"}
         put(account(), os.path.join(temp, "elsewhere.json"))
         os.symlink(os.path.join(temp, "elsewhere.json"), path)
         check("a link is followed", Reader().read(path) == found)
@@ -415,14 +418,14 @@ def selftest():
         check("nothing else of the file is kept", not [word for word in (SECRET, ADDRESS, ANA, TEAM, "/home/ana") if word in kept], kept)
 
         # ---- the history ----
-        A, B, C = ({"id": letter * 16, "organization": letter.upper() + " Ltd", "account": "Ana", "plan": "Max"} for letter in "abc")
+        A, B, C = ({"id": letter * 16, "organization": letter.upper() + " Ltd", "account": "Ana", "plan": "Max", "kind": "claude_max"} for letter in "abc")
         nothing = {"read": [], "accounts": {}, "changed": None, "one": None}
 
         def line(one, first, last, start=False):
             return {"id": one and one["id"], "first": first, "last": last, "start": start}
 
         def entry(one, *ends):
-            return {"organization": one["organization"], "account": one["account"], "plan": one["plan"], "ends": list(ends)}
+            return {"organization": one["organization"], "account": one["account"], "plan": one["plan"], "kind": one["kind"], "ends": list(ends)}
 
         history = nothing
         for now in range(1000, 1060, 5):
