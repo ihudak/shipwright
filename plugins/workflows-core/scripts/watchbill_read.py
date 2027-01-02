@@ -1305,7 +1305,9 @@ def selftest():
 
             # the list, from a stand-in claude
             def claude(script):
-                put(os.path.join(bin_, "claude"), "#!/bin/sh\n" + script + "\n", 0o755)
+                """Written by a process of its own. A thread of this one can start git at any moment, and for an instant that
+                child holds what is open for writing here: the script could then not be started, `Text file busy`."""
+                subprocess.run(["sh", "-c", 'mkdir -p "${2%/*}" && printf "%s" "$1" > "$2" && chmod 755 "$2"', "sh", "#!/bin/sh\n" + script + "\n", os.path.join(bin_, "claude")], check=True)
 
             answer = os.path.join(tmp, "answer")
             stand_in = 'test "$1 $2" = "agents --json" || exit 9\nenv > "%s"\ncat "%s"' % (os.path.join(tmp, "env"), answer)
