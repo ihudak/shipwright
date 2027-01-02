@@ -19,9 +19,10 @@ JSON object:
   page       the repository's address for a browser, without credentials, or null
   default    the name of the default branch, or null
   public     whether git reads it over https without any credential: true, where it does. false, where it is refused or not
-             found at an address that is known to be the repository's own: origin's, where that is an https one, or one at
-             github.com, gitlab.com or bitbucket.org. null, where that cannot be told: for an ssh or http origin anywhere
-             else the address is only worked out, and can have another port or another path on that server
+             found at an address that is known to be the repository's own: origin's, where that is an https one without a
+             query, or one at github.com, gitlab.com or bitbucket.org. null, where that cannot be told: for an ssh or http
+             origin anywhere else the address is only worked out, and can have another port or another path on that
+             server; and where another refused than the host that was asked, as a proxy or a sign-in page does
   teams      the addresses of the connected servers that receive work
   own        how many connected servers receive everything. Their addresses are never printed, also where project.yml
              names one of them: server is then null
@@ -147,8 +148,9 @@ USUAL_PORT = {"http": 80, "https": 443}
 KNOWN = {"github.com": "github", "gitlab.com": "gitlab", "bitbucket.org": "bitbucket"}
 PROXIES = ("http_proxy", "https_proxy", "all_proxy", "no_proxy")
 AUTHORITIES = ("SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "GIT_SSL_CAINFO", "GIT_SSL_CAPATH")  # whom to trust, no credential
-REFUSED = re.compile(r"could not read (Username|Password)|Authentication failed|HTTP Basic: Access denied|returned error: (401|404)"
-                     r"|repository not found|repository '[^']*' not found|could not be found", re.IGNORECASE)
+REFUSED = re.compile(r"^fatal: (?:(?:could not read (?:Username|Password)|Authentication failed) for '([^']+)'|repository '([^']+)' not found"
+                     r"|unable to access '([^']+)': The requested URL returned error: 40[14]\b)", re.MULTILINE)  # git's own words, not a server's
+A_HEAD = re.compile(rb"^[0-9a-f]{40,64}\trefs/heads/", re.MULTILINE)
 
 
 def _clean(text):
@@ -211,9 +213,10 @@ def _request_url(kind, page, default, branch):
 
 def _asked(folder, host, page):
     """(the address at which git is asked who can read the repository, whether that is known to be the repository's own)."""
-    url = re.sub(r"[?#].*", "", forge.origin(folder)[0])
+    url = forge.origin(folder)[0]
     if re.match(r"https://", url, re.IGNORECASE):  # as it is written: a server need not know it with another ending
-        return "https://" + url[len("https://"):].rpartition("@")[2], True
+        bare = re.sub(r"[?#].*", "", url)  # what stands there can hold a token, and without it the address is another one
+        return "https://" + bare[len("https://"):].rpartition("@")[2], bare == url
     return "https" + page[page.index("://"):] + ".git", host.lower() in KNOWN
 
 
@@ -224,9 +227,18 @@ def _interrupted(e):
         raise KeyboardInterrupt from None
 
 
+def _host_of(url):
+    """(scheme, host, port) of a web address."""
+    parts = urllib.parse.urlsplit(url)
+    return parts.scheme, parts.hostname, parts.port or USUAL_PORT.get(parts.scheme)
+
+
 def _probe(url):
-    """True where git reads the repository at url without any credential, False where it is refused or not found, None where
-    that cannot be told. Nothing of the person's reaches the call: an empty HOME, no configuration, helper or prompt."""
+    """True where git reads the repository at url without any credential, False where the server of that url refuses it or does
+    not find it, None where that cannot be told: a proxy that wants a password and a sign-in page elsewhere refuse too, and git
+    then quotes their address; a sign-in page that comes in the place of an answer lists no branch. Where the server sends git on
+    and the other one finds nothing, git quotes the first address, and that is a False: nobody reads anything there without a
+    sign-in. Nothing of the person's reaches the call: an empty HOME, no configuration, helper or prompt."""
     with tempfile.TemporaryDirectory(prefix="watchbill-public-") as empty:
         env = {k: v for k, v in os.environ.items() if k.lower() in PROXIES or k in AUTHORITIES or k == "PATH"}
         env.update(HOME=empty, XDG_CONFIG_HOME=empty, GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
@@ -242,8 +254,12 @@ def _probe(url):
         except OSError:
             return None
     if done.returncode == 0:
-        return True
-    return False if done.returncode == 128 and REFUSED.search(done.stderr.decode("utf-8", "replace")) else None
+        return True if A_HEAD.search(done.stdout) else None
+    try:
+        refused = [_host_of("".join(quoted)) for quoted in REFUSED.findall(done.stderr.decode("utf-8", "replace"))]
+        return False if done.returncode == 128 and _host_of(url) in refused else None
+    except ValueError:  # a port that is none
+        return None
 
 
 # ==== what is there ====
@@ -952,6 +968,8 @@ def _told(lab):
 
 
 def selftest():
+    import http.server  # here, since no call but this one needs them
+    import threading
     with _lab() as lab:
         check, git, put, repository, push, merge, tmp = lab.check, lab.git, lab.put, lab.repository, lab.push, lab.merge, lab.tmp
         yml, ident, key, probed, probe, before = lab.yml, lab.ident, lab.key, lab.probed, lab.probe, lab.before
@@ -1103,24 +1121,28 @@ def selftest():
 
         # who can read it, by what git says of its address: of one that was only worked out a refusal says nothing
         answer, asked = os.path.join(tmp, "answer"), os.path.join(tmp, "asked")
-        put(os.path.join(tmp, "answering", "git"), '#!/bin/sh\ncase " $* " in\n  *" ls-remote --heads https://"*) for last; do :; done; echo "$last" > %s; cat %s >&2; exit $(cat %s);;\n'
-            '  *" fetch "*|*" ls-remote "*) exit 128;;\nesac\nexec %s "$@"\n' % tuple(map(shlex.quote, (asked, answer, answer + ".code", shutil.which("git")))), 0o755)
+        put(os.path.join(tmp, "answering", "git"), '#!/bin/sh\ncase " $* " in\n  *" ls-remote --heads https://"*) for last; do :; done; echo "$last" > %s; cat %s; cat %s >&2; exit $(cat %s);;\n'
+            '  *" fetch "*|*" ls-remote "*) exit 128;;\nesac\nexec %s "$@"\n' % tuple(map(shlex.quote, (asked, answer + ".out", answer, answer + ".code", shutil.which("git")))), 0o755)
         path, globals()["_probe"] = os.environ["PATH"], probe
         os.environ["PATH"] = os.path.join(tmp, "answering") + os.pathsep + path
         for url, address, refused in (
                 ("git@h.example:team/shop.git", "https://h.example/team/shop.git", None), ("ssh://git@h.example:7999/prj/shop.git", "https://h.example/prj/shop.git", None),
                 ("git@gitlab.example:team/shop.git", "https://gitlab.example/team/shop.git", None), ("http://h.example/team/shop.git", "https://h.example/team/shop.git", None),
                 ("https://h.example/team/shop.git", "https://h.example/team/shop.git", False), ("https://h.example:8443/scm/team/shop", "https://h.example:8443/scm/team/shop", False),
-                ("https://ana:pw@h.example/team/shop.git?t=pw#x", "https://h.example/team/shop.git", False), ("https://h.example/acme/My%20Shop/_git/shop/", "https://h.example/acme/My%20Shop/_git/shop/", False),
+                ("https://ana:pw@h.example/team/shop.git?t=pw#x", "https://h.example/team/shop.git", None), ("https://h.example/team/shop.git#x", "https://h.example/team/shop.git", None),
+                ("https://ana:pw@h.example/team/shop.git", "https://h.example/team/shop.git", False), ("https://h.example/acme/My%20Shop/_git/shop/", "https://h.example/acme/My%20Shop/_git/shop/", False),
                 ("git@github.com:team/shop.git", "https://github.com/team/shop.git", False), ("git@work:team/shop.git", "https://github.com/team/shop.git", False),
                 ("git@gitlab.com:team/shop.git", "https://gitlab.com/team/shop.git", False), ("git@bitbucket.org:team/shop.git", "https://bitbucket.org/team/shop.git", False),
                 ("https://ana@bitbucket.org/team/shop", "https://bitbucket.org/team/shop", False)):
             git(work, "remote", "set-url", "origin", url)
             for what, text, code, wanted in (("404", "fatal: repository '%s/' not found" % address, 128, refused), ("200", "", 0, True),
-                                             ("401", "fatal: could not read Username for 'https://h.example': terminal prompts disabled", 128, refused),
+                                             ("401", "fatal: could not read Username for '%s': terminal prompts disabled" % "/".join(address.split("/")[:3]), 128, refused),
+                                             ("a proxy", "fatal: could not read Password for 'http://ana@127.0.0.1:9': terminal prompts disabled\nfatal: remote helper 'https' aborted session", 128, None),
+                                             ("a sign-in page", "fatal: could not read Username for 'https://login.example': terminal prompts disabled", 128, None),
                                              ("no answer", "fatal: unable to access '%s/': Could not resolve host" % address, 128, None)):
                 put(answer, text + "\n")
                 put(answer + ".code", str(code))
+                put(answer + ".out", "" if code else "%040d\trefs/heads/main\n" % 0)
                 got = look(work)["public"]
                 with open(asked, encoding="utf-8") as fh:
                     at = fh.read().strip()
@@ -1222,13 +1244,52 @@ def selftest():
         # public, by what git says of the address
         globals()["_probe"] = probe
         check("the real call reads what is there", probe(bare) is True and probe(os.path.join(tmp, "nothing.git")) is None)
+
+        class Answers(http.server.BaseHTTPRequestHandler):
+            """A server on this machine, by the first folder of a path: on/<path> sends on to the other one, and a number is its answer."""
+            def do_GET(self):
+                first, rest = self.path[1:].split("/", 1)
+                body = b"<html>Sign in</html>" if first == "200" else b"%040d\trefs/heads/main\n" % 0 if first == "git" else b""
+                self.send_response({"on": 302, "git": 200}.get(first) or int(first))
+                for name, value in (("Location", "http://127.0.0.1:%d/%s" % (self.server.other, rest)) if first == "on" else ("WWW-Authenticate", 'Basic realm="x"'),
+                                    ("Content-Type", "text/plain"), ("Content-Length", str(len(body)))):
+                    self.send_header(name, value)
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *_):
+                pass
+        one, two = (http.server.ThreadingHTTPServer(("127.0.0.1", 0), Answers) for _ in range(2))
+        one.other, two.other = two.server_port, one.server_port
+        try:
+            for server in (one, two):
+                threading.Thread(target=server.serve_forever, daemon=True).start()
+            for at, wanted in (("git/shop.git", True), ("401/shop.git", False), ("404/shop.git", False), ("403/shop.git", None), ("200/shop.git", None),
+                               ("on/git/shop.git", True), ("on/401/shop.git", None), ("on/200/shop.git", None), ("on/404/shop.git", False)):
+                got = probe("http://127.0.0.1:%d/%s" % (one.server_port, at))
+                check("what git makes of " + at, got is wanted, got)
+        finally:
+            for server in (one, two):
+                server.shutdown()
+                server.server_close()
+        os.environ["https_proxy"] = "http://ana@127.0.0.1:1"  # git stops for its password, before it asks anybody
+        for address in ("https://h.example/shop.git", "https://github.com/ana/shop.git"):
+            check("a proxy that wants a password, on the way to " + address, probe(address) is None)
         fake, record = os.path.join(tmp, "bin"), os.path.join(tmp, "record")
-        put(os.path.join(fake, "git"), '#!/bin/sh\n{ echo "$@"; env; ls -A "$HOME"; } > %s\ncat %s >&2\nexit $(cat %s)\n' % tuple(
-            map(shlex.quote, (record, record + ".err", record + ".code"))), 0o755)
+        put(os.path.join(fake, "git"), '#!/bin/sh\n{ echo "$@"; env; ls -A "$HOME"; } > %s\ncat %s\ncat %s >&2\nexit $(cat %s)\n' % tuple(
+            map(shlex.quote, (record, record + ".out", record + ".err", record + ".code"))), 0o755)
         os.environ.update(PATH=fake + os.pathsep + os.environ["PATH"], https_proxy="http://proxy.example:3128", SECRET_TOKEN="x",
                           GIT_ASKPASS="/bin/false")
         for code, said, wanted in (
-                (0, "", True), (128, "fatal: could not read Username for 'https://github.com': terminal prompts disabled", False),
+                (0, "", True), (128, "fatal: could not read Username for 'https://h.example': terminal prompts disabled", False),
+                (128, "fatal: could not read Username for 'https://H.example:443': terminal prompts disabled", False),
+                (128, "fatal: could not read Username for 'https://github.com': terminal prompts disabled", None),
+                (128, "fatal: could not read Username for 'https://h.example:8443': terminal prompts disabled", None),
+                (128, "fatal: could not read Password for 'http://ana@h.example:443': terminal prompts disabled", None),
+                (128, "fatal: Authentication failed for 'https://login.example/a.git/'", None),
+                (128, "fatal: unable to access 'https://h.example/a.git/': The requested URL returned error: 401", False),
+                (128, "remote: fatal: Authentication failed for 'https://h.example/a.git/'\nfatal: unable to access 'https://h.example/a.git/': The requested URL returned error: 503", None),
+                (128, "remote: The project you were looking for could not be found.\nfatal: the remote end hung up unexpectedly", None),
                 (128, "remote: Repository not found.\nfatal: repository 'https://h.example/a.git/' not found", False),
                 (128, "fatal: Authentication failed for 'https://h.example/a.git/'", False),
                 (128, "fatal: unable to access 'https://h.example/a.git/': Could not resolve host: h.example", None),
@@ -1236,8 +1297,12 @@ def selftest():
                 (1, "", None)):
             put(record + ".err", said + "\n")
             put(record + ".code", str(code))
+            put(record + ".out", "" if code else "%040d\trefs/heads/main\n" % 0)
             got = _probe("https://h.example/a.git")
             check("public: %d %s" % (code, said[:40]), got is wanted, got)
+        put(record + ".code", "0")
+        put(record + ".out", "")
+        check("public: an answer without a branch is none", _probe("https://h.example/a.git") is None)
         with open(record, encoding="utf-8") as fh:
             seen = fh.read()
         check("without any credential", "ls-remote --heads https://h.example/a.git" in seen and "credential.helper=" in seen and
